@@ -28,6 +28,7 @@ use reqwest::{Method, Url};
 use serde_json::{json, Value};
 
 use super::{session_message, ForumClient, Load};
+use crate::app::{Draft, DraftCopy};
 use crate::error::ForumError;
 use crate::member::{Change, Files};
 use crate::picture;
@@ -165,6 +166,22 @@ impl ForumClient {
                 .await?;
         }
         good(status, answer)
+    }
+
+    /// The forum's copy of a text nobody sent yet: null when there's none (any more).
+    pub(super) async fn draft(&self, draft: &Draft) -> Result<Value, ForumError> {
+        let path = draft.path();
+        let (method, body) = match &draft.copy {
+            DraftCopy::Read(_) => (Method::GET, None),
+            DraftCopy::Save(text) => (Method::PUT, Some(json!({ "body": text }))),
+            DraftCopy::Forget => (Method::DELETE, None),
+        };
+        let (status, answer) = self.call(&method, &path, body.as_ref()).await?;
+        let mut answer = good(status, answer)?;
+        Ok(match draft.copy {
+            DraftCopy::Read(_) => answer["draft"].take(),
+            _ => Value::Null,
+        })
     }
 
     /// Who is signed in, and how much they didn't read yet; or null.

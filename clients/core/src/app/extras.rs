@@ -637,7 +637,8 @@ impl App {
         if let Some(kept) = self.place_mut() {
             kept.drafts.insert(place.clone(), text);
         }
-        super::write_steps(place)
+        let wrote = self.wrote(&place);
+        super::write_steps(place).into_iter().chain(wrote).collect()
     }
 
     /// What the screen shows of all this for one text box; null where nothing can be added.

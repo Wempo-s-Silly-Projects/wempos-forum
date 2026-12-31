@@ -104,17 +104,14 @@ impl App {
             refused: None,
         });
         place.tries.remove(name);
-        // What was typed since then stays.
-        if place.drafts.get(name).is_some_and(|now| now.trim() == body) {
-            place.drafts.remove(name);
-        }
+        let over = self.draft_sent(name, body);
         self.sending.remove(name);
         self.outbox.resting = true;
         if let Some(open) = self.page(*page) {
             open.answering = None;
         }
         self.said = Some(self.say("offline.replyQueued"));
-        Some(vec![Step::Keep])
+        Some(std::iter::once(Step::Keep).chain(over).collect())
     }
 
     /// The oldest one that waits, one at a time.

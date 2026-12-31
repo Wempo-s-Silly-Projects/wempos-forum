@@ -25,6 +25,7 @@
 use std::error::Error;
 use std::io::{read_to_string, stdin};
 
+use jiff::Timestamp;
 use serde_json::{json, Map, Value};
 use wempos_forum_core::app::Place;
 use wempos_forum_core::feed::FeedPage;
@@ -60,6 +61,13 @@ impl Forum {
             let Step::Ask(ask) = step else { continue };
             let list = |name: &str| self.made_up[name].as_array().cloned().unwrap_or_default();
             let answer = match &ask {
+                // One from another device, in one of the boxes.
+                Ask::Draft(draft) if draft.name == "reply-12" => {
+                    let before = Timestamp::now().as_millisecond() - 3 * 60_000;
+                    Answer::Draft(json!({ "body": "it had lettuce", "savedAt": before }))
+                }
+                Ask::Draft(_) => Answer::Draft(Value::Null),
+                Ask::Translation(_) => Answer::Translation(self.made_up["translation"].clone()),
                 Ask::Site => Answer::Site(Site::read(&self.page)),
                 Ask::Posts(_) => self.posts(true),
                 Ask::Online => Answer::Online(list("online")),
@@ -108,7 +116,7 @@ impl Forum {
                 Ask::Templates => Answer::Templates(self.made_up["templates"].clone()),
                 Ask::Hint(_) => Answer::Hint(self.made_up["hint"].clone()),
                 Ask::Preview(_) => Answer::Preview(self.made_up["preview"].clone()),
-                Ask::Pause(_) | Ask::Tune(_) => Answer::Paused,
+                Ask::Pause(_) | Ask::Settle { .. } | Ask::Tune(_) => Answer::Paused,
                 Ask::Live => Answer::Live(Value::Null),
                 Ask::Names { .. } => Answer::Names(list("names")),
                 Ask::Bell => Answer::Bell(list("notifications")),
@@ -593,11 +601,12 @@ fn main() -> Outcome<()> {
     }
 
     // A forum whose owner switched on everything there is for a post.
-    let all = "content=\"discourse-reactions,wiki-posts,bookmark-reminders,discourse-post-voting,discourse-solved,discourse-policy,page-publishing,pin-options,discourse-details,footnote,discourse-local-dates,checklist,";
+    let all = "content=\"discourse-reactions,wiki-posts,bookmark-reminders,discourse-post-voting,discourse-solved,discourse-policy,page-publishing,pin-options,banner,discourse-details,footnote,discourse-local-dates,checklist,";
     let name = "name=\"site-modules-on\" ";
     let mut made_up = forum.made_up.clone();
     made_up["thread"]["pinnedAt"] = json!("2026-12-01T00:00:00.000Z");
     made_up["thread"]["viewerBookmarked"] = json!(true);
+    made_up["thread"]["replies"][0]["body"] = made_up["abroad"].clone();
     let rich = |me: Option<Value>| Forum {
         page: forum
             .page

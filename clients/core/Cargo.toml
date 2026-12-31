@@ -25,6 +25,8 @@ futures-util = "0.3"
 regress = "0.12"
 # The code to scan for two-step sign-in, drawn on the device.
 qrcodegen = "1.8"
+# Which language a post is written in, worked out here.
+whatlang = "0.18"
 jiff = { version = "0.2", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo", "tzdb-bundle-platform"] }
 
 [dev-dependencies]

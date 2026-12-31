@@ -26,6 +26,7 @@ use serde_json::{json, Value};
 
 use super::fun::SWITCHES;
 use super::settings::{answer_text, array, number_of, text_of, BOX, LINKS};
+use super::translate::SWITCH;
 use super::App;
 use crate::profile::SOCIALS;
 use crate::settings::hard_to_read;
@@ -202,7 +203,11 @@ impl App {
                 self.codes_panel(),
                 self.passkeys_panel(),
             ],
-            "appearance" => vec![Some(self.look_panel()), self.links_panel()],
+            "appearance" => vec![
+                Some(self.look_panel()),
+                self.translate_panel(),
+                self.links_panel(),
+            ],
             "fun" => vec![self.fun_panel(), self.emoji_panel()],
             "notifications" => vec![self.kinds_panel(), self.cards_panel()],
             "people" => vec![
@@ -1084,6 +1089,15 @@ impl App {
             note: Some(self.say("settings.onDevice")),
             items,
         }
+    }
+
+    fn translate_panel(&self) -> Option<Panel> {
+        self.can_translate().then_some(())?;
+        let on = !self.kept.untranslated;
+        let label = self.say("autoTranslate.toggle");
+        let items = vec![self.flip_line(SWITCH, label, on, None)];
+        let note = Some("autoTranslate.note");
+        self.panel(SWITCH, "languages", "autoTranslate.title", note, items)
     }
 
     fn links_panel(&self) -> Option<Panel> {

@@ -301,7 +301,8 @@ impl App {
             return vec![];
         }
         self.keep_draft(name, text);
-        vec![Step::Keep, Step::Focus(name.to_owned())]
+        let steps = [Step::Keep, Step::Focus(name.to_owned())];
+        steps.into_iter().chain(self.wrote(name)).collect()
     }
 
     // ---- Emoji
@@ -410,10 +411,7 @@ impl App {
 
     /// Then it says what its board starts with.
     pub(super) fn empty_new(&mut self) -> Vec<Step> {
-        if let Some(place) = self.place_mut() {
-            place.drafts.remove(NEW);
-        }
-        vec![Step::Keep, Step::Focus(NEW.into())]
+        self.toss_draft(NEW)
     }
 
     // ---- Hints

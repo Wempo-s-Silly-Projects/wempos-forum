@@ -164,12 +164,19 @@ function block(post, one, words) {
   return line(post, lines[0], "body");
 }
 
+/** The line under a text that's in another language. */
+const translation = (post, { said, on, original }, words) => el("div", { class: "translation" },
+  countIcon(ICONS.languages), el("p", { class: "small", text: said }),
+  on && el("button", { class: "button quiet small-button", "aria-pressed": original, on: { click: () => act.switchOriginal(post.id) } }, countIcon(original ? ICONS.languages : ICONS.eye), words[original ? "render.showTranslation" : "render.showOriginal"]),
+  el("button", { class: "button quiet small-button", on: { click: () => act.turnTranslation(!on) } }, countIcon(on ? ICONS.cross : ICONS.languages), words[on ? "autoTranslate.turnOff" : "autoTranslate.turnOn"]));
+
 function written(post, words) {
   const blocks = post.blocks.map((one) => [block(post, one, words), one.preview && behind(one.preview, words)]);
-  if (!post.long) return el("div", { class: "written" }, blocks);
+  const line = post.translation && translation(post, post.translation, words);
+  if (!post.long) return el("div", { class: "written" }, blocks, line);
   return el("div", { class: "written" },
     el("div", { class: post.unfolded ? "written" : "written folded" }, blocks),
-    el("button", { class: "button quiet small-button", on: { click: () => act.toggleFold(post.id) } }, countIcon(post.unfolded ? ICONS.up : ICONS.down), words[post.unfolded ? "longPost.showLess" : "longPost.showMore"]));
+    el("button", { class: "button quiet small-button", on: { click: () => act.toggleFold(post.id) } }, countIcon(post.unfolded ? ICONS.up : ICONS.down), words[post.unfolded ? "longPost.showLess" : "longPost.showMore"]), line);
 }
 
 // ---- Who wrote it
@@ -575,11 +582,12 @@ const hintNote = ({ post, text, urgent }, words) => aside(urgent ? ICONS.warning
   el("button", { class: "button quiet small-button", on: { click: () => act.dismissHint(post) } }, countIcon(ICONS.check), words["composerMessages.dismiss"]));
 
 /** The text, how long it is, and what went wrong with it. `label` says what belongs in it. */
-const writeBox = ({ name, text, count, full, trouble: why, report, plain, attached, names, caps, hint, template, emoji, saved }, label, state) => [
+const writeBox = ({ name, text, count, full, trouble: why, report, plain, attached, names, caps, hint, template, emoji, saved, restored }, label, state) => [
   hint && hintNote(hint, state.words),
   !report && !plain && toolbar({ name, emoji, saved }, state),
   el("textarea", { class: "box write-box", name, "aria-label": label, placeholder: label, value: text, on: { input: () => act.typed(name), enter: () => act.send(name) } }),
   names.length > 0 && nameList(name, names, state),
+  restored && el("div", { class: "answering" }, countIcon(ICONS.history), el("span", { class: "muted small grow", text: restored }), el("button", { class: "button quiet small-button", on: { click: () => act.tossDraft(name) } }, countIcon(ICONS.trash), state.words["drafts.discard"])),
   el("p", { class: full ? "small too-long" : "muted small", text: count }),
   caps && capsNote(name, caps, state.words),
   template && el("div", { class: "buttons" }, el("button", { class: "button quiet small-button", on: { click: () => act.startOver() } }, countIcon(ICONS.undo), state.words["boardTemplates.reset"])),
@@ -1554,9 +1562,17 @@ const toyWindow = ({ words }) => el("div", { class: "forums" },
   el("div", { class: "toy", "data-enter": "balls", "data-colors": "#e8a33d #5b8def #e25d7a #4fb39a #9a6fd8" }),
   el("div", { class: "buttons" }, closeButton(words["common.close"])));
 
+/** The post the team put on top of every page. */
+const topBanner = ({ words, banner }) => el("section", { class: "top-banner", "aria-label": words["banner.label"] },
+  icon(ICONS.megaphone), el("p", { class: "two-lines grow", text: banner.text }),
+  el("button", { class: "button quiet small-button", on: { click: () => act.openLink(banner.href) } }, countIcon(ICONS.open), words["banner.readIt"]),
+  el("button", { class: "button quiet small-button", on: { click: () => act.hideBanner() } }, countIcon(ICONS.cross), words["banner.dismiss"]));
+
 export function posts(state) {
   return el("div", { class: "screen", dir: state.rightToLeft ? "rtl" : "ltr" },
+    state.beta && el("p", { class: "beta-strip", text: state.words["app.betaBanner"] }),
     state.announcement && el("p", { class: "announcement", text: state.announcement }),
+    state.banner && topBanner(state),
     state.wide ? desk(state) : phone(state),
     menus(state),
     state.leaving && warning(state),

@@ -56,6 +56,7 @@ const PAGE_MAX: usize = 4 << 20;
 const UPLOAD_TIMEOUT: Duration = Duration::from_secs(180);
 /// Whoever stops typing for this long wants to see names.
 const PAUSE: Duration = Duration::from_millis(200);
+const SETTLED: Duration = Duration::from_millis(1500);
 /// Uploads stop at 10 MiB.
 const PICTURE_MAX: usize = 16 << 20;
 
@@ -382,6 +383,15 @@ impl ForumClient {
             Ask::Hint(post) => {
                 let url = self.url(&format!("/api/composer-messages?postId={post}"))?;
                 Answer::Hint(self.get(url).await?)
+            }
+            Ask::Translation(wanted) => {
+                let mut body = self.get(self.url(&wanted.address())?).await?;
+                Answer::Translation(body["translation"].take())
+            }
+            Ask::Draft(draft) => Answer::Draft(self.draft(draft).await?),
+            Ask::Settle { .. } => {
+                tokio::time::sleep(SETTLED).await;
+                Answer::Paused
             }
             Ask::Preview(address) => {
                 let mut url = self.url("/api/link-preview")?;

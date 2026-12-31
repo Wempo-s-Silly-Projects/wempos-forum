@@ -26,6 +26,7 @@ use reqwest::Method;
 use serde_json::{json, Value};
 
 use super::fun::SWITCHES;
+use super::translate::SWITCH;
 use super::{id_of, Answer, App, Ask, Asking, Page, Room, Step, Window};
 use crate::error::ForumError;
 use crate::member::Change;
@@ -47,6 +48,8 @@ pub(super) const LINKS: &str = "links";
 const CASES: &str = "moderation";
 /// The owner's hello to guests and new members, on the first page.
 pub(super) const HELLO: &str = "welcome";
+/// The post the team put on top of every page.
+pub(super) const BANNER: &str = "banner";
 /// The rest you tick yourself: they read as you or write as you.
 const TICKED: [&str; 2] = ["whoami", "unread"];
 
@@ -108,7 +111,10 @@ impl App {
             "notifications" => vec![("kinds", true)],
             "people" => vec![("blocks", true), ("following", true), ("presence", true)],
             CASES => vec![("cases", true)],
-            HELLO => vec![(HELLO, site.opted_in(HELLO))],
+            HELLO => vec![
+                (HELLO, site.opted_in(HELLO)),
+                (BANNER, site.opted_in(BANNER)),
+            ],
             _ => vec![],
         };
         let there = |source: &&'static str| self.server().has(self.address_of(source).1);
@@ -142,6 +148,7 @@ impl App {
             "following" => "GET /api/me/following",
             "presence" => "POST /api/presence",
             HELLO => "GET /api/welcome",
+            BANNER => "GET /api/banner",
             _ => "GET /api/me/cases",
         };
         let path = known.rsplit(' ').next().unwrap_or_default();
@@ -168,7 +175,8 @@ impl App {
     }
 
     /// What's there without the settings too: the member's own links in the
-    /// menu, what a moderator decided, and the owner's hello.
+    /// menu, what a moderator decided, the owner's hello
+    /// and the banner.
     fn ask_for_outside(&mut self) -> Vec<Step> {
         let has = self.sources("appearance").contains(&LINKS);
         let links = has.then(|| self.ask_setting(LINKS));
@@ -322,7 +330,7 @@ impl App {
     }
 
     /// One change of a panel at a time.
-    fn save_about(
+    pub(super) fn save_about(
         &mut self,
         (panel, deed): (&'static str, &'static str),
         (method, path): (Method, &str),
@@ -379,6 +387,7 @@ impl App {
                     }
                 })
             }
+            (SWITCH, _) => self.turn_translation(on),
             ("headline", _) => self.change_looks(|looks| looks.still = !on),
             ("hidden", _) => {
                 let body = Body::Json(json!({ "hidden": on }));
@@ -981,6 +990,7 @@ impl App {
         let answer = match answer {
             Ok(answer) => answer,
             Err(ForumError::Http(401, why)) if !setting.proves => return self.leave(Some(why)),
+            Err(_) if panel == SWITCH => return self.refuse(panel, "autoTranslate.saveError"),
             Err(error) => {
                 let mut steps = self.tell(panel, false, error.message());
                 if matches!(error, ForumError::Http(401, _)) {
@@ -999,6 +1009,7 @@ impl App {
         let about = [("username", setting.about.as_str())];
         // What it says, and which question to ask again.
         let (key, again) = match setting.deed {
+            SWITCH => return self.translation_saved(&setting.about),
             "pronouns" => {
                 let typed = self.settings.typed.get("pronouns").cloned();
                 if let Some(me) = self.settings.known.get_mut("profile") {

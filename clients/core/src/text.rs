@@ -546,6 +546,25 @@ pub fn plain_text(body: &str) -> String {
     blocks.join("\n\n")
 }
 
+/// Only the words somebody wrote: no code, spoilers, names, tags or addresses.
+pub fn prose(body: &str) -> String {
+    let blocks = scan(body);
+    let runs = blocks.iter().flat_map(runs);
+    let tokens = runs.flat_map(|run| tokenize(&joined(run), true));
+    let skipped = [Kind::Code, Kind::Spoiler, Kind::Mention, Kind::Hashtag];
+    let texts: Vec<String> = tokens
+        .filter(|token| !skipped.contains(&token.kind))
+        .map(|token| token.text)
+        .collect();
+    let words = texts.join(" ");
+    let is_address = |word: &&str| word.contains("://");
+    let words: Vec<&str> = words
+        .split_whitespace()
+        .filter(|word| !is_address(word))
+        .collect();
+    words.join(" ")
+}
+
 /// One line, covered and without the marks: for a preview.
 pub fn one_line(body: &str) -> String {
     let covered = mask_spoilers(body);

@@ -184,6 +184,14 @@ impl Thread {
     }
 
     /// The post, its replies and theirs.
+    pub fn all(&self) -> impl Iterator<Item = &Value> {
+        let under = self.under.values();
+        let under = under.flat_map(|under| under.replies.iter().flatten());
+        std::iter::once(&self.post)
+            .chain(&self.replies)
+            .chain(under)
+    }
+
     pub fn cards_mut(&mut self) -> impl Iterator<Item = &mut Value> {
         let under = self.under.values_mut();
         let under = under.flat_map(|under| under.replies.iter_mut().flatten());

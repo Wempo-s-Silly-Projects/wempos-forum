@@ -53,6 +53,7 @@ use crate::site::Site;
 use crate::thread::{id_of, Thread, ENOUGH_TO_LIST, FEW};
 use crate::words::Words;
 
+mod drafts;
 mod extras;
 mod fun;
 mod home;
@@ -64,7 +65,10 @@ mod panels;
 mod profiles;
 mod settings;
 mod tools;
+mod translate;
 
+use drafts::Drafts;
+pub use drafts::{Copy as DraftCopy, Draft, Written};
 use extras::Over;
 pub use fun::chime;
 use fun::Fun;
@@ -72,6 +76,7 @@ use live::Live;
 use outbox::{Outbox, Waiting};
 use profiles::{WALL, WALL_MOST};
 use tools::Toolbox;
+use translate::{Translations, Wanted};
 
 /// What the list of shortcuts says, as on the website: "G then H: go to the
 /// home page".
@@ -193,6 +198,15 @@ pub enum Ask {
     Hint(i64),
     /// What's behind this link. The forum goes and looks.
     Preview(String),
+    /// A post in the language of the reader.
+    Translation(Wanted),
+    /// The forum's copy of what somebody writes.
+    Draft(Draft),
+    /// Did they stop typing in this box?
+    Settle {
+        name: String,
+        turn: u64,
+    },
     /// Only a moment: the number says what for.
     Pause(u64),
     /// What the live connection is about from here on.
@@ -243,6 +257,10 @@ pub enum Answer {
     Templates(Value),
     Hint(Value),
     Preview(Value),
+    /// Null: the forum has none.
+    Translation(Value),
+    /// Null: there is none.
+    Draft(Value),
     Paused,
     Names(Vec<Value>),
     About(Value),
@@ -364,6 +382,9 @@ pub struct Place {
     /// What you wrote and didn't send yet, by the name of its text box.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub drafts: BTreeMap<String, String>,
+    /// When they were written, by the same names.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub written: BTreeMap<String, Written>,
     /// The id of the member who wrote them. Nobody else gets to see them.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub writer: Option<i64>,
@@ -392,6 +413,7 @@ impl Place {
     /// Whoever comes next must not find what this member left here.
     fn forget(&mut self) {
         self.drafts.clear();
+        self.written.clear();
         self.tries.clear();
         self.gifs.clear();
         self.searches.clear();
@@ -413,6 +435,8 @@ pub struct Kept {
     pub places: Vec<Place>,
     /// The shortcuts of one key are switched off.
     pub no_keys: bool,
+    /// Posts stay in the language they were written in.
+    pub untranslated: bool,
     /// Where the reader is on Mastodon.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mastodon: Option<String>,
@@ -503,6 +527,8 @@ enum Asking {
         member: i64,
         name: String,
     },
+    /// The same for one from before.
+    Toss(String),
     DropFolder {
         folder: i64,
         name: String,
@@ -633,6 +659,8 @@ pub struct App {
     settings: Settings,
     outbox: Outbox,
     live: Live,
+    translations: Translations,
+    drafts: Drafts,
     fun: Fun,
     /// Where the tour is.
     tour: Option<usize>,
@@ -705,6 +733,8 @@ impl App {
             settings: Settings::default(),
             outbox: Outbox::default(),
             live: Live::default(),
+            translations: Translations::default(),
+            drafts: Drafts::default(),
             fun: Fun::default(),
             tour: None,
             room: Room::Phone,
@@ -939,6 +969,7 @@ impl App {
         self.end_party();
         let mut steps = self.do_act(name, with, window);
         steps.extend(self.tune());
+        steps.extend(self.translate());
         let in_front = match self.pages.last() {
             Some(Page::Group(key)) => Some(*key),
             _ => None,
@@ -964,6 +995,7 @@ impl App {
                 return vec![];
             };
             let mut steps = self.look_for_names(name, said(2));
+            steps.extend(self.wrote(name));
             steps.extend(self.ask_for_hint(name, said(1).unwrap_or_default()));
             return steps;
         }
@@ -985,6 +1017,12 @@ impl App {
             return self.drop_waiting(text.unwrap_or_default());
         }
         if let Some(steps) = self.act_on_home(name, first, window) {
+            return steps;
+        }
+        if let Some(steps) = self.act_on_translations(name, first) {
+            return steps;
+        }
+        if let Some(steps) = self.act_on_drafts(name, first) {
             return steps;
         }
         if let Some(steps) = self.act_on_extras(name, with, window) {
@@ -1587,7 +1625,9 @@ impl App {
             }
             ("answer", Some(id)) => {
                 page.answering = Some(id).filter(|id| *id != page.id);
-                return write_steps(format!("{REPLY}{id}"));
+                let name = format!("{REPLY}{id}");
+                let draft = self.open_draft(&name);
+                return write_steps(name).into_iter().chain(draft).collect();
             }
             ("jumpTo", id) => id,
             ("jumpToLatest", _) => page.replies.last().map(id_of),
@@ -1678,6 +1718,10 @@ impl App {
             page.seen = seen;
         }
         let mut steps = vec![Step::Keep];
+        let is_open = |page: &Page| matches!(page, Page::Post(page) if page.id == id && self.may_answer(page));
+        if !again && self.pages.iter().any(is_open) {
+            steps.extend(self.open_draft(&format!("{REPLY}{id}")));
+        }
         if !is_reply {
             if self.server().has("GET /api/posts/{post}/tags") {
                 steps.push(Step::Ask(Ask::Tags(id)));
@@ -1706,11 +1750,13 @@ impl App {
     /// Answers what's left to do with it.
     pub fn receive(&mut self, ask: &Ask, answer: Result<Answer, ForumError>) -> Vec<Step> {
         // A pause is over without anybody answering.
-        let there_is_a_line = answer.is_ok() && !matches!(ask, Ask::Pause(_) | Ask::Tune(_));
+        let there_is_a_line =
+            answer.is_ok() && !matches!(ask, Ask::Pause(_) | Ask::Settle { .. } | Ask::Tune(_));
         let mut steps = self.take_in(ask, answer);
         steps.extend(self.ring());
         steps.extend(there_is_a_line.then(|| self.send_waiting()).flatten());
         steps.extend(self.tune());
+        steps.extend(self.translate());
         steps
     }
 
@@ -1819,6 +1865,7 @@ impl App {
                 if self.me.as_ref().map(id_of) == Some(id_of(&member)) {
                     let news = self.unread() < unread_of(&member);
                     self.me = Some(member);
+                    self.follow_account();
                     let bell = self.bell_mut().filter(|_| news);
                     return bell.map(|_| Step::Ask(Ask::Bell)).into_iter().collect();
                 }
@@ -1857,6 +1904,11 @@ impl App {
             }
             (Ask::Hint(post), Ok(Answer::Hint(found))) => self.receive_hint(*post, &found),
             (Ask::Preview(address), answer) => self.receive_preview(address, answer),
+            (Ask::Translation(wanted), answer) => self.receive_translation(wanted, answer),
+            (Ask::Draft(asked), answer) => return self.receive_draft(asked, answer),
+            (Ask::Settle { name, turn }, _) => {
+                return self.settled(name, *turn).into_iter().collect();
+            }
             (Ask::Pause(turn), _) => return self.after_pause(*turn),
             (Ask::Names { turn, .. }, answer) => self.receive_names(*turn, answer),
             (Ask::About { name, what }, answer) => return self.receive_about(name, *what, answer),
@@ -1892,6 +1944,7 @@ impl App {
         self.unfolded.clear();
         self.spoilers.clear();
         self.pressed.clear();
+        self.translations.forget_failed();
         let previews = &mut self.tools.previews;
         previews.retain(|_, preview| !matches!(preview, Preview::Failed));
     }
@@ -1931,8 +1984,10 @@ impl App {
         let mut steps = vec![Step::Session(name_of(&member))];
         let writer = member["id"].as_i64();
         self.me = Some(member);
+        self.follow_account();
         self.extras.forget();
         self.settings.forget();
+        self.drafts = Drafts::default();
         if let Some(place) = self.place_mut().filter(|place| place.writer != writer) {
             place.forget();
             // The first one here may have picked theirs on another forum.
@@ -1991,6 +2046,7 @@ impl App {
         self.folders.clear();
         self.extras.forget();
         self.settings.forget();
+        self.drafts = Drafts::default();
         self.stop_waiting();
         // The next one needs a connection of their own.
         let mut steps = self.hang_up();
@@ -2227,6 +2283,7 @@ impl App {
                 self.discard(&name);
                 vec![Step::Keep]
             }
+            Some(Asking::Toss(name)) => self.toss_draft(&name),
             Some(Asking::StartOver) => self.empty_new(),
             Some(Asking::Block { member, name }) => {
                 vec![Step::Ask(Ask::Change(Change::Block { member, name }))]
@@ -2311,6 +2368,7 @@ impl App {
         }
         let mut steps = vec![Step::Focus(NEW.into())];
         steps.extend(self.ask_for_templates());
+        steps.extend(self.open_draft(NEW));
         steps
     }
 
@@ -2631,10 +2689,8 @@ impl App {
             .and_then(|attached| attached.poll);
         if let Some(place) = self.place_mut() {
             place.tries.remove(name);
-            if place.drafts.get(name).is_some_and(|now| now.trim() == body) {
-                place.drafts.remove(name);
-            }
         }
+        let over = self.draft_sent(name, body);
         let held = answer["held"] == true;
         let id = answer["id"].as_i64().filter(|_| !held);
         let key = match (to, held) {
@@ -2645,6 +2701,7 @@ impl App {
         };
         let said = self.words.fill(key, &[]);
         let mut steps = vec![Step::Keep];
+        steps.extend(over);
         match *to {
             To::Board(_) => {
                 self.said = Some(said);
@@ -2807,7 +2864,21 @@ impl App {
             host: self.origin.host_str().unwrap_or_default(),
             runs_polls: self.server().has("PATCH /api/posts/{post}/poll"),
         };
-        let mut card = card(post, &look);
+        let (translated, line) = self.translated(post);
+        let mut card = match translated {
+            Some(body) => {
+                // A box in it isn't at the place of the one in the post.
+                let look = Look {
+                    ticks: false,
+                    ..look
+                };
+                let mut post = post.clone();
+                post["body"] = body.into();
+                card(&post, &look)
+            }
+            None => card(post, &look),
+        };
+        card["translation"] = line;
         card["solved"] = self.is_solved(id).into();
         card
     }
@@ -2990,6 +3061,7 @@ impl App {
             "said": sending.and_then(|sending| sending.said.as_deref()),
             "attached": self.show_attached(name),
             "names": self.show_names(name),
+            "restored": self.show_brought(name),
         });
         for (part, shown) in self.show_tools(name) {
             view[part] = shown;
@@ -3040,6 +3112,11 @@ impl App {
                 "common.delete",
             ),
             Asking::StartOver => ("boardTemplates.resetConfirm", None, "boardTemplates.reset"),
+            Asking::Toss(_) => (
+                "drafts.discard",
+                Some("drafts.discardConfirm"),
+                "drafts.discard",
+            ),
             Asking::Discard(_) => ("render.discardEditConfirm", None, "drafts.discard"),
             Asking::Block { .. } => (
                 "profile.blockTitle",

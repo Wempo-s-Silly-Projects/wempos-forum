@@ -1,5 +1,7 @@
 {
   "marked": "packing for the trip^[nobody else will] on [date=2027-01-09 time=18:00 timezone=\"Europe/Paris\"]. bring soup[^soup]!\n\n- [x] the hat\n- [ ] snacks\n- [X] the duck\n\n[details=\"the script\" open]\n```js\n// how many snacks\nconst snacks = 3;\nif (snacks < 2) {\n  throw new Error(\"soup?\");\n}\n```\n[/details]\n[details=a surprise]\nnothing here\n[/details]\n```console\n$ ls snacks\nsoup.txt\n```\n```json\n{\n  \"snacks\": [\"soup\", \"more soup\"],\n  \"enough\": false\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n}\n```\n[^soup]: **not** in a bag",
+  "abroad": "Este pato tiene un sombrero pequeño y vive en mi mochila. No le gusta nada la lluvia, pero le encanta la sopa de tomate.",
+  "translation": { "body": "This duck has a small hat and lives in my backpack. It doesn't like the rain at all, but it loves tomato soup." },
   "about": "Made-up posts that use everything a card can show. clients/core/examples/show_posts.rs turns them into posts.example.json.",
   "me": { "id": 9, "username": "pixelpickle", "role": "admin", "avatarUrl": null, "unreadNotifications": 2 },
   "now": "2026-12-30T23:30:00Z",
@@ -7,7 +9,7 @@
     "app-build": "5.3XTENDED@1a2b3c4",
     "site-name": "Demo forum",
     "site-modules-off": "search",
-    "site-modules-on": "hashtags,top-lists,list-filter,user-directory,discourse-gamification,featured-link,discourse-cakeday,suggested-topics,composer-messages,topic-templates,discourse-templates,user-summary,user-fields,user-card,discourse-rewind,welcome",
+    "site-modules-on": "hashtags,top-lists,list-filter,user-directory,discourse-gamification,featured-link,discourse-cakeday,suggested-topics,composer-messages,topic-templates,discourse-templates,user-summary,user-fields,user-card,discourse-rewind,welcome,server-drafts",
     "site-settings": "{\"canned_replies_groups\": \"members\", \"global_notice\": \"snack night is on friday, bring snacks\", \"topic_views_heat_low\": 20, \"topic_views_heat_medium\": 100, \"topic_views_heat_high\": 500, \"topic_post_like_heat_low\": 0.5, \"topic_post_like_heat_medium\": 1, \"topic_post_like_heat_high\": 2}"
   },
   "people": {
@@ -773,6 +775,7 @@
   "hint": { "message": { "id": "dominating_topic" } },
   "preview": { "ok": true, "preview": { "url": "https://snacks.example/soup", "title": "soup, ranked", "description": "every soup there is, from fine to very good.", "siteName": "Snacks", "host": "snacks.example" } },
   "settings": {
+    "banner": { "banner": { "postId": 4, "author": "pixelpickle", "excerpt": "a pinned list of games made by people here" } },
     "welcome": { "banner": { "text": "", "name": "pixelpickle" } },
     "fields": { "fields": [
       { "id": 1, "label": "favorite soup", "kind": "text", "editable": true, "showOnProfile": true },

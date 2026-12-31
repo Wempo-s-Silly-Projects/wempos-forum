@@ -440,6 +440,13 @@ precedence = "override"
 SPDX-FileCopyrightText = ["2026 ItsWempo", "2026 Unicode, Inc."]
 SPDX-License-Identifier = "AGPL-3.0-or-later AND Unicode-3.0"
 
+# What languages are called, for the native apps (clients/core/languages.js): the names come from Unicode's CLDR.
+[[annotations]]
+path = "clients/core/src/languages.json"
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 ItsWempo", "2026 Unicode, Inc."]
+SPDX-License-Identifier = "AGPL-3.0-or-later AND Unicode-3.0"
+
 # Prism's grammars as data for the native apps (clients/core/prism.js reads them from public/js/vendor/prism.js).
 [[annotations]]
 path = "clients/core/src/prism.json"

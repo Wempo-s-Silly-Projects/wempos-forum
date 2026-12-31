@@ -227,6 +227,10 @@
 .brand { display: flex; align-items: center; gap: 0.6rem; font-size: 1.12rem; font-weight: 700; }
 .brand-mark { display: flex; align-items: center; justify-content: center; width: 2.15rem; height: 2.15rem; border: 2px solid var(--on-yellow); border-radius: 0.95rem 1.2rem 1.1rem 1.05rem; background: var(--yellow); color: var(--on-yellow); transform: rotate(-5deg); }
 .brand-letter { font-family: "Wempos Forum Icons"; font-size: 1.2rem; font-weight: 400; line-height: 1; }
+/* The same red strip as on the website: this one isn't the real thing. */
+.beta-strip { padding: 0.45rem 0.9rem; background: #b3261e; border-bottom: 2px solid #5c0000; color: #ffffff; text-align: center; font-size: 0.95rem; font-weight: 700; }
+.top-banner { display: flex; align-items: center; gap: 0.6rem; padding: 0.45rem 1rem; background: var(--soft-green); border-bottom: 2px solid var(--line); color: var(--green-ink); }
+.translation { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; color: var(--muted); }
 .announcement { padding: 0.5rem 1.25rem; background: var(--yellow); color: var(--on-yellow); text-align: center; font-weight: 700; }
 
 .veil { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }

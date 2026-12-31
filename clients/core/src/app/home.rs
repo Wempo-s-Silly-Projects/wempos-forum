@@ -26,7 +26,7 @@
 use jiff::Timestamp;
 use serde_json::{json, Value};
 
-use super::settings::{text_of, HELLO};
+use super::settings::{text_of, BANNER, HELLO};
 use super::{App, Step, Window};
 
 const DAY_MS: i64 = 24 * 60 * 60 * 1000;
@@ -36,6 +36,10 @@ const TIPS: &str = "tips-2026-11-21";
 const OFF: &str = "onboarding-off";
 /// Before the hello that was put away. Another text shows again.
 const HELLO_AWAY: &str = "hello: ";
+/// The same for the banner's post.
+const BANNER_AWAY: &str = "banner: ";
+/// The forum where new things are tried out.
+const BETA: &str = "beta.wempos-forum.com";
 /// A card, the first and the last account day it's for.
 const CARDS: [(&str, i64, i64); 6] = [
     ("welcome", 0, 0),
@@ -105,9 +109,9 @@ impl App {
         }
         // This clock may run a little behind the server's.
         let today = day.max(0);
-        let mut away = self
-            .put_away()
-            .filter(|(id, _)| *id != OFF && !id.starts_with(HELLO_AWAY));
+        let mut away = self.put_away().filter(|(id, _)| {
+            *id != OFF && !id.starts_with(HELLO_AWAY) && !id.starts_with(BANNER_AWAY)
+        });
         if away.any(|(_, at)| day_of(joined, at) == today) {
             return None;
         }
@@ -139,14 +143,10 @@ impl App {
                 }
                 Some(vec![Step::Keep])
             }
-            "hideHello" => {
-                let text = self.hello();
-                if let (Some(text), Some(place)) = (text, self.place_mut()) {
-                    place.away.retain(|id, _| !id.starts_with(HELLO_AWAY));
-                    let now = window.now.as_millisecond();
-                    place.away.insert(HELLO_AWAY.to_owned() + &text, now);
-                }
-                Some(vec![Step::Keep])
+            "hideHello" => Some(self.hide(HELLO_AWAY, self.hello(), window)),
+            "hideBanner" => {
+                let post = self.banner().map(|(post, _)| post.to_string());
+                Some(self.hide(BANNER_AWAY, post, window))
             }
             "startTour" => {
                 self.tour = Some(0);
@@ -164,6 +164,28 @@ impl App {
         }
     }
 
+    /// Only the last one of a kind is remembered.
+    fn hide(&mut self, kind: &str, what: Option<String>, window: &Window) -> Vec<Step> {
+        if let (Some(what), Some(place)) = (what, self.place_mut()) {
+            place.away.retain(|id, _| !id.starts_with(kind));
+            let now = window.now.as_millisecond();
+            place.away.insert(kind.to_owned() + &what, now);
+        }
+        vec![Step::Keep]
+    }
+
+    /// The post the team put on top, and how it starts.
+    fn banner(&self) -> Option<(i64, &str)> {
+        let banner = &self.known(BANNER)["banner"];
+        let post = banner["postId"].as_i64()?;
+        if !self.sources(HELLO).contains(&BANNER) {
+            return None;
+        }
+        let away = format!("{BANNER_AWAY}{post}");
+        let is_there = self.put_away().all(|(id, _)| id != away);
+        is_there.then_some((post, text_of(&banner["excerpt"])))
+    }
+
     /// The first page, with nothing in front of the list.
     fn is_home(&self) -> bool {
         self.feed.board.is_none()
@@ -174,7 +196,7 @@ impl App {
     /// The owner's own words, or the forum's.
     fn hello(&self) -> Option<String> {
         let banner = &self.known(HELLO)["banner"];
-        if !banner.is_object() || self.sources(HELLO).is_empty() {
+        if !banner.is_object() || !self.sources(HELLO).contains(&HELLO) {
             return None;
         }
         let text = match (text_of(&banner["text"]).trim(), text_of(&banner["name"])) {
@@ -186,7 +208,7 @@ impl App {
         self.put_away().all(|(id, _)| id != away).then_some(text)
     }
 
-    pub(super) fn show_home(&self, window: &Window) -> [(&'static str, Value); 4] {
+    pub(super) fn show_home(&self, window: &Window) -> [(&'static str, Value); 6] {
         let card = self.next_card(window.now).filter(|_| self.is_home());
         let tour = self.tour.map(|at| {
             let (place, text) = STOPS[at];
@@ -197,11 +219,16 @@ impl App {
                 "last": at + 1 == STOPS.len(),
             })
         });
+        let banner = self
+            .banner()
+            .map(|(post, text)| json!({ "href": format!("/posts/{post}"), "text": text }));
         [
             ("notices", self.show_notices().into()),
             ("hello", self.hello().filter(|_| self.is_home()).into()),
             ("greeting", card.map(|card| self.show_card_for(card)).into()),
             ("tour", tour.into()),
+            ("beta", (self.origin.host_str() == Some(BETA)).into()),
+            ("banner", banner.into()),
         ]
     }
 
@@ -501,5 +528,34 @@ mod tests {
         let steps = app.receive(change, Ok(Answer::Changed(json!({ "ok": true }))));
         assert!(ask(&steps).is_some(), "and then it's read again");
         assert!(act(&mut app, "pressSetting", json!(["seen:../x"])).is_empty());
+    }
+
+    #[test]
+    fn the_teams_banner_is_there_until_it_is_put_away() {
+        let mut app = app();
+        assert_eq!(app.view(&WINDOW)["beta"], false);
+        let page = "<meta name=\"site-modules-on\" content=\"banner\">";
+        let steps = app.receive(&Ask::Site, Ok(Answer::Site(Site::read(page))));
+        let ask = steps.into_iter().find_map(|step| match step {
+            Step::Ask(ask @ Ask::Setting { source: BANNER, .. }) => Some(ask),
+            _ => None,
+        });
+        let ask = ask.expect("guests see it too");
+        let banner =
+            |id: i64| Answer::Setting(json!({ "banner": { "postId": id, "excerpt": "read me" } }));
+        app.receive(&ask, Ok(banner(5)));
+        let shown = app.view(&WINDOW)["banner"].clone();
+        assert_eq!(shown, json!({ "href": "/posts/5", "text": "read me" }));
+        assert_eq!(act(&mut app, "hideBanner", json!([])), [Step::Keep]);
+        assert!(app.view(&WINDOW)["banner"].is_null());
+        app.receive(&ask, Ok(banner(6)));
+        assert!(app.view(&WINDOW)["banner"].is_object(), "another post");
+    }
+
+    #[test]
+    fn the_beta_forum_says_so() {
+        let beta = "https://beta.wempos-forum.com".parse().expect("a url");
+        let app = App::new(beta, super::super::Kept::default(), vec![]);
+        assert_eq!(app.view(&WINDOW)["beta"], true);
     }
 }
