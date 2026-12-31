@@ -100,7 +100,7 @@ export async function signUp(member, username) {
 export async function ownerIsSetUp() {
   const owner = await visitor();
   if ((await owner.get("/api/setup/status")).required) {
-    await everythingOn();
+    await everythingOn({ baseUrl: BASE_URL, setupSecret });
     await owner.expectStatus(201, "POST", "/api/setup", { username: "e2eowner", password: PASSWORD, setupKey: setupSecret });
   }
   await owner.close();

@@ -24,19 +24,26 @@
 import assert from "node:assert/strict";
 import { OFF_AT_FIRST } from "../../api/core/modules.js";
 
-/** Runs statements like ["UPDATE ... WHERE id = ?", 7] together; answers [{ rows, changes }]. */
-export async function changeRows(...statements) {
-  const { E2E_BASE_URL, E2E_SETUP_SECRET } = process.env;
-  assert.ok(E2E_BASE_URL && E2E_SETUP_SECRET, "no forum to change: run the check with `pnpm e2e`");
-  const { protocol, port } = new URL(E2E_BASE_URL);
+const shared = () => ({ baseUrl: process.env.E2E_BASE_URL, setupSecret: process.env.E2E_SETUP_SECRET });
+
+async function changeRowsOf({ baseUrl, setupSecret }, statements) {
+  assert.ok(baseUrl && setupSecret, "no forum to change: run the check with `pnpm e2e`");
+  const { protocol, port } = new URL(baseUrl);
   const answer = await fetch(`${protocol}//127.0.0.1:${port}/e2e-rows`, {
     method: "POST",
-    headers: { "X-E2E-Secret": E2E_SETUP_SECRET },
+    headers: { "X-E2E-Secret": setupSecret },
     body: JSON.stringify(statements),
   });
   assert.equal(answer.status, 200, `changing rows: ${await answer.clone().text()}`);
   return await answer.json();
 }
 
-/** A new forum starts with a few features off. The checks want them all, so this goes before the first-time setup. */
-export const everythingOn = () => changeRows(["INSERT INTO instance_modules (id, enabled, updated_at) SELECT value, 1, 1 FROM json_each(?)", JSON.stringify(OFF_AT_FIRST)]);
+/** Runs statements like ["UPDATE ... WHERE id = ?", 7] together; answers [{ rows, changes }]. */
+export const changeRows = (...statements) => changeRowsOf(shared(), statements);
+
+/**
+ * A new forum starts with a few features off. The checks want them all, so this
+ * goes before the first-time setup. forum: one the spec started itself.
+ */
+export const everythingOn = (forum = shared()) => changeRowsOf(forum,
+  [["INSERT INTO instance_modules (id, enabled, updated_at) SELECT value, 1, 1 FROM json_each(?)", JSON.stringify(OFF_AT_FIRST)]]);
