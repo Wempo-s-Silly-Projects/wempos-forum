@@ -223,7 +223,7 @@ test("with the browser captcha on, guests get the reading page and an honest no"
 const FILLED = { name: "Ann", member: "3", case: "0123456789" };
 
 test("every command that reads asks for something the forum has", async (t) => {
-  const { forum, site } = await setup(t);
+  const { forum, site } = await setup(t, { env: { REMOVAL_CLOCK: "on", REMOVAL_DRILLS: "on" } });
   for (const { id, enabled, readOnly } of (await forum.owner("admin/modules")).body.modules) {
     if (!enabled && !readOnly) await forum.owner("admin/modules", "PUT", { id, enabled: true });
   }

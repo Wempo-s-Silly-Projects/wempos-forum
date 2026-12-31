@@ -37,7 +37,8 @@ import * as site from "../../../public/js/members/newcomer.js";
 import * as caps from "../../../public/js/write/caps.js";
 import { matchLocale as siteLocale } from "../../../public/js/core/i18n.js";
 import { bestMatches } from "../../../public/js/write/mentions.js";
-import { PASSWORD, computer, program, setup } from "./server.js";
+import { PASSWORD, STAFF_KEY, computer, program, setup } from "./server.js";
+import { totpNow } from "./totp.js";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -275,6 +276,36 @@ test("an API key signs you in, and never travels with a cookie or shows up", asy
   assert.ok(JSON.parse(readFileSync(join(home, "wempos-forum", "sessions.json"), "utf8"))[address].key === token);
   await ok("signout");
   assert.ok(!readFileSync(join(home, "wempos-forum", "sessions.json"), "utf8").includes(token));
+});
+
+test("posts from other servers, webhooks and Polytoria worlds", async (t) => {
+  const { ok, run, signIn, forum, home, site: address } = await setup(t);
+  forum.env.SITE_ORIGIN = address;
+  forum.env.WEBHOOK_FETCH = async (href) => (String(href).startsWith("https://cloudflare-dns.com/") ? Response.json({ Status: 0, Answer: [{ type: 1, data: "93.184.216.34" }] }) : new Response("ok"));
+  for (const id of ["fediverse", "webhooks", "poly-worlds"]) forum.switchOn(id);
+  forum.run("INSERT INTO fedi_actors (id, domain, handle, name, inbox, fetched_at) VALUES ('https://m.example/u/zed', 'm.example', 'zed@m.example', 'Zed', 'https://m.example/inbox', 1)");
+  forum.run("INSERT INTO fedi_remote_posts (ap_id, actor_id, domain, board, root_post_id, parent_post_id, text, status, created_at) VALUES ('https://m.example/1', 'https://m.example/u/zed', 'm.example', 'general', 1, 1, 'hi from **outside**', 'pending', 1799990000)");
+  assert.match(await ok("outside", "1"), /nothing here|none/);
+  await signIn("Ann");
+  assert.equal((await run(["desk", "outside"])).code, 1);
+  await ok("me", "outside", "on");
+  assert.match(await ok("me", "outside"), /opt out: no/);
+  assert.match(await ok("webhooks", "new", "https://hooks.example/in", "--event", "reply.created"), /secret: \S+/);
+  const { webhooks: [{ id }] } = JSON.parse(await ok("webhooks", "--json"));
+  assert.match(await ok("webhooks", "test", String(id)), /200/);
+  await ok("webhooks", "delete", String(id), "--yes");
+  const world = join(home, "house.poly");
+  writeFileSync(world, '{"root":{}}');
+  const { id: post } = JSON.parse(await ok("post", "new", "my world", "--picture", world, "--json"));
+  assert.match(await ok("post", String(post)), /Polytoria world/);
+  await ok("signout");
+  await ok("signin", "Olu", { input: `${PASSWORD}\n${totpNow(STAFF_KEY)}\n` });
+  assert.match(await ok("desk", "outside"), /outside #1 Zed \(@zed@m\.example\).*pending/);
+  await ok("desk", "outside", "approve", "1");
+  assert.match(await ok("outside", "1"), /hi from \*\*outside\*\*/);
+  assert.match(await ok("desk", "takedowns"), /nothing here/);
+  forum.env.REMOVAL_CLOCK = "on";
+  assert.match(await ok("desk", "takedowns"), /open count: 0/);
 });
 
 test("a captcha that only wants to keep the computer busy is refused", () => {

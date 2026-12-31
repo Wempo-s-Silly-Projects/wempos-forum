@@ -21,7 +21,7 @@
 // Turns an answer of the forum into lines of text. The Rust version does the
 // same; tests/answers.json holds examples for both.
 import { stripVTControlCharacters } from "node:util";
-import { maskSpoilers } from "./markdown-core.js";
+import { maskSpoilers, plainWords } from "./markdown-core.js";
 import { NOT_TEXT, bold as boldLook, cleanText, dim as dimLook, drawText, tint, wrap } from "./text.js";
 import { icon } from "./tools.js";
 import { makeWords } from "./words.js";
@@ -38,6 +38,7 @@ const WEEK = 604800;
 // The last second a date can be.
 const LAST_DATE = 8.64e12;
 const MAX_DEEP = 6;
+export const POLY_WORLD = "application/x-poly-world";
 /** From here on a post is folded in a list. */
 const LONG_CHARS = 900;
 const LONG_LINES = 14;
@@ -104,8 +105,19 @@ export function makeShow({ now, spoilers = false, looks = false, me, words = ENG
     ...(value.closed ? ["closed"] : value.closesAt ? [`closes ${ago(value.closesAt)}`] : []),
   ];
 
-  const isPost = (value) => isObject(value) && value.id !== undefined && (typeof value.body === "string" || typeof value.excerpt === "string");
+  const isOutside = (value) => isObject(value) && isObject(value.actor) && typeof value.apId === "string" && typeof value.text === "string";
+  /** A post from another fediverse server. Always plain text, like on the website. */
+  const outside = (value) => [
+    `${bold(`outside #${text(value.id)} ${text(value.actor.name)} (@${text(value.actor.handle)})`)}${dim([
+      "", value.board && text(value.board), value.createdAt && ago(value.createdAt), value.status && value.status !== "visible" && text(value.status),
+      value.replies && `${many(value.replies, "answer", "answers")}: outside answers ${text(value.id)}`,
+    ].filter((part, index) => part || !index).join(" · "))}`,
+    ...indented([...(value.title ? [text(value.title)] : []), ...text(value.text).split("\n")]),
+    `  link: ${text(value.apId)}`,
+  ];
+  const isPost = (value) => isOutside(value) || (isObject(value) && value.id !== undefined && (typeof value.body === "string" || typeof value.excerpt === "string"));
   const post = (value, deep, starter, isListed = false) => {
+    if (isOutside(value)) return outside(value);
     const by = isObject(value.author) ? value.author : { username: value.author };
     const author = `${by.role === "owner" ? "👑 " : ""}${looks ? tint(text(nameOf(by) ?? ""), by.profileAccent) : text(nameOf(by) ?? "")}${by.flair ? ` (${text(by.flair)})` : ""}`;
     const isYou = { like: "you liked it", dislike: "you disliked it" }[value.viewerReaction];
@@ -134,10 +146,11 @@ export function makeShow({ now, spoilers = false, looks = false, me, words = ENG
       ...(value.tags?.length && isObject(value.tags[0]) ? [`  tags: ${value.tags.map(({ slug }) => `#${text(slug)}`).join(" ")}`] : []),
       ...(value.translatedFrom ? [dim(`  ${text(words.say("autoTranslate.translatedByAi", "translated by AI from {language}", { language: value.translatedFrom }))} · the original: post ${text(value.id)} --original`)] : []),
       ...(value.featuredLink ? [`  link: ${text(value.featuredLink)}`] : []),
-      ...indented((value.attachments ?? []).map((one) => `${image("picture")}[picture ${text(one.id ?? one.url ?? "")}]${one.awaiting ? ` ${say("imageAwaitingReview", "image awaiting review")}` : ""}`)),
+      ...indented((value.attachments ?? []).map((one) => `${image("picture")}[${one.mime === POLY_WORLD ? "Polytoria world" : "picture"} ${text(one.id ?? one.url ?? "")}]${one.awaiting ? ` ${say("imageAwaitingReview", "image awaiting review")}` : ""}`)),
       ...(isObject(value.poll) ? indented(poll(value.poll)) : []),
-      ...(value.latestReplies ?? []).slice(0, 3).map((reply) => dim(`  > ${text(reply.authorUsername)}: ${text(reply.snippet).replace(/\s+/g, " ")}`)),
+      ...(value.latestReplies ?? []).slice(0, 3).map((reply) => dim(`  > ${text(reply.authorUsername)}: ${(looks && !spoilers ? cleanText(plainWords(String(reply.snippet))) : text(reply.snippet).replace(/\s+/g, " "))}`)),
       ...(Array.isArray(value.replies) && value.replies.length ? ["", ...list(value.replies, deep + 1, by.id)] : []),
+      ...(value.outside?.items?.length || value.outside?.likes ? ["", bold(`from other servers${value.outside.likes ? ` · ${many(value.outside.likes, "like", "likes")}` : ""}`), ...list(value.outside.items, deep + 1)] : []),
       ...(isEmpty(value.repliesNextBefore) ? [] : ["", dim(`there are older replies: replies ${text(value.id)} --before ${text(value.repliesNextBefore)}`)]),
     ];
   };
@@ -183,6 +196,8 @@ export function makeShow({ now, spoilers = false, looks = false, me, words = ENG
     if (Array.isArray(value)) return value.length ? list(value, 0) : ["nothing here."];
     if (!isObject(value)) return isEmpty(value) ? ["done."] : [text(value)];
     if (isPost(value)) return post(value, 0, starter);
+    // The report on a removal request: the text has everything in `fields`.
+    if (typeof value.text === "string" && isObject(value.fields)) return text(value.text).split("\n");
     // An answer that's one list needs no heading.
     const keys = Object.keys(value).filter((key) => !["nextBefore", "nextCursor", "hasMore", "more", "page"].includes(key));
     const only = keys.length === 1 && Array.isArray(value[keys[0]]) ? value[keys[0]] : null;

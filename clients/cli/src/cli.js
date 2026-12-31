@@ -69,7 +69,7 @@ const TEXT_NOW = {
 /** Trouble that may be over later. */
 const isLater = ({ status, isOffline }) => isOffline || status >= 500 || [0, 408, 429].includes(status);
 const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-const ENDINGS = { "image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif", "text/css": ".css", "text/csv": ".csv", "application/json": ".json" };
+const ENDINGS = { "image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif", "application/x-poly-world": ".poly", "text/css": ".css", "text/csv": ".csv", "application/json": ".json" };
 const ASKED_FOR = { currentPassword: "your password:", password: "password:", newPassword: "the new password:", token: "the bot's token:" };
 
 const say = (text) => process.stdout.write(`${text}\n`);
@@ -529,6 +529,8 @@ export class Cli {
     for (const { name } of command.args.filter(({ type }) => type === "file")) {
       if (!values[name]) continue;
       values[name] = values[name].map((file) => {
+        // A Polytoria world holds no camera notes. The forum says whether it takes them.
+        if (name === "picture" && /\.poly$/i.test(file.name)) return file;
         const clean = sanitizeImage(new Uint8Array(file.bytes));
         if (!clean) throw new Oops(`${file.name} isn't a picture the forum takes. it's JPEG, PNG, WebP or GIF.`);
         return { ...file, bytes: Buffer.from(clean.bytes) };

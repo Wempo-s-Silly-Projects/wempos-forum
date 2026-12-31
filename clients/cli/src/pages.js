@@ -33,6 +33,7 @@ const EXCERPT_CHARS = 120;
 const MOST_THREADS = 300;
 const SOLVED = "discourse-solved";
 const SUGGESTIONS = "suggestions";
+const FEDIVERSE = "fediverse";
 
 /** Null instead of trouble: for what's nice to have. */
 const orNull = (work) => work.catch((error) => { if (error instanceof Oops) return null; throw error; });
@@ -268,7 +269,9 @@ export async function aboveList(cli, command, { board, before }) {
   if (command.path !== "/api/posts" || !Object.hasOwn(BOARDS, board ?? "") || before) return [];
   const [label, blurb] = aboutBoard(board, cli.words).map(cleanText);
   const gallery = board === "showcase" && cli.has("GET", "/api/traditions/showcase") ? await orNull(cli.get("/api/traditions/showcase")) : null;
-  return [cli.bold(label), `  ${blurb}`, ...(Array.isArray(gallery?.items) && gallery.items.length ? [`  ${gallery.items.length} in the gallery: showcase`] : []), ""];
+  const outside = cli.has("GET", "/api/fediverse/boards/{board}") && await isOn(cli, FEDIVERSE) ? await orNull(cli.get(`/api/fediverse/boards/${board}`)) : null;
+  return [cli.bold(label), `  ${blurb}`, ...(Array.isArray(gallery?.items) && gallery.items.length ? [`  ${gallery.items.length} in the gallery: showcase`] : []),
+    ...(outside?.items?.length ? [`  ${outside.items.length} from other servers: outside board ${board}`] : []), ""];
 }
 
 /** The posts of a list, with their place among the ideas and whether they have an answer. */
@@ -283,9 +286,10 @@ async function listed(cli, posts, values) {
 /** An open post with its tags and its answer, and a mark at what's new since you last had it open here. */
 async function opened(cli, post) {
   const at = `/api/posts/${Number(post.id)}`;
-  const [tags, solved] = post.parent ? [] : await Promise.all([
+  const [tags, solved, outside] = post.parent ? [] : await Promise.all([
     cli.has("GET", "/api/posts/{post}/tags") ? orNull(cli.get(`${at}/tags`)) : null,
     cli.has("GET", "/api/solved") && await isOn(cli, SOLVED) ? orNull(cli.get(`/api/solved?post=${Number(post.id)}`)) : null,
+    cli.has("GET", "/api/posts/{post}/fediverse-replies") && await isOn(cli, FEDIVERSE) ? orNull(cli.get(`${at}/fediverse-replies`)) : null,
   ]);
   const who = cli.forum.me ?? "guest";
   const { seen = {} } = recall(cli.site, who);
@@ -297,7 +301,7 @@ async function opened(cli, post) {
   const firstNew = last === undefined ? undefined : replies.find(({ id }) => id > last)?.id;
   const [own, ...others] = await inYourLanguage(cli, [post, ...replies]);
   return {
-    ...own, ...(tags?.tags?.length && { tags: tags.tags }), ...(solved?.solved && { solved: true }),
+    ...own, ...(tags?.tags?.length && { tags: tags.tags }), ...(solved?.solved && { solved: true }), ...(Array.isArray(outside?.items) && { outside }),
     replies: others.map((reply) => ({ ...reply, ...(reply.id === solved?.answerId && { isAnswer: true }), ...(reply.id === firstNew && { isFirstNew: true }) })),
   };
 }

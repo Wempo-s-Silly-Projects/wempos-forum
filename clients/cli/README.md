@@ -101,7 +101,7 @@ wf signin
 
 **Right now this only works on forums that let apps in.** wempos-forum.com checks people with a captcha only a browser can do, so there you can read but not sign in yet. A forum that uses the ALTCHA captcha is fine: the app solves that one itself.
 
-If the forum has API keys switched on, you can make one on the website and use that: `wf signin --key`. It can do what you let it do there, and nothing more.
+If the forum has API keys switched on, you can make one on the website and use that: `wf signin --key`. It can do what you tick there, and nothing more: read, post, reply, react, notifications and saves.
 
 Your password is never saved. What's saved is the same session cookie a browser would keep, in `~/.config/wempos-forum/sessions.json`, and only you can read that file. `wf signout` ends it.
 

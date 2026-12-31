@@ -33,7 +33,7 @@ import { attempt, somebodyAllowed } from "../../../tests/write-prover/prover.js"
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const READS = Object.keys(JSON.parse(read("../../../tests/route-budgets.json")).routes).filter((path) => path.startsWith("/api/")).map((path) => path.split("?")[0]);
 /** Addresses in that list which only take a write, so reading them finds nothing. */
-const NOT_READ = /^\/api\/(?:admin\/(?:gifs\/.*\/approve|(?:member|post)-approvals\/1\/general|invite-codes\/general)|search\/backfill)$/;
+const NOT_READ = /^\/api\/(?:admin\/(?:gifs\/.*\/approve|(?:member|post)-approvals\/1\/general|invite-codes\/general|fediverse\/(?:sweep|(?:blocks|followers)\/1|remote-posts\/1\/approve))|search\/backfill)$/;
 const { commands, skipped } = readCatalogue();
 
 const escaped = (path) => path.replace(/[.+?^$()|[\]\\]/g, "\\$&");
@@ -62,9 +62,12 @@ test("everything the website can read has a command, or a reason why not", () =>
   assert.deepEqual(READS.filter((path) => !NOT_READ.test(path) && !isKnown("GET", path)), [], HOW_TO_ADD);
 });
 
+// The list of writes leaves these out, because their module starts switched off.
+const NOT_LISTED = /^\/api\/(?:admin|me)\/fediverse/;
+
 // The ones that read are asked for real in forum.test.js.
 test("no command changes something at an address the forum doesn't have", () => {
-  const gone = known.filter(({ method, fits }) => method !== "GET" && !actions.some((one) => one.method === method && fits.test(one.path)));
+  const gone = known.filter(({ method, path, fits }) => method !== "GET" && !NOT_LISTED.test(path) && !actions.some((one) => one.method === method && fits.test(one.path)));
   assert.deepEqual(gone.map(({ method, path }) => `${method} ${path}`), []);
 });
 

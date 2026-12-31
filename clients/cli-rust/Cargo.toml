@@ -3,7 +3,7 @@
 [package]
 name = "wempos-forum-cli"
 description = "Wempo's Forum, but in your terminal (the experimental Rust version)."
-version = "0.1.0"
+version = "1.0.0"
 license.workspace = true
 edition.workspace = true
 publish = false

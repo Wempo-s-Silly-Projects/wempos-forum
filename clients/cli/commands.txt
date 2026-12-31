@@ -150,6 +150,9 @@ policy stop <post:post> | DELETE /api/policy?post={post} | it's a normal post ag
 publish <post:post> <slug> | PUT /api/published-pages?post={post} | give a post its own page
 unpublish <post:post> | DELETE /api/published-pages?post={post} | take that page away
 published <post:post> | GET /api/published-pages | whether a post has a page
+outside <post:post> | GET /api/posts/{post}/fediverse-replies | what people on other fediverse servers answered to a post
+outside board <board> | GET /api/fediverse/boards/{board} | what they posted in a board
+outside answers <id:int> | GET /api/fediverse/remote-posts/{id} | one of those posts, with its answers
 timers <post:post> | GET /api/post-timers | when a post locks or opens by itself
 picture <id> --out | SAVE /api/attachments/{id} | show a post's picture, or save it
 gif <id> --out | SAVE /api/gifs/{id} | show a GIF, or save it
@@ -218,6 +221,9 @@ me hidden | GET /api/me/hide-profile | whether it's hidden
 me invisible <invisible:on> | POST /api/presence | stay out of who's online
 me translate <on:on> | PUT /api/me/auto-translate | translate posts by themselves
 me translating | GET /api/me/auto-translate | whether that's on
+me outside | GET /api/me/fediverse | whether your posts may go to other fediverse servers
+me outside on | PUT /api/me/fediverse {optOut=false} | let them
+me outside off | PUT /api/me/fediverse {optOut=true} | keep them here
 me rewind [year:int] | GET /api/me/rewind | your year on the forum
 me start | GET /api/me/tutorial | the getting started list
 me invite | SELF | a link to invite people with
@@ -253,8 +259,12 @@ signout others | POST /api/me/sessions/sign-out-others | sign out everywhere els
 upgrade | POST /api/me/accounts-v2/upgrade {currentPassword:secret} {code:code} {newPassword:secret} | move an old account to Accounts v2
 upgrade status | GET /api/me/accounts-v2 | whether yours is old
 keys | GET /api/api-keys | your API keys
-keys new <name> --scope!:list=scopes | POST /api/api-keys | make one: whoami, unread
+keys new <name> --scope!:list=scopes | POST /api/api-keys | make one (--scope for each thing it may do: whoami, unread, read, post, reply, react, notifications, saves)
 keys delete <id:int> | !DELETE /api/api-keys/{id} | remove one
+webhooks | GET /api/webhooks | addresses the forum calls when something happens
+webhooks new <url> --event!:list=events | POST /api/webhooks | add one (the events are in: webhooks). you see its secret once, and it stays off until a test arrives
+webhooks test <id:int> | POST /api/webhooks/{id}/test | call it now, which switches it on
+webhooks delete <id:int> | !DELETE /api/webhooks/{id} | remove one
 cases | GET /api/me/cases | what the admins decided about you
 cases ok <case> | POST /api/me/cases/{case}/acknowledge | you read a warning
 cases seen <case> | POST /api/me/cases/{case}/seen | you read a notice
@@ -432,10 +442,31 @@ desk push [days:int] | GET /api/admin/push-stats | push messages
 desk log --before | GET /api/admin/actions | what admins did
 desk search rebuild [after:int] | POST /api/search/backfill | rebuild the search index, one step
 
+## Desk: other fediverse servers
+desk outside [status:pending|visible|hidden] | GET /api/admin/fediverse/remote-posts | posts from other servers: waiting (pending), visible or hidden
+desk outside approve <id:int> | POST /api/admin/fediverse/remote-posts/{id}/approve | show one
+desk outside hide <id:int> | POST /api/admin/fediverse/remote-posts/{id}/hide | hide one
+desk outside restore <id:int> | POST /api/admin/fediverse/remote-posts/{id}/restore | show a hidden one again
+desk outside status | GET /api/admin/fediverse/status | what waits, and how many follow
+desk outside sweep | POST /api/admin/fediverse/sweep | send what waits now
+desk outside blocks | GET /api/admin/fediverse/blocks | blocked servers and accounts
+desk outside block <kind:domain|actor> <value> | !POST /api/admin/fediverse/blocks | block a server (domain) or an account (actor)
+desk outside unblock <id:int> | DELETE /api/admin/fediverse/blocks/{id} | unblock it
+desk outside followers [board] | GET /api/admin/fediverse/followers | who follows the boards from outside
+desk outside followers remove <id:int> | !DELETE /api/admin/fediverse/followers/{id} | remove one
+
 ## Desk: only the owner
-desk takedowns | GET /api/admin/take-it-down | take it down requests, soonest deadline first
+desk outside recall | !POST /api/admin/fediverse/recall | take every post back from other servers, for good
+desk takedowns --skip:int | GET /api/admin/take-it-down | take it down requests, soonest deadline first
 desk takedowns remove <request:int> <posts:ints=postIds> | !POST /api/admin/take-it-down/{request}/remove | remove the picture everywhere
 desk takedowns decline <request:int> | !POST /api/admin/take-it-down/{request}/decline | it isn't one
+desk takedowns mine <request:int> | POST /api/admin/take-it-down/{request}/ack | you're on it, which quiets the alerts
+desk takedowns packet <request:int> | GET /api/admin/take-it-down/{request}/packet | a draft report for the CyberTipline. it isn't sent by itself
+desk responders add <username> <email> | POST /api/admin/removal-responders | somebody else who gets the alerts and can decide
+desk responders remove <member:who> | !DELETE /api/admin/removal-responders/{member} | they don't any more
+desk responders test | POST /api/admin/removal-responders/test | send yourself a test alert
+desk drills | GET /api/admin/removal-drills | how the removal drills went
+desk drills start | !POST /api/admin/removal-drills | start one now
 desk holds | GET /api/admin/legal-holds | legal holds
 desk holds add <kind> <target:int> | POST /api/admin/legal-holds | keep a post or a member from being deleted
 desk holds delete <hold:int> | !DELETE /api/admin/legal-holds/{hold} | let it go
@@ -483,6 +514,9 @@ import claim <job:int=jobId> <member:=sourceId> | POST /api/admin/import/claim-l
 ~ POST /api/kids/parent | kid accounts stay on the website
 ~ POST /api/kids/parent/link | kid accounts stay on the website
 ~ POST /api/take-it-down | the form stays on the website, with its legal text
+~ GET /api/admin/take-it-down/{request}/picture | those pictures are only looked at on the website
+~ POST /api/admin/take-it-down/{request}/copies | needs a look at the pictures, which stays on the website
+~ GET /api/owner/pepper-copy | a sealed backup key, which has its own guide (docs)
 ~ POST /api/admin/import/upload/* | the browser reads the old forum's files
 ~ PUT /api/admin/import/upload/chunk | the browser reads the old forum's files
 ~ POST /api/me/push/subscriptions | only a browser can get push messages

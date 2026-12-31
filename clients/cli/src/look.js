@@ -26,6 +26,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Oops } from "./oops.js";
 import { maskSpoilers } from "./markdown-core.js";
+import { POLY_WORLD } from "./show.js";
 import { fuller } from "./pages.js";
 import { cleanText } from "./text.js";
 import { icon, inFolder, mediaIn, ownCommands, pick, play, runOwn, showPicture, toolFor } from "./tools.js";
@@ -42,7 +43,7 @@ export async function fetchPicture(cli, path) {
 }
 /** Where a post's pictures and GIFs are. Not the ones in a spoiler, or that wait for the staff. */
 export const picturesOf = ({ attachments = [], body = "" }) => [
-  ...attachments.filter(({ id, awaiting }) => id !== undefined && !awaiting).map(({ id }) => `/api/attachments/${id}`),
+  ...attachments.filter(({ id, awaiting, mime }) => id !== undefined && !awaiting && mime !== POLY_WORLD).map(({ id }) => `/api/attachments/${id}`),
   ...[...maskSpoilers(body).matchAll(/\[gif:([0-9a-f-]{36})\]/g)].map(([, id]) => `/api/gifs/${id}`),
 ];
 

@@ -319,6 +319,40 @@ impl Show<'_> {
         lines
     }
 
+    /// A post from another fediverse server. Always plain text, like on the website.
+    fn outside(&self, post: &Value) -> Vec<String> {
+        let id = self.text(&post["id"]);
+        let by = &post["actor"];
+        let mut facts = String::new();
+        let mut add = |fact: String| facts += &format!(" · {fact}");
+        if !is_empty(&post["board"]) {
+            add(self.text(&post["board"]));
+        }
+        if !is_empty(&post["createdAt"]) {
+            add(self.ago(&post["createdAt"]));
+        }
+        if !is_empty(&post["status"]) && post["status"] != "visible" {
+            add(self.text(&post["status"]));
+        }
+        if let Some(count) = post["replies"].as_i64().filter(|count| *count > 0) {
+            let answers = many(count, "answer", "answers");
+            add(format!("{answers}: outside answers {id}"));
+        }
+        let title = format!(
+            "outside #{id} {} (@{})",
+            self.text(&by["name"]),
+            self.text(&by["handle"])
+        );
+        let mut lines = vec![self.look(1, title) + &self.look(2, facts)];
+        if !is_empty(&post["title"]) {
+            lines.push(format!("  {}", self.text(&post["title"])));
+        }
+        let written = self.text(&post["text"]);
+        lines.extend(indented(written.split('\n').map(String::from).collect()));
+        lines.push(format!("  link: {}", self.text(&post["apId"])));
+        lines
+    }
+
     fn post(
         &self,
         post: &Value,
@@ -326,6 +360,9 @@ impl Show<'_> {
         starter: Option<i64>,
         is_listed: bool,
     ) -> Vec<String> {
+        if is_outside(post) {
+            return self.outside(post);
+        }
         let author = if post["author"].is_object() {
             self.name_of(&post["author"])
         } else if is_empty(&post["author"]) {
@@ -488,7 +525,12 @@ impl Show<'_> {
                     } else {
                         String::new()
                     };
-                    format!("  [picture {}]{waits}", self.text(&one["id"]))
+                    let kind = if one["mime"] == "application/x-poly-world" {
+                        "Polytoria world"
+                    } else {
+                        "picture"
+                    };
+                    format!("  [{kind} {}]{waits}", self.text(&one["id"]))
                 }),
         );
         if post["poll"].is_object() {
@@ -655,6 +697,16 @@ impl Show<'_> {
         match value {
             Value::Array(list) => or(self.list(list, 0, None), "nothing here."),
             _ if is_post(value) => self.post(value, 0, None, false),
+            // The report on a removal request: the text has everything in `fields`.
+            Value::Object(object)
+                if value["text"].is_string()
+                    && object.get("fields").is_some_and(Value::is_object) =>
+            {
+                self.text(&value["text"])
+                    .split('\n')
+                    .map(String::from)
+                    .collect()
+            }
             Value::Object(object) => {
                 let mut keys = object
                     .iter()
@@ -675,8 +727,14 @@ impl Show<'_> {
     }
 }
 
+/// A post from another fediverse server.
+fn is_outside(value: &Value) -> bool {
+    value["actor"].is_object() && value["apId"].is_string() && value["text"].is_string()
+}
+
 fn is_post(value: &Value) -> bool {
-    value.get("id").is_some() && (value["body"].is_string() || value["excerpt"].is_string())
+    is_outside(value)
+        || value.get("id").is_some() && (value["body"].is_string() || value["excerpt"].is_string())
 }
 
 #[cfg(test)]
