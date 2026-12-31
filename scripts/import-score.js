@@ -85,7 +85,7 @@ async function signsIn(env, { name, password }) {
 
 /** { tried, wrong }: some of the members, spread over the whole list, on their first try. */
 async function tryMembers(env, members = []) {
-  const able = members.filter(({ password, name }) => password && name);
+  const able = members.filter(({ password }) => password).map((member) => ({ ...member, name: member.login ?? member.name }));
   const step = Math.max(1, able.length / MEMBERS_TRIED);
   const tried = Array.from({ length: Math.min(able.length, MEMBERS_TRIED) }, (_, index) => able[Math.floor(index * step)]);
   const wrong = [];
@@ -93,11 +93,17 @@ async function tryMembers(env, members = []) {
   return { tried: tried.length, wrong };
 }
 
+/** Letters and digits only: how something looks (bold, a link, an escaped star) isn't what it says. */
+const letters = (text) => text.normalize("NFC").replaceAll(/[^\p{L}\p{N}]/gu, "").toLowerCase();
+const says = (body, words) => letters(body).includes(letters(words)) || body.replaceAll("\\", "").includes(words);
+
 const show = (label, bad) =>
   bad.length === 0 ? "" : `    ${label}: ${bad.length} (${bad.slice(0, SHOWN).join("; ")}${bad.length > SHOWN ? "; ..." : ""})\n`;
 
 async function score(folder, keyFile) {
   const key = JSON.parse(readFileSync(join(folder, keyFile), "utf8"));
+  // Some keys say it in milliseconds. The forum keeps seconds.
+  key.posts = key.posts.map((post) => (post.createdAt > 1e11 ? { ...post, createdAt: Math.floor(post.createdAt / 1000) } : post));
   const bytes = readFileSync(join(folder, basename(key.file)));
   let asked = "";
   const { env, seconds } = await importBackup(key, bytes, []).catch((error) => {
@@ -121,7 +127,7 @@ async function score(folder, keyFile) {
   if (missingRows.some((row) => row.sourceId === "pm:*" && row.detail === `private messages: ${messages.length}`)) {
     for (const post of messages) listedIds.add(post.id);
   }
-  const lost = [], listed = [], twice = [], leaked = [], unlisted = [], wrongTime = [], wrongTopic = [];
+  const garbled = [], lost = [], listed = [], twice = [], leaked = [], unlisted = [], wrongTime = [], wrongTopic = [];
   const rootOf = new Map();
   const known = new Map();
   for (const post of key.posts) {
@@ -136,6 +142,7 @@ async function score(folder, keyFile) {
     if (!own) { (listedIds.has(post.id) ? listed : lost).push(post.id); continue; }
     if (hits.filter((row) => row.createdAt === post.createdAt).length > 1) twice.push(post.id);
     if (own.createdAt !== post.createdAt) wrongTime.push(post.id);
+    if (!(post.mustContain ?? []).every((words) => says(own.body, words))) garbled.push(post.id);
     known.set(post.id, own);
     if (post.firstInTopic) rootOf.set(post.topicId, own.id);
   }
@@ -148,12 +155,18 @@ async function score(folder, keyFile) {
     if (own && root !== undefined && own.root !== root) wrongTopic.push(post.id);
   }
   const badLinks = [], topicOnly = [];
-  let links = 0;
+  const opened = [];
+  let links = 0, skipped = 0;
   for (const link of key.oldLinks) {
     const root = rootOf.get(link.topicId);
-    if (root === undefined) continue;
-    links += 1;
+    const mustNotOpen = /must not open/.test(link.note ?? "");
+    if (root === undefined && !mustNotOpen) { skipped += 1; continue; }
     const res = await call(env, link.path);
+    if (mustNotOpen) {
+      if (/^\/posts\/\d/.test(res.headers.get("Location") ?? "")) opened.push(`${link.path} -> ${res.headers.get("Location")}`);
+      continue;
+    }
+    links += 1;
     const to = /^\/posts\/(\d+)(?:#reply-(\d+))?$/.exec(res.headers.get("Location") ?? "");
     // What's after # stays in the browser, so then the topic is as near as
     // anyone can get, unless the address names the post before it too.
@@ -166,11 +179,11 @@ async function score(folder, keyFile) {
   }
   const members = await tryMembers(env, key.members);
   const kept = publicPosts.length - lost.length - listed.length;
-  const ok = kept >= publicPosts.length * PASS_SHARE && lost.length + leaked.length + shown.length + unlisted.length + twice.length + wrongTopic.length + wrongTime.length + badLinks.length + members.wrong.length === 0;
+  const ok = kept >= publicPosts.length * PASS_SHARE && lost.length + leaked.length + shown.length + unlisted.length + twice.length + wrongTopic.length + wrongTime.length + badLinks.length + opened.length + garbled.length + members.wrong.length === 0;
   if (asked) process.stdout.write(`(vouched for: ${asked})\n`);
-  process.stdout.write(`${ok ? "PASS" : "FAIL"} ${key.source} ${key.file}: ${kept} of ${publicPosts.length} public posts kept, ${links - badLinks.length} of ${links} old links right, ${members.tried - members.wrong.length} of ${members.tried} members signed in as they should, open in ${seconds.toFixed(1)} s, ${key.posts.length - publicPosts.length} private\n` +
+  process.stdout.write(`${ok ? "PASS" : "FAIL"} ${key.source} ${key.file}: ${kept} of ${publicPosts.length} public posts kept, ${links - badLinks.length} of ${links} old links right, ${members.tried - members.wrong.length} of ${members.tried} members signed in as they should, open in ${seconds.toFixed(1)} s, ${key.posts.length - publicPosts.length} private${key.madeByRealSoftware === false ? ", written by a script" : ""}\n` +
     show("LOST, not listed", lost) + show("listed as missing", listed) + show("LEAKED private", leaked) + show("HIDDEN TEXT shown", shown) + show("private, not listed", unlisted) +
-    show("twice", twice) + show("wrong topic", wrongTopic) + show("wrong time", wrongTime) + show("wrong old link", badLinks) + show("wrong at signing in", members.wrong) + show("opens the topic, not the exact reply", topicOnly));
+    show("twice", twice) + show("wrong topic", wrongTopic) + show("wrong time", wrongTime) + show("words missing or changed", garbled) + show("a private topic's link opens", opened) + (skipped ? `    links to a topic that isn't here: ${skipped}\n` : "") + show("wrong old link", badLinks) + show("wrong at signing in", members.wrong) + show("opens the topic, not the exact reply", topicOnly));
   return ok;
 }
 
