@@ -422,7 +422,7 @@ class Second {
       out.missing({ kind: "post", reason: "unsupported", sourceId: id, place, detail: NO_BODY_DETAIL });
       return;
     }
-    const made = bodyToMarkup(post.body, { drop: post.drop, memberOnly: post.memberOnly, engine: all.engine, pageUrl: page.url });
+    const made = bodyToMarkup(post.body, { drop: post.drop, memberOnly: post.memberOnly, engine: all.engine, pageUrl: page.url, isLeftOut: (quote) => this.isAsked(quote) });
     const files = (post.attachments ?? []).map((file) => ({
       id: String(file.id ?? file.url), filename: clean(file.name) || "file", size: 0, mime: file.image ? "image/jpeg" : "", url: file.url,
     }));

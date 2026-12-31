@@ -1,0 +1,80 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { coverage, rescuedBatches, surveyPages } from "../public/js/import-readers/pages/assemble.js";
+import { openSaved } from "../public/js/import-readers/pages/sources.js";
+import { demoFiles } from "./helpers/teapot-talk.js";
+
+async function rescue(options = {}, files = demoFiles()) {
+  const open = () => openSaved(files);
+  const all = await surveyPages(open, options);
+  const got = { posts: [], members: [], places: [], missing: [] };
+  for await (const batch of rescuedBatches(open, all, options)) for (const kind of Object.keys(got)) got[kind].push(...batch[kind]);
+  return { ...got, sum: coverage(all), ids: got.posts.map(({ sourceId }) => sourceId) };
+}
+
+test("a forum comes back from its saved pages, in order", async () => {
+  const { posts, ids, members, sum } = await rescue();
+  assert.deepEqual(ids.toSorted(), ["101", "102", "103", "104", "105", "106", "111", "112", "113", "201", "202", "203", "204", "211", "212", "213"]);
+  const first = posts.find(({ sourceId }) => sourceId === "101");
+  assert.equal(first.createdAt, Date.UTC(2004, 2, 2, 19, 12) / 1000);
+  assert.equal(members.find(({ sourceId }) => sourceId === first.authorId).displayName, "kettle_kid");
+  assert.equal(posts.find(({ sourceId }) => sourceId === "105").topicId, "101", "page two joins page one");
+  assert.equal(sum.siteName, "Teapot Talk");
+});
+
+test("members-only boards, their titles and every email address stay behind", async () => {
+  const { sum, ...all } = await rescue();
+  assert.doesNotMatch(JSON.stringify(all), /Saucer Lane|bring clay|kiln weekend|example\.com|kettle\.kid/i);
+  assert.equal(sum.closed, 2);
+  assert.equal(all.missing.filter(({ reason }) => reason === "private_place").length, 3);
+});
+
+test("with only a member's pages nothing is taken for public: the owner is asked", async () => {
+  const onlyMember = demoFiles().slice(-2);
+  const { ids, sum } = await rescue({}, onlyMember);
+  assert.deepEqual(ids, []);
+  assert.deepEqual(sum.ask.map(({ id, posts }) => [id, posts]), [["3", 2]]);
+  assert.deepEqual((await rescue({ openBoards: ["3"] }, onlyMember)).ids, ["301", "302"]);
+});
+
+test("a topic nobody saved is listed, not forgotten", async () => {
+  const { missing } = await rescue();
+  assert.ok(missing.some(({ reason, sourceId }) => reason === "never_saved" && sourceId === "23"));
+});
+
+test("somebody who asks to be left out goes whole: posts, name and quotes", async () => {
+  const all = await rescue({ leaveOut: { members: ["5"] } });
+  assert.deepEqual(all.ids.filter((id) => ["102", "202", "213"].includes(id)), []);
+  assert.doesNotMatch(JSON.stringify([all.posts, all.members]).replace("Thank you, Sir Drips", ""), /Sir Drips|dab of butter|between 2 and 45/);
+  assert.equal(all.sum.asked, 3);
+});
+
+test("a post a later save no longer has stays out, unless the owner wants it", async () => {
+  const page = await demoFiles()[3].text();
+  const url = "https://teapot-talk.example/forum/viewtopic.php?f=1&t=11";
+  const saved = (html, date) => new File([`From: <Saved by a browser>\r\nDate: ${date}\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset="utf-8"\r\nContent-Location: ${url}\r\n\r\n${html}`], "page.mht");
+  const early = saved(page, "Mon, 28 Dec 2009 10:00:00 GMT");
+  const late = saved(page.replace(/<div id="p102"[^]*?<\/dl><\/div>/, ""), "Thu, 31 Dec 2009 10:00:00 GMT");
+  assert.deepEqual((await rescue({}, [early, late])).ids, ["101", "103", "104"]);
+  assert.deepEqual((await rescue({ keepTakenDown: true }, [early, late])).ids, ["101", "102", "103", "104"]);
+});
