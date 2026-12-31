@@ -359,6 +359,10 @@ export async function rowsOf(work, taken = []) {
   }
 }
 
+/** A self-hosted forum looks up first whether another website is on the public internet: this one always is. */
+const isLookup = (url) => url.startsWith("https://cloudflare-dns.com/");
+const PUBLIC_ADDRESS = { Status: 0, Answer: [{ type: 1, data: "93.184.216.34" }] };
+
 /**
  * One try. `prepare(ask)` writes what the request needs, or asks for it with
  * `ask(request)`, and returns the request ({ method, path, body, headers }). `web(url)` is what other
@@ -372,7 +376,7 @@ export async function trying(prepare, { limitersRefuse = false, web = () => ({ i
   forgetOwnerConfig();
   const heard = { limits: [], sent: [] };
   const webFetch = globalThis.fetch;
-  globalThis.fetch = async (input) => { const url = String(input?.url ?? input); heard.sent.push(url); return Response.json(web(url)); };
+  globalThis.fetch = async (input) => { const url = String(input?.url ?? input); heard.sent.push(url); return Response.json(isLookup(url) ? PUBLIC_ADDRESS : web(url)); };
   database.exec("SAVEPOINT trying");
   try {
     const request = await prepare((earlier) => send(earlier, envFor({ limits: [], sent: [] }, false)));
