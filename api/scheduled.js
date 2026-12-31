@@ -40,6 +40,7 @@ import { pruneKidRequests } from "./kids/index.js";
 import { runLookoutJob } from "./lookout/own-run.js";
 import { runMediaTick } from "./media-tick.js";
 import { refreshMemberCounts } from "./member-counts.js";
+import { indexChangedWords } from "./picture-words.js";
 import { DUE_TIMERS_SQL, runDueTimers } from "./post-timers.js";
 import { pruneEmailTokens } from "./recovery-email.js";
 import { isClockReady, runPictureSearch, runRemovalClock } from "./removal-clock.js";
@@ -118,6 +119,7 @@ const JOBS = Object.freeze([
   { name: "post timers", when: everyMinute, run: (env) => runDueTimers(env) },
   { name: "bookmark reminders", when: everyMinute, run: (env) => sendDueReminders(env) },
   { name: "webhooks", when: everyMinute, run: retryWebhooks },
+  { name: "picture words", when: everyMinute, run: (env) => indexChangedWords(env) },
   { name: "picture scanner", when: everyMinute, run: (env, answerApi, cron, now) => scanStoredPictures(env, now) },
   { name: "lookout", when: everyMinute, run: (env) => runLookoutJob(env) },
   { name: "pictures in R2", when: everyMinute, run: (env, answerApi, cron, now) => runMediaTick(env, now) },

@@ -47,6 +47,7 @@ import { isStaffViewer } from "./core/roles.js";
 import { canViewPost, publicChainSql } from "./core/visibility.js";
 import { gifBytes } from "./gif-media.js";
 import { descriptionTotals, mayDescribe, saveDescription } from "./picture-descriptions.js";
+import { withWords, wordsColumn } from "./picture-words.js";
 import { hasClockTables } from "./removal-clock.js";
 
 const QUEUE_LIMIT = 100;
@@ -157,6 +158,7 @@ const publicPicture = (row, viewer) => ({
   description: row.description ?? null,
   descriptionIsDraft: Number(row.description_is_draft) === 1,
   ...(mayDescribe(viewer, row) && { canDescribe: true }),
+  words: row.words ?? "",
 });
 
 /**
@@ -166,12 +168,12 @@ const publicPicture = (row, viewer) => ({
  */
 export async function visibleAttachments(env, viewer, postIds) {
   if (!postIds.length) return new Map();
-  const found = await rows(db(env).prepare(
-    `SELECT id, post_id, status, created_by, version, description, description_is_draft, ${mimeSql("attachments")} AS mime, ${sizeSql("width")}, ${sizeSql("height")} FROM attachments ` +
+  const found = await withWords((there) => rows(db(env).prepare(
+    `SELECT id, post_id, status, created_by, version, description, description_is_draft, ${mimeSql("attachments")} AS mime, ${sizeSql("width")}, ${sizeSql("height")}, ${wordsColumn(there)} FROM attachments ` +
       `WHERE post_id IN (SELECT value FROM json_each(?)) AND (status <> 'approved' OR ${NOT_REVOKED_SQL}) AND ${HAS_BYTES_SQL} ` +
       // Pictures of one post share a second, so the id keeps their order still.
       "ORDER BY created_at ASC, id ASC",
-  ).bind(JSON.stringify(postIds)));
+  ).bind(JSON.stringify(postIds))));
   const byPost = new Map();
   for (const row of found) {
     if (row.status !== "approved" && !(row.status === "pending" && seesPending(viewer, row))) continue;
@@ -195,11 +197,11 @@ const sizeInR2 = (env) => (mediaBucket(env) ? ", (SELECT o.size FROM r2_attachme
 async function queue(request, env) {
   await requireStaff(request, env, false);
   // An inner join on the chunks: a row that lost its bytes can't be judged.
-  const waiting = await rows(db(env).prepare(
-    `SELECT a.id, a.post_id, ${mimeSql("a")} AS mime, a.created_at, a.description, u.username, SUM(length(c.data)) AS size_bytes, COUNT(c.seq) AS chunk_count${sizeInR2(env)} ` +
+  const waiting = await withWords((there) => rows(db(env).prepare(
+    `SELECT a.id, a.post_id, ${mimeSql("a")} AS mime, a.created_at, a.description, ${there ? "(SELECT w.words FROM attachment_words w WHERE w.attachment_id = a.id)" : "NULL"} AS words, u.username, SUM(length(c.data)) AS size_bytes, COUNT(c.seq) AS chunk_count${sizeInR2(env)} ` +
       "FROM attachments a JOIN users u ON u.id = a.created_by JOIN attachment_chunks c ON c.attachment_id = a.id AND c.kind = 'pending' " +
       `WHERE a.status = 'pending' GROUP BY a.id ORDER BY a.created_at ASC LIMIT ${QUEUE_LIMIT}`,
-  ));
+  )));
   return json({
     descriptions: await descriptionTotals(env),
     attachments: waiting.map((row) => ({
@@ -208,6 +210,7 @@ async function queue(request, env) {
       uploader: row.username,
       mime: row.mime,
       description: row.description ?? null,
+      words: row.words ?? "",
       sizeBytes: Number(row.size_bytes) || Number(row.r2_size ?? 0),
       // As many as D1 would have needed, also when the bytes are in R2.
       chunkCount: Number(row.size_bytes) ? Number(row.chunk_count) : Math.ceil(Number(row.r2_size ?? 0) / CHUNK_BYTES),

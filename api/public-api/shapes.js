@@ -132,6 +132,7 @@ export const SCHEMAS = Object.freeze({
     width: maybe(whole), height: maybe(whole),
     description: note("what the picture shows, for whoever can't see it", maybe(text)),
     descriptionIsDraft: note("a computer wrote it and nobody checked it yet", yesNo), "canDescribe?": note("you may write or change it", always(true)),
+    words: note("what the picture says, as its uploader checked it; \"\" when there is nothing", text),
   })),
   LatestReply: shape({ id: whole, authorUsername: text, avatarUrl, snippet: text, createdAt: date, subReplyCount: whole }),
   PostNotice: shape({ type: words("custom", "new_user", "returning_user"), "text?": text, "lastPostedAt?": maybe(date) }),

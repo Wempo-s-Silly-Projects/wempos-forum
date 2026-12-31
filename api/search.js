@@ -20,7 +20,7 @@
 
 // Search: GET /api/search?q=&by=&in=replies&since=&sort=
 //   users    members whose name or bio has the words in it
-//   posts    posts that have them, newest first
+//   posts    posts that have them, in the text or in a picture, newest first
 //   replies  only with in=replies
 //   by       only this member's posts and replies
 //   since    any, week, month or year
@@ -37,6 +37,7 @@ import { hiddenProfileSql, profileHiddenFrom, unlistedFilterSql } from "./core/p
 import { isStaffViewer } from "./core/roles.js";
 import { publicPost, publicUser, userByUsernameKey } from "./core/shapers.js";
 import { ACTIVE_BAN_SQL, banFilterSql, viewableBySql } from "./core/visibility.js";
+import { saysBinds, saysSql, withWords } from "./picture-words.js";
 import { listPosts } from "./posts-feed.js";
 
 const MAX_QUERY_CHARS = 100;
@@ -95,12 +96,11 @@ const ROOT_SQL = "COALESCE((SELECT up.parent_id FROM posts up WHERE up.id = r.pa
 
 async function findReplies(env, viewer, { term, authorId, since, byDate }) {
   const filters = [
-    ["instr(lower(r.body), ?) > 0", term],
     ...(authorId === null ? [] : [["r.author_id = ?", authorId]]),
     ...(since === null ? [] : [["r.created_at >= ?", since]]),
   ];
   const readable = viewableBySql("r", viewer);
-  const found = await rows(db(env).prepare(
+  const found = await withWords((there) => rows(db(env).prepare(
     "SELECT r.id, r.author_id, r.parent_id, r.body, r.visibility, r.board, r.view_count, r.pinned_at, r.created_at, r.edited_at, r.last_activity_at, " +
       `${countOf("like")}, ${countOf("dislike")}, ` +
       "(SELECT x.value FROM reactions x WHERE x.post_id = r.id AND x.user_id = ?) AS viewer_reaction, " +
@@ -110,9 +110,9 @@ async function findReplies(env, viewer, { term, authorId, since, byDate }) {
       // The whole chain, before the LIMIT: a match this viewer can't read must
       // not take one of the places.
       `AND ${readable.sql} ` +
-      `AND ${filters.map(([sql]) => sql).join(" AND ")}${unlistedFilterSql(ROOT_SQL, viewer)} ` +
+      `AND ${[saysSql("r", there), ...filters.map(([sql]) => sql)].join(" AND ")}${unlistedFilterSql(ROOT_SQL, viewer)} ` +
       `ORDER BY ${byDate ? "r.created_at DESC, " : ""}r.id DESC LIMIT ${MAX_REPLIES}`,
-  ).bind(viewer?.id ?? NOBODY, ...readable.binds, ...filters.map(([, value]) => value)));
+  ).bind(viewer?.id ?? NOBODY, ...readable.binds, ...saysBinds(term, there), ...filters.map(([, value]) => value))));
   return found.map((row) => ({ ...publicPost(row, 1), threadId: Number(row.root_id) }));
 }
 

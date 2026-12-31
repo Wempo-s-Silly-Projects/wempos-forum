@@ -21,7 +21,8 @@
 // Writing a post or a reply:
 //   POST /api/posts               { body, board?, gifIds?, descriptions? }
 //   POST /api/posts/:id/replies   { body, gifIds?, descriptions? }
-// or the same fields as a form, with the files under "images".
+// or the same fields as a form, with the files under "images" and,
+// as "pictureWords", what those say (picture-words.js).
 //
 // Replies go two deep: under the post, or under a reply to it. A post with
 // pictures is stored hidden and shown once they are all in. The answer is 201
@@ -41,6 +42,7 @@ import { isAdminOrOwner } from "./core/roles.js";
 import { ACTIVE_BAN_SQL, canViewPost } from "./core/visibility.js";
 import { assertNewUserLimits } from "./newuser-limits.js";
 import { HELD_BACK_SQL, mustWaitForStaff, queueForStaff, waitingReply } from "./post-approvals.js";
+import { withPictureWords } from "./picture-words.js";
 import { noteNewOrReturning } from "./post-notices.js";
 import { withDescriptions } from "./picture-descriptions.js";
 import { pingAboutPost, pingAboutReply } from "./post-pings.js";
@@ -59,7 +61,11 @@ async function readDraft(request, env, user, key, name) {
   if (sent.files.length) await assertNotKidAccount(env, user.id);
   const text = await readPostText(env, request, user, sent.fields, { name, canHold: true });
   const { hold, flagged, ...pictures } = await withDescriptions(env, request, user, sent);
-  return { ...sent, ...text, ...pictures, hold: text.hold || hold, flagged: [...new Set([...text.flagged, ...flagged])], key };
+  const seen = await withPictureWords(env, request, user, { fields: sent.fields, files: pictures.files });
+  return {
+    ...sent, ...text, ...pictures, files: seen.files, hold: text.hold || hold || seen.hold,
+    flagged: [...new Set([...text.flagged, ...flagged, ...seen.flagged])], key,
+  };
 }
 
 /** A repeat of a try that worked costs nothing; anything else uses up the member's limits. */

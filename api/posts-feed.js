@@ -38,6 +38,7 @@ import { blockBinds, loadPosts, openReplySql, postCards } from "./core/post-card
 import { unlistedFilterSql } from "./core/post-flags.js";
 import { postSelect } from "./core/shapers.js";
 import { banFilterSql } from "./core/visibility.js";
+import { saysBinds, saysSql, withWords } from "./picture-words.js";
 
 export const FEED_PAGE_SIZE = 20;
 // One more than a page, to know whether there is a next one.
@@ -122,9 +123,10 @@ const only = (sql, value) => (value === null ? NOTHING : { sql: ` AND ${sql}`, b
 // Newest first, by id or (for search's "new") by date. A search term must be
 // in lower case already; SQLite's lower() only knows A to Z.
 async function newestFeed(env, viewer, base, { board, before, authorId, term, since, byDate }) {
-  const filter = joined(base, only("p.id < ?", before), only("p.author_id = ?", authorId), onBoard(board),
-    only("instr(lower(p.body), ?) > 0", term), only("p.created_at >= ?", since));
-  const picked = await pick(env, filter, ` ORDER BY ${byDate ? "p.created_at DESC, " : ""}p.id DESC LIMIT ${FETCH}`);
+  const says = (there) => (term === null ? NOTHING : { sql: ` AND ${saysSql("p", there)}`, binds: saysBinds(term, there) });
+  const filterWith = (there) => joined(base, only("p.id < ?", before), only("p.author_id = ?", authorId), onBoard(board),
+    says(there), only("p.created_at >= ?", since));
+  const picked = await withWords((there) => pick(env, filterWith(there), ` ORDER BY ${byDate ? "p.created_at DESC, " : ""}p.id DESC LIMIT ${FETCH}`));
   return finishPage(env, viewer, idsOf(picked), (row) => Number(row.id));
 }
 

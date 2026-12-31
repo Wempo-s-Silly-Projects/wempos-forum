@@ -33,6 +33,7 @@ import { mimeSql } from "./core/poly-world.js";
 import { SOCIAL_PLATFORMS, socialsFromRow } from "./core/shapers.js";
 import { readSignupConsentRecord } from "./core/signup-consent.js";
 import { normalizeTotpAlgorithm } from "./core/totp.js";
+import { wordsForExport } from "./picture-words.js";
 import { readProfileHeader } from "./profiles.js";
 import { readPronouns } from "./pronouns.js";
 import { pushForExport } from "./push.js";
@@ -205,9 +206,10 @@ async function readAccount(env, userId) {
 
 /** Everything the forum keeps about a member, for their download and the parent page. */
 export async function buildExport(env, userId) {
-  const [account, sections, signupConsent, memberFacts, recoveryEmail, push] = await Promise.all([
+  const [account, sections, signupConsent, memberFacts, recoveryEmail, push, pictureWords] = await Promise.all([
     readAccount(env, userId), readSections(env, userId), readSignupConsentRecord(db(env), userId),
     readMemberFactsForExport(db(env), userId), recoveryEmailForExport(env, userId), pushForExport(env, userId),
+    wordsForExport(env, userId),
   ]);
   return {
     format: "wempos-forum-export",
@@ -222,6 +224,7 @@ export async function buildExport(env, userId) {
     signupConsent,
     memberFacts,
     recoveryEmail,
+    pictureWords,
     ...Object.fromEntries(sections.map(([name, { items }]) => [name, items])),
   };
 }

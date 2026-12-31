@@ -295,6 +295,8 @@ const WRITING = [
     }, { key: "post", errors: [409, 410, 422] }),
   send("PATCH", "/api/posts/{id}", "editPost", "Change your own post or reply",
     shape({ body: text }), { 200: shape({ id: whole, editedAt: maybe(date) }) }, { key: OWN_TEXT, errors: [404, 409, 422] }),
+  send("PUT", "/api/attachments/{file}/words", "setPictureWords", "Change the words in your own picture (up to 4,000 characters), or remove them with \"\"",
+    shape({ words: text }), { 200: shape({ words: text }) }, { errors: [404] }),
   send("DELETE", "/api/posts/{id}", "deletePost", "Delete your own post, with its replies, or your own reply",
     null, { 200: shape({ deleted: always(true) }) }, { key: OWN_TEXT, errors: [404, 409] }),
   send("PUT", "/api/posts/{id}/tags", "tagPost", "Set the tags on your own post", shape({ tagIds: list(whole) }), { 200: tags }, { key: "post", errors: [404] }),
