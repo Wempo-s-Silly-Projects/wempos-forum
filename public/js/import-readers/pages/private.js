@@ -185,6 +185,9 @@ export class VisitorView {
   /** Did the owner say so in so many words? */
   isTicked(id) { return this.#owner.get(id) === true; }
 
+  /** Did a page saved signed out show it? */
+  wasRead(topicId) { return (this.#topics.get(topicId)?.read ?? null) !== null; }
+
   /** May this topic's posts come? A post saved signed out always may, unless
    *  its board or topic closed later. Moved on to a board that nothing shows was
    *  open: the owner is asked. */

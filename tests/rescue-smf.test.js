@@ -286,3 +286,19 @@ test("broken pages are read as far as they go", () => {
   for (let cut = 0; cut < topic20.length; cut += 97) assert.doesNotThrow(() => read("?topic=12.15", topic20.slice(0, cut)));
   assert.equal(read("?topic=12.15", ""), null);
 });
+
+test("a theme that puts the name and the date in the subject's line", () => {
+  const post = (id, name) => `<div class="bwgrid"><div class="bwcell14"><h4 class="titlebg" id="subject_${id}">${name}&nbsp;<span class="smalltext greytext">25 May 2017, 14:32:13 </span></h4>
+    <div class="post"><div class="inner" id="msg_${id}">Words ${id}</div></div><div class="smalltext"><span class="icon-connection"></span> Logged</div></div></div>`;
+  const facts = read("?topic=12.0", `${GUEST}${TOPIC_TRAIL}<div id="forumposts"><form action="${SITE}?action=quickmod2;topic=12.0" id="quickModForm">
+    ${post(101, `<a href="${SITE}?action=profile;u=4">Moss</a>`)}<hr />${post(102, "Passing Guest")}<hr />${post(103, `<a href="${SITE}?action=profile;u=0">Another Guest</a>`)}<hr /></form></div>`);
+  assert.deepEqual(facts.posts.map(({ author, at }) => [author.name, author.id, at.text]), [["Moss", "4", "25 May 2017, 14:32:13"], ["Passing Guest", undefined, "25 May 2017, 14:32:13"], ["Another Guest", undefined, "25 May 2017, 14:32:13"]]);
+  assert.equal(facts.posts[2].author.guest, true, "number 0 is every guest, not one person");
+});
+
+test("a date with dots is no clock, and ElkArte's own time stamp is exact", () => {
+  const dots = read("?topic=12.0", `${GUEST}${TOPIC_TRAIL}<form action="${SITE}?action=quickmod2;topic=12.0">${post20({ id: 101, n: 0, poster: MOSS, body: "a", when: "06.10.2006, 06:40" })}${post20({ id: 102, n: 1, poster: MOSS, body: "b", when: "06.10.06 06:41" })}</form>`);
+  assert.deepEqual(dots.posts.map((post) => post.at), [{ text: "06.10.2006, 06:40" }, { text: "06.10.06 06:41" }]);
+  const elk = read("?topic=12.0", `${GUEST}${TOPIC_TRAIL}<form action="${SITE}?action=quickmod2;topic=12.0">${post20({ id: 101, n: 0, poster: MOSS, body: `a <time data-timestamp="1">x</time>`, when: `<time title="Last post" datetime="2006-10-06 06:40" data-timestamp="1160082632">06.10.2006, 06:40</time>` })}</form>`);
+  assert.deepEqual(elk.posts[0].at, { unix: 1160082632 });
+});

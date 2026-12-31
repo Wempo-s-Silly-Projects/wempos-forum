@@ -57,6 +57,21 @@ test("with only a member's pages nothing is taken for public: the owner is asked
   assert.deepEqual((await rescue({ openBoards: ["3"] }, onlyMember)).ids, ["301", "302"]);
 });
 
+test("a member's topic that two pages put in different boards has to be open in both", async () => {
+  const files = demoFiles();
+  // The topic's own page names board 1, which visitors read. The members' list of board 3 has the topic too.
+  const wrong = new File([(await files.at(-1).text()).replaceAll("viewforum.php?f=3", "viewforum.php?f=1")], "wrong.html");
+  const all = [...files.slice(0, -1), wrong];
+  const has = (ids) => ids.includes("301") || ids.includes("302");
+  assert.ok(!has((await rescue({}, all)).ids), "visitors were sent away from board 3");
+  assert.ok(has((await rescue({ openBoards: ["3"] }, all)).ids));
+  const unsure = all.toSpliced(2, 1); // without the page that sent visitors away
+  const { ids, sum } = await rescue({}, unsure);
+  assert.ok(!has(ids));
+  assert.deepEqual(sum.ask.map(({ id, posts }) => [id, posts]), [["3", 2]]);
+  assert.ok(!has((await rescue({ closedBoards: ["3"] }, unsure)).ids));
+});
+
 test("a page that doesn't show who saved it is no proof that visitors could read it", async () => {
   const page = await demoFiles()[3].text();
   const bare = new File([page.replace(/<ul class="linklist rightside">[^]*?<\/ul>/, "")], "bare.html");

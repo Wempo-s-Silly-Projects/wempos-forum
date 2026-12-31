@@ -279,3 +279,13 @@ test("a mobile look: the button box is not a guest's name, the page's heading is
   const index = at("index.php", `<html><head><title>Kettle Forum • Index page</title></head><body id="phpbb"><h1>Index page</h1>${GUEST}<ul><li><a href="./viewforum.php?f=3" class="forumtitle">Kitchen</a></li></ul></body></html>`);
   assert.deepEqual([index.kind, index.siteName], ["index", "Kettle Forum"]);
 });
+
+test("arrows drawn by an icon font don't cut the way to the board, and the box to jump is no way", () => {
+  const icon = (word) => `<span class="material-symbols-outlined">${word}</span>`;
+  const step = (f, name) => `<span>${icon("chevron_right")}<a href="./viewforum.php?f=${f}"><span>${name}</span></a></span>`;
+  const way = `<ul><li><a href="./index.php">${icon("home")}Board index</a>${step(3, "Kitchen")}${step(4, "Kettles")}</li></ul>`;
+  const jump = `<details id="jumpbox"><summary>Jump to</summary>${[5, 6].map((f) => `<a href="./viewforum.php?f=${f}">${icon("subdirectory_arrow_right")}<span>Board ${f}</span></a>`).join("")}<b>More</b>
+    <a href="./viewforum.php?f=8"><span>Attic</span></a><a href="./viewforum.php?f=9"><span>Cellar</span></a></details>`;
+  const facts = at("viewtopic.php?t=9", page3(`<h2><a href="./viewtopic.php?t=9">Old kettles</a></h2>${post3({ id: 40, by: user(7, "Mia"), when: "Sat Mar 10, 2012 9:40 am", text: "Hi" })}${jump}`, { way }));
+  assert.deepEqual([facts.board, facts.parents], [{ id: "4", name: "Kettles" }, [{ id: "3", name: "Kitchen" }]]);
+});

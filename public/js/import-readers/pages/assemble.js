@@ -125,7 +125,7 @@ class Facts {
   topic(id) {
     let topic = this.topics.get(id);
     if (!topic) {
-      topic = { id, title: "", titleShown: false, titleAt: -1, boardId: undefined, pages: 0, seen: new Set(), postCount: 0, at: -1, boardAt: -1, boardSure: false, posts: new Map() };
+      topic = { id, title: "", titleShown: false, titleAt: -1, boardId: undefined, pages: 0, seen: new Set(), postCount: 0, at: -1, boardAt: -1, boardSure: false, claims: new Set(), posts: new Map() };
       this.topics.set(id, topic);
     }
     return topic;
@@ -141,6 +141,7 @@ class Facts {
       if (locked !== undefined) topic.locked = locked;
       topic.at = when;
     }
+    if (boardId) topic.claims.add(boardId);
     // The title visitors saw beats the one members did, then the newest.
     if (title && (topic.titleShown === member ? topic.title === "" || !member : when >= topic.titleAt)) Object.assign(topic, { title, titleShown: !member, titleAt: when });
     // The topic's own page beats a list: announcements are listed in every board.
@@ -403,7 +404,7 @@ function settle(all, { leaveOut = {}, keepTakenDown = false, zone = null }) {
     dropDoubles(topic);
     const gone = keepTakenDown ? new Set() : takenDown(topic, all.posts);
     const boardId = topic.boardId ?? UNSORTED;
-    const open = all.view.topic(topic.id, topic.boardId);
+    const { open, askFor } = mayRead(all, topic);
     // The reader of last resort doesn't know the boxes only members see, so a
     // member's copy of a post needs the owner's word even on an open board.
     const isBlind = all.engine === "generic" && !all.view.isTicked(boardId);
@@ -418,10 +419,22 @@ function settle(all, { leaveOut = {}, keepTakenDown = false, zone = null }) {
       else post.why = null;
     }
     topic.placeId = boardId;
+    topic.askFor = askFor ?? boardId;
     // The first post that may come starts the topic.
     topic.start = topic.order.find(({ why }) => why === null)?.id ?? null;
     if (!topic.boardId && topic.order.length > 0) all.board({ id: UNSORTED, name: "unsorted" }, 0);
   }
+}
+
+/** Could a visitor read this topic? { open, askFor }. A topic only members'
+ *  pages show has to be open in every board those pages put it in: a page in an
+ *  odd theme can name the wrong one. askFor: the board in doubt. */
+function mayRead(all, topic) {
+  const open = all.view.topic(topic.id, topic.boardId);
+  if (open !== true || all.view.wasRead(topic.id)) return { open };
+  const others = [...topic.claims].filter((id) => id !== topic.boardId && id !== nameId(all.boards.get(topic.boardId)?.name));
+  const doubt = others.find((id) => all.view.board(id) === false) ?? others.find((id) => all.view.board(id) === null);
+  return doubt === undefined ? { open } : { open: all.view.board(doubt), askFor: doubt };
 }
 
 /** Boards whose posts wait for the owner's word: nothing shows a visitor could read them. */
@@ -430,8 +443,9 @@ export function boardsToAsk(all) {
   for (const topic of all.topics.values()) {
     const waiting = topic.order.filter(({ why }) => why === "not-shown").length;
     if (waiting === 0) continue;
-    const known = ask.get(topic.placeId) ?? { id: topic.placeId, name: clean(all.boards.get(topic.placeId)?.name) || `Forum ${topic.placeId}`, topics: 0, posts: 0 };
-    ask.set(topic.placeId, { ...known, topics: known.topics + 1, posts: known.posts + waiting });
+    const id = topic.askFor;
+    const known = ask.get(id) ?? { id, name: clean(all.boards.get(id)?.name) || `Forum ${id}`, topics: 0, posts: 0 };
+    ask.set(id, { ...known, topics: known.topics + 1, posts: known.posts + waiting });
   }
   return [...ask.values()];
 }

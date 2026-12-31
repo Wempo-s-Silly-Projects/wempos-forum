@@ -25,7 +25,8 @@
 
 export const id = "smf";
 
-const CLOCK = /\d{1,2}[:.]\d{2}(?:[:.]\d{2})?(?:\s?[ap]\.?m\b\.?)?/i;
+// Not the "06.10.20" of "06.10.2006, 06:40", nor the "06.10.06" in front of a clock.
+const CLOCK = /(?<![\d.])\d{1,2}[:.]\d{2}(?:[:.]\d{2})?(?![:.]?\d|,?\s+\d{1,2}[:.]\d{2})(?:\s?[ap]\.?m\b\.?)?/i;
 /** Parts of an address that don't change what the page is. */
 const NOISE = new Set(["phpsessid", "theme", "topicseen", "boardseen", "nowap", "language", "variant", "amp"]);
 
@@ -409,7 +410,9 @@ class SmfPage {
       const body = this.body(block, number, el);
       if (!body) return null;
       const out = new Set([body]);
-      for (const part of block.all((x) => x.id === `subject_${number}` || x.hasClass("signature") || x.id === `modified_${number}` || x.id === `msg_${number}_footer` || x.hasClass("attachments"))) out.add(part);
+      // A subject is only words. With a date in a box of its own it's the post's whole heading.
+      const isHeading = (x) => x.elements.some((kid) => !kid.is("a") && CLOCK.test(kid.text));
+      for (const part of block.all((x) => (x.id === `subject_${number}` && !isHeading(x)) || x.hasClass("signature") || x.id === `modified_${number}` || x.id === `msg_${number}_footer` || x.hasClass("attachments"))) out.add(part);
       const links = block.all("a").filter((a) => !inside(a, out));
       const people = links.filter((a) => linkOf(a).action === "profile" && /^\d+$/.test(linkOf(a).keys.get("u") ?? "") && a.text !== "");
       const name = people.find((a) => a.attr("title").includes(a.text) && a.attr("title") !== a.text) ?? people[0];
@@ -442,7 +445,8 @@ class SmfPage {
 
     let named = name; // where the name stands
     if (name) {
-      post.author = { id: linkOf(name).keys.get("u"), name: name.text };
+      const member = linkOf(name).keys.get("u");
+      post.author = /^0+$/.test(member) ? { name: name.text, guest: true } : { id: member, name: name.text }; // some themes link guests to number 0
     } else {
       const heading = block.first(".poster h4, .poster h3");
       const other = block.first((x) => x.is("h3", "h4") && x.text !== "" && !CLOCK.test(x.text) && !inside(x, out) && !x.first("a"));
@@ -450,7 +454,7 @@ class SmfPage {
       const drawn = strings.find(([text], i) => text.trim().length === 1 && /\p{L}/u.test(text) && strings[i + 1]?.[0].trim().startsWith(text.trim()));
       const after = drawn && strings[strings.indexOf(drawn) + 1][1];
       const spot = after || (heading?.text && heading) || strings.find(([, up]) => isNamePlace(up))?.[1] || other || strings.find(([text]) => !CLOCK.test(text) && !text.includes("«"))?.[1];
-      const words = spot?.is("h4", "h3", "a", "b", "strong", "span") ? spot.text : strings.find(([, up]) => up === spot)?.[0].trim();
+      const words = spot?.is("h4", "h3", "a", "b", "strong", "span") && !CLOCK.test(spot.text) ? spot.text : strings.find(([, up]) => up === spot)?.[0].trim();
       post.author = { name: words ?? "", guest: true };
       named = spot;
     }
@@ -459,7 +463,9 @@ class SmfPage {
     const self = own.find((a) => CLOCK.test(a.text));
     const spot = strings.find(([text, up]) => text.includes("«") && CLOCK.test(up.text))?.[1] ?? strings.find(([text]) => CLOCK.test(text))?.[1];
     const when = self?.text ?? (spot && (lineWith(spot, (line) => CLOCK.test(line)) ?? spot.text));
-    if (when) post.at = { text: dateWords(when) };
+    const stamp = block.first((x) => x.is("time") && /^\d{9,10}$/.test(x.attr("data-timestamp")) && !inside(x, out)); // ElkArte
+    if (stamp) post.at = { unix: Number(stamp.attr("data-timestamp")) };
+    else if (when) post.at = { text: dateWords(when) };
 
     const edited = block.first((x) => x.id === `modified_${number}`)?.text ?? "";
     if (CLOCK.test(edited)) post.edited = { text: dateWords(edited) };

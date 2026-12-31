@@ -168,6 +168,9 @@ function zoneOf(root, inPost) {
   return zone;
 }
 
+/** Fonts whose pictures are spelled out as words. */
+const ICON_FONT = /^material-(?:symbols|icons)/;
+
 /** Rows of viewforum links with nothing but arrows between them: the way from
  *  the index down to here. */
 function trailsOf(root, links) {
@@ -181,7 +184,8 @@ function trailsOf(root, links) {
       if (/[\p{L}\d]/u.test(node)) trail = null;
       continue;
     }
-    if (["script", "style", "select", "title", "noscript"].includes(node.name) || node.classes.some((c) => c.startsWith("jumpbox"))) continue;
+    if (["script", "style", "select", "title", "noscript"].includes(node.name) || [node.id, ...node.classes].some((c) => c?.startsWith("jumpbox"))) continue;
+    if (node.classes.some((c) => ICON_FONT.test(c))) continue; // <span class="material-icons">chevron_right</span>
     const link = boards.get(node);
     if (link) {
       const name = node.text;
