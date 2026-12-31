@@ -34,14 +34,15 @@ const ORIGIN = "https://wempos-forum.com";
  * `root` is the checkout whose code runs, `sqliteFile` a forum from
  * seed-forum.js (copied, the file itself doesn't change). ask(path, options)
  * answers { status, body, cost }. `log(sql, rowsRead)` hears every statement.
+ * `reuseReplies` counts the same, but isn't for timing: see rememberReads.
  */
-export async function startCostForum(root, sqliteFile, workDir, { bindings = {}, log } = {}) {
+export async function startCostForum(root, sqliteFile, workDir, { bindings = {}, log, reuseReplies } = {}) {
   const checkout = resolve(root);
   const load = (file) => import(pathToFileURL(join(checkout, file)).href);
   const meta = JSON.parse(readFileSync(sqliteFile + ".viewers.json", "utf8"));
   const { default: worker } = await load("worker.js");
   const { testEnv } = await load("tests/helpers/d1.js");
-  const { db, dispose } = await startLocalD1(checkout, sqliteFile, workDir);
+  const { db, dispose } = await startLocalD1(checkout, sqliteFile, workDir, { reuseReplies });
   // Online means "seen in the last few minutes", so the made-up members are
   // brought up to now. Runs minutes apart then agree.
   await db.prepare("UPDATE presence SET last_seen = CAST(strftime('%s','now') AS INTEGER) - (user_id % 120)").run();

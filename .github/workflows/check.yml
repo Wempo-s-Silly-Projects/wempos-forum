@@ -35,4 +35,4 @@ jobs:
         with:
           node-version: 26
           cache: pnpm
-      - run: bash scripts/check.sh
+      - run: bash scripts/check.sh --full

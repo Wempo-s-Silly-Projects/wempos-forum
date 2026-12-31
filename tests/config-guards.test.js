@@ -127,3 +127,7 @@ test("every file translator.yml lists exists and has a label, English first", ()
     assert.ok(entry.destination_path && entry.label, entry.source_path);
   }
 });
+
+test("GitHub always runs the full check, by name", () => {
+  assert.match(read(".github/workflows/check.yml"), /run: bash scripts\/check\.sh --full$/m);
+});

@@ -20,9 +20,10 @@
 
 // A throwaway git repository shaped like the forum's, and a pretend GitHub.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { after } from "node:test";
 
 export const CONFIG = `name = "wempos-forum"
 main = "worker.js"
@@ -54,14 +55,9 @@ database_id = "beta-id"
 migrations_dir = "migrations"
 `;
 
-export function makeRepo(t) {
-  const root = mkdtempSync(join(tmpdir(), "release-test-"));
-  t.after(() => { rmSync(root, { recursive: true, force: true }); });
+function repoAt(root) {
   const env = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null" };
   const git = (...args) => execFileSync("git", args, { cwd: root, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
-  git("init", "--quiet", "--initial-branch=development");
-  git("config", "user.name", "Test");
-  git("config", "user.email", "test@example.invalid");
   const commit = (files, message = "change") => {
     for (const [path, text] of Object.entries(files)) {
       const file = join(root, path);
@@ -74,6 +70,36 @@ export function makeRepo(t) {
     return git("rev-parse", "HEAD");
   };
   return { root, git, commit };
+}
+
+function emptyRepo(root) {
+  const repo = repoAt(root);
+  repo.git("init", "--quiet", "--initial-branch=development");
+  appendFileSync(join(root, ".git/config"), "[user]\n\tname = Test\n\temail = test@example.invalid\n");
+}
+
+// Starting git takes a while, so a starting point is built once per test file
+// and every test gets its own copy. `fill` puts the first commits in; what it
+// returns is the copy's `start`.
+const ready = new Map();
+after(() => { for (const { root } of ready.values()) rmSync(root, { recursive: true, force: true }); });
+
+function startingPoint(fill) {
+  const known = ready.get(fill);
+  if (known) return known;
+  const root = mkdtempSync(join(tmpdir(), "release-start-"));
+  emptyRepo(root);
+  const made = { root, start: fill?.(repoAt(root)) };
+  ready.set(fill, made);
+  return made;
+}
+
+export function makeRepo(t, fill) {
+  const from = startingPoint(fill);
+  const root = mkdtempSync(join(tmpdir(), "release-test-"));
+  t.after(() => { rmSync(root, { recursive: true, force: true }); });
+  cpSync(from.root, root, { recursive: true, preserveTimestamps: true });
+  return { ...repoAt(root), start: from.start };
 }
 
 const REPO = "Wempo-s-Silly-Projects/wempos-forum";
