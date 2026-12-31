@@ -112,8 +112,10 @@ export function readyFolder(folder, adminOrigin = "") {
     async answer(request) {
       if (request.method !== "GET" && request.method !== "HEAD") return null;
       if (OTHER_VERSION.test(request.headers.get("Accept") ?? "")) return null;
-      const { host, pathname } = new URL(request.url);
+      const { host, pathname, search } = new URL(request.url);
       if (host === adminHost) return null;
+      // Like the route for "/" on Cloudflare: /?q=, /?settings and old forums' links are the forum's.
+      if (pathname === "/" && search) return null;
       const name = namesFor(pathname).find((one) => current.has(one));
       if (!name) return null;
       const { hash, size, type } = current.get(name);

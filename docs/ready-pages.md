@@ -13,6 +13,16 @@ Members don't get these files' answers: their browser asks the forum, as always.
 
 Taking a file away is always safe. Leaving one isn't. So whenever something doesn't add up, everything goes: a gap in the log, a new release, a change of settings, a kind of change the publisher doesn't know.
 
+## Search
+
+`search-files.js` makes files that let the reader's browser search every thread by itself (`public/js/read/static-search.js`). How they're laid out is at the top of `search-files.js`.
+
+- A thread's text comes from its own page, so search can't know more than a guest. An unlisted thread keeps its page and isn't in search.
+- A thread is in search only while its page has a file. What takes the page away takes it out of search in the same publish.
+- Search goes up once every page was made. Until then, and when a file is missing, the browser asks the forum.
+- If the files can't be made, all of search goes until the next release, and the pages stay.
+- Measured with 12,000 real threads: 1,407 files, 26 MB. A new thread changes 6 files. Taking an old one out took up to 1.1 s of computing. Everything from nothing wrote 43,600 rows of the 100,000 a free Durable Object may write in a day.
+
 ## What makes sure a hidden post is gone
 
 - "Mentions" is too much on purpose: every whole number and every one-word value in a page's data counts (`mentions.js`).
@@ -52,5 +62,5 @@ Put `READY_PAGES=on` in `data/forum.env` and restart. The files are in `data/rea
 
 ## Limits (Cloudflare's free plan, read 2026-12-31)
 
-- 20,000 files of at most 25 MiB: the publisher stops at 19,000 files, the 12,000 threads with the newest activity first. Older ones are answered by the forum, like before.
+- 20,000 files of at most 25 MiB: the publisher stops at 18,500 files, so search has room, the 12,000 threads with the newest activity first. Older ones are answered by the forum, like before.
 - A run of a Worker may ask the database 50 questions, so every page is made in a run of its own.
