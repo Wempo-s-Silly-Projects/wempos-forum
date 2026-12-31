@@ -102,12 +102,26 @@ async function askForum({ main, route, signal }, choices) {
 /** Everybody's ready-made search doesn't know who has blocked whom, so whoever has a block searches the forum. */
 const hasBlocks = async (signal) => (await api("/api/me/blocks", { signal })).blocks.length > 0;
 
+// One for the whole visit, so the next search has the last one's files.
+let ready = null;
+function readySearch() {
+  ready ??= import("./static-search.js").then(({ markWords, openSearch }) => ({ markWords, search: openSearch() }));
+  ready.catch(() => { ready = null; });
+  return ready;
+}
+
+/** Somebody is about to type: get what every search needs. */
+export async function warmSearch() {
+  if (!readyPagesOn()) return;
+  // A failure shows once there's something to look for.
+  await readySearch().then(({ search }) => search.warm()).catch(() => {});
+}
+
 /** Searches the ready-made files. False: they can't answer. */
 async function searchFiles({ main, route, user, signal }) {
   try {
     if (user && await hasBlocks(signal)) return false;
-    const { markWords, openSearch } = await import("./static-search.js");
-    const search = openSearch();
+    const { markWords, search } = await readySearch();
     const load = async (offset) => {
       const hits = await search(route.query, { sort: route.sort, limit: PAGE_SIZE, offset, typing: false });
       const after = offset + PAGE_SIZE;
@@ -131,6 +145,7 @@ async function fullSearch(page) {
   if (user?.role === "owner" && moduleOn("search")) main.append(buildIndex(signal));
   const choices = fullSearchChoices(route);
   main.append(...choices);
+  if (!route.query) void warmSearch();
   if (!route.query || (readyPagesOn() && await searchFiles(page))) return;
   try {
     await askForum(page, choices);

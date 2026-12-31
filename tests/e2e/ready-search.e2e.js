@@ -141,6 +141,9 @@ test("a guest searches from the header, with a typo and all, and the Worker hear
   page.on("pageerror", (error) => problems.push(error.message));
   site.count();
   await begin(page, "/");
+  const list = page.waitForRequest(/\/ready\/search\/index\.json$/);
+  await page.focus("#search-query"); // about to type, so the files can come already
+  await list;
   await typeIn(page, "lighthose buterfly");
   await results(page).first().waitFor();
   assert.equal(new URL(page.url()).pathname, "/search");

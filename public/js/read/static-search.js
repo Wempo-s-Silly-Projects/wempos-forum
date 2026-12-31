@@ -23,6 +23,7 @@
 //
 //   const search = openSearch({ fetch, base: "/" });
 //   const hits = await search("words", { board, author, since, sort, limit });
+//   search.warm() gets what every search needs, before there are words
 //   hits: [{ thread, post, title, excerpt, board, tags, author, at }]
 //
 // One search fetches index.json (the list of files, asked for anew once it is
@@ -397,25 +398,38 @@ export function openSearch({ fetch: fetcher = (...args) => globalThis.fetch(...a
     return { found, looked, rare, partsOf };
   }
 
-  async function run(text, { board, author, since: from, sort = "relevant", limit = 10, offset = 0, typing = true } = {}) {
-    const manifest = await files.open();
-    const since = from instanceof Date ? from.getTime() / 1000 : Number(from ?? 0);
-    const { found, looked, rare, partsOf } = await find(manifest, String(text ?? ""), { board, author, since, sort, typing });
-    const values = new Map(looked.flatMap(({ words }, place) => words.map((word, at) => [word, rare[place] * (at ? RANK.form : 1)])));
-    const wantedAuthor = author ? String(author).toLowerCase() : null;
-    const allowed = (name, at) => (!wantedAuthor || name.toLowerCase() === wantedAuthor) && at >= since;
-    const show = async ([thread]) => {
-      const cards = (await Promise.all(usefulParts(partsOf(thread), looked).map((part) => files.card(part)))).filter(Boolean);
-      const best = bestPost(cards, values, allowed);
-      if (!best) return null;
-      const [{ i, t, b, g }] = cards;
-      return { thread: i, post: best.id, title: t, excerpt: excerptOf(best), board: b, tags: g, author: best.author, at: best.at };
-    };
-    const hits = (await Promise.all(found.slice(offset, offset + limit).map(show))).filter(Boolean);
-    return Object.assign(hits, { total: found.length, terms: [...values.keys()] });
+  // A later search doesn't wait for index.json: it looks with the list it has
+  // while asking for the new one. The same list came back: nothing was lost.
+  // Another one: look again, and nobody sees the first answer.
+  async function withNewList(look) {
+    const old = files.manifest;
+    const asking = files.open();
+    const early = old && look(old);
+    if (early) early.catch(() => {}); // only counts when the list is still the same
+    const manifest = await asking;
+    return manifest === old ? early : look(manifest);
   }
 
-  return async function search(text, options) {
+  async function run(text, { board, author, since: from, sort = "relevant", limit = 10, offset = 0, typing = true } = {}) {
+    const since = from instanceof Date ? from.getTime() / 1000 : Number(from ?? 0);
+    return withNewList(async (manifest) => {
+      const { found, looked, rare, partsOf } = await find(manifest, String(text ?? ""), { board, author, since, sort, typing });
+      const values = new Map(looked.flatMap(({ words }, place) => words.map((word, at) => [word, rare[place] * (at ? RANK.form : 1)])));
+      const wantedAuthor = author ? String(author).toLowerCase() : null;
+      const allowed = (name, at) => (!wantedAuthor || name.toLowerCase() === wantedAuthor) && at >= since;
+      const show = async ([thread]) => {
+        const cards = (await Promise.all(usefulParts(partsOf(thread), looked).map((part) => files.card(part)))).filter(Boolean);
+        const best = bestPost(cards, values, allowed);
+        if (!best) return null;
+        const [{ i, t, b, g }] = cards;
+        return { thread: i, post: best.id, title: t, excerpt: excerptOf(best), board: b, tags: g, author: best.author, at: best.at };
+      };
+      const hits = (await Promise.all(found.slice(offset, offset + limit).map(show))).filter(Boolean);
+      return Object.assign(hits, { total: found.length, terms: [...values.keys()] });
+    });
+  }
+
+  async function search(text, options) {
     try {
       return await run(text, options);
     } catch (error) {
@@ -424,5 +438,10 @@ export function openSearch({ fetch: fetcher = (...args) => globalThis.fetch(...a
       await files.open(true);
       return run(text, options);
     }
+  }
+  const warm = async () => {
+    const manifest = await files.open();
+    await Promise.all([files.file(manifest.more, readMore), files.numbers(manifest.about, Uint8Array, ABOUT_PER_FILE)]);
   };
+  return Object.assign(search, { warm });
 }

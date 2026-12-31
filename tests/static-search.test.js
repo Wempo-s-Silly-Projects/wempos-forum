@@ -146,6 +146,68 @@ test("a reader with an open page sees a removal at once", async () => {
   }
 });
 
+/** Runs work with a clock that is far enough on for index.json to be asked for again. */
+async function laterOn(work) {
+  const late = Date.now() + 10_000;
+  const { now } = Date;
+  Date.now = () => late;
+  try {
+    return await work();
+  } finally {
+    Date.now = now;
+  }
+}
+
+test("a later search doesn't wait for the list of files, and what changed meanwhile still counts", async () => {
+  let files = await buildSearch([thread(1, "yellow lamp"), thread(2, "yellow river"), thread(3, "purple boat")]);
+  const asked = [];
+  let slow = null; // the answer to index.json comes after everything else
+  const search = openSearch({ base: "/", fetch: async (address) => {
+    asked.push(address);
+    const bytes = files.get(address.slice(1));
+    if (slow && address.endsWith("index.json")) await slow;
+    return { ok: Boolean(bytes), status: bytes ? 200 : 404, arrayBuffer: async () => bytes.slice().buffer };
+  } });
+  const slowly = (words) => laterOn(async () => {
+    let arrive;
+    slow = new Promise((done) => { arrive = done; });
+    let isDone = false;
+    asked.length = 0;
+    const answer = search(words).finally(() => { isDone = true; });
+    await new Promise((done) => { setTimeout(done, 50); });
+    const [early, wasDone] = [[...asked], isDone];
+    arrive();
+    slow = null;
+    const hits = await answer;
+    return { early, wasDone, found: hits.map((hit) => hit.thread), all: [...asked] };
+  });
+  await search.warm();
+  const same = await slowly("yellow");
+  assert.ok(same.early.some((address) => address.includes("/t/")), "the results were ready before the list came");
+  assert.equal(same.wasDone, false, "but nobody saw them yet");
+  assert.deepEqual([same.found.toSorted(), same.all.length], [[1, 2], same.early.length]);
+  // A search with the old list ran alongside, and nothing of it is shown.
+  files = apply(files, await update(files, { remove: [1] }));
+  const { now } = Date;
+  Date.now = () => now() + 60_000;
+  try {
+    assert.deepEqual((await slowly("yellow")).found, [2]);
+  } finally {
+    Date.now = now;
+  }
+});
+
+test("search gets its list before anybody asks for something", async () => {
+  const files = await buildSearch([thread(1, "yellow lamp")]);
+  const asked = [];
+  const search = searchIn(() => files, asked);
+  await search.warm();
+  assert.ok(asked.some((address) => address.endsWith("index.json")));
+  asked.length = 0;
+  assert.equal((await search("yellow")).length, 1);
+  assert.ok(!asked.some((address) => address.endsWith("index.json")));
+});
+
 test("what is removed is in no file afterwards, whatever happened before", async () => {
   for (const seed of [1, 2, 3]) {
     const roll = dice(seed);
