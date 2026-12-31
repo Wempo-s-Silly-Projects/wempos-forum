@@ -22,6 +22,8 @@
 // on small made-up forums: no software is behind these pages.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { coverage, surveyPages } from "../public/js/import-readers/pages/assemble.js";
+import * as phpbb from "../public/js/import-readers/pages/engines/phpbb.js";
 import { GenericReader, detect, id, read } from "../public/js/import-readers/pages/engines/generic.js";
 import { readAddress } from "../public/js/import-readers/pages/engines/generic-address.js";
 import { findDate } from "../public/js/import-readers/pages/engines/generic-date.js";
@@ -181,4 +183,11 @@ test("hostile pages end quickly", () => {
   read({ url: "http://a.example.test/?t=1", html: "<div id=p1>".repeat(3000) + "1 March 2009 ".repeat(3000) });
   read({ url: "http://a.example.test/?t=1", html: Array.from({ length: 4000 }, (_, i) => `<a id=p${i} href="?p=${i}">x${i} 1.1.2009</a>`).join("") });
   assert.ok(performance.now() - started < 20000);
+});
+
+test("addresses like phpBB's don't make it phpBB", async () => {
+  const pages = forum({ post: nested, boardAt: (b) => `/viewforum.php?f=${b}`, topicAt: (t) => `/viewtopic.php?id=${t}` });
+  assert.ok(pages.some((page) => phpbb.detect(page) >= 0.5), "one page alone looks like it");
+  const sum = coverage(await surveyPages(async function* () { yield* pages.map((page) => ({ ...page, at: 1_300_000_000, status: 200 })); }));
+  assert.deepEqual([sum.engine, sum.posts, sum.topics], ["generic", 18, 6]);
 });

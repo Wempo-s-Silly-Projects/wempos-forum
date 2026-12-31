@@ -60,8 +60,10 @@ class Readers {
   #votes = new Map();
   #generic = new GenericReader();
   #engine = null;
+  #pages = 0;
 
   vote(page) {
+    this.#pages += 1;
     for (const engine of ENGINES) {
       const sure = engine.detect(page);
       if (sure >= SURE) this.#votes.set(engine, (this.#votes.get(engine) ?? 0) + sure);
@@ -69,9 +71,17 @@ class Readers {
     this.#generic.learn(page);
   }
 
+  /** The readers to try, null being the last resort. A forum's own software
+   *  shows on nearly every page; many others share an address like viewforum.php. */
   settle() {
-    this.#engine = [...this.#votes].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+    const [best] = [...this.#votes].sort((a, b) => b[1] - a[1]);
+    if (!best) return [null];
+    return best[1] >= this.#pages / 2 ? [best[0]] : [best[0], null];
   }
+
+  use(engine) { this.#engine = engine; }
+
+  get engine() { return this.#engine; }
 
   get name() { return this.#engine?.id ?? "generic"; }
 
@@ -225,34 +235,50 @@ function spread(posts) {
 
 /** Reads a set of saved pages. `open()` starts over from the first file each time. */
 export async function surveyPages(open, options = {}) {
-  const all = new Facts();
-  all.dates = new DateBook();
-  all.view = new VisitorView(options);
-  all.readers = new Readers();
+  const readers = new Readers();
   const hosts = new Map();
   let pages = 0;
   for await (const page of open()) {
     page.tree = parseHtml(page.html);
-    all.readers.vote(page);
+    readers.vote(page);
     const host = hostOf(page.url);
     hosts.set(host, (hosts.get(host) ?? 0) + 1);
     pages += 1;
     options.onProgress?.({ step: "look", pages });
   }
-  all.readers.settle();
-  all.engine = all.readers.name;
-  all.host = [...hosts].filter(([host]) => host !== "").sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
+  const host = [...hosts].filter(([name]) => name !== "").sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
+  const engines = readers.settle();
+  let best = null;
+  for (const engine of engines) {
+    readers.use(engine);
+    const all = await readAll(open, { readers, host, pages }, options);
+    if (!best || all.posts.size > best.posts.size) best = all;
+    if (best.posts.size === 0 && engine !== null && !engines.includes(null)) engines.push(null);
+  }
+  readers.use(best.reader);
+  settle(best, options);
+  return best;
+}
+
+/** The whole set with one reader. */
+async function readAll(open, { readers, host: own, pages }, options) {
+  const all = new Facts();
+  all.dates = new DateBook();
+  all.view = new VisitorView(options);
+  all.readers = readers;
+  all.reader = readers.engine;
+  all.engine = readers.name;
+  all.host = own;
   let save = -1;
   for await (const page of open()) {
     save += 1;
     const host = hostOf(page.url);
-    if (host !== "" && host !== all.host) { all.counts.otherSite += 1; continue; }
+    if (host !== "" && host !== own) { all.counts.otherSite += 1; continue; }
     page.tree = parseHtml(page.html);
-    const facts = all.readers.read(page) ?? { kind: "other" };
+    const facts = readers.read(page) ?? { kind: "other" };
     takePage(all, facts, page, save);
     options.onProgress?.({ step: "read", pages: save + 1, total: pages, posts: all.posts.size });
   }
-  settle(all, options);
   return all;
 }
 
