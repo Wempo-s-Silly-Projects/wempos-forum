@@ -169,7 +169,7 @@ test("avatars: member upload waits for review; only they and admins see it", asy
   assert.match(saved.avatarUrl, /^\/api\/avatars\/1\?v=/);
 
   const own = await member("GET", "/api/avatars/1");
-  assert.equal(own.headers.get("Cache-Control"), "no-store");
+  assert.equal(own.headers.get("Cache-Control"), "private, no-store");
   assert.ok(!hasText(new Uint8Array(await own.arrayBuffer()), "secret place"), "stored bytes are stripped");
   assert.equal((await admin("GET", "/api/avatars/1")).status, 200);
   await rejects(other("GET", "/api/avatars/1"), 404);

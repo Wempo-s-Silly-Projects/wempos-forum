@@ -27,7 +27,8 @@ import { db } from "./core/db.js";
 import { HttpError, json, rateLimit } from "./core/http.js";
 import { unlistedFilterSql } from "./core/post-flags.js";
 import { memberNameFrom, readGatedMember, viewerOrGuest } from "./core/profile-gate.js";
-import { ACTIVE_BAN_SQL, publicChainSql } from "./core/visibility.js";
+import { isStaffViewer } from "./core/roles.js";
+import { ACTIVE_BAN_SQL, VIEWABLE_POST_BINDS, publicChainSql, viewablePostSql } from "./core/visibility.js";
 
 const PREFIX = "/api/user-summary/";
 export const SUMMARY_TOP_LIMIT = 5;
@@ -57,9 +58,14 @@ const STATS_SQL =
   `SELECT ${countPostsSql("NULL")} AS posts, ${countPostsSql("NOT NULL")} AS replies, ` +
     `${countLikesSql("p.author_id")} AS likesReceived, ${countLikesSql("r.user_id")} AS likesGiven`;
 
-const topSql = (parent) =>
+// The listed posts also have to open for this reader: not one inside a thread
+// by someone they have a block with. The totals stay the same for everyone.
+const openToSql = (viewer) => (viewer?.id && !isStaffViewer(viewer) ? ` AND ${viewablePostSql("p.id")}` : "");
+const openToBinds = (viewer) => (openToSql(viewer) ? Array(VIEWABLE_POST_BINDS).fill(viewer.id) : []);
+
+const topSql = (parent, viewer) =>
   `SELECT * FROM (SELECT p.id, ${rootIdSql("p")} AS root_id, p.body, p.board, p.created_at, ${likesOfSql("p")} AS likes ` +
-    `FROM posts p WHERE p.author_id = ? AND p.parent_id IS ${parent} AND ${FACE}) ` +
+    `FROM posts p WHERE p.author_id = ? AND p.parent_id IS ${parent} AND ${FACE}${openToSql(viewer)}) ` +
     `WHERE likes > 0 ORDER BY likes DESC, id DESC LIMIT ${SUMMARY_TOP_LIMIT}`;
 
 const BOARDS_SQL =
@@ -76,7 +82,8 @@ async function readUserSummary(env, username, viewer) {
   const id = Number(member.id);
   if (closed) return { available: false, id, username: member.username };
   const [stats, posts, replies, boards] = (await db(env).batch(
-    [STATS_SQL, topSql("NULL"), topSql("NOT NULL"), BOARDS_SQL].map((sql) => db(env).prepare(sql).bind(id)),
+    [[STATS_SQL], [topSql("NULL", viewer), openToBinds(viewer)], [topSql("NOT NULL", viewer), openToBinds(viewer)], [BOARDS_SQL]]
+      .map(([sql, binds = []]) => db(env).prepare(sql).bind(id, ...binds)),
   )).map((result) => result.results ?? []);
   const count = (name) => Number(stats[0]?.[name] ?? 0);
   return {
