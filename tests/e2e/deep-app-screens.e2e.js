@@ -84,11 +84,13 @@ test("two tabs: light and dark and signing out reach the other one, and the devi
     await eventually("the other tab is dark too", async () => (await look(second)) === "dark");
     await page.reload();
     assert.equal(await look(page), "dark", "remembered");
+    // The button works from the moment its label is right.
+    await eventually("the button is ready", async () => (await toggle.getAttribute("aria-label")) === say("theme.switchToLight"));
     await toggle.click();
     assert.deepEqual([await look(page), await saved()], ["light", "system"], "what the device has anyway isn't a choice");
     await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
     await page.reload();
-    assert.equal(await look(page), "dark", "so it follows the device");
+    await eventually("it follows the device", async () => (await look(page)) === "dark");
 
     await signOut(me);
     await second.locator('#account-actions a[href="/signin"]').waitFor();

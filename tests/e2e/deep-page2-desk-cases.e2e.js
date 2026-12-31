@@ -81,9 +81,12 @@ test("a case: everything it says once, who may undo it, and each form sends its 
     await amend.locator("select").selectOption("warning");
     await amend.locator("[name=hours]").fill("12");
     await amend.locator("[name=reason]").fill("less");
+    await card.evaluate((node) => { node.id = "before-it-was-amended"; });
     await press(amend, say("desk.cases.amendButton"));
     await eventually("amended", () => lastSent(asked)[0].endsWith("/amend"));
     assert.deepEqual(lastSent(asked)[1], { outcome: "warning", reason: "less", hours: 12 });
+    // The answer brings a new card: what's typed before that is gone with the old one.
+    await page.locator("#before-it-was-amended").waitFor({ state: "detached" });
     await eventually("the new outcome is picked", async () => await card.locator("[data-form=case-amend] select").inputValue() === "warning");
     const notes = card.locator("[data-form=case-notes]");
     assert.equal(await notes.locator("[name=moderatorNote]").inputValue(), "please stop");

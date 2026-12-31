@@ -260,10 +260,10 @@ SATURDAY_FOOLS = "on"
 
 VERSION = "6.0 Alpha 3"
 
-# Moving pictures from D1 to R2, beta only so far (docs/r2-migration.md). 3 =
-# pages read R2 first and D1 helps out; D1 still keeps everything.
-# Way back: "2".
-MEDIA_STEP = "3"
+# Moving pictures from D1 to R2, beta only so far (docs/r2-migration.md). 4 =
+# pictures live in R2 only and the cron takes the checked ones out of D1.
+# Way back: "3" together with MEDIA_RESTORE = "yes", never straight to "0".
+MEDIA_STEP = "4"
 
 [env.beta.triggers]
 crons = ["* * * * *", "17 3 * * *"]
