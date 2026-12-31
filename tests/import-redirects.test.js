@@ -250,3 +250,21 @@ test("a renamed XenForo route without a slash or in the query, and Discourse's p
   assert.equal(ids("/raw/104/5")[0], "discourse:topic:104");
   assert.equal(ids("/raw/31378")[0], "discourse:topic:31378");
 });
+
+test("an old link to a post nobody may see takes no more work than one that leads nowhere", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  const { env, topic } = await seed("discourse");
+  const prepare = env.FORUM_DB.prepare.bind(env.FORUM_DB);
+  let asked = 0;
+  env.FORUM_DB.prepare = (sql) => { asked += 1; return prepare(sql); };
+  const work = async (path) => {
+    await locationOf(env, path); // fills the short caches
+    asked = 0;
+    return { to: await locationOf(env, path), asked };
+  };
+  assert.equal((await work("/t/other/12")).to, "/posts/" + topic);
+  env.FORUM_DB.database.prepare("UPDATE posts SET visibility = 'hidden' WHERE id = ?").run(topic);
+  const hidden = await work("/t/other/12");
+  assert.equal(hidden.to, 404);
+  assert.deepEqual(hidden, await work("/t/other/7777"));
+});

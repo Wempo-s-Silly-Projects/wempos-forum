@@ -35,7 +35,7 @@ export const boardOf = (form) => form.dataset.board || form.elements.board?.valu
 /** draftReady settles once an unsent draft is back: that one wins. */
 export async function attachTemplates(form, field, draftReady) {
   const status = el("p", { class: "visually-hidden board-template-status", "aria-live": "polite" });
-  const reset = el("button", { type: "button", class: "button-link board-template-reset", hidden: true, text: t("boardTemplates.reset"), on: { click: startOver } });
+  const reset = el("button", { type: "button", class: "button-link board-template-reset", icon: "undo-2", hidden: true, text: t("boardTemplates.reset"), on: { click: startOver } });
   form.append(reset, status);
 
   const [answer] = await Promise.all([api("/api/board-templates").catch(() => null), draftReady]);

@@ -44,13 +44,14 @@ export function tick(name, words, attributes = {}) {
 /** pairs: [[value, words], ...] */
 export const picker = (pairs, options = {}) => el("select", options, pairs.map(([value, words]) => el("option", { value, text: words })));
 
-export const button = (words, onClick, name = "button") => el("button", { type: "button", class: name, text: words, on: { click: onClick } });
+/** picture: the icon in front of the words. */
+export const button = (words, picture, onClick, name = "button button-secondary") => el("button", { type: "button", class: name, icon: picture, text: words, on: { click: onClick } });
 /** A button the router hands to the action of that name. */
-export const actionButton = (action, words, data = {}, name = "button") =>
+export const actionButton = (action, words, data = {}, name = "button button-primary") =>
   el("button", { type: "button", class: name, text: words, data: { action, ...data } });
 /** A form that is only its button. */
-export const oneButtonForm = (name, words, data, look) =>
-  el("form", { data: { form: name, ...data } }, el("button", { type: "submit", class: look, text: words }));
+export const oneButtonForm = (name, words, data, look, picture) =>
+  el("form", { data: { form: name, ...data } }, el("button", { type: "submit", class: look, icon: picture, text: words }));
 export const actions = (...children) => el("div", { class: "form-actions" }, ...children);
 
 /** Can't be pressed twice while it works. */
@@ -100,7 +101,7 @@ export const quietInput = (name, label, attributes = {}) =>
  *   name     { panel, form, status, list }: class names; panelTag and listTag when they aren't a div and a ul
  *   intro    what stands above the fields
  *   fields   what stands in the form, before its button
- *   addLabel, add()   the button; add() may give back what to say when it worked
+ *   addLabel, addIcon, add()   the button; add() may give back what to say when it worked
  *   load()   asks the server, rows(answer) turns it into list items
  *   canAdd() false: the list is full (asked after every load)
  *   none     what an empty list says, if anything
@@ -109,16 +110,16 @@ export const quietInput = (name, label, attributes = {}) =>
  *   asForm   true: a real form, so Enter sends and the browser checks the fields
  *   listFirst  true: the list stands above the fields
  */
-export function listEditor({ asForm = false, listFirst = false, name, intro = [], fields = [], addLabel, add, load, rows, canAdd = () => true, none, failed, first }) {
+export function listEditor({ asForm = false, listFirst = false, name, intro = [], fields = [], addLabel, addIcon = "plus", add, load, rows, canAdd = () => true, none, failed, first }) {
   const status = statusLine(name.status);
-  const items = el(name.listTag ?? "ul", { class: name.list, tabindex: "-1" });
+  const items = el(name.listTag ?? "ul", { class: [name.list, "quick-list"].filter(Boolean).join(" "), tabindex: "-1" });
   const send = () => attempt(adder, async () => {
     status.textContent = "";
     const said = await add();
     await reload();
     if (said) status.textContent = said;
   }).then(() => { adder.disabled = !canAdd(); });
-  const adder = addLabel && (asForm ? el("button", { type: "submit", class: "button", text: addLabel }) : button(addLabel, send));
+  const adder = addLabel && (asForm ? el("button", { type: "submit", class: "button button-primary", icon: addIcon, text: addLabel }) : button(addLabel, addIcon, send, "button button-primary"));
 
   const attempt = (control, run) => whileBusy(control, run).catch((error) => {
     status.textContent = errorText(error, failed);
@@ -144,7 +145,7 @@ export function listEditor({ asForm = false, listFirst = false, name, intro = []
     }).finally(() => { wasInside = false; });
   };
 
-  const top = el(asForm ? "form" : "div", { class: name.form }, fields, adder);
+  const top = el(asForm ? "form" : "div", { class: [name.form, "quick-form"].filter(Boolean).join(" ") }, fields, adder);
   if (asForm) onSubmit(top, send);
   const node = el(name.panelTag ?? "div", { class: name.panel }, intro, listFirst ? [items, top, status] : [top, status, items]);
   if (first === undefined) reload().catch((error) => { status.textContent = errorText(error, failed); });

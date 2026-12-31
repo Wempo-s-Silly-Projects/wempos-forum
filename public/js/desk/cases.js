@@ -85,7 +85,7 @@ function readReason(box) {
 
 function openCase(viewer, show) {
   const status = statusLine("desk-cases-status");
-  const more = button(t("desk.cases.addReason"), () => {
+  const more = button(t("desk.cases.addReason"), "plus", () => {
     if (made.querySelectorAll(".case-infraction").length < MOST_REASONS) more.before(reasonFields());
   });
   const made = ownForm("case-open", [
@@ -103,7 +103,7 @@ function openCase(viewer, show) {
     show(opened);
     return t("desk.cases.opened", { id: opened.id });
   });
-  return el("section", { class: "desk-cases-open" }, el("h2", { text: t("desk.cases.openTitle") }), made, status);
+  return el("section", { class: "desk-cases-open" }, el("h2", { icon: "plus", text: t("desk.cases.openTitle") }), made, status);
 }
 
 const caseHead = (item) => t("desk.cases.caseHead", {
@@ -128,15 +128,34 @@ function caseFacts(item) {
   ];
 }
 
+const boxesOf = (card) => new Map([...card.querySelectorAll("form [name]")].map((box) => [`${box.form.dataset.form} ${box.name}`, box]));
+
+/**
+ * What somebody typed in the other forms of a card comes along to the one that
+ * takes its place. Answers the box they're still typing in, if there is one.
+ */
+function carryOver(card, next, untouched, sentForm) {
+  const boxes = boxesOf(next);
+  let typingIn = null;
+  for (const [key, box] of boxesOf(card)) {
+    const twin = box.form.dataset.form !== sentForm && boxes.get(key);
+    if (!twin) continue;
+    if (box.value !== untouched.get(key)) twin.value = box.value;
+    if (box === document.activeElement) typingIn = twin;
+  }
+  return typingIn;
+}
+
 /** Everything about one case, and the forms that change it. */
 export function caseCard(item) {
   const status = statusLine("desk-cases-status");
   const change = (action, body, method = "POST") => async (text) => {
     const { case: now } = await api(`/api/admin/cases/${item.id}/${action}`, { method, body: body(text) });
     const next = caseCard(now);
+    const typingIn = carryOver(card, next, untouched, `case-${action}`);
     card.replaceWith(next);
     next.querySelector(".desk-cases-status").textContent = t("desk.cases.saved");
-    next.focus({ preventScroll: true });
+    (typingIn ?? next).focus({ preventScroll: true });
   };
   const hours = (text) => (text("hours") ? { hours: Number(text("hours")) } : {});
   const overturn = () => {
@@ -155,6 +174,7 @@ export function caseCard(item) {
     ownForm("case-notes", noteFields(item), "desk.cases.notesButton", status,
       change("notes", (text) => ({ moderatorNote: text("moderatorNote"), staffNote: text("staffNote") }), "PATCH")),
     status);
+  const untouched = new Map([...boxesOf(card)].map(([key, box]) => [key, box.value]));
   return card;
 }
 
@@ -193,7 +213,7 @@ function findMember() {
 
 function waitingCase(item) {
   const row = el("div", { class: "case-row" }, line(caseHead(item)), suggested(item),
-    button(t("desk.cases.findButton"), async ({ currentTarget }) => {
+    button(t("desk.cases.findButton"), "magnifier", async ({ currentTarget }) => {
       try {
         const { case: found } = await whileBusy(currentTarget, () => api(`/api/admin/cases/${item.id}`));
         row.replaceChildren(caseCard(found));
@@ -207,10 +227,10 @@ function waitingCase(item) {
   return row;
 }
 
-const waitingCases = (pending) => el("section", { class: "desk-cases-pending" }, el("h2", { text: t("desk.cases.pendingTitle") }),
+const waitingCases = (pending) => el("section", { class: "desk-cases-pending" }, el("h2", { icon: "hourglass", text: t("desk.cases.pendingTitle") }),
   pending.length ? el("div", {}, pending.map(waitingCase)) : empty("desk.cases.pendingEmpty"));
 
-const caseLog = (events) => el("section", { class: "desk-cases-log" }, el("h2", { text: t("desk.cases.logTitle") }),
+const caseLog = (events) => el("section", { class: "desk-cases-log" }, el("h2", { icon: "history", text: t("desk.cases.logTitle") }),
   events.length ? el("ol", {}, events.map((event) => el("li", { text: t("desk.cases.logLine", {
     when: dateTime(event.createdAt), actor: event.actor || "?", action: event.action, id: event.caseId || "-", target: event.target || "-", reason: event.reason || "",
   }) }))) : empty("desk.cases.logEmpty"));

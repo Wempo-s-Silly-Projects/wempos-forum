@@ -41,7 +41,7 @@ async function search(page) {
 // ---- Every word of every post (module "search")
 
 function moreResults(route, list, cursor, signal) {
-  const more = el("button", { type: "button", class: "button button-secondary", text: t("longPost.showMore") });
+  const more = el("button", { type: "button", class: "button button-secondary", icon: "chevron-down", text: t("longPost.showMore") });
   more.addEventListener("click", async () => {
     more.disabled = true;
     try {
@@ -59,7 +59,7 @@ function moreResults(route, list, cursor, signal) {
 /** The owner fills the search's list with the posts from before it was switched on. */
 function buildIndex(signal) {
   const status = el("p", { class: "muted", "aria-live": "polite" });
-  const start = el("button", { type: "button", class: "button button-secondary", text: t("search.fullBuild") });
+  const start = el("button", { type: "button", class: "button button-secondary", icon: "refresh-cw", text: t("search.fullBuild") });
   start.addEventListener("click", async () => {
     start.disabled = true;
     status.textContent = t("search.fullBuilding");

@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Take-it-down requests and legal holds (public/js/desk/safety-notices.js):
+// Take-it-down requests and legal holds (public/js/read/removal-desk.js):
 // anyone can ask, the owner is told, removes or declines, and can hold a
 // post or an account so nobody can delete it. Pictures here are made fresh
 // each run: removal blocks a file for good.
@@ -65,7 +65,7 @@ async function askForRemoval(asker, path, signature, extraLine = "") {
 }
 
 const requestRow = (owner, id) =>
-  owner.page.locator(".take-it-down-item").filter({ has: owner.page.locator("strong", { hasText: `#${id} ·` }) });
+  owner.page.locator(".take-it-down-item").filter({ has: owner.page.locator("h4", { hasText: `#${id} ·` }) });
 
 // Removing, declining and releasing ask once more before they act.
 async function clickTwice(row, name) {
@@ -104,12 +104,13 @@ test("a visitor asks for a removal; the owner is told, removes the post and its 
       for (const seen of [`/posts/${postId}`, `details from ${signature}`, `signed: ${signature} · contact: someone@example.com`, "remove by"]) {
         await row.getByText(seen).first().waitFor();
       }
+      const named = row.locator(".removal-post").filter({ hasText: `post #${postId}` });
+      assert.equal(await named.getByRole("checkbox").isChecked(), true, "the post from the link is ticked");
       const numbers = row.getByLabel("post numbers to remove (like 12, 15)");
-      assert.equal(await numbers.inputValue(), String(postId), "the post's number is filled in from the link");
 
       // A number that doesn't exist: refused by name, still open.
       const remove = new RegExp(`^/api/admin/take-it-down/${id}/remove$`);
-      await numbers.fill(`${postId}, 99999999`);
+      await numbers.fill("99999999");
       owner.allow({ method: "POST", path: remove, status: 404 });
       const wrong = await owner.write("POST", remove, () => clickTwice(row, "remove"));
       assert.equal(wrong.status, 404, wrong.text);
@@ -126,7 +127,7 @@ test("a visitor asks for a removal; the owner is told, removes the post and its 
       await owner.goto("/take-it-down");
       await row.getByText("removed").first().waitFor();
       await row.getByText("1 posts hidden, 1 other copies deleted").waitFor();
-      assert.equal(await row.getByRole("button").count(), 0, "a decided request has no buttons");
+      for (const name of ["remove", "decline"]) assert.equal(await row.getByRole("button", { name, exact: true }).count(), 0, `a decided request has no ${name} button`);
       await owner.expectClean("removing a post");
     });
 
@@ -260,6 +261,8 @@ test("the owner's queue and holds are nobody else's: no panel, and the server re
   for (const who of ["admin_c", "member_a"]) {
     const person = await Person.open(who, who);
     await person.run("take-it-down-not-owner", async () => {
+      // An admin can be a second responder and only the server knows, so an admin's page asks once. A member's never does.
+      if (who === "admin_c") person.allow({ method: "GET", path: /^\/api\/admin\/take-it-down$/, status: 403 });
       await person.goto("/take-it-down");
       await person.page.locator('form[data-form="take-it-down"]').waitFor();
       assert.equal(await person.page.locator(".take-it-down-owner").count(), 0, `${who} gets no owner panel`);

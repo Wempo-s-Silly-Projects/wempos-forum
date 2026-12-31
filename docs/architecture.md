@@ -49,6 +49,7 @@ paths to feature handlers, one module per area. These are the main ones:
 | Posts and replies | `posts-feed.js` (the lists), `post-page.js` (one post and its replies), `post-create.js`, `post-edit.js`, `post-text.js`, `post-marks.js` (save, follow, mute), `thread-gates.js` (locks and slow mode), `polls.js`, `tags.js`, `traditions.js` |
 | People | `profiles.js`, `profile-pin.js`, `profile-theme.js`, `pronouns.js`, `user-status.js`, `avatars.js`, `wall.js`, `blocks.js`, `follows.js`, `leaderboard.js`, `user-directory.js` |
 | Sign-in and accounts | `session.js`, `twofa.js`, `passkeys.js`, `recovery-email.js`, `account-security.js` (signed-in devices), `accounts-v2.js`, `invites.js`, `export.js` |
+| API keys and webhooks | `api-keys.js` (making keys), `core/key-access.js` (the one place a key is let in), `core/key-usage.js` (daily limits), `public-api/` (every address a guest or key can reach, with its shapes; `/openapi.json` and `clients/bot/forum.js` are made from it), `webhooks.js`, `webhook-calls.js` |
 | Who's online | `presence.js` |
 | Notifications and saving | `notifications.js` (also the notification-type settings), `mentions.js`, `post-pings.js`, `saved-posts.js`, `bookmark-folders.js`, `search.js` |
 | Media | `attachments.js`, `attachment-intake.js`, `gifs.js` |

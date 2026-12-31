@@ -52,12 +52,11 @@ const LONGEST_TOGETHER_MS = 200;
 const LONGEST_TURN_MS = 1000;
 const HEAD_CHARS = 256 * 1024;
 const SHORTEST_COMMIT = 7;
-const TYPES = { js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8", json: "application/json", svg: "image/svg+xml" };
+const TYPES = { js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8", json: "application/json" };
 const HASHES = { sha256: "SHA-256", sha384: "SHA-384", sha512: "SHA-512" };
 const BUILD_FILES = /^\/(?:js\/|locales\/|(?:styles|responsive|fun|maintenance)\.css$)/;
 // The same in every build, so any copy will do.
 const MEDIA = /^\/(?:icons\/|img\/|fonts\/|og-image\.(?:png|svg)$)/;
-const PACKED_ICONS = "/icons/lucide/";
 
 const cacheOf = (build) => CACHE_PREFIX + build;
 const here = (path) => new URL(path, self.location.origin).href;
@@ -350,10 +349,7 @@ async function buildFile({ request, clientId, resultingClientId }) {
 const mayKeep = (reply) => reply.ok && ["basic", "default"].includes(reply.type) && !/no-store|private/i.test(reply.headers.get("Cache-Control") ?? "")
   && !(reply.headers.get("Content-Type") ?? "").includes("text/html");
 
-async function media({ request, clientId }, path) {
-  const build = path.startsWith(PACKED_ICONS) && await buildOfTab(clientId);
-  const icon = build && await fileOf(build, request.url).catch(() => null);
-  if (icon) return icon;
+async function media({ request }) {
   const cache = await caches.open(cacheOf(BUILD));
   const kept = await cache.match(request);
   if (kept) return kept;
@@ -400,7 +396,7 @@ self.addEventListener("fetch", (event) => {
     // On a slow phone the rest would take half the line. The new page asks again.
     finishing?.stop();
   } else if (BUILD_FILES.test(pathname)) event.respondWith(buildFile(event));
-  else if (MEDIA.test(pathname)) event.respondWith(media(event, pathname));
+  else if (MEDIA.test(pathname)) event.respondWith(media(event));
 });
 
 // The line is back: an open page sends the replies that wait (js/core/outbox.js).

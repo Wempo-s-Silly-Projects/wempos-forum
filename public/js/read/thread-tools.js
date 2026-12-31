@@ -29,7 +29,7 @@ import { maskSpoilers } from "../shared/markdown-core.js";
 const CARD = "article.post-card";
 const cardsOf = (list) => [...list.children].filter((node) => node.matches(CARD));
 const cardFor = (root, id) => root.querySelector(`${CARD}[data-post-id="${Number(id)}"]`);
-const plainButton = (name, text, click) => el("button", { type: "button", class: `button ${name}`, on: { click }, text });
+const plainButton = (name, picture, text, click) => el("button", { type: "button", class: `button ${name}`, icon: picture, on: { click }, text });
 
 // ---- At a glance
 
@@ -51,7 +51,7 @@ export function glance(post, replies, root) {
   };
   return el("div", { class: "thread-glance", role: "group", "aria-label": t("glance.label") },
     el("span", { class: "thread-glance-fact", text: tn("glance.people", peopleIn([post, ...replies])) }),
-    top && plainButton("button-quiet thread-glance-top", tn("glance.topReply", Number(top.likeCount), { name: top.author?.username ?? t("glance.aMember") }), show));
+    top && plainButton("button-quiet thread-glance-top", "award", tn("glance.topReply", Number(top.likeCount), { name: top.author?.username ?? t("glance.aMember") }), show));
 }
 
 // ---- Jumps and the list of replies
@@ -62,7 +62,7 @@ const OPEN_KEY = "forum-thread-outline:u";
 export const forgetOutline = () => device.removeAll(OPEN_KEY);
 
 function jumps(list, replies, rootCard, { userId, starterId }) {
-  const button = (name, text, find, block = "center") => plainButton(`button-quiet ${name}`, t(text), () => jumpTo(find(), block));
+  const button = (name, picture, text, find, block = "center") => plainButton(`button-quiet ${name}`, picture, t(text), () => jumpTo(find(), block));
   const by = (id) => id && replies.some(({ author }) => Number(author?.id) === Number(id));
   const enough = replies.length >= FEW;
   const withChip = (name) => cardsOf(list).filter((card) => card.querySelector(`.post-author .role-badge-${name}`));
@@ -73,10 +73,10 @@ function jumps(list, replies, rootCard, { userId, starterId }) {
     return last;
   };
   return [
-    enough && button("latest-reply-jump", "post.latestReply", () => cardsOf(list).at(-1)),
-    by(userId) && button("my-reply-jump", "post.myReply", () => withChip("you").at(-1)),
-    by(starterId) && button("author-reply-jump", "post.nextAuthorReply", nextByAuthor),
-    enough && button("first-post-jump", "post.firstPost", () => rootCard, "start"),
+    enough && button("latest-reply-jump", "arrow-down", "post.latestReply", () => cardsOf(list).at(-1)),
+    by(userId) && button("my-reply-jump", "person", "post.myReply", () => withChip("you").at(-1)),
+    by(starterId) && button("author-reply-jump", "user-round", "post.nextAuthorReply", nextByAuthor),
+    enough && button("first-post-jump", "arrow-up", "post.firstPost", () => rootCard, "start"),
   ].filter(Boolean);
 }
 
@@ -112,7 +112,7 @@ function outline(list, replies, rootCard, options) {
     quick.length > 0 && el("div", { class: "thread-outline-quick", id: "thread-outline-quick" }, quick),
     listed && el("ol", { class: "thread-outline-list", id: "thread-outline-list" }, entries.map((entry) => el("li", {}, entry))),
   ].filter(Boolean);
-  const toggle = plainButton("button-quiet thread-outline-toggle", t("outline.toggle"), () => {
+  const toggle = plainButton("button-quiet thread-outline-toggle", "compass", t("outline.toggle"), () => {
     const open = toggle.getAttribute("aria-expanded") !== "true";
     setOpen(open);
     // Guests share a device more often, so theirs isn't kept.
@@ -149,7 +149,7 @@ function replyFilter(list) {
     apply();
     input.focus();
   };
-  const clear = plainButton("button-quiet reply-filter-clear", t("replyFilter.clear"), reset);
+  const clear = plainButton("button-quiet reply-filter-clear", "x", t("replyFilter.clear"), reset);
   function apply() {
     const active = words(input.value).length > 0;
     let out = false;
@@ -218,7 +218,7 @@ export function markNew(postId, replies, list, userId) {
   }
   const divider = el("div", { class: "catch-up-divider", text: t("catchUp.divider") });
   fresh[0].before(divider);
-  list.before(plainButton("button-secondary catch-up-jump", tn("catchUp.jump", fresh.length), () => jumpTo(divider)));
+  list.before(plainButton("button-secondary catch-up-jump", "arrow-down", tn("catchUp.jump", fresh.length), () => jumpTo(divider)));
 }
 
 // ---- j and k
@@ -271,7 +271,7 @@ export function readingLine(root, signal) {
 }
 
 /** Other posts to read, under the last reply. */
-export const suggestions = (posts) => el("section", { class: "suggested-topics" }, el("h2", { text: t("suggestedTopics.title") }),
+export const suggestions = (posts) => el("section", { class: "suggested-topics" }, el("h2", { icon: "newspaper", text: t("suggestedTopics.title") }),
   el("ul", { class: "suggested-topics-list" }, posts.map(({ id, excerpt, author }) => el("li", {},
     el("a", { href: `/posts/${Number(id)}`, text: excerpt?.trim() || t("suggestedTopics.untitled") }),
     author && [" ", el("span", { class: "suggested-topics-by", text: t("suggestedTopics.by", { name: author }) })]))));

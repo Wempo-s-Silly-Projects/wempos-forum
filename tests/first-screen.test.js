@@ -123,9 +123,29 @@ test("a profile: the name, the picture's place and the bio", async () => {
   assert.equal(await open("/users/Ann"), "", "the ban's countdown is the app's");
 });
 
+test("a hidden profile keeps its page head generic and never shows its bio", async () => {
+  const { open, post, run, env } = await pages();
+  post(1, ANN);
+  run("UPDATE users SET bio = ? WHERE id = ?", "secret ducks", ANN);
+  run(
+    "INSERT INTO site_settings (key, value, updated_at) VALUES ('setting.allow_users_to_hide_profile', 'true', ?), (?, '1', ?)",
+    NOW, `hide_profile.${ANN}`, NOW,
+  );
+  const titleOf = async (path) => {
+    const reply = await worker.fetch(new Request("https://forum.test" + path, { headers: { "User-Agent": BROWSER } }), env, { waitUntil() {} });
+    return /<title>([^<]*)<\/title>/.exec(await reply.text())?.[1] ?? "";
+  };
+  // The first-screen tells a human visitor the profile is private; it never paints the bio.
+  assert.doesNotMatch(await open("/users/Ann"), /secret ducks/, "a hidden profile never shows its bio");
+  // The <head> (crawlers, link previews) is the same one a name that doesn't exist gets: no "Ann".
+  const hidden = await titleOf("/users/Ann");
+  assert.equal(hidden, await titleOf("/users/Nobody_here"), "hidden and missing names share one head");
+  assert.doesNotMatch(hidden, /Ann/, "the head never names a hidden member");
+});
+
 test("an invite: a guest gets the way in, a member goes home", async () => {
   const { open } = await pages();
-  assert.match(await open("/join?ref=Ann"), /^<div class="first-screen"[^>]*><section class="panel join-panel"><h1>[^<]+<\/h1><p>[^<]+<\/p><a class="button" href="\/signin">/);
+  assert.match(await open("/join?ref=Ann"), /^<div class="first-screen"[^>]*><section class="panel join-panel"><h1 data-icon="person">[^<]+<\/h1><p>[^<]+<\/p><a class="button button-primary" href="\/signin" data-icon="user-plus">/);
   assert.equal(await open("/join?ref=Ann", BOB), "");
 });
 
@@ -230,7 +250,7 @@ test("every other page people land on shows what it's about", async () => {
     ["/search", null, [/full-search-form/]],
     ["/users/Ann", BOB, [/<h1 class="page-heading profile-name">Ann<\/h1>/, /i like &lt;i&gt;cats&lt;\/i&gt;/, /profile-post-counts/]],
     ["/users/Ann", ANN, [/profile-next-badge/]],
-    ["/?settings=fun", ANN, [/id="settings-filter-input"/, /id="settings-tab-fun"[^>]*aria-selected="true"/, /<h2 class="settings-group-title" id="settings-group-fun">/]],
+    ["/?settings=fun", ANN, [/id="settings-filter-input"/, /id="settings-tab-fun"[^>]*aria-selected="true"/, /<h2 class="settings-group-title" id="settings-group-fun" data-icon="sparkles">/]],
     ["/?settings", null, [/class="settings-sign-in"/, /href="\/signin"/]],
     ["/notifications", ANN, [/notifications-panel/]],
     ["/notifications", null, [/href="\/signin"/]],
@@ -241,7 +261,7 @@ test("every other page people land on shows what it's about", async () => {
     ["/filter?q=board:help", null, [/<input id="list-filter-words"/, /list-filter-syntax/, /href="\/posts\/1"/]],
     ["/top", null, [/top-lists/, /href="\/posts\/1"/]],
     ["/tags", null, [/tag-index/]],
-    ["/rules", null, [/<h2>/]],
+    ["/rules", null, [/<h2[ >]/]],
     ["/about", null, [/about-stats/, /href="\/users\/Olu"/]],
     ["/terms", null, [/legal-draft/, /post-body/]],
     ["/privacy", null, [/legal-draft/, /post-body/]],

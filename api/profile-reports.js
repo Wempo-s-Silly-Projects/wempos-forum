@@ -26,10 +26,11 @@ import { HttpError } from "./core/errors.js";
 import { json, rateLimit, readJson, requiredText } from "./core/http.js";
 import { applyWordFilter } from "./filter.js";
 import { filterWords } from "./filterstore.js";
+import { callAboutProfileReport } from "./webhook-calls.js";
 
 const QUEUE_LIMIT = 100;
 
-async function reportProfile(request, env, profileUserId) {
+async function reportProfile(request, env, ctx, profileUserId) {
   const session = await requireUser(request, env);
   await assertNotBanned(env, session.user.id);
   await rateLimit(request, env, "write");
@@ -43,6 +44,7 @@ async function reportProfile(request, env, profileUserId) {
   const saved = await db(env).prepare(
     "INSERT INTO profile_reports (profile_user_id, reporter_id, reason, status, created_at) VALUES (?, ?, ?, 'open', ?) RETURNING id",
   ).bind(profileUserId, session.user.id, reason, nowSeconds()).first();
+  callAboutProfileReport(env, request, ctx, saved.id);
   return json({ id: Number(saved.id) }, 201);
 }
 
@@ -75,11 +77,11 @@ async function resolveProfileReport(request, env, reportId) {
 }
 
 /** POST /api/users/:id/reports, GET /api/admin/profile-reports, POST /api/admin/profile-reports/:id/resolve. */
-export function handleProfileReportRoutes(request, env, url, path, method) {
+export function handleProfileReportRoutes(request, env, url, path, method, ctx) {
   if (path === "/api/admin/profile-reports" && method === "GET") return listProfileReports(request, env);
   if (method !== "POST") return null;
   const report = path.match(/^\/api\/users\/([0-9]+)\/reports$/);
-  if (report) return reportProfile(request, env, Number(report[1]));
+  if (report) return reportProfile(request, env, ctx, Number(report[1]));
   const resolve = path.match(/^\/api\/admin\/profile-reports\/([0-9]+)\/resolve$/);
   return resolve ? resolveProfileReport(request, env, Number(resolve[1])) : null;
 }

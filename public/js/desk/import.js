@@ -43,6 +43,7 @@ const LOST = Object.freeze({
   optedOut: ["opted_out"],
   places: ["private_place", "voice_or_call"],
 });
+const ACT_ICONS = Object.freeze({ go: "play", resume: "play", pause: "pause", cancel: "x" });
 const PROBLEMS = Object.freeze({
   forum_refused: "forumRefused", bad_token: "token", token_missing: "token", missing_permission: "permission", not_found: "permission", rate_limited: "slow", discord_down: "slow",
 });
@@ -120,7 +121,7 @@ function importPage(first) {
     settingUp = true;
     body.replaceChildren(importSetup(started));
   };
-  const act = (words, path, details = () => ({}), look = "button") => button(t(words), async ({ currentTarget }) => {
+  const act = (words, path, details = () => ({}), look = undefined) => button(t(words), ACT_ICONS[path], async ({ currentTarget }) => {
     currentTarget.disabled = true;
     status.textContent = "";
     try {
@@ -136,7 +137,7 @@ function importPage(first) {
     started,
     pause: () => act("import.pause", "pause", undefined, "button-link"),
     cancel: () => act("common.cancel", "cancel", undefined, "button-link"),
-    again: () => button(t("import.again"), showSetup, "button-link"),
+    again: () => button(t("import.again"), "refresh-cw", showSetup, "button-link"),
   };
   const paint = (job) => {
     if (settingUp && (!job || OVER.includes(job.status))) return;

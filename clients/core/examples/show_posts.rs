@@ -1,0 +1,339 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+//! The post list in every state the tests and the pictures need, made out of
+//! clients/screens/posts.made-up.json by the same code the apps run:
+//!
+//!   cargo run -p wempos-forum-core --example show_posts < screens/posts.made-up.json > screens/posts.example.json
+
+use std::error::Error;
+use std::io::{read_to_string, stdin};
+
+use serde_json::{json, Map, Value};
+use wempos_forum_core::app::Place;
+use wempos_forum_core::feed::FeedPage;
+use wempos_forum_core::server::Server;
+use wempos_forum_core::site::Site;
+use wempos_forum_core::{Answer, App, Ask, ForumError, Kept, Room, Step, Window};
+
+type Outcome<T> = Result<T, Box<dyn Error>>;
+
+struct Forum {
+    made_up: Value,
+    page: String,
+    window: Window,
+}
+
+impl Forum {
+    fn posts(&self, more: bool) -> Answer {
+        Answer::Posts(FeedPage {
+            posts: self.made_up["posts"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default(),
+            next_before: more.then(|| "2026-12-20T10:00:00.000Z".to_owned()),
+        })
+    }
+
+    fn answer(&self, app: &mut App, steps: Vec<Step>) {
+        for step in steps {
+            let Step::Ask(ask) = step else { continue };
+            let list = |name: &str| self.made_up[name].as_array().cloned().unwrap_or_default();
+            let answer = match &ask {
+                Ask::Site => Answer::Site(Site::read(&self.page)),
+                Ask::Posts(_) => self.posts(true),
+                Ask::Online => Answer::Online(list("online")),
+                Ask::Edits(_) => Answer::Edits(list("edits").into()),
+                Ask::Thread(2) => Answer::Thread(self.made_up["thread"].clone()),
+                Ask::Thread(id) => {
+                    let mut post = self.made_up["posts"][0].clone();
+                    post["id"] = json!(id);
+                    Answer::Thread(post)
+                }
+                Ask::Replies { before, .. } => {
+                    let name = before.map_or("under", |_| "older");
+                    Answer::Replies(self.made_up[name].clone())
+                }
+                Ask::Tags(_) => Answer::Tags(list("tags").into()),
+                Ask::Search(_) => {
+                    let mut found = self.made_up["search"].clone();
+                    if app.view(&self.window)["search"]["full"] == true {
+                        found = self.made_up["fullSearch"].clone();
+                    } else {
+                        found["posts"] = json!([self.made_up["posts"][0]]);
+                    }
+                    Answer::Search(found)
+                }
+                Ask::Check(address) => Answer::Server(server(address, "Moss Forum", "1.0.0")),
+                Ask::Suggested(_) => Answer::Suggested(list("suggested").into()),
+            };
+            let steps = app.receive(&ask, Ok(answer));
+            self.answer(app, steps);
+        }
+    }
+
+    fn app(&self, language: &str) -> Outcome<App> {
+        let kept = Kept {
+            language: Some(language.to_owned()),
+            // The last time, this reply was the newest one.
+            places: vec![Place {
+                server: server("https://forum.example", "Demo forum", "5.3XTENDED"),
+                seen: vec![(2, 16)],
+            }],
+            ..Kept::default()
+        };
+        Ok(App::new("https://forum.example".parse()?, kept, Vec::new()))
+    }
+
+    /// A forum that answered, after the reader did these things.
+    fn after(&self, language: &str, acts: &[(&str, Value)], window: &Window) -> Outcome<Value> {
+        let mut app = self.app(language)?;
+        let first = app.start();
+        self.answer(&mut app, first);
+        for (name, with) in acts {
+            let with = with.as_array().cloned().unwrap_or_default();
+            let steps = app.act(name, &with, window);
+            self.answer(&mut app, steps);
+        }
+        Ok(app.view(window))
+    }
+}
+
+fn server(origin: &str, name: &str, version: &str) -> Server {
+    let [origin, name, version] = [origin, name, version].map(str::to_owned);
+    Server {
+        origin,
+        name,
+        version,
+    }
+}
+
+fn main() -> Outcome<()> {
+    let made_up: Value = serde_json::from_str(&read_to_string(stdin())?)?;
+    let facts = made_up["facts"].as_object().cloned().unwrap_or_default();
+    let page = facts
+        .iter()
+        .map(|(name, fact)| {
+            let fact = fact
+                .as_str()
+                .unwrap_or_default()
+                .replace('&', "&amp;")
+                .replace('"', "&quot;");
+            format!("<meta name=\"{name}\" content=\"{fact}\">")
+        })
+        .collect();
+    let window = Window {
+        now: made_up["now"].as_str().unwrap_or_default().parse()?,
+        dark: false,
+        room: Room::Phone,
+    };
+    let forum = Forum {
+        made_up,
+        page,
+        window,
+    };
+    let phone = &forum.window;
+    let desk = &Window {
+        room: Room::Two,
+        ..*phone
+    };
+
+    let big = &Window {
+        room: Room::Three,
+        ..*phone
+    };
+
+    let mut waiting = forum.app("en")?;
+    let asked = waiting.start();
+    let loading = waiting.view(phone);
+    for step in &asked {
+        if let Step::Ask(ask @ Ask::Posts(_)) = step {
+            waiting.receive(ask, Err(ForumError::Network("no internet".into())));
+        }
+    }
+    let mut states = Map::new();
+    states.insert("phone".into(), forum.after("en", &[], phone)?);
+    states.insert(
+        "desk".into(),
+        forum.after("en", &[("toggleMenu", json!(["language"]))], desk)?,
+    );
+    states.insert("loading".into(), loading);
+    states.insert("failed".into(), waiting.view(phone));
+    states.insert(
+        "opened".into(),
+        forum.after(
+            "en",
+            &[
+                ("openBoard", json!(["suggestions"])),
+                ("toggleFold", json!([4])),
+                ("showSpoiler", json!([2, 0])),
+                ("toggleHistory", json!([2])),
+                ("copyLink", json!([3])),
+                ("openMenu", json!([1])),
+            ],
+            desk,
+        )?,
+    );
+    states.insert(
+        "picture".into(),
+        forum.after(
+            "en",
+            &[("openPicture", json!(["/api/attachments/stairs?v=1"]))],
+            phone,
+        )?,
+    );
+    states.insert(
+        "leaving".into(),
+        forum.after(
+            "en",
+            &[("openLink", json!(["https://xn--stirs-9ta.example/play"]))],
+            phone,
+        )?,
+    );
+    states.insert(
+        "arabic".into(),
+        forum.after("ar", &[("toggleMenu", json!(["more"]))], phone)?,
+    );
+
+    let open = ("openLink", json!(["/posts/2"]));
+    states.insert(
+        "thread".into(),
+        forum.after(
+            "en",
+            &[
+                open.clone(),
+                ("toggleJumps", json!([])),
+                ("toggleReplies", json!([12])),
+                ("jumpToAuthor", json!([])),
+            ],
+            phone,
+        )?,
+    );
+    states.insert(
+        "older".into(),
+        forum.after("en", &[open.clone(), ("loadOlder", json!([]))], desk)?,
+    );
+    states.insert(
+        "lonely".into(),
+        forum.after("en", &[("openLink", json!(["/posts/5"]))], phone)?,
+    );
+    states.insert(
+        "arabicThread".into(),
+        forum.after("ar", std::slice::from_ref(&open), desk)?,
+    );
+    states.insert("big".into(), forum.after("en", &[], big)?);
+    states.insert(
+        "bigPost".into(),
+        forum.after("en", &[("pick", json!([2])), ("openMenu", json!([3]))], big)?,
+    );
+    states.insert(
+        "bigArabic".into(),
+        forum.after("ar", &[("pick", json!([2]))], big)?,
+    );
+    states.insert(
+        "hold".into(),
+        forum.after("en", &[("openMenu", json!([3]))], phone)?,
+    );
+    let search = ("openLink", json!(["/?q=soup&since=week"]));
+    states.insert(
+        "search".into(),
+        forum.after("en", std::slice::from_ref(&search), phone)?,
+    );
+    states.insert(
+        "fullSearch".into(),
+        forum.after("en", &[("openLink", json!(["/search?q=soup"]))], desk)?,
+    );
+    states.insert(
+        "bigSearch".into(),
+        forum.after("en", std::slice::from_ref(&search), big)?,
+    );
+    states.insert(
+        "nothingAsked".into(),
+        forum.after("en", &[("openLink", json!(["/search"]))], phone)?,
+    );
+    states.insert(
+        "filter".into(),
+        forum.after(
+            "en",
+            &[
+                open.clone(),
+                ("typed", json!(["filter", "lettuce"])),
+                ("key", json!(["?"])),
+            ],
+            desk,
+        )?,
+    );
+    states.insert(
+        "forums".into(),
+        forum.after(
+            "en",
+            &[
+                ("showForums", json!([])),
+                ("typed", json!(["address", "http://moss.example"])),
+                ("addForum", json!([])),
+            ],
+            phone,
+        )?,
+    );
+    // Its front page says nothing, as before 5.97, and it has no boards yet.
+    let first = Forum {
+        page: String::new(),
+        made_up: forum.made_up.clone(),
+        window: forum.window,
+    };
+    let other = |window| {
+        first.after(
+            "en",
+            &[
+                ("showForums", json!([])),
+                ("typed", json!(["address", "moss.example"])),
+                ("addForum", json!([])),
+            ],
+            window,
+        )
+    };
+    states.insert("oldForum".into(), other(big)?);
+    states.insert("oldPhone".into(), other(phone)?);
+
+    let mut gone = first.app("en")?;
+    gone.act("openLink", &[json!("/posts/9")], phone);
+    let nothing = ForumError::Http(404, "couldn't find that.".into());
+    gone.receive(&Ask::Thread(9), Err(nothing));
+    states.insert("gone".into(), gone.view(phone));
+
+    // Every state repeats the texts, so they're kept once for each language, and a
+    // state only has the ones that are different there.
+    let mut words = Map::new();
+    for state in states.values_mut() {
+        let language = state["language"].as_str().unwrap_or_default().to_owned();
+        let own = state["words"].take();
+        let all = words.entry(language).or_insert_with(|| own.clone());
+        let different = own.as_object().into_iter().flatten();
+        let different = different.filter(|(key, text)| all[key.as_str()] != **text);
+        state["words"] = different
+            .map(|(key, text)| (key.clone(), text.clone()))
+            .collect::<Map<_, _>>()
+            .into();
+    }
+    println!(
+        "{}",
+        serde_json::to_string(&json!({ "words": words, "states": states }))?
+    );
+    Ok(())
+}

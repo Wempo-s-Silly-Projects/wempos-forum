@@ -45,6 +45,7 @@ const CODES = Object.freeze({
   "dsa:actioned": "dsaReports.actioned",
   "dsa:dismissed": "dsaReports.dismissed",
   "takeitdown:new": "takeItDown.ownerNotification",
+  "takeitdown:waiting": "takeItDown.waitingNotification",
   "solved:answer": "solved.notification",
   "bookmark:reminder": "bookmarkReminder.notification",
   "approval:post": "postApprovals.notification",
@@ -158,7 +159,7 @@ function unreadSwitch(parts) {
 /** The server draws the first `most` rows, without days: it doesn't know the reader's midnight. */
 export function notificationsPanel({ notifications }, { most, hasDays = true } = {}) {
   const parts = days(groupReplies(notifications ?? []).slice(0, most), hasDays);
-  return el("section", { class: "panel notifications-panel" }, heading(t("bell.label")), parts.length
-    ? [unreadSwitch(parts), parts.map(({ title, rows }) => [title, rows.map(({ node }) => node)]), actionButton("mark-notifications-read", t("bell.markAllRead"), "button button-secondary")]
+  return el("section", { class: "panel notifications-panel" }, heading({ icon: "bell", text: t("bell.label") }), parts.length
+    ? [unreadSwitch(parts), parts.map(({ title, rows }) => [title, rows.map(({ node }) => node)]), actionButton("mark-notifications-read", t("bell.markAllRead"), "button button-secondary", { icon: "bell-check" })]
     : el("p", { class: "empty-state", text: t("bell.empty") }));
 }

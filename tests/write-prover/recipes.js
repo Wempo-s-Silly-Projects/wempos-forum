@@ -85,6 +85,10 @@ const phone = (user) => add("push_subscriptions", {
   user_id: user, session_hash: get("SELECT token_hash FROM sessions WHERE user_id = ?", user).token_hash, endpoint: PHONE.endpoint, ...PHONE.keys, created_at: now(),
 });
 
+/** What a name server says about any name: a public address. */
+const publicName = () => ({ Status: 0, Answer: [{ type: 1, data: "93.184.215.14" }] });
+const aWebhook = ({ whose }) => ({ id: add("webhooks", { user_id: whose, url: "https://bot.example/hook", events: "post.created", salt: "salty", created_at: now() }) });
+
 /** The six digits an authenticator app shows right now. */
 export function totpCode() {
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -228,6 +232,9 @@ export const RECIPES = {
   "DELETE /api/me/passkeys/:id": plain(undefined, ({ whose }) => ({ id: add("passkeys", { user_id: whose, credential_id: "cmVk", public_key: "k", name: "laptop", created_at: now() }) })),
   "POST /api/api-keys": plain({ name: "robot", scopes: ["whoami"] }),
   "DELETE /api/api-keys/:anything": plain(undefined, async ({ whose }) => ({ anything: add("api_keys", { user_id: whose, name: "robot", token_hash: await sha256Hex("k"), token_prefix: "wk_abc", scopes: "whoami", created_at: now() }) })),
+  "POST /api/webhooks": { ...plain({ url: "https://bot.example/hook", events: ["post.created"] }), web: publicName },
+  "DELETE /api/webhooks/:id": plain(undefined, aWebhook),
+  "POST /api/webhooks/:id/test": { ...plain(undefined, aWebhook), web: publicName },
   "PUT /api/me/auto-translate": plain({ on: false }),
   "PUT /api/me/hide-profile": plain({ hidden: true }),
   "PUT /api/me/notification-prefs": plain({ muted: ["mention"] }),
@@ -422,6 +429,19 @@ export const RECIPES = {
   "POST /api/admin/css/:userId/reject": cssWaiting(),
   "POST /api/admin/take-it-down/:id/remove": plain(({ second }) => ({ postIds: [second] }), () => ({ id: takeDown(), second: post(OTHER) })),
   "POST /api/admin/take-it-down/:id/decline": plain(undefined, () => ({ id: takeDown() })),
+  "POST /api/admin/take-it-down/:id/copies": plain(({ key }) => ({ remove: [], keep: [key] }), () => {
+    const id = takeDown("removed");
+    const key = "c".repeat(64);
+    add("removal_suspects", { request_id: id, image_key: key, verdict: "maybe", score: 0.5, created_at: now() });
+    return { id, key };
+  }),
+  "POST /api/admin/take-it-down/:id/ack": plain(undefined, () => ({ id: takeDown() })),
+  "POST /api/admin/take-it-down/:id/ack | second responders": plain(undefined, () => { responders(); return { id: takeDown() }; }),
+  "POST /api/admin/take-it-down/:id/decline | second responders": plain(undefined, () => { responders(); return { id: takeDown() }; }),
+  "POST /api/admin/removal-responders": plain({ username: "owner", email: "alerts@example.test" }),
+  "DELETE /api/admin/removal-responders/:userId": plain(undefined, () => { responders(); return { userId: ADMIN }; }),
+  "POST /api/admin/removal-responders/test": plain(),
+  "POST /api/admin/removal-drills": plain(),
   "POST /api/admin/legal-holds": plain(({ id }) => ({ kind: "post", target: id }), () => ({ id: post(OTHER) })),
   "DELETE /api/admin/legal-holds/:id": plain(undefined, () => ({ id: add("legal_holds", { target_kind: "post", target_id: post(OTHER), created_by: OWNER, created_at: now() }) })),
 
@@ -627,11 +647,12 @@ RECIPES["POST /api/auth/owner-recovery | with things left open"].forAll = true;
 // ---- longer ones, hoisted so the table above can use them ------------------------
 
 function heldPost() {
-  return plain(REASON, () => {
+  return plain(({ version }) => ({ ...REASON, version }), async () => {
     run("UPDATE instance_modules SET enabled = 1 WHERE id = 'approve-post-count'");
     const id = post(OTHER, { visibility: "hidden" });
     add("post_approvals", { post_id: id, status: "pending", created_at: now() });
-    return { id };
+    const { body } = get("SELECT body FROM posts WHERE id = ?", id);
+    return { id, version: (await sha256Hex(body)).slice(0, 32) };
   });
 }
 
@@ -661,8 +682,16 @@ function cssWaiting() {
   } };
 }
 
-function takeDown() {
-  return add("ncii_requests", { status: "open", locations: "https://forum.test/posts/1", details: "", acting_for: "self", good_faith: 1, signature: "A Person", contact: "p@example.test", created_at: now(), due_at: now() + DAY });
+function takeDown(status = "open") {
+  return add("ncii_requests", { status, locations: "https://forum.test/posts/1", details: "", acting_for: "self", good_faith: 1, signature: "A Person", contact: "p@example.test", created_at: now(), due_at: now() + DAY });
+}
+
+/** Both admins are second responders; the one without 2FA still can't act. */
+function responders() {
+  for (const id of [ADMIN, PEOPLE["admin-no-2fa"].id]) {
+    run("INSERT OR REPLACE INTO member_facts (user_id, age_bracket, updated_at) VALUES (?, '18+', 1)", id);
+    add("removal_responders", { user_id: id, added_by: OWNER, created_at: now() });
+  }
 }
 
 function canned() {

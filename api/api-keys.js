@@ -18,38 +18,36 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Member API keys (the user-api-keys module). A member makes a small
-// READ-ONLY key in Settings, and a script can use it to ask two things about
-// that member's own account. There is no write scope, and a key works nowhere
-// but the two /api/key/ routes.
+// Member API keys (the user-api-keys module). A member makes one in Settings,
+// ticks what it may do, and a script of theirs sends it along. Where a key
+// gets in, and as who, is decided in core/key-access.js.
 //
-//   GET    /api/api-keys       -> { keys, max, scopes }                  (session)
+//   GET    /api/api-keys       -> { keys, max, scopes, requestsPerDay? }  (session)
 //   POST   /api/api-keys       { name, scopes } -> 201 { id, token, prefix, scopes }
-//   DELETE /api/api-keys/<id>  revoke one of your own                    (session)
+//   DELETE /api/api-keys/<id>  revoke one of your own                     (session)
 //   GET    /api/key/whoami     Bearer wk_... -> { id, username, role, scopes }
 //   GET    /api/key/unread     Bearer wk_... -> { unread }
 //
 // Only a SHA-256 digest is stored; the token shows once, in the POST answer.
-// A key that isn't key-shaped is refused before any database read, the bearer
-// routes are rate limited per IP first, and every failure is the same 401.
 import { assertNotBanned, requireSignedInRead, requireUser } from "./core/auth.js";
 import { randomToken, sha256Hex } from "./core/crypto.js";
 import { db, nowSeconds, rows, wroteRow } from "./core/db.js";
 import { HttpError } from "./core/errors.js";
 import { json, rateLimit, readJson } from "./core/http.js";
-import { publicRole } from "./core/roles.js";
+import { KEY_SCOPES, KID_SCOPES, MEMBER_API_MODULE, assertKeyLetIn, carriesKey, keySession, storedScopes } from "./core/key-access.js";
+import { MEMBER_REQUESTS_PER_DAY, requestsToday } from "./core/key-usage.js";
+import { isKidAccount } from "./core/kid-limits.js";
+import { isModuleOn } from "./core/modules.js";
 import { unreadCount } from "./notifications.js";
+
+export { KEY_SCOPES };
 
 const KEYS_PATH = "/api/api-keys";
 const KEY_ROUTES = "/api/key/";
 export const MAX_KEYS_PER_USER = 5;
 export const MAX_KEY_NAME_CHARS = 40;
-export const KEY_SCOPES = Object.freeze(["whoami", "unread"]);
 const TOKEN_PREFIX = "wk_";
-const TOKEN_SHAPE = /^wk_[A-Za-z0-9_-]{43}$/;
-const BEARER = /^Bearer +(\S+)$/i;
 const SHOWN_PREFIX_CHARS = 8;
-const TOUCH_EVERY_SECONDS = 600;
 const NO_STORE = Object.freeze({ "Cache-Control": "no-store" });
 const NOT_FOUND = "couldn't find that key.";
 const BAD_KEY = "that key doesn't look right.";
@@ -61,14 +59,17 @@ export function parseKeyName(raw) {
   return name && name.length <= MAX_KEY_NAME_CHARS ? name : null;
 }
 
-/** Known scopes, deduped and in list order; null when anything is off. */
-export function parseKeyScopes(raw) {
-  if (!Array.isArray(raw) || raw.length === 0 || raw.length > KEY_SCOPES.length * 2) return null;
-  if (!raw.every((scope) => KEY_SCOPES.includes(scope))) return null;
-  return KEY_SCOPES.filter((scope) => raw.includes(scope));
+/** Scopes from the offered list, deduped and in its order; null when anything is off. */
+export function parseKeyScopes(raw, offered = KID_SCOPES) {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > offered.length * 2) return null;
+  if (!raw.every((scope) => offered.includes(scope))) return null;
+  return offered.filter((scope) => raw.includes(scope));
 }
 
-const storedScopes = (stored) => KEY_SCOPES.filter((scope) => String(stored).split(",").includes(scope));
+/** What this member can tick for a new key. */
+const offeredScopes = async (env, request, user) =>
+  (await isModuleOn(env, MEMBER_API_MODULE, request)) && !(await isKidAccount(db(env), user.id)) ? KEY_SCOPES : KID_SCOPES;
+
 const isoTime = (seconds) => (seconds === null || seconds === undefined ? null : new Date(Number(seconds) * 1000).toISOString());
 
 async function listKeys(request, env) {
@@ -77,11 +78,17 @@ async function listKeys(request, env) {
   const found = await rows(db(env).prepare(
     "SELECT id, name, token_prefix, scopes, created_at, last_used_at FROM api_keys WHERE user_id = ? ORDER BY id DESC LIMIT ?",
   ).bind(user.id, MAX_KEYS_PER_USER));
+  const hasMemberApi = await isModuleOn(env, MEMBER_API_MODULE, request);
+  const requests = hasMemberApi ? await requestsToday(env, user.id) : null;
   const keys = found.map((row) => ({
     id: Number(row.id), name: String(row.name), prefix: String(row.token_prefix), scopes: storedScopes(row.scopes),
     createdAt: isoTime(row.created_at) ?? "", lastUsedAt: isoTime(row.last_used_at),
+    ...(requests ? { requestsToday: requests.get(Number(row.id)) ?? 0 } : {}),
   }));
-  return json({ keys, max: MAX_KEYS_PER_USER, scopes: KEY_SCOPES }, 200, NO_STORE);
+  return json({
+    keys, max: MAX_KEYS_PER_USER, scopes: await offeredScopes(env, request, user),
+    ...(requests ? { requestsPerDay: MEMBER_REQUESTS_PER_DAY } : {}),
+  }, 200, NO_STORE);
 }
 
 async function createKey(request, env) {
@@ -91,7 +98,7 @@ async function createKey(request, env) {
   const input = (await readJson(request)) ?? {};
   const name = parseKeyName(input.name);
   if (!name) throw new HttpError(400, `a key needs a name, up to ${MAX_KEY_NAME_CHARS} characters.`);
-  const scopes = parseKeyScopes(input.scopes);
+  const scopes = parseKeyScopes(input.scopes, await offeredScopes(env, request, user));
   if (!scopes) throw new HttpError(400, "pick at least one of the listed things the key may do.");
   const secret = randomToken(32);
   const token = TOKEN_PREFIX + secret;
@@ -115,30 +122,14 @@ async function deleteKey(request, env, rawId) {
   return json({ ok: true }, 200, NO_STORE);
 }
 
-async function keyHolder(request, env) {
-  await rateLimit(request, env, "read");
-  const token = request.headers.get("Authorization")?.trim().match(BEARER)?.[1] ?? "";
-  if (!TOKEN_SHAPE.test(token)) throw new HttpError(401, BAD_KEY);
-  const row = await db(env).prepare(
-    "SELECT k.id AS key_id, k.user_id, k.scopes, k.last_used_at, u.username, u.role FROM api_keys k JOIN users u ON u.id = k.user_id WHERE k.token_hash = ? LIMIT 1",
-  ).bind(await sha256Hex(token)).first();
-  if (!row) throw new HttpError(401, BAD_KEY);
-  await assertNotBanned(env, Number(row.user_id));
-  // "Last used" is only precise to ten minutes, to save writes.
-  const now = nowSeconds();
-  if (row.last_used_at === null || Number(row.last_used_at) < now - TOUCH_EVERY_SECONDS) {
-    await db(env).prepare("UPDATE api_keys SET last_used_at = ? WHERE id = ?").bind(now, Number(row.key_id)).run();
-  }
-  return { userId: Number(row.user_id), username: String(row.username), role: publicRole(row.role), scopes: storedScopes(row.scopes) };
-}
-
-async function answerKey(request, env, scope, method) {
+async function answerKey(request, env, what, method) {
   if (method !== "GET") throw new HttpError(405, WRONG_METHOD);
-  if (!KEY_SCOPES.includes(scope)) throw new HttpError(404, NOT_FOUND);
-  const holder = await keyHolder(request, env);
-  if (!holder.scopes.includes(scope)) throw new HttpError(403, "that key can't do that.");
-  if (scope === "unread") return json({ unread: await unreadCount(env, holder.userId, holder.role) }, 200, NO_STORE);
-  return json({ id: holder.userId, username: holder.username, role: holder.role, scopes: holder.scopes }, 200, NO_STORE);
+  if (!KID_SCOPES.includes(what)) throw new HttpError(404, NOT_FOUND);
+  if (!carriesKey(request)) throw new HttpError(401, BAD_KEY, { code: "bad_key" });
+  await assertKeyLetIn(request, env);
+  const { user, key } = await keySession(request, env);
+  if (what === "unread") return json({ unread: await unreadCount(env, user.id, key.ownerRole) }, 200, NO_STORE);
+  return json({ id: user.id, username: user.username, role: key.ownerRole, scopes: key.scopes }, 200, NO_STORE);
 }
 
 export async function handleApiKeyRoutes(request, env, url, path, method) {

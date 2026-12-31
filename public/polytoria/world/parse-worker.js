@@ -25,6 +25,6 @@ self.onmessage = (event) => {
     const world = parseWorld(new Uint8Array(event.data));
     postMessage({ ok: true, world });
   } catch (err) {
-    postMessage({ ok: false, error: String(err && err.message || err) });
+    postMessage({ ok: false, tooBig: err?.name === "TooBigError", error: String(err && err.message || err) });
   }
 };

@@ -65,8 +65,9 @@ export function tooSoonSql(user, rootId, now) {
 export async function assertNotTooSoon(env, user, rootId) {
   const tooSoon = tooSoonSql(user, rootId, nowSeconds());
   if (!tooSoon) return;
-  const { hit } = await db(env).prepare(`SELECT ${tooSoon.sql} AS hit`).bind(...tooSoon.binds).first();
-  if (Number(hit) === 1) fail(429, "slow_mode");
+  const { hit, seconds } = await db(env).prepare(`SELECT ${tooSoon.sql} AS hit, (SELECT seconds FROM thread_slowmode WHERE post_id = ?) AS seconds`)
+    .bind(...tooSoon.binds, rootId).first();
+  if (Number(hit) === 1) fail(429, "slow_mode", { headers: { "Retry-After": String(seconds) } });
 }
 
 // ---- for staff ------------------------------------------------------------------

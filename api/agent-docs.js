@@ -91,8 +91,8 @@ How authentication works on ${origin}, for people and for automated agents.
 ## Agents: no credentials needed for reading
 
 All public content can be read without signing in. There is no OAuth
-authorization server, no agent registration API, and no API keys are issued
-to the public.
+authorization server and no agent registration API. A member can make an API
+key for their own account where the forum has that switched on, see below.
 Do not look for oauth-protected-resource or oauth-authorization-server
 documents — none are published, because none exist.
 
@@ -107,14 +107,23 @@ Public, unauthenticated read surfaces:
 - \`/a2a\` — A2A v1.0 JSON-RPC agent answering public reads only (card: \`/.well-known/agent-card.json\`)
 - \`Accept: text/markdown\` on \`/\`, \`/c/<board>\`, \`/posts/<id>\` — markdown renderings
 - \`GET /sitemap.xml\` — every public thread and board
-- \`GET /openapi.json\` — OpenAPI description of the read endpoints above
+- \`GET /openapi.json\` — OpenAPI description of every endpoint a guest or an API key can reach
 
 Hidden posts and content by banned members are never served on any of these.
 
 ## People: sign in on this forum
 
 Humans sign in at ${origin}/signin with the forum's own accounts. Posting,
-reacting, and every other write needs that browser session.
+reacting, and every other write needs that browser session, or an API key.
+
+## API keys: a program acting for one member
+
+If this forum has API keys switched on, a member can make one in Settings, under
+security, and tick what it may do. Send it as \`Authorization: Bearer wk_...\`.
+It acts as that member and can never do more than a plain member can.
+\`GET /api/key/whoami\` says whose key it is and what it may do.
+\`/openapi.json\` lists the scope each endpoint needs. A key is a person's
+own: do not ask people for theirs, and do not create an account to get one.
 
 ## Agent registration and provisioning
 
@@ -125,8 +134,8 @@ This service supports two agent audiences:
 - The forum operator's own bot may use the write tools after the operator
   has provisioned its bot account and bearer token credential.
 
-There is no public agent-registration endpoint, token-issuance endpoint,
-OAuth authorization server, or self-service credential flow. Bot access is
+Apart from the member API keys above, there is no public agent-registration
+endpoint, token-issuance endpoint, OAuth authorization server, or self-service credential flow. Bot access is
 provisioned manually by the forum operator, out of band. Do not probe a
 registration endpoint or attempt to create an account during discovery.
 
@@ -134,6 +143,8 @@ registration endpoint or attempt to create an account during discovery.
 
 - **Public reads:** no authentication. Use the read API or the public read
   tools on \`/mcp\`.
+- **Member API keys:** HTTP Bearer authentication with a \`wk_\` key on the
+  \`/api/\` endpoints that name a scope for it. Not accepted on \`/mcp\`.
 - **Operator-provisioned bot writes:** HTTP Bearer authentication. Send the
   operator-issued token in the \`Authorization: Bearer <token>\` header on
   requests to \`/mcp\`. The credential exposes only the forum bot's
@@ -265,7 +276,7 @@ Use only these read tools. Do not call token-gated write tools. No public agent 
 
 - \`https://wempos-forum.com/robots.txt\` describes crawler policy.
 - \`https://wempos-forum.com/sitemap.xml\` lists public threads and boards.
-- \`https://wempos-forum.com/openapi.json\` describes the public read API.
+- \`https://wempos-forum.com/openapi.json\` describes the public API.
 - \`https://wempos-forum.com/.well-known/mcp/server-card.json\` describes the MCP service.
 - \`https://wempos-forum.com/.well-known/agent-card.json\` is the A2A agent card for the read-only \`/a2a\` agent.
 `;

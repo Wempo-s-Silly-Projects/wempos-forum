@@ -26,6 +26,7 @@ import { HttpError, dispatch, errorReply, json, negotiateApiError, secureRespons
 import { agentFromRequest, isSignedIn } from "./api/core/agent-auth.js";
 import { recordStaffAction } from "./api/core/staff-log.js";
 import { serveEmojiStylesheet } from "./api/core/emoji-set.js";
+import { assertKeyLetIn } from "./api/core/key-access.js";
 import { withCrawlerBudget } from "./api/core/crawler-budget.js";
 import { withoutFeedbackCounts } from "./api/core/feedback-counts.js";
 import { honestStatus, stampPage } from "./api/core/page-shell.js";
@@ -95,6 +96,7 @@ import { handleAttachmentRoutes } from "./api/attachments.js";
 import { handleGifRoutes } from "./api/gifs.js";
 import { handleCommunityEmojiRoutes } from "./api/community-emoji.js";
 import { handleLinkPreviewRoutes } from "./api/link-preview.js";
+import { handleWebhookRoutes } from "./api/webhooks.js";
 import { handlePinOptionsRoutes } from "./api/pin-options.js";
 import { handlePostNoticeRoutes } from "./api/post-notices.js";
 import { handleSharedDraftRoutes } from "./api/shared-drafts.js";
@@ -123,10 +125,13 @@ import { handleStaffPostRoutes } from "./api/staff-posts.js";
 import { handleMemberAdminRoutes } from "./api/members-admin.js";
 import { handleMemberFactsRoutes } from "./api/member-facts.js";
 import { handleOwnershipRoutes } from "./api/ownership.js";
+import { handlePepperCopyRoutes } from "./api/pepper-copy.js";
 import { handleSilenceRoutes } from "./api/silence.js";
 import { handleBlockRoutes } from "./api/blocks.js";
 import { handleKidRoutes } from "./api/kids/index.js";
 import { handleTakeItDownRoutes } from "./api/take-it-down.js";
+import { handleRemovalDeskRoutes } from "./api/removal-desk.js";
+import { handleRemovalEmail } from "./api/removal-email.js";
 import { handleLegalHoldRoutes } from "./api/legal-holds.js";
 import { handleMemberApprovalRoutes } from "./api/member-approval.js";
 import { handleRulesRoutes } from "./api/rules.js";
@@ -145,6 +150,7 @@ import { adminHostRouting, envForHost, handleAdminHandoff, markAdminHost } from 
 import { countPageView, handleAnalyticsRoutes } from "./api/analytics.js";
 import { handleClientErrorRoutes } from "./api/client-errors.js";
 import { handleExperimentRoutes } from "./api/experiments.js";
+import { handleFediverse, handleFediverseApiRoutes } from "./api/fediverse/routes.js";
 import { handleLeaderboardRoutes } from "./api/leaderboard.js";
 import { handleClaimRoutes } from "./api/import/claim.js";
 import { handleImportRoutes } from "./api/import/routes.js";
@@ -168,7 +174,7 @@ export { LiveHub } from "./api/live/hub.js";
 const API_HANDLERS = [
   handleVersionRoutes, handleAuthRoutes, handleAccountsV2Routes, handleAccountSecurityRoutes, handleTotpRoutes, handlePasskeyRoutes, handleBrandingRoutes, handleNotificationsRoutes, handlePushRoutes,
   handleFilterAdminRoutes, handleInviteCodeRoutes, handleInviteRoutes, handleWelcomeRoutes,
-  handleAutoTranslateRoutes, handleHideProfileRoutes, handlePronounsRoutes, handleStatusRoutes, handleProfilePinRoutes, handleAvatarRoutes, handleProfileRoutes, handleProfileThemeRoutes, handleProfileReportRoutes, handleApiKeyRoutes,
+  handleAutoTranslateRoutes, handleHideProfileRoutes, handlePronounsRoutes, handleStatusRoutes, handleProfilePinRoutes, handleAvatarRoutes, handleProfileRoutes, handleProfileThemeRoutes, handleProfileReportRoutes, handleApiKeyRoutes, handleWebhookRoutes,
   handleWallRoutes, handleFollowRoutes, handleUserCardRoutes, handleUserSummaryRoutes, handleUserFieldRoutes, handleUserDirectoryRoutes,
   handleRecoveryEmailRoutes, handleExportRoutes, handleMaintenanceRoutes, handleSiteSettingsRoutes, handleSiteTextRoutes,
   handlePostCreateRoutes, handlePostEditRoutes, handlePostApprovalRoutes, handleWatchedWordRoutes, handleScreenedUrlRoutes,
@@ -182,12 +188,12 @@ const API_HANDLERS = [
   handlePublishedPageRoutes, handlePermalinkRoutes, handleBookmarkFolderRoutes, handleBookmarkReminderRoutes,
   handlePresenceRoutes,
   handleReportRoutes, handleDsaReportRoutes, handleCaseRoutes, handleAppealRoutes, handleBanRoutes, handleAutoModRoutes, handlePostTranslationRoutes, handleTranslateModelRoutes,
-  handleStaffPostRoutes, handleMemberAdminRoutes, handleMemberFactsRoutes, handleOwnershipRoutes, handleSilenceRoutes, handleBlockRoutes,
+  handleStaffPostRoutes, handleMemberAdminRoutes, handleMemberFactsRoutes, handleOwnershipRoutes, handlePepperCopyRoutes, handleSilenceRoutes, handleBlockRoutes,
   handleLeaderboardRoutes, handleTraditionRoutes, handleTutorialRoutes, handleRewindRoutes, handleSidebarLinkRoutes, handleExperimentRoutes,
   handleAnalyticsRoutes, handleClientErrorRoutes, handleVitalsRoutes, handleSaturdayFoolsRoutes,
-  handleRelayRoutes,
+  handleRelayRoutes, handleFediverseApiRoutes,
   handleImportRoutes, handleImportUploadRoutes, handleClaimRoutes,
-  handleKidRoutes, handleTakeItDownRoutes, handleLegalHoldRoutes, handleMemberApprovalRoutes, handleRulesRoutes, handleAboutRoutes, handleLegalRoutes,
+  handleKidRoutes, handleRemovalDeskRoutes, handleTakeItDownRoutes, handleLegalHoldRoutes, handleMemberApprovalRoutes, handleRulesRoutes, handleAboutRoutes, handleLegalRoutes,
 ];
 
 const answerApi = dispatch(API_HANDLERS, () => {
@@ -224,8 +230,12 @@ async function serveStatic(request, env, ctx) {
 
 async function answerApiRequest(request, env, ctx, path) {
   try {
-    const refused = (await maintenanceRefusal(request, env, path)) ?? (await anubisCheck(request, env, isSignedIn));
-    if (refused) return negotiateApiError(request, refused);
+    const closed = await maintenanceRefusal(request, env, path);
+    if (closed) return negotiateApiError(request, closed);
+    // The key's own two addresses check it themselves, after their module's switch.
+    if (!path.startsWith("/api/key/")) await assertKeyLetIn(request, env);
+    const gated = await anubisCheck(request, env, isSignedIn);
+    if (gated) return negotiateApiError(request, gated);
     await requireLoginForApi(request, env, path);
     if (path === LIVE_PATH) return await openLiveConnection(request, env);
     const answer = await privateWhenLoginRequired(await routeApi(request, env, ctx), request, env);
@@ -244,6 +254,8 @@ async function answerAgents(request, env, ctx, url) {
   try {
     if (pathname === "/mcp") return await handleMcp(request, env, ctx);
     if (pathname === "/a2a") return await withoutFeedbackCounts(request, await handleA2a(request, env));
+    const federated = await handleFediverse(request, env, url);
+    if (federated) return federated;
     const document = await answerDocument(request, env, pathname);
     return document ? await privateWhenLoginRequired(document, request, env) : challengeMarkdownRedirect(request, url);
   } catch (error) {
@@ -297,6 +309,11 @@ export default {
     pokeAfterWrite(request, response, requestEnv, ctx);
     maybeFlushCounts(requestEnv, ctx);
     return response;
+  },
+
+  // Removal requests sent by email. Nothing reaches this until an address is routed to the Worker.
+  async email(message, sharedEnv, ctx) {
+    await handleRemovalEmail(message, withRequestDb(sharedEnv), ctx);
   },
 
   async scheduled(controller, sharedEnv) {

@@ -33,15 +33,17 @@ const ORIGIN = "https://wempos-forum.com";
 /**
  * `root` is the checkout whose code runs, `sqliteFile` a forum from
  * seed-forum.js (copied, the file itself doesn't change). ask(path, options)
- * answers { status, body, cost }. `log(sql, rowsRead)` hears every statement.
+ * answers { status, body, cost }, and tick(cron, due) runs the scheduled jobs
+ * and answers their cost. `log(sql, rowsRead)` hears every statement.
+ * `reuseReplies` counts the same, but isn't for timing: see rememberReads.
  */
-export async function startCostForum(root, sqliteFile, workDir, { bindings = {}, log } = {}) {
+export async function startCostForum(root, sqliteFile, workDir, { bindings = {}, log, reuseReplies } = {}) {
   const checkout = resolve(root);
   const load = (file) => import(pathToFileURL(join(checkout, file)).href);
   const meta = JSON.parse(readFileSync(sqliteFile + ".viewers.json", "utf8"));
   const { default: worker } = await load("worker.js");
   const { testEnv } = await load("tests/helpers/d1.js");
-  const { db, dispose } = await startLocalD1(checkout, sqliteFile, workDir);
+  const { db, dispose } = await startLocalD1(checkout, sqliteFile, workDir, { reuseReplies });
   // Online means "seen in the last few minutes", so the made-up members are
   // brought up to now. Runs minutes apart then agree.
   await db.prepare("UPDATE presence SET last_seen = CAST(strftime('%s','now') AS INTEGER) - (user_id % 120)").run();
@@ -53,12 +55,16 @@ export async function startCostForum(root, sqliteFile, workDir, { bindings = {},
   // drawn first screen into it too.
   const shell = readFileSync(join(checkout, "public/index.html"), "utf8");
   const assets = async (request) => {
-    const [, locale] = /^\/locales\/([\w-]+)\.json$/.exec(new URL(request.url).pathname) ?? [];
+    const { pathname } = new URL(request.url);
+    const [, locale] = /^\/locales\/([\w-]+)\.json$/.exec(pathname) ?? [];
     if (locale) return new Response(readFileSync(join(checkout, "public/locales", `${locale}.json`)), { headers: { "Content-Type": "application/json" } });
+    // The health check asks for a script too.
+    if (pathname.endsWith(".js")) return new Response(readFileSync(join(checkout, "public", pathname)), { headers: { "Content-Type": "text/javascript; charset=utf-8" } });
     return new Response(shell, { headers: { "Content-Type": "text/html; charset=utf-8" } });
   };
   const env = testEnv({
     CRAWLER_BUDGET: "on",
+    SITE_ORIGIN: ORIGIN,
     // With one set, guests' sessions aren't stored, as on the real site.
     PASSWORD_PEPPER: randomUUID(),
     ASSETS: { fetch: assets },
@@ -74,7 +80,12 @@ export async function startCostForum(root, sqliteFile, workDir, { bindings = {},
     const reply = await worker.fetch(new Request(ORIGIN + path, { method, headers: sent, ...(body === undefined ? {} : { body }) }), env, context);
     const text = await reply.text();
     await Promise.allSettled(pending);
-    return { status: reply.status, body: text, cost: { ...counter } };
+    return { status: reply.status, type: reply.headers.get("Content-Type") ?? "", body: text, cost: { ...counter } };
   };
-  return { meta, db, ask, dispose };
+  const tick = async (cron, due) => {
+    Object.assign(counter, newCounter());
+    await worker.scheduled({ cron, scheduledTime: due }, env);
+    return { ...counter };
+  };
+  return { meta, db, ask, tick, dispose };
 }

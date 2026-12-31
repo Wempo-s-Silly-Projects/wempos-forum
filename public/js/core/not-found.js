@@ -42,10 +42,10 @@ export function renderNotFoundPage({ main }) {
   const query = wordsInPath(location.pathname);
   main.append(
     el("p", { class: "not-found-code", "aria-hidden": "true", text: "404" }),
-    heading(t("app.notFoundHeading")),
+    heading({ icon: "compass", text: t("app.notFoundHeading") }),
     el("p", { class: "muted", text: t("app.notFoundBody") }),
     el("p", { class: "not-found-links" },
-      el("a", { href: "/", text: t("app.notFoundHome") }),
-      query && el("a", { href: `/?q=${encodeURIComponent(query)}`, text: t("app.notFoundSearch", { query }) })),
+      el("a", { icon: "home", href: "/", text: t("app.notFoundHome") }),
+      query && el("a", { icon: "magnifier", href: `/?q=${encodeURIComponent(query)}`, text: t("app.notFoundSearch", { query }) })),
   );
 }

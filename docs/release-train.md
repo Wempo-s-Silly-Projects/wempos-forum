@@ -70,6 +70,27 @@ one with `--drop <path>`.
 
 `pnpm run release:gate <full sha>` runs the gate alone.
 
+## Trying it without shipping
+
+```sh
+pnpm run deploy --dry-run              # the live site
+pnpm run deploy --env beta --dry-run   # beta
+```
+
+It runs the gate, builds what it would upload and lists every step a real run
+would take. Nothing goes online, no database or secret is touched, and it
+doesn't need `--by-hand`. It ends with `NOTHING WENT ONLINE`, and with
+`WOULD STOP` and the reasons (exit code 1) when a real release wouldn't get
+through.
+
+It tries what is committed: uncommitted changes fail the `checkout` check, and
+GitHub's checks have to be done already, because it doesn't wait for them. With
+`CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` it also reads the live version
+and compares. Without them it says what it couldn't check. The tests on the site
+itself need an uploaded version, so only a real run has those.
+
+In your own copy of the forum it is Wrangler's own dry run.
+
 ## Rolling back by hand
 
 ```sh

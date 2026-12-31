@@ -1,0 +1,689 @@
+{
+  "about": "Made-up posts that use everything a card can show. clients/core/examples/show_posts.rs turns them into posts.example.json.",
+  "now": "2026-12-30T23:30:00Z",
+  "facts": {
+    "app-build": "5.3XTENDED@1a2b3c4",
+    "site-name": "Demo forum",
+    "site-modules-off": "about",
+    "site-modules-on": "hashtags,featured-link,discourse-cakeday,suggested-topics",
+    "site-settings": "{\"global_notice\": \"snack night is on friday, bring snacks\", \"topic_views_heat_low\": 20, \"topic_views_heat_medium\": 100, \"topic_views_heat_high\": 500, \"topic_post_like_heat_low\": 0.5, \"topic_post_like_heat_medium\": 1, \"topic_post_like_heat_high\": 2}"
+  },
+  "online": [
+    {
+      "username": "Wempo",
+      "role": "owner"
+    },
+    {
+      "username": "mossgoblin42",
+      "role": "member"
+    },
+    {
+      "username": "snaccoon",
+      "role": "member"
+    }
+  ],
+  "edits": [
+    {
+      "id": 1,
+      "body": "what's for lunch? the answer was ||soup||",
+      "editedAt": "2026-12-30T21:00:00.000Z"
+    }
+  ],
+  "search": {
+    "users": [{ "username": "SoupFan99", "bio": "ladle in hand since 2019" }],
+    "replies": [{ "threadId": 2, "parent": { "id": 2 }, "body": "tomato soup is a drink. ||soup all along||" }, { "threadId": 5, "parent": null, "body": "who took my soup" }]
+  },
+  "fullSearch": {
+    "terms": ["soup"],
+    "posts": [{ "threadId": 2, "excerpt": "is Soup a salad?", "author": "mossgoblin42", "createdAt": "2026-12-20T10:00:00.000Z" }],
+    "nextCursor": "more"
+  },
+  "posts": [
+    {
+      "id": 1,
+      "body": "# welcome!\n\nthis is a **demo**, so *nothing* here is ~~real~~ serious. say hi to @mossgoblin42 and read https://wempos-forum.com/rules first.\n\n- be nice\n- bring snacks\n1. post something\n2. come back tomorrow\n\n> somebody asked what this place is\n\n```js\nconst snacks = 3;\n```\n\nuse `:3` when you mean it\n\nhave fun looking around!",
+      "board": "updates",
+      "visibility": "public",
+      "suggestionStatus": null,
+      "viewCount": 640,
+      "createdAt": "2026-11-30T23:25:01.000Z",
+      "editedAt": null,
+      "author": {
+        "username": "Wempo",
+        "role": "owner",
+        "flair": null,
+        "isNew": false,
+        "cakeday": false,
+        "earlyV2": true,
+        "avatarUrl": null
+      },
+      "likeCount": 12,
+      "dislikeCount": 0,
+      "locked": true,
+      "featuredLink": null,
+      "pinnedAt": "2026-12-01T00:00:00.000Z",
+      "attachments": [],
+      "replyCount": 0,
+      "latestReplies": []
+    },
+    {
+      "id": 2,
+      "body": "what's for lunch? the answer is ||a duck shaped sandwich||, sorry",
+      "board": "general",
+      "visibility": "public",
+      "suggestionStatus": null,
+      "viewCount": 140,
+      "createdAt": "2026-12-30T20:10:00.000Z",
+      "editedAt": "2026-12-30T21:00:00.000Z",
+      "author": {
+        "username": "mossgoblin42",
+        "role": "member",
+        "flair": "certified swamp dweller",
+        "isNew": false,
+        "cakeday": true,
+        "earlyV2": false,
+        "avatarUrl": null
+      },
+      "likeCount": 2,
+      "dislikeCount": 0,
+      "locked": false,
+      "featuredLink": null,
+      "pinnedAt": null,
+      "attachments": [],
+      "replyCount": 3,
+      "latestReplies": [
+        {
+          "authorUsername": "lagmonster",
+          "avatarUrl": null,
+          "snippet": "that's not a duck, that's a snail",
+          "createdAt": "2026-12-30T22:00:00.000Z"
+        },
+        {
+          "authorUsername": "sleepy_cactus",
+          "avatarUrl": null,
+          "snippet": "it was ||soup|| all along",
+          "createdAt": "2026-12-30T21:30:00.000Z"
+        }
+      ],
+      "poll": {
+        "question": "soup or sandwich?",
+        "totalVotes": 3,
+        "closed": false,
+        "closesAt": "2026-12-31T02:30:00.000Z",
+        "options": [
+          {
+            "id": 1,
+            "label": "soup",
+            "count": 2
+          },
+          {
+            "id": 2,
+            "label": "sandwich",
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "body": "my first finished game!! it's about stairs",
+      "board": "showcase",
+      "visibility": "public",
+      "suggestionStatus": null,
+      "viewCount": 31,
+      "createdAt": "2026-12-25T18:37:01.000Z",
+      "editedAt": null,
+      "author": {
+        "username": "pixelpickle",
+        "role": "admin",
+        "flair": null,
+        "isNew": false,
+        "cakeday": false,
+        "earlyV2": false,
+        "avatarUrl": null
+      },
+      "likeCount": 5,
+      "dislikeCount": 0,
+      "locked": false,
+      "featuredLink": "https://stairs.example/play",
+      "pinnedAt": null,
+      "attachments": [
+        {
+          "id": "stairs",
+          "version": 1,
+          "width": 640,
+          "height": 360
+        },
+        {
+          "id": "fish",
+          "version": 1,
+          "width": 300,
+          "height": 300,
+          "awaiting": true
+        }
+      ],
+      "replyCount": 0,
+      "latestReplies": []
+    },
+    {
+      "id": 4,
+      "body": "a pinned list of games made by people here? we've got a stairs game, a spreadsheet farm and a frog on the way. would be nice to find them all in one spot. we've got a stairs game, a spreadsheet farm and a frog on the way. would be nice to find them all in one spot. we've got a stairs game, a spreadsheet farm and a frog on the way. would be nice to find them all in one spot. we've got a stairs game, a spreadsheet farm and a frog on the way. would be nice to find them all in one spot. we've got a stairs game, a spreadsheet farm and a frog on the way. would be nice to find them all in one spot. we've got a stairs game, a spreadsheet farm and a frog on the way. would be nice to find them all in one spot. we've got a stairs game, a spreadsheet farm and a frog on the way. would be nice to find them all in one spot. we've got a stairs game, a spreadsheet farm and a frog on the way. would be nice to find them all in one spot. we've got a stairs game, a spreadsheet farm and a frog on the way. would be nice to find them all in one spot. we've got a stairs game, a spreadsheet farm and a frog on the way. would be nice to find them all in one spot. we've got a stairs game, a spreadsheet farm and a frog on the way. would be nice to find them all in one spot. we've got a stairs game, a spreadsheet farm and a frog on the way. would be nice to find them all in one spot. ",
+      "board": "suggestions",
+      "visibility": "public",
+      "suggestionStatus": "resolved",
+      "viewCount": 0,
+      "createdAt": "2026-12-27T01:49:01.000Z",
+      "editedAt": null,
+      "author": {
+        "username": "turnipwizard",
+        "role": "member",
+        "flair": null,
+        "isNew": true,
+        "cakeday": false,
+        "earlyV2": false,
+        "avatarUrl": null
+      },
+      "likeCount": 9,
+      "dislikeCount": 1,
+      "locked": false,
+      "featuredLink": null,
+      "pinnedAt": null,
+      "attachments": [],
+      "replyCount": 0,
+      "latestReplies": [],
+      "notice": {
+        "type": "new_user"
+      }
+    },
+    {
+      "id": 5,
+      "body": "i left, bye",
+      "board": "general",
+      "visibility": "hidden",
+      "suggestionStatus": null,
+      "viewCount": 0,
+      "createdAt": "2026-12-20T10:00:00.000Z",
+      "editedAt": null,
+      "author": null,
+      "likeCount": 0,
+      "dislikeCount": 0,
+      "locked": false,
+      "featuredLink": null,
+      "pinnedAt": null,
+      "attachments": [],
+      "replyCount": 0,
+      "latestReplies": []
+    }
+  ],
+  "thread": {
+    "id": 2,
+    "body": "what's for lunch? the answer is ||a duck shaped sandwich||, sorry",
+    "board": "general",
+    "visibility": "public",
+    "suggestionStatus": null,
+    "viewCount": 140,
+    "createdAt": "2026-12-30T20:10:00.000Z",
+    "editedAt": "2026-12-30T21:00:00.000Z",
+    "author": {
+      "username": "mossgoblin42",
+      "role": "member",
+      "flair": "certified swamp dweller",
+      "isNew": false,
+      "cakeday": true,
+      "earlyV2": false,
+      "avatarUrl": null,
+      "id": 2
+    },
+    "likeCount": 2,
+    "dislikeCount": 0,
+    "locked": true,
+    "featuredLink": null,
+    "pinnedAt": null,
+    "attachments": [],
+    "replyCount": 3,
+    "poll": {
+      "question": "soup or sandwich?",
+      "totalVotes": 3,
+      "closed": false,
+      "closesAt": "2026-12-31T02:30:00.000Z",
+      "options": [
+        {
+          "id": 1,
+          "label": "soup",
+          "count": 2
+        },
+        {
+          "id": 2,
+          "label": "sandwich",
+          "count": 1
+        }
+      ]
+    },
+    "parent": null,
+    "publicLevel": 0,
+    "slowModeSeconds": 60,
+    "repliesNextBefore": 11,
+    "replies": [
+      {
+        "id": 11,
+        "body": "is it at least a good duck",
+        "board": "general",
+        "visibility": "public",
+        "suggestionStatus": null,
+        "viewCount": 0,
+        "createdAt": "2026-12-30T20:20:00.000Z",
+        "editedAt": null,
+        "author": {
+          "id": 5,
+          "username": "snaccoon",
+          "role": "member",
+          "flair": null,
+          "isNew": false,
+          "cakeday": false,
+          "earlyV2": false,
+          "avatarUrl": null
+        },
+        "parent": {
+          "id": 2,
+          "body": "what's for lunch? the answer is ||a duck shaped sandwich||, sorry"
+        },
+        "likeCount": 0,
+        "dislikeCount": 0,
+        "locked": false,
+        "featuredLink": null,
+        "pinnedAt": null,
+        "attachments": [],
+        "publicLevel": 1,
+        "subReplyCount": 0
+      },
+      {
+        "id": 12,
+        "body": "the best duck. he has a little hat",
+        "board": "general",
+        "visibility": "public",
+        "suggestionStatus": null,
+        "viewCount": 0,
+        "createdAt": "2026-12-30T20:24:00.000Z",
+        "editedAt": null,
+        "author": {
+          "id": 2,
+          "username": "mossgoblin42",
+          "role": "member",
+          "flair": null,
+          "isNew": false,
+          "cakeday": false,
+          "earlyV2": false,
+          "avatarUrl": null
+        },
+        "parent": {
+          "id": 2,
+          "body": "what's for lunch? the answer is ||a duck shaped sandwich||, sorry"
+        },
+        "likeCount": 4,
+        "dislikeCount": 0,
+        "locked": false,
+        "featuredLink": null,
+        "pinnedAt": null,
+        "attachments": [],
+        "publicLevel": 1,
+        "subReplyCount": 2
+      },
+      {
+        "id": 13,
+        "body": "it was ||soup|| all along",
+        "board": "general",
+        "visibility": "public",
+        "suggestionStatus": null,
+        "viewCount": 0,
+        "createdAt": "2026-12-30T21:30:00.000Z",
+        "editedAt": null,
+        "author": {
+          "id": 4,
+          "username": "sleepy_cactus",
+          "role": "member",
+          "flair": null,
+          "isNew": false,
+          "cakeday": false,
+          "earlyV2": false,
+          "avatarUrl": null
+        },
+        "parent": {
+          "id": 2,
+          "body": "what's for lunch? the answer is ||a duck shaped sandwich||, sorry"
+        },
+        "likeCount": 0,
+        "dislikeCount": 0,
+        "locked": false,
+        "featuredLink": null,
+        "pinnedAt": null,
+        "attachments": [],
+        "publicLevel": 1,
+        "subReplyCount": 0
+      },
+      {
+        "id": 14,
+        "body": "soup is a drink",
+        "board": "general",
+        "visibility": "public",
+        "suggestionStatus": null,
+        "viewCount": 0,
+        "createdAt": "2026-12-30T21:33:00.000Z",
+        "editedAt": null,
+        "author": {
+          "id": 5,
+          "username": "snaccoon",
+          "role": "member",
+          "flair": null,
+          "isNew": false,
+          "cakeday": false,
+          "earlyV2": false,
+          "avatarUrl": null
+        },
+        "parent": {
+          "id": 2,
+          "body": "what's for lunch? the answer is ||a duck shaped sandwich||, sorry"
+        },
+        "likeCount": 1,
+        "dislikeCount": 0,
+        "locked": false,
+        "featuredLink": null,
+        "pinnedAt": null,
+        "attachments": [],
+        "publicLevel": 1,
+        "subReplyCount": 0
+      },
+      {
+        "id": 15,
+        "body": "please don't do this again",
+        "board": "general",
+        "visibility": "public",
+        "suggestionStatus": null,
+        "viewCount": 0,
+        "createdAt": "2026-12-30T21:40:00.000Z",
+        "editedAt": null,
+        "author": {
+          "id": 2,
+          "username": "mossgoblin42",
+          "role": "member",
+          "flair": null,
+          "isNew": false,
+          "cakeday": false,
+          "earlyV2": false,
+          "avatarUrl": null
+        },
+        "parent": {
+          "id": 2,
+          "body": "what's for lunch? the answer is ||a duck shaped sandwich||, sorry"
+        },
+        "likeCount": 0,
+        "dislikeCount": 0,
+        "locked": false,
+        "featuredLink": null,
+        "pinnedAt": null,
+        "attachments": [],
+        "publicLevel": 1,
+        "subReplyCount": 0
+      },
+      {
+        "id": 16,
+        "body": "that's not a duck, that's a **snail**",
+        "board": "general",
+        "visibility": "public",
+        "suggestionStatus": null,
+        "viewCount": 0,
+        "createdAt": "2026-12-30T22:00:00.000Z",
+        "editedAt": null,
+        "author": {
+          "id": 3,
+          "username": "lagmonster",
+          "role": "member",
+          "flair": null,
+          "isNew": false,
+          "cakeday": false,
+          "earlyV2": false,
+          "avatarUrl": null
+        },
+        "parent": {
+          "id": 2,
+          "body": "what's for lunch? the answer is ||a duck shaped sandwich||, sorry"
+        },
+        "likeCount": 2,
+        "dislikeCount": 0,
+        "locked": false,
+        "featuredLink": null,
+        "pinnedAt": null,
+        "attachments": [],
+        "publicLevel": 1,
+        "subReplyCount": 0
+      },
+      {
+        "id": 17,
+        "body": "snails are ducks that gave up",
+        "board": "general",
+        "visibility": "public",
+        "suggestionStatus": null,
+        "viewCount": 0,
+        "createdAt": "2026-12-30T22:10:00.000Z",
+        "editedAt": null,
+        "author": {
+          "id": 4,
+          "username": "sleepy_cactus",
+          "role": "member",
+          "flair": null,
+          "isNew": false,
+          "cakeday": false,
+          "earlyV2": false,
+          "avatarUrl": null
+        },
+        "parent": {
+          "id": 2,
+          "body": "what's for lunch? the answer is ||a duck shaped sandwich||, sorry"
+        },
+        "likeCount": 0,
+        "dislikeCount": 0,
+        "locked": false,
+        "featuredLink": null,
+        "pinnedAt": null,
+        "attachments": [],
+        "publicLevel": 1,
+        "subReplyCount": 0
+      },
+      {
+        "id": 18,
+        "body": "i'm eating the hat",
+        "board": "general",
+        "visibility": "public",
+        "suggestionStatus": null,
+        "viewCount": 0,
+        "createdAt": "2026-12-30T23:20:00.000Z",
+        "editedAt": null,
+        "author": {
+          "id": 5,
+          "username": "snaccoon",
+          "role": "member",
+          "flair": null,
+          "isNew": false,
+          "cakeday": false,
+          "earlyV2": false,
+          "avatarUrl": null
+        },
+        "parent": {
+          "id": 2,
+          "body": "what's for lunch? the answer is ||a duck shaped sandwich||, sorry"
+        },
+        "likeCount": 0,
+        "dislikeCount": 0,
+        "locked": false,
+        "featuredLink": null,
+        "pinnedAt": null,
+        "attachments": [],
+        "publicLevel": 1,
+        "subReplyCount": 0
+      }
+    ]
+  },
+  "older": {
+    "replies": [
+      {
+        "id": 9,
+        "body": "first!! oh wait",
+        "board": "general",
+        "visibility": "public",
+        "suggestionStatus": null,
+        "viewCount": 0,
+        "createdAt": "2026-12-30T20:11:00.000Z",
+        "editedAt": null,
+        "author": {
+          "id": 3,
+          "username": "lagmonster",
+          "role": "member",
+          "flair": null,
+          "isNew": false,
+          "cakeday": false,
+          "earlyV2": false,
+          "avatarUrl": null
+        },
+        "parent": {
+          "id": 2,
+          "body": "what's for lunch? the answer is ||a duck shaped sandwich||, sorry"
+        },
+        "likeCount": 0,
+        "dislikeCount": 0,
+        "locked": false,
+        "featuredLink": null,
+        "pinnedAt": null,
+        "attachments": [],
+        "publicLevel": 1,
+        "subReplyCount": 0
+      },
+      {
+        "id": 10,
+        "body": "good morning",
+        "board": "general",
+        "visibility": "public",
+        "suggestionStatus": null,
+        "viewCount": 0,
+        "createdAt": "2026-12-30T20:15:00.000Z",
+        "editedAt": null,
+        "author": {
+          "id": 4,
+          "username": "sleepy_cactus",
+          "role": "member",
+          "flair": null,
+          "isNew": false,
+          "cakeday": false,
+          "earlyV2": false,
+          "avatarUrl": null
+        },
+        "parent": {
+          "id": 2,
+          "body": "what's for lunch? the answer is ||a duck shaped sandwich||, sorry"
+        },
+        "likeCount": 0,
+        "dislikeCount": 0,
+        "locked": false,
+        "featuredLink": null,
+        "pinnedAt": null,
+        "attachments": [],
+        "publicLevel": 1,
+        "subReplyCount": 0
+      }
+    ],
+    "nextBefore": null
+  },
+  "under": {
+    "replies": [
+      {
+        "id": 19,
+        "body": "what colour is the hat",
+        "board": "general",
+        "visibility": "public",
+        "suggestionStatus": null,
+        "viewCount": 0,
+        "createdAt": "2026-12-30T20:30:00.000Z",
+        "editedAt": null,
+        "author": {
+          "id": 3,
+          "username": "lagmonster",
+          "role": "member",
+          "flair": null,
+          "isNew": false,
+          "cakeday": false,
+          "earlyV2": false,
+          "avatarUrl": null
+        },
+        "parent": {
+          "id": 12,
+          "body": "what's for lunch? the answer is ||a duck shaped sandwich||, sorry"
+        },
+        "likeCount": 0,
+        "dislikeCount": 0,
+        "locked": false,
+        "featuredLink": null,
+        "pinnedAt": null,
+        "attachments": [],
+        "publicLevel": 2,
+        "subReplyCount": 0
+      },
+      {
+        "id": 20,
+        "body": "lettuce",
+        "board": "general",
+        "visibility": "public",
+        "suggestionStatus": null,
+        "viewCount": 0,
+        "createdAt": "2026-12-30T20:31:00.000Z",
+        "editedAt": null,
+        "author": {
+          "id": 2,
+          "username": "mossgoblin42",
+          "role": "member",
+          "flair": null,
+          "isNew": false,
+          "cakeday": false,
+          "earlyV2": false,
+          "avatarUrl": null
+        },
+        "parent": {
+          "id": 12,
+          "body": "what's for lunch? the answer is ||a duck shaped sandwich||, sorry"
+        },
+        "likeCount": 0,
+        "dislikeCount": 0,
+        "locked": false,
+        "featuredLink": null,
+        "pinnedAt": null,
+        "attachments": [],
+        "publicLevel": 2,
+        "subReplyCount": 0
+      }
+    ],
+    "nextBefore": null
+  },
+  "tags": [
+    {
+      "id": 1,
+      "slug": "food",
+      "label": "food"
+    },
+    {
+      "id": 2,
+      "slug": "ducks",
+      "label": "ducks"
+    }
+  ],
+  "suggested": [
+    {
+      "id": 3,
+      "board": "showcase",
+      "author": "pixelpickle",
+      "excerpt": "my first finished game!! it's about stairs"
+    },
+    {
+      "id": 4,
+      "board": "suggestions",
+      "author": null,
+      "excerpt": ""
+    }
+  ]
+}

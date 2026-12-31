@@ -34,6 +34,7 @@ import { bump, findTarget, insertPost, replyConditions } from "./post-create.js"
 import { pushAboutPost } from "./push.js";
 import { updateSearchIndex } from "./search-index.js";
 import { assertNotTooSoon, assertUnlocked } from "./thread-gates.js";
+import { callAboutPost } from "./webhook-calls.js";
 
 const RULES = "You are WemposClaude, the friendly helper bot of Wempo's Forum, a small community forum. " +
   "A member tagged you. Reply in plain text, kindly and briefly (at most a few short sentences). " +
@@ -62,6 +63,7 @@ async function postAnswer(env, request, ctx, account, post, body) {
   const ping = notificationBatchStatements(database, post.author_id, account.id, targetId, replyId, now);
   if (ping.length) await database.batch(ping).catch((error) => console.error("wemposclaude: telling the member failed:", replyId, error?.message ?? error));
   inBackground(ctx, "sending phone notifications", () => pushAboutPost(env, { postId: replyId, author: account }));
+  callAboutPost(env, request, ctx, replyId);
   updateSearchIndex(env, request, ctx, [replyId]);
   // The member's own request is long done, so this tells the open tabs itself.
   await pokeLiveHub(env);

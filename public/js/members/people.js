@@ -45,6 +45,7 @@ function listPanel(title, note, name, path, { read, row, none, failed }) {
 
 function showFollowing(button, following) {
   button.setAttribute("aria-pressed", String(following));
+  button.dataset.icon = following ? "user-check" : "user-plus";
   button.textContent = following ? t("follow.following") : t("follow.follow");
 }
 
@@ -80,11 +81,11 @@ async function unfollow({ dataset: { username } }) {
 }
 
 export function followingPanel() {
-  const box = listPanel(t("follow.title"), t("follow.description"), "following-list", "/api/me/following", {
+  const box = listPanel({ icon: "user-check", text: t("follow.title") }, t("follow.description"), "following-list", "/api/me/following", {
     read: ({ following }) => following,
     row: ({ username }) => el("div", { class: "following-row" },
       el("a", { class: "following-name", href: profileHref(username), "data-app-link": "", text: `@${username}` }),
-      el("button", { type: "button", class: "button button-secondary following-unfollow", data: { action: "unfollow-user", username }, text: t("follow.unfollow") })),
+      el("button", { type: "button", class: "button button-secondary following-unfollow", icon: "user-minus", data: { action: "unfollow-user", username }, text: t("follow.unfollow") })),
     none: t("follow.empty"),
     failed: t("follow.loadError"),
   });
@@ -94,12 +95,12 @@ export function followingPanel() {
 
 // ---- blocking ------------------------------------------------------------------------
 
-export const blocksPanel = () => listPanel(t("blocks.title"), t("blocks.description"), "blocked-list", "/api/me/blocks", {
+export const blocksPanel = () => listPanel({ icon: "ban", text: t("blocks.title") }, t("blocks.description"), "blocked-list", "/api/me/blocks", {
   read: ({ blocks }) => blocks,
   row: ({ id, username, ownDirection }) => el("div", { class: "blocked-row" },
     el("span", { class: "blocked-name", text: `@${username}` }),
     ownDirection
-      ? el("button", { type: "button", class: "button button-secondary", data: { action: "unblock-user", userId: id, username }, text: t("common.unblock") })
+      ? el("button", { type: "button", class: "button button-secondary", icon: "user-check", data: { action: "unblock-user", userId: id, username }, text: t("common.unblock") })
       : el("span", { class: "muted", text: t("blocks.blockedByThem") })),
   none: t("blocks.empty"),
   failed: t("blocks.loadError"),

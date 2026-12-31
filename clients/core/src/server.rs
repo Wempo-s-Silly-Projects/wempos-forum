@@ -30,6 +30,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
 use reqwest::Url;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::error::ForumError;
@@ -243,8 +244,18 @@ pub fn one_line(text: &str, most: usize) -> String {
         .collect()
 }
 
+/// The version in a forum's front page, where newer ones write "5.3XTENDED@1a2b3c4".
+pub fn version_in_page(build: &str) -> Option<String> {
+    let version = build.split('@').next().unwrap_or_default().trim();
+    // Only the version has a dot; a build of its own is letters and numbers.
+    let is_version =
+        version.starts_with(|first: char| first.is_ascii_digit()) && version.contains('.');
+    is_version.then(|| one_line(version, 40))
+}
+
 /// One forum somebody can use.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Server {
     /// Like "https://wempos-forum.com". The name to keep its sign-in under.
     pub origin: String,
@@ -331,6 +342,20 @@ mod tests {
                 "{one}"
             );
         }
+    }
+
+    #[test]
+    fn the_front_page_says_the_version() {
+        assert_eq!(
+            version_in_page("5.3XTENDED@1a2b").as_deref(),
+            Some("5.3XTENDED")
+        );
+        assert_eq!(
+            version_in_page("6.0 Alpha 3").as_deref(),
+            Some("6.0 Alpha 3")
+        );
+        assert_eq!(version_in_page("1a2b3c4"), None);
+        assert_eq!(version_in_page(""), None);
     }
 
     #[test]

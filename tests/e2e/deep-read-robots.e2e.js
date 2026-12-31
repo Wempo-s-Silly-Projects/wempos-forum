@@ -53,7 +53,14 @@ test("feeds: a board's RSS has only that board, the sitemap knows the last chang
     assert.doesNotMatch(item, /waking up/, "the spoiler stays covered");
     assert.match(item, /&amp; &lt;b&gt;/, "and markup is only text");
     assert.match(item, new RegExp(`<dc:creator>${username}</dc:creator>`));
-    const everything = await textOf(me, "/feed.xml");
+    // The whole forum's feed names the 20 latest, and another spec may have just
+    // written that many: then these two become the latest again.
+    let everything;
+    for (let tries = 0; tries < 6 && !(everything && has(everything.text, shown) && has(everything.text, elsewhere)); tries++) {
+      await changeRows(["UPDATE posts SET last_activity_at = ? WHERE id IN (?, ?, ?)", now(), shown, elsewhere, hidden]);
+      await freshForVisitors(me);
+      everything = await textOf(me, "/feed.xml");
+    }
     assert.deepEqual([shown, elsewhere, hidden].map((id) => has(everything.text, id)), [true, true, false], "the whole forum's feed");
     assert.equal((await textOf(me, "/c/nowhere/feed.xml")).status, 404);
 

@@ -62,9 +62,11 @@ async function reindex(env, request, ids) {
  * after the reply and never fails the write.
  */
 export function updateSearchIndex(env, request, ctx, postIds) {
-  const ids = [...new Set(postIds.map(Number))].filter((id) => Number.isSafeInteger(id) && id > 0).slice(0, MAX_IDS);
+  const ids = [...new Set(postIds.map(Number))].filter((id) => Number.isSafeInteger(id) && id > 0);
   if (!env.SEARCH_DB || !ids.length) return Promise.resolve(null);
-  return inBackground(ctx, "updating the search index", () => reindex(env, request, ids));
+  return inBackground(ctx, "updating the search index", async () => {
+    for (let at = 0; at < ids.length; at += MAX_IDS) await reindex(env, request, ids.slice(at, at + MAX_IDS));
+  });
 }
 
 /**

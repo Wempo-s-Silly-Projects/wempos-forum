@@ -111,7 +111,16 @@ export function textareaField({ id, name = id, label, rows = 3, maxlength, requi
     extras.help ? formatHelp() : null);
 }
 
-export const submitButton = (label) => el("button", { type: "submit", class: "button button-primary", text: label });
+export const submitButton = (label, picture = "check") => el("button", { type: "submit", class: "button button-primary", icon: picture, text: label });
+
+// The icon on a form's button, where a tick doesn't fit.
+const SUBMIT_ICONS = Object.freeze({
+  "post-create": "send", reply: "reply", signin: "log-in", signup: "user-plus", "password-forgot": "send",
+  "recovery-email-remove": "trash", "ownership-offer": "crown", "owner-recovery": "key-round", "accounts-v2-upgrade": "sparkles",
+  "ban-appeal": "send", "case-appeal": "send", "totp-setup": "shield-check", "totp-disable": "shield-off", "totp-backups-generate": "refresh-cw",
+  "passkey-add": "fingerprint", avatar: "cloud-upload", "profile-editor": "save", "branding-save": "save", "saturday-fools-save": "save",
+  "filter-save": "save", "filter-bulk-add": "plus", "admin-member-search": "magnifier", "admin-ban": "ban", "admin-unban": "undo-2",
+});
 
 /** A form the router will hand to the handler listed under `name`. */
-export const form = (name, fields, submitLabel) => el("form", { data: { form: name } }, ...fields, submitLabel && submitButton(submitLabel));
+export const form = (name, fields, submitLabel) => el("form", { data: { form: name } }, ...fields, submitLabel && submitButton(submitLabel, SUBMIT_ICONS[name]));

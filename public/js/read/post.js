@@ -21,7 +21,7 @@
 // A post on its own page: the post, its replies, and the box to answer in.
 import { api } from "../core/api.js";
 import { emit } from "../core/bus.js";
-import { el, heading, panel, setMessage } from "../core/dom.js";
+import { el, heading, later, panel, setMessage } from "../core/dom.js";
 import { t } from "../core/i18n.js";
 import { shortcutSheet } from "../core/keys.js";
 import { rerender } from "../core/router.js";
@@ -39,15 +39,9 @@ import { tagChips, tagEditor } from "./tags.js";
 import { attachToThread } from "./thread-extras.js";
 import { glance, markNew, readingLine, stepKeys, suggestions, threadTools } from "./thread-tools.js";
 
-/** Holds a place on the page for something that comes later; nothing comes when it fails. */
-function later(parts) {
-  const spot = el("div", { hidden: true });
-  parts.then((nodes) => spot.replaceWith(...nodes), () => spot.remove());
-  return spot;
-}
-
 // Most people never need these, so they're not in the first download.
 const staffTools = () => import("./thread-staff.js");
+const outside = () => import("./outside.js");
 
 function rootCard(post, user, tools) {
   if (post.parent) return postCard(post, { viewer: user });
@@ -79,27 +73,27 @@ function repliesPart(post, card, { user, signal, main, locked, starterId }) {
   const { replies } = post;
   if (!replies.length) {
     const emptyNote = el("p", { class: "empty-state", text: t("post.noReplies") });
-    return { parts: [heading(t("post.repliesTitle"), 2), emptyNote], list: null, emptyNote };
+    return { parts: [heading({ icon: "messages-square", text: t("post.repliesTitle") }, 2), emptyNote], list: null, emptyNote };
   }
   const list = replyList({ postId: post.id, locked, starterId });
   list.append(...replyCards(replies, post.id));
   if (locked) dropReplyButtons(list);
   markStarter(list, replies, starterId);
   return { list, emptyNote: null, parts: [
-    glance(post, replies, main), heading(t("post.repliesTitle"), 2), el("p", { class: "post-keys-hint", text: t("post.keysHint") }), shortcutSheet(),
+    glance(post, replies, main), heading({ icon: "messages-square", text: t("post.repliesTitle") }, 2), el("p", { class: "post-keys-hint", text: t("post.keysHint") }), shortcutSheet(),
     threadTools(list, replies, card, { userId: user?.id, starterId, signal, hasOlder: Boolean(post.repliesNextBefore) }), list,
   ] };
 }
 
 const olderReplies = (postId, before) => el("button", {
-  type: "button", class: "button button-secondary", data: { action: "load-older-replies", postId, before }, text: t("post.loadOlderReplies"),
+  type: "button", class: "button button-secondary", icon: "history", data: { action: "load-older-replies", postId, before }, text: t("post.loadOlderReplies"),
 });
 
 /** The box for an answer to postId, on the page of threadId. */
 function replyBox(postId, threadId, label) {
   const form = composer({ name: "reply", id: `reply-${postId}-body`, label, submitLabel: t("common.reply") });
   Object.assign(form.dataset, { postId, threadId });
-  return panel(t("common.reply"), "", form);
+  return panel({ icon: "reply", text: t("common.reply") }, "", form);
 }
 
 async function suggested(postId, signal) {
@@ -122,9 +116,10 @@ async function post({ main, route, user, signal }) {
   const waiting = user && el("div", { class: "waiting-replies" });
   const canReply = user && opened.visibility !== "hidden" && !parent && !locked;
   main.append(...[
-    heading(t("post.conversationTitle")), card, whispers, slowNote(opened.slowModeSeconds), lockNotes(opened, tools),
+    heading({ icon: "messages-square", text: t("post.conversationTitle") }), card, whispers, slowNote(opened.slowModeSeconds), lockNotes(opened, tools),
     !parent && moduleOptedIn("topic-timers") && later(staffTools().then(({ timerParts }) => timerParts(opened, user, signal))), parts,
     opened.repliesNextBefore && olderReplies(id, opened.repliesNextBefore),
+    moduleOptedIn("fediverse") && later(outside().then(({ outsideReplies }) => outsideReplies(id, user, signal))),
     waiting, canReply && replyBox(id, id, t("post.replyPlaceholder")),
     !parent && moduleOptedIn("suggested-topics") && later(suggested(id, signal)),
   ].flat().filter(Boolean));

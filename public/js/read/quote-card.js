@@ -144,7 +144,7 @@ export async function openQuoteCard(quote, opener) {
   Object.assign(preview.style, { maxWidth: "100%", height: "auto" });
   const status = el("p", { class: "quote-card-status", role: "status" });
   const say = (key) => { status.textContent = key ? t(key) : ""; };
-  const button = (name, key, click) => el("button", { type: "button", class: `button ${name}`, on: { click }, text: t(key) });
+  const button = (name, picture, key, click) => el("button", { type: "button", class: `button ${name}`, icon: picture, on: { click }, text: t(key) });
 
   let light = false;
   const paint = async () => {
@@ -159,21 +159,21 @@ export async function openQuoteCard(quote, opener) {
   };
   // One at a time: a picture is never saved half drawn.
   let drawn = paint();
-  const theme = button("button-quiet quote-card-theme", "quotecard.lightTheme", () => {
+  const theme = button("button-quiet quote-card-theme", "sun", "quotecard.lightTheme", () => {
     light = !light;
     theme.setAttribute("aria-pressed", String(light));
     drawn = drawn.then(paint);
   });
   theme.setAttribute("aria-pressed", "false");
-  const download = button("button-primary quote-card-download", "quotecard.download", () => drawn.then(() => picture(canvas))
+  const download = button("button-primary quote-card-download", "download", "quotecard.download", () => drawn.then(() => picture(canvas))
     .then((blob) => save(blob, `quote-${quote.username.replace(/[^\w-]/g, "_")}.png`)).catch(() => say("quotecard.failed")));
   // The picture may come later, the asking has to be right in the click.
-  const copy = button("quote-card-copy", "quotecard.copy", () => navigator.clipboard.write([new ClipboardItem({ [PNG]: drawn.then(() => picture(canvas)) })])
+  const copy = button("button-secondary quote-card-copy", "copy", "quotecard.copy", () => navigator.clipboard.write([new ClipboardItem({ [PNG]: drawn.then(() => picture(canvas)) })])
     .then(() => say("quotecard.copied"), () => say("quotecard.copyFailed")));
   copy.hidden = typeof navigator.clipboard?.write !== "function" || typeof ClipboardItem !== "function";
-  const close = button("button-quiet quote-card-close", "common.close", () => dialog.close());
+  const close = button("button-quiet quote-card-close", "x", "common.close", () => dialog.close());
   const dialog = el("dialog", { class: "quote-card-dialog", "aria-labelledby": "quote-card-title" },
-    el("h2", { id: "quote-card-title", text: t("quotecard.title") }), preview, status, el("div", { class: "quote-card-actions" }, theme, download, copy, close));
+    el("h2", { id: "quote-card-title", icon: "image", text: t("quotecard.title") }), preview, status, el("div", { class: "quote-card-actions" }, theme, download, copy, close));
   dialog.addEventListener("close", () => {
     dialog.remove();
     opener?.focus();

@@ -70,14 +70,14 @@ function kindList({ kinds = [], muted = [] }) {
 }
 
 export function notificationPrefsPanel() {
-  const box = panel(t("notifPrefs.title"), t("notifPrefs.help"), tabCount());
+  const box = panel({ icon: "bell", text: t("notifPrefs.title") }, t("notifPrefs.help"), tabCount());
   box.classList.add("notification-prefs-panel");
   api(PREFS).then((answer) => box.append(...kindList(answer)), () => box.append(el("p", { class: "empty-state", text: t("notifPrefs.loadError") })));
   return box;
 }
 
 export function newcomerCardsPanel(user) {
-  const box = panel(t("newcomer.onboardSettingTitle"), "",
+  const box = panel({ icon: "compass", text: t("newcomer.onboardSettingTitle") }, "",
     tick("notification-pref", cardsOn(user.id), t("newcomer.onboardSettingLabel"), (wanted) => turnCards(user.id, wanted)));
   box.classList.add("onboarding-panel");
   return box;

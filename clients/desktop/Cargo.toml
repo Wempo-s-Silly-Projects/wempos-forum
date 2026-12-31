@@ -1,0 +1,23 @@
+[package]
+name = "wempos-forum-desktop"
+description = "Wempo's Forum for the desktop: native windows, no browser inside."
+license.workspace = true
+version = "0.1.0"
+edition.workspace = true
+
+[dependencies]
+dirs = "6"
+gpui = "0.3.0"
+gpui_platform = "0.3.0"
+serde_json = { workspace = true }
+sys-locale = "0.3"
+tokio = { version = "1", features = ["rt-multi-thread"] }
+web-to-native = { path = "../translator/runtime/rust" }
+web-to-native-gpui = { path = "../translator/runtime/gpui" }
+wempos-forum-core = { path = "../core" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gpui_platform = { version = "0.3.0", features = ["wayland", "x11"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging"] }

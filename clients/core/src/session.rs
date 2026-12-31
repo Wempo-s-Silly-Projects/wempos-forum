@@ -24,15 +24,25 @@
 //! the session response and every non-GET request echoes it back as a header,
 //! the same contract the web client follows.
 
+use std::time::Duration;
+
 use reqwest::header::{HeaderValue, ACCEPT};
 use reqwest::{Client, StatusCode, Url};
 use serde_json::{json, Value};
 
 use crate::altcha::Challenge;
+use crate::app::{Answer, Ask};
 use crate::error::ForumError;
+use crate::feed::{FeedPage, FeedRequest};
 use crate::models::{Notification, Session};
-use crate::server::wants_human;
+use crate::server::{wants_human, Server};
+use crate::site::Site;
 use crate::CLIENT_HEADER;
+
+const TIMEOUT: Duration = Duration::from_secs(15);
+const PAGE_MAX: usize = 4 << 20;
+/// Uploads stop at 10 MiB.
+const PICTURE_MAX: usize = 16 << 20;
 
 pub struct ForumClient {
     origin: Url,
@@ -84,12 +94,25 @@ impl ForumClient {
         body: Option<Value>,
         altcha: Option<&str>,
     ) -> Result<(StatusCode, Value), ForumError> {
+        self.send_to(method, self.url(path)?, csrf, body, altcha)
+            .await
+    }
+
+    async fn send_to(
+        &self,
+        method: reqwest::Method,
+        url: Url,
+        csrf: Option<&str>,
+        body: Option<Value>,
+        altcha: Option<&str>,
+    ) -> Result<(StatusCode, Value), ForumError> {
+        let path = url.path().to_owned();
         let mut request = self
             .http
-            .request(method, self.url(path)?)
+            .request(method, url)
             .header(ACCEPT, "application/json")
             .header("X-Wempo-Client", CLIENT_HEADER)
-            .timeout(std::time::Duration::from_secs(15));
+            .timeout(TIMEOUT);
         if let Some(token) = csrf {
             request = request.header(
                 "X-CSRF-Token",
@@ -198,6 +221,98 @@ impl ForumClient {
             return Err(ForumError::Http(status.as_u16(), session_message(&body)));
         }
         serde_json::from_value(body).map_err(|error| ForumError::Json(error.to_string()))
+    }
+
+    /// Whatever the app wants to know.
+    pub async fn ask(&self, ask: &Ask) -> Result<Answer, ForumError> {
+        Ok(match ask {
+            Ask::Site => Answer::Site(Site::read(&String::from_utf8_lossy(
+                &self.fetch(self.url("/")?, PAGE_MAX).await?,
+            ))),
+            Ask::Posts(request) => Answer::Posts(self.feed(request).await?),
+            Ask::Online => {
+                let body = self.get(self.url("/api/presence")?).await?;
+                Answer::Online(body["online"].as_array().cloned().unwrap_or_default())
+            }
+            Ask::Edits(id) => {
+                let mut body = self
+                    .get(self.url(&format!("/api/posts/{id}/edits"))?)
+                    .await?;
+                Answer::Edits(body["edits"].take())
+            }
+            Ask::Thread(id) => {
+                Answer::Thread(self.get(self.url(&format!("/api/posts/{id}"))?).await?)
+            }
+            Ask::Replies { to, before } => {
+                let mut url = self.url(&format!("/api/posts/{to}/replies"))?;
+                if let Some(before) = before {
+                    url.query_pairs_mut()
+                        .append_pair("before", &before.to_string());
+                }
+                Answer::Replies(self.get(url).await?)
+            }
+            Ask::Tags(id) => {
+                let mut body = self
+                    .get(self.url(&format!("/api/posts/{id}/tags"))?)
+                    .await?;
+                Answer::Tags(body["tags"].take())
+            }
+            Ask::Search(asked) => Answer::Search(self.get(self.url(asked.address())?).await?),
+            Ask::Check(address) => Answer::Server(Server::check(address).await?),
+            Ask::Suggested(id) => {
+                let mut body = self
+                    .get(self.url(&format!("/api/posts/{id}/suggested"))?)
+                    .await?;
+                Answer::Suggested(body["posts"].take())
+            }
+        })
+    }
+
+    /// `GET /api/posts`: one page of the post list.
+    async fn feed(&self, request: &FeedRequest) -> Result<FeedPage, ForumError> {
+        let body = self.get(request.url(&self.origin)?).await?;
+        serde_json::from_value(body).map_err(|error| ForumError::Json(error.to_string()))
+    }
+
+    /// The bytes of a picture on the forum. Never from anywhere else: whoever
+    /// runs that place would see who is reading.
+    pub async fn picture(&self, address: &str) -> Result<Vec<u8>, ForumError> {
+        let url = self.url(address)?;
+        if url.origin() != self.origin.origin() {
+            return Err(ForumError::Network(format!("{url} isn't on the forum")));
+        }
+        self.fetch(url, PICTURE_MAX).await
+    }
+
+    async fn get(&self, url: Url) -> Result<Value, ForumError> {
+        let (status, body) = self
+            .send_to(reqwest::Method::GET, url, None, None, None)
+            .await?;
+        if !status.is_success() {
+            return Err(ForumError::Http(status.as_u16(), session_message(&body)));
+        }
+        Ok(body)
+    }
+
+    async fn fetch(&self, url: Url, most: usize) -> Result<Vec<u8>, ForumError> {
+        let request = self.http.get(url).header("X-Wempo-Client", CLIENT_HEADER);
+        let mut response = request
+            .timeout(TIMEOUT)
+            .send()
+            .await
+            .map_err(ForumError::from)?;
+        let status = response.status();
+        if !status.is_success() {
+            return Err(ForumError::Http(status.as_u16(), "it isn't there".into()));
+        }
+        let mut bytes = Vec::new();
+        while let Some(chunk) = response.chunk().await.map_err(ForumError::from)? {
+            bytes.extend_from_slice(&chunk);
+            if bytes.len() > most {
+                return Err(ForumError::Network(format!("more than {most} bytes")));
+            }
+        }
+        Ok(bytes)
     }
 
     /// `GET /api/me/notifications` — unread and recent rows, the shape the

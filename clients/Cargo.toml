@@ -3,7 +3,9 @@
 # it. Deliberately separate from the root pnpm workspace: this is Rust with
 # its own toolchain and lockfile.
 [workspace]
-members = ["core", "cli-rust"]
+members = ["core", "cli-rust", "desktop"]
+# The translator is a project of its own that only happens to live here.
+exclude = ["translator"]
 resolver = "2"
 
 [workspace.package]

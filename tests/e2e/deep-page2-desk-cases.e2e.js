@@ -28,7 +28,7 @@ import { say } from "./account-kit.js";
 import { closeBrowser } from "./browser.js";
 import { answersNext, draw, isRefused, isSaid, lastSent, lists, onAPlayedPage, press, pretendUser, says, sentOf, textsOf } from "./deep-page2-kit.js";
 import { focusIsOn, switchOn } from "./deep-page1-kit.js";
-import { eventually } from "./kit.js";
+import { eventually, waitForFocus } from "./kit.js";
 
 after(closeBrowser);
 
@@ -46,8 +46,10 @@ const aCase = (more = {}) => ({
 
 test("a case: everything it says once, who may undo it, and each form sends its own part", async () => {
   const answers = { confirm: aCase(), amend: aCase({ outcome: "warning" }), overturn: aCase({ status: "overturned" }), notes: aCase() };
-  await onAPlayedPage("page2-case", ({ path }) => {
+  let mayAnswer = Promise.resolve();
+  await onAPlayedPage("page2-case", async ({ path }) => {
     const action = /^\/api\/admin\/cases\/AB12\/(\w+)$/.exec(path)?.[1];
+    if (action === "amend") await mayAnswer;
     return action && { case: answers[action] };
   }, async (page, asked) => {
     const show = (item) => draw(page, "desk/cases", "caseCard", item);
@@ -81,13 +83,24 @@ test("a case: everything it says once, who may undo it, and each form sends its 
     await amend.locator("select").selectOption("warning");
     await amend.locator("[name=hours]").fill("12");
     await amend.locator("[name=reason]").fill("less");
-    await press(amend, say("desk.cases.amendButton"));
-    await eventually("amended", () => lastSent(asked)[0].endsWith("/amend"));
-    assert.deepEqual(lastSent(asked)[1], { outcome: "warning", reason: "less", hours: 12 });
-    await eventually("the new outcome is picked", async () => await card.locator("[data-form=case-amend] select").inputValue() === "warning");
+    // The answer brings a new card. What was typed in its other forms by then comes along, and so does the keyboard.
     const notes = card.locator("[data-form=case-notes]");
-    assert.equal(await notes.locator("[name=moderatorNote]").inputValue(), "please stop");
+    const overturn = card.locator("[data-form=case-overturn]");
+    await overturn.locator("[name=reason]").fill("half a thou");
+    await card.evaluate((node) => { node.id = "before-it-was-amended"; });
+    let letAnswer;
+    mayAnswer = new Promise((done) => { letAnswer = done; });
+    await press(amend, say("desk.cases.amendButton"));
     await notes.locator("[name=staffNote]").fill("fine now");
+    letAnswer();
+    await page.locator("#before-it-was-amended").waitFor({ state: "detached" });
+    assert.deepEqual(lastSent(asked), ["POST /api/admin/cases/AB12/amend", { outcome: "warning", reason: "less", hours: 12 }]);
+    assert.equal(await notes.locator("[name=staffNote]").inputValue(), "fine now", "the note being typed is still there");
+    await waitForFocus(notes.locator("[name=staffNote]"));
+    assert.equal(await overturn.locator("[name=reason]").inputValue(), "half a thou", "so is what was typed before");
+    assert.equal(await amend.locator("[name=reason]").inputValue(), "", "what was sent is done");
+    await eventually("the new outcome is picked", async () => await card.locator("[data-form=case-amend] select").inputValue() === "warning");
+    assert.equal(await notes.locator("[name=moderatorNote]").inputValue(), "please stop");
     await card.evaluate((node) => { node.id = "before-the-notes"; });
     await press(notes, say("desk.cases.notesButton"));
     await eventually("the notes are sent", () => lastSent(asked)[0] === "PATCH /api/admin/cases/AB12/notes");

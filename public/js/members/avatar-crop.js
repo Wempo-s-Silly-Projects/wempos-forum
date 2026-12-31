@@ -96,10 +96,10 @@ export async function cropPicture(file) {
   }
   const src = URL.createObjectURL(file);
   const parts = cropper(src);
-  const cancel = el("button", { type: "button", text: t("common.cancel") });
-  const use = el("button", { type: "button", class: "primary", disabled: true, text: t("profile2.cropUse") });
+  const cancel = el("button", { type: "button", class: "button button-secondary", icon: "x", text: t("common.cancel") });
+  const use = el("button", { type: "button", class: "button button-primary primary", icon: "check", disabled: true, text: t("profile2.cropUse") });
   const dialog = el("dialog", { class: "profile2-crop-dialog", "aria-labelledby": "profile2-crop-title" },
-    el("h2", { id: "profile2-crop-title", text: t("profile2.cropTitle") }),
+    el("h2", { id: "profile2-crop-title", icon: "image", text: t("profile2.cropTitle") }),
     el("div", { class: "profile2-crop-stage" }, parts.canvas),
     el("div", { class: "profile2-crop-actions" }, cancel, use));
   document.body.append(dialog);

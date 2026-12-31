@@ -31,13 +31,25 @@
 //! never decides who may see what.
 
 pub mod altcha;
+pub mod app;
+pub mod card;
+pub mod drawing;
 pub mod error;
+pub mod feed;
+pub mod keys;
 pub mod live;
 pub mod models;
+pub mod search;
 pub mod server;
 pub mod session;
+pub mod site;
+pub mod text;
+pub mod thread;
+pub mod words;
 
+pub use app::{Answer, App, Ask, Frame, Kept, Room, Spot, Step, Window};
 pub use error::ForumError;
+pub use jiff::Timestamp;
 
 /// The version the client reports in its `X-Wempo-Client` header. Desktop
 /// self-declaration, never trusted for anything but challenge-format choice.

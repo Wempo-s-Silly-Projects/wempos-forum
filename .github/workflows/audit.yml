@@ -30,6 +30,8 @@ jobs:
           node-version: 26
       - name: Audit production dependencies (blocking, moderate+)
         run: pnpm audit --prod --audit-level=moderate
+      - name: Check the registry's signature on every package (blocking)
+        run: pnpm audit signatures
       - name: Audit all dependencies incl. dev tooling (informational, high+)
         continue-on-error: true
         run: pnpm audit --audit-level=high

@@ -40,7 +40,7 @@ const slowForm = (postId, seconds) => el("form", { class: "slow-mode-form", data
   el("label", { for: `slow-mode-${postId}`, text: t("slowMode.label") }),
   el("select", { id: `slow-mode-${postId}`, name: "seconds", value: SLOW_CHOICES.includes(seconds) ? seconds : 0 },
     choice(0, t("slowMode.off")), SLOW_CHOICES.map((value) => choice(value, slowTime(value)))),
-  el("button", { type: "submit", class: "button button-quiet", text: t("slowMode.save") }));
+  el("button", { type: "submit", class: "button button-quiet", icon: "save", text: t("slowMode.save") }));
 
 // ---- To another board
 
@@ -61,7 +61,7 @@ function moveForm(postId, current) {
   };
   return el("form", { class: "move-board-form", on: { submit: (event) => event.preventDefault() } },
     el("label", { for: select.id, text: t("moveBoard.summary") }), select,
-    el("button", { type: "button", class: "button button-quiet move-board-go", on: { click: move }, text: t("boardHint.move") }), said);
+    el("button", { type: "button", class: "button button-quiet move-board-go", icon: "arrow-right", on: { click: move }, text: t("boardHint.move") }), said);
 }
 
 /** What goes into "more", under the staff buttons. */
@@ -96,17 +96,16 @@ function timerPanel(postId) {
   const none = () => list.replaceChildren(el("li", { class: "muted", text: t("postTimers.none") }));
 
   /** One change, what to say about it, and the list again. */
-  async function change(button, kindNow, options, done) {
+  async function change(button, kindNow, options, done, saved) {
     button.disabled = true;
     said.textContent = "";
     try {
       await api(timerPath("admin/post-timers", postId, kindNow), options);
+      saved?.();
       said.textContent = t(done);
       await load();
-      return true;
     } catch (error) {
       said.textContent = error.message;
-      return false;
     } finally {
       button.disabled = false;
     }
@@ -115,20 +114,24 @@ function timerPanel(postId) {
     const { timers } = await api(timerPath("admin/post-timers", postId));
     if (!timers.length) none();
     else list.replaceChildren(...timers.map((timer) => el("li", {}, el("span", { text: timerText(timer) }),
-      el("button", { type: "button", class: "button-link", text: t("postTimers.cancel"), on: { click: ({ currentTarget }) => change(currentTarget, timer.kind, { method: "DELETE" }, "postTimers.cancelled") } }))));
+      el("button", { type: "button", class: "button-link", icon: "x", text: t("postTimers.cancel"), on: { click: ({ currentTarget }) => change(currentTarget, timer.kind, { method: "DELETE" }, "postTimers.cancelled") } }))));
   }
   async function save({ currentTarget }) {
     if (!when.value) {
       said.textContent = t("postTimers.pickTime");
       when.focus();
-    } else if (await change(currentTarget, kind.value, { method: "PUT", body: { at: new Date(when.value).toISOString() } }, "postTimers.saved")) when.value = "";
+      return;
+    }
+    // Empty before it says "saved": the next time may be picked while the list still loads.
+    const empty = () => { when.value = ""; };
+    await change(currentTarget, kind.value, { method: "PUT", body: { at: new Date(when.value).toISOString() } }, "postTimers.saved", empty);
   }
   load().catch(none);
   return el("details", { class: "post-timers" }, el("summary", { text: t("modules.label.postTimers") }), list,
     el("label", { for: kind.id, text: t("postTimers.kind") }), kind, el("label", { for: when.id, text: t("postTimers.when") }), when,
     el("div", { class: "post-timers-presets" }, PRESETS.map(([key, ms]) =>
-      el("button", { type: "button", class: "button-link", on: { click: () => { when.value = fieldTime(new Date(Date.now() + ms)); } }, text: t(key) }))),
-    el("button", { type: "button", class: "button", on: { click: save }, text: t("postTimers.save") }), said);
+      el("button", { type: "button", class: "button-link", icon: "clock", on: { click: () => { when.value = fieldTime(new Date(Date.now() + ms)); } }, text: t(key) }))),
+    el("button", { type: "button", class: "button button-primary", icon: "save", on: { click: save }, text: t("postTimers.save") }), said);
 }
 
 /** When it closes or opens by itself, and for staff the panel to set that. */
@@ -165,8 +168,8 @@ export async function showAssigned(card, signal) {
     };
     box.replaceChildren(...[
       el("p", { class: "post-assign-current", text: assignee ? t("assign.current", { name: assignee.username }) : t("assign.none") }), select,
-      el("button", { type: "button", class: "button post-assign-save", text: t("assign.assign"), on: { click: () => { if (select.value) change({ method: "PUT", body: { username: select.value } }); } } }),
-      assignee && el("button", { type: "button", class: "button button-quiet post-assign-remove", text: t("assign.unassign"), on: { click: () => change({ method: "DELETE" }) } }),
+      el("button", { type: "button", class: "button button-primary post-assign-save", icon: "user-check", text: t("assign.assign"), on: { click: () => { if (select.value) change({ method: "PUT", body: { username: select.value } }); } } }),
+      assignee && el("button", { type: "button", class: "button button-quiet post-assign-remove", icon: "x", text: t("assign.unassign"), on: { click: () => change({ method: "DELETE" }) } }),
       said,
     ].filter(Boolean));
   }

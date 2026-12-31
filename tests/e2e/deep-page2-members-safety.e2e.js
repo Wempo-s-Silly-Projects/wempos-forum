@@ -144,6 +144,48 @@ test("passkeys: yours with their day, a new one with its name, one taken off, an
   });
 });
 
+test("webhooks: added with what was ticked, the secret shown once, tested, switched off and deleted", async () => {
+  const address = "https://bot.example/hook";
+  let webhooks = [];
+  let answer = { ok: false, status: 500 };
+  await onAPlayedPage("page2-webhooks", ({ method, path }) => {
+    if (!path.startsWith("/api/webhooks")) return undefined;
+    if (path === "/api/webhooks/7/test") return answer;
+    if (method === "POST") { webhooks = [{ id: 7, url: address, events: ["mention.created"], isOff: false }]; return { id: 7, secret: "whsec_made_up" }; }
+    if (method === "DELETE") { webhooks = []; return {}; }
+    return { webhooks, max: 1, events: ["post.created", "reply.created", "mention.created"] };
+  }, async (page, asked) => {
+    await draw(page, "members/security", "webhooksPanel");
+    assert.equal(await main(page).locator(".panel").count(), 0, "nothing while the feature is off");
+    await switchOn(page, "webhooks");
+    await draw(page, "members/security", "webhooksPanel");
+    const box = main(page).locator(".webhooks-panel");
+    const row = box.locator(".api-key");
+    const status = box.locator(".api-keys-status");
+    await lists(box.locator(".api-keys-scope"), [say("boardWatch.first"), say("feed.repliesTitle"), say("notifPrefs.kindMention")], "what there is to hear about");
+    assert.equal(await box.locator(".api-keys-scope input:checked").count(), 0, "nothing is ticked for you");
+    await box.locator(".api-keys-name").fill(address);
+    await box.locator(".api-keys-scope input").nth(2).check();
+    await press(box, say("common.save"));
+    await box.locator(".api-keys-token").waitFor();
+    assert.equal(await box.locator(".api-keys-token").inputValue(), "whsec_made_up");
+    assert.deepEqual(lastSent(asked), ["POST /api/webhooks", { url: address, events: ["mention.created"] }]);
+    await says(row.locator("code"), address);
+    assert.equal(await box.locator("form").isVisible(), false, "no room for a second one");
+    await press(row, say("webhooks.test"));
+    await says(status, say("webhooks.failed", { status: 500 }));
+    webhooks = [{ ...webhooks[0], isOff: true }];
+    await press(row, say("webhooks.test"));
+    await says(row.locator("strong"), say("webhooks.off"));
+    webhooks = [{ ...webhooks[0], isOff: false }];
+    answer = { ok: true, status: 204 };
+    await press(row, say("webhooks.test"));
+    await says(status, say("webhooks.arrived"));
+    await press(row, say("common.delete"));
+    await eventually("it's gone, and there's room again", async () => (await row.count()) === 0 && box.locator("form").isVisible());
+  });
+});
+
 test("API keys: made with the ticked rights, shown once, used or not, and deleted; the other devices", async () => {
   let keys = [{ id: 3, name: "old script", prefix: "aaaa", lastUsedAt: "2026-02-03T12:00:00Z" }, { id: 4, name: "never ran", prefix: "bbbb", lastUsedAt: null }];
   let refuses = false;
@@ -166,7 +208,9 @@ test("API keys: made with the ticked rights, shown once, used or not, and delete
     await lists(box.locator(".api-keys-scope"), [say("apiKeys.scope.whoami"), say("apiKeys.scope.unread"), "later"], "the rights");
     assert.equal(await box.locator(".api-keys-reveal").isVisible(), false);
     await box.locator(".api-keys-name").fill("bot");
+    assert.deepEqual(await box.locator(".api-keys-scope input").evaluateAll((boxes) => boxes.map(({ checked }) => checked)), [true, true, false], "what writes isn't ticked for you");
     await box.locator(".api-keys-scope input").nth(1).uncheck();
+    await box.locator(".api-keys-scope input").nth(2).check();
     await press(box, say("apiKeys.create"));
     await box.locator(".api-keys-token").waitFor();
     assert.equal(await box.locator(".api-keys-token").inputValue(), "wk_cccc_whole");
