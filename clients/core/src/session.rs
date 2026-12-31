@@ -153,10 +153,7 @@ impl ForumClient {
         }
         let response = request.send().await.map_err(ForumError::from)?;
         let status = response.status();
-        let text = response
-            .text()
-            .await
-            .map_err(|error| ForumError::Network(error.to_string()))?;
+        let text = response.text().await.map_err(ForumError::from)?;
         let parsed: Value = if text.is_empty() {
             Value::Null
         } else {
