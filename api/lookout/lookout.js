@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Lookout: the round-the-clock, report-only reader. The every-minute job
-// (api/scheduled.js) reads each new post and reply by a member once, in id
+// (api/scheduled.js, through own-run.js) reads each new post and reply by a member once, in id
 // order, if a signed-out visitor can see it:
 //   1. free rule checks (detectors.js): personal details, spam, threats;
 //   2. the Clef-flash screen, a batch at a time (ai.js);
@@ -54,8 +54,8 @@ export const FAILED_RETRY_SECONDS = 600;
 // call, so posts are never screened again just to find no money for the judge.
 const CATCH_UP_MIN_NEURONS = 100;
 // Guessing the language costs about 0.5 ms of CPU a post, ten times the rule
-// checks, and the free plan gives a run 10 ms. It only feeds the per-language
-// counts, so a busy minute guesses this many; the rest say "und".
+// checks, and without a hub (own-run.js) the free plan gives a run 10 ms. It only
+// feeds the per-language counts, so a busy minute guesses this many; the rest say "und".
 const LANG_GUESSES_PER_TICK = 6;
 // More unread posts than this is a raid: shorter AI input, one heads-up an hour.
 const RAID_BACKLOG = 120;
@@ -189,10 +189,7 @@ async function readPosts(env, at) {
     ? await catchUp(env, budget, new Set(read.map(({ postId }) => postId)), at) : [];
 
   const verdicts = [...read, ...caughtUp];
-  let reported = 0;
-  for (const verdict of verdicts) {
-    if (await store.settle(database, verdict, decide(verdict), at)) reported += 1;
-  }
+  const reported = await store.settle(database, verdicts.map((verdict) => ({ verdict, decision: decide(verdict) })), at);
   await store.unqueue(database, queued.map(({ id }) => Number(id)), at);
   await writeSetting(database, CURSOR_KEY, Math.max(cursor, ...fresh.map(({ id }) => Number(id))), at);
   if (raid) await raidHeadsUp(database, fresh.find((row) => row.readable), waiting, at);
@@ -203,7 +200,7 @@ async function readPosts(env, at) {
  * Asked every minute, day and night: while Lookout is off (it starts off, so
  * no row means off) this reads one row by its key, not every module's.
  */
-async function isLookoutOn(env) {
+export async function isLookoutOn(env) {
   const enabled = await scalar(db(env).prepare("SELECT enabled FROM instance_modules WHERE id = ?").bind(MODULE));
   return Number(enabled) === 1 && isModuleOn(env, MODULE);
 }

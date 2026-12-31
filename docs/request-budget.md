@@ -24,6 +24,8 @@ The 0.3 is the socket being renewed every 3 to 4 hours. On top of that come one 
 | 13,000 GB-s of Durable Object time | 0 | at most 11,060, and that's if it never slept |
 | 5,000,000 D1 rows read, for the hub | | about 7,000 for heartbeats, at most 1,450,000 for the roster |
 
+With the `lookout` module on, the hub's class gets one more object that is asked once a minute: 1,440 Durable Object requests a day, whether anybody is online or not.
+
 The roster figure is with 500 different members online all day. It's read about every 5 minutes at that size, and more often when fewer are online.
 
 Measured on 2026-12-27 with `scripts/live-soak.js` (local Workers engine, real D1 meter): 500 members connected in 3 s and none dropped. With 249 of them reading one post, each reply had reached every one of them by the time its author heard it was saved. A heartbeat read 4 rows and a new reply 12. In a real browser, on the TypeScript version, the reply was on the other screen 98 to 209 ms after it was saved. Those are local times; the internet adds its own.
