@@ -146,7 +146,8 @@ pnpm dev
 
 Open <http://localhost:8787/signin> and sign in with your own forum account.
 
-- **It works:** the pepper in this envelope is the right one.
+- **It works:** the pepper in this envelope is the right one. (A green box that
+  asks where you live may show up on top. That's normal, leave it.)
 - **"that username or password isn't right.":** check the password on the live
   site first. If it works there and not here, this envelope has the wrong
   pepper. Try an older envelope.
@@ -213,12 +214,13 @@ or you can't open it. Taking a backup is a read: it changes nothing on the site
 (the database pauses for a few seconds while it copies). Look at the size: it
 should be several megabytes, about like the one before.
 
-That covers the forum and accounts. Chat and the blog have their own databases
-that the weekly job doesn't save. For chat (the blog's is `wempo-blog-data`):
+That covers the forum. The blog, and the old messages of Wempo Chat (offline
+since December 2026), have their own databases that the weekly job doesn't save.
+For the blog (chat's is `wempo-chat-data`):
 
 ```bash
-pnpm exec wrangler d1 export wempo-chat-data --remote --output ~/chat.sql
-age -R handover/recipients.txt -o ~/wempos-forum-backups/chat-$(date +%F).sql.age ~/chat.sql && rm ~/chat.sql
+pnpm exec wrangler d1 export wempo-blog-data --remote --output ~/blog.sql
+age -R handover/recipients.txt -o ~/wempos-forum-backups/blog-$(date +%F).sql.age ~/blog.sql && rm ~/blog.sql
 ```
 
 ## 9. Put the data back online
@@ -270,7 +272,8 @@ pnpm exec wrangler d1 execute wempo-forum-data-restored --remote --command "SELE
 
    If you only deploy it from your computer, the next push puts the old
    database back.
-4. **Do the same for the accounts site**, which uses the same database: the
+4. **Only if Wempo Accounts is ever switched back on** (it's offline since
+   December 31, 2026): do the same there, it uses the same database. That's the
    `database_name` and `database_id` in `wrangler.toml` of
    <https://github.com/Wempo-s-Silly-Projects/wempo-accounts>, on `main`,
    with the same `Release-Ack: d1` line. Pushing there deploys it live.

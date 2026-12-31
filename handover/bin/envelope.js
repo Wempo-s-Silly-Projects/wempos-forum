@@ -32,8 +32,8 @@ export const ENVELOPE_VERSION = 1;
 export const SECRETS = [
   { name: "PASSWORD_PEPPER", confirm: true, what: "mixed into every password hash, IP hash, 2FA seal and admin ticket", ifLost: "no member can sign in with their password; 2FA seals and admin tickets break. Can't be recovered from Cloudflare." },
   { name: "SETUP_SECRET", what: "guards first-time setup", ifLost: "make a new one; only matters on a fresh install" },
-  { name: "RELAY_TOKEN", what: "lets Wempo Accounts ask the forum to check passwords", ifLost: "make a new one and set it on both the forum and Accounts" },
-  { name: "CHAT_LINK_TOKEN", what: "links forum accounts to Wempo Chat and moderates chat", ifLost: "make a new one and set it on both the forum and chat" },
+  { name: "RELAY_TOKEN", what: "let Wempo Accounts ask the forum to check passwords (Accounts is offline since 2026-12-31)", ifLost: "nothing today; make a new one for both only if Accounts ever comes back" },
+  { name: "CHAT_LINK_TOKEN", what: "linked forum accounts to Wempo Chat (offline since 2026-12-26); the code no longer reads it, keep it only if it is still set on the Worker", ifLost: "nothing today" },
   { name: "AUTOMOD_KEY", what: "key for the AI moderation helpers", ifLost: "make a new one" },
   { name: "ANUBIS_SECRET", what: "signs the bot-check pass cookies", ifLost: "make a new one; visitors redo the bot check once" },
   { name: "ALTCHA_SECRET", what: "signs the bot check's puzzles", ifLost: "make a new one; visitors redo the bot check once" },

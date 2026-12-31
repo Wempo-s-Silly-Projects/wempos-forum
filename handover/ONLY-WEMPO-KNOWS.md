@@ -7,9 +7,9 @@ up. Ticked lines are done.
 - [ ] The values of the 11 Worker secrets on the live forum, above all
       `PASSWORD_PEPPER`. That one isn't saved anywhere outside the live site
       (Wempo, 2026-12-30), so never overwrite or delete it there.
-- [ ] The same for Wempo Accounts, the blog and Wempo Chat, which have their
-      own Workers and secrets (and share `RELAY_TOKEN`/`CHAT_LINK_TOKEN`
-      with the forum).
+- [ ] The same for the blog, which has its own Worker and secrets. (Wempo
+      Accounts and Wempo Chat have some too, but both are offline since
+      December 2026, so nothing depends on them.)
 
 ## Logins (shared access, SECRETS.md step 4, or envelope notes)
 - [ ] Cloudflare account login and 2FA recovery codes. Better: add the

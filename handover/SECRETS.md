@@ -17,8 +17,8 @@ a chat, an issue, a commit, or a Claude/ChatGPT window, ever.
 |---|---|---|
 | `PASSWORD_PEPPER` | mixed into every password hash, IP hash, 2FA seal and admin ticket | **nobody can sign in with their password.** It can't be read back out of Cloudflare. This is the one that matters most. |
 | `SETUP_SECRET` | guards first-time setup | make a new one |
-| `RELAY_TOKEN` | Wempo Accounts asks the forum to check passwords | new one on both forum and Accounts |
-| `CHAT_LINK_TOKEN` | links forum accounts to Wempo Chat, chat moderation | new one on both forum and chat |
+| `RELAY_TOKEN` | let Wempo Accounts check passwords with the forum; Accounts is offline since 2026-12-31 | nothing today |
+| `CHAT_LINK_TOKEN` | linked forum accounts to Wempo Chat, offline since 2026-12-26; the code no longer reads it | nothing today |
 | `AUTOMOD_KEY` | AI moderation helpers | new one |
 | `ANUBIS_SECRET` | signs bot-check pass cookies | new one; visitors redo the bot check once |
 | `ALTCHA_SECRET` | signs the bot check's puzzles | new one; visitors redo the bot check once |
