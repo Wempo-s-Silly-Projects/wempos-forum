@@ -329,6 +329,7 @@ test("under a setting: a canned reply is changed or left alone, a template comes
     await body.fill("words");
     await press(form, say("cannedReplies.create"));
     await eventually("a new one is a new one", () => lastSent(asked)[0] === "POST /api/admin/canned-replies");
+    await says(page.locator(".permalinks-status"), say("cannedReplies.saved"));
     await press(rows.first(), say("common.edit"));
     await press(rows.first(), say("common.delete"));
     await eventually("the reply is gone", async () => await rows.count() === 1);

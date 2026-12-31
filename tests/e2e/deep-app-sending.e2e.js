@@ -178,13 +178,13 @@ test("a reply that waited: a clear no stays to be thrown away, and one that was 
     const waiting = page.locator(".pending-reply");
     const status = page.locator(".pending-reply-status");
     const path = new RegExp(`/api/posts/${post}/replies$`);
-    const answers = async (answer) => {
-      await page.unroute(path);
-      await page.route(path, (route) => (route.request().method() === "POST" ? answer(route) : route.fallback()));
-    };
+    // Always the same route: the page sends again by itself, and between two of them it would really be posted.
+    let answer = (route) => route.fallback();
+    await page.route(path, (route) => (route.request().method() === "POST" ? answer(route) : route.fallback()));
+    const answers = (next) => { answer = next; };
     const back = () => page.evaluate(() => { dispatchEvent(new Event("online")); });
     const waits = async (words) => {
-      await answers((route) => route.abort("internetdisconnected"));
+      answers((route) => route.abort("internetdisconnected"));
       await box.fill(words);
       await page.locator(`form[data-form="reply"][data-post-id="${post}"] button[type=submit]`).click();
       await waiting.filter({ hasText: words }).waitFor();
@@ -195,15 +195,16 @@ test("a reply that waited: a clear no stays to be thrown away, and one that was 
     // Trouble on the server's side isn't a no.
     me.allow({ method: "POST", path, status: 503, maybe: true });
     let tries = 0;
-    await answers((route) => { tries += 1; return route.fulfill({ status: 503, json: { error: "busy" } }); });
+    answers((route) => { tries += 1; return route.fulfill({ status: 503, json: { error: "busy" } }); });
+    await waiting.evaluate((card) => { card.id = "before-it-was-tried"; });
     await back();
     await eventually("it was tried", async () => tries > 0);
-    await me.settle();
+    await page.locator("#before-it-was-tried").waitFor({ state: "detached" });
     assert.equal(await status.textContent(), say("offline.waitingToSend"));
     me.allow({ method: "POST", path, status: 423 });
-    await answers((route) => route.fulfill({ status: 423, json: { error: "this post is locked." } }));
-    await back();
-    await eventually("the no is there", async () => (await status.textContent()) === say("offline.sendFailed", { reason: "this post is locked." }));
+    answers((route) => route.fulfill({ status: 423, json: { error: "this post is locked." } }));
+    // Nothing starts while the page is still sending, so it's told again until it did.
+    await eventually("the no is there", async () => (await back(), await status.textContent()) === say("offline.sendFailed", { reason: "this post is locked." }));
     await page.reload();
     await waiting.waitFor();
     assert.equal(await waiting.locator(".pending-reply-body").textContent(), "first words");
@@ -216,9 +217,8 @@ test("a reply that waited: a clear no stays to be thrown away, and one that was 
 
     await waits("second words");
     me.allow({ method: "POST", path, status: 410 });
-    await answers((route) => route.fulfill({ status: 410, json: { error: "gone" } }));
-    await back();
-    await waiting.waitFor({ state: "detached" });
+    answers((route) => route.fulfill({ status: 410, json: { error: "gone" } }));
+    await eventually("the reply is gone", async () => (await back(), await waiting.count()) === 0);
     assert.equal(new URL(page.url()).href, `${BASE_URL}/posts/${post}`);
     await me.expectClean("replies that waited");
   });

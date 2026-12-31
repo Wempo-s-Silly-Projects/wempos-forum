@@ -117,15 +117,14 @@ function timerPanel(postId) {
       el("button", { type: "button", class: "button-link", text: t("postTimers.cancel"), on: { click: ({ currentTarget }) => change(currentTarget, timer.kind, { method: "DELETE" }, "postTimers.cancelled") } }))));
   }
   async function save({ currentTarget }) {
-    const picked = when.value;
-    if (!picked) {
+    if (!when.value) {
       said.textContent = t("postTimers.pickTime");
       when.focus();
       return;
     }
-    // Emptied before the list loads again, or it takes the next time you pick.
-    await change(currentTarget, kind.value, { method: "PUT", body: { at: new Date(picked).toISOString() } }, "postTimers.saved",
-      () => { if (when.value === picked) when.value = ""; });
+    // Empty before it says "saved": the next time may be picked while the list still loads.
+    const empty = () => { when.value = ""; };
+    await change(currentTarget, kind.value, { method: "PUT", body: { at: new Date(when.value).toISOString() } }, "postTimers.saved", empty);
   }
   load().catch(none);
   return el("details", { class: "post-timers" }, el("summary", { text: t("modules.label.postTimers") }), list,
