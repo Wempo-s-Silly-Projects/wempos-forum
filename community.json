@@ -1,6 +1,6 @@
 {
  "branch": "community",
- "commit": "86507969586ac1925e14626d7051f2ea64f1a5ff",
+ "commit": "ec931e429c6c58d07d54f0b3a95a46ac87c258a5",
  "version": "6.0.0-alpha.3",
  "files": [
   ".dev.vars.example 68ac95007a0e2e4558a53c7d69e85ca1c023c8ac5ccc86d8aa3752c1bdd15e72",
@@ -47,7 +47,7 @@
   "SECURITY.md 1f77dc3fd416a0d80f13cff59c206f1015761da957098cc67f477f4c81e513f0",
   "anubis/botPolicies.yaml 2e7bc6bc4b04216342f47985bbb57217ce5dee6ac40ebaaffac67f98c63a9bc5",
   "anubis/prebuilt/NOTICES.txt 7d427ead5bd36940de96d772fa75bfaa32fffb5607e584c7e925e9fc03167a30",
-  "anubis/prebuilt/anubis.wasm.gz f8b4e326430dfd315711ea7a90189b20d20425fbfab9bcebc5afa49be60e624f",
+  "anubis/prebuilt/anubis.wasm.gz fd7751b43b94cd165cea304fceede61336687d34e85ca2a62f9631559b9e19f8",
   "anubis/prebuilt/stamp d1dee97dcc52ed27dc3c91e5facc54a74c4d449b3900bc0b07115461d43097f0",
   "anubis/prebuilt/wasm_exec.js 0c949f4996f9a89698e4b5c586de32249c3b69b7baadb64d220073cc04acba14",
   "anubis/shim/bridge_js.go 7dd5ec56f431da9d5293d9dbaeca1ae38ea9e86efe3d70de84bfdcd63fda1021",
@@ -594,7 +594,7 @@
   "docs/native-clients.md 8c5e2c2dd333caf4ee167acc3ad09ae78d6fe5d7bb8903c710fb92b9c1ee01f9",
   "docs/off-cloudflare.md c99241ceb05d50aaaef30c8bd84315c933176eedc4ec65d77e086b37130063d7",
   "docs/push-notifications.md dd6d386ebbde5ce4f47e9a4c28682a01c11a86747882374dc32ce7e132169460",
-  "docs/r2-migration.md 86d80c31fe4425484fe3adfce7adefc27956a190d21e303334d94edeab2f23c0",
+  "docs/r2-migration.md 7e0672a3e63582abd388b0dd21907f5bb53a3d67471b41a585043e5560a9faa5",
   "docs/release-checklist.md f904b169629c5315beb8dcef9bde2c6d7ea9710f9ad02028ea56ebe96612c408",
   "docs/release-train.md 859ca4bcbc16d23667c69d94f1b9143af1e11ed83ceccd40f997499f04efcf75",
   "docs/request-budget.md 87c258b729a6cad1c62f1f84b44aeaefe11b8a830d7ae7b5385dc8c966bb8d3d",
@@ -2232,7 +2232,7 @@
    "vars": {
     "SITE_ORIGIN": "",
     "OG_IMAGE_URL": "",
-    "SOURCE_URL": "https://github.com/Wempo-s-Silly-Projects/wempos-forum/tree/86507969586ac1925e14626d7051f2ea64f1a5ff",
+    "SOURCE_URL": "https://github.com/Wempo-s-Silly-Projects/wempos-forum/tree/ec931e429c6c58d07d54f0b3a95a46ac87c258a5",
     "ANALYTICS_ENABLED": "false",
     "VERSION": "6.0.0-alpha.3"
    },
