@@ -29,6 +29,7 @@ import { say } from "./account-kit.js";
 import { closeBrowser, PASSWORD, Person } from "./browser.js";
 import { textOf } from "./deep-read-kit.js";
 import { DAY, HOUR, asks, bells, inOrder, isTold, look, newMember, now, openAdmin, openOwner, unique, withPeople } from "./deep-staff-kit.js";
+import { outside } from "./deep-server2-kit.js";
 import { postAs, replyAs } from "./kit.js";
 import { cleanUp, deskPage, ownerAtDesk, switchPanel } from "./owner-kit.js";
 import { callAs, turnOnTwoSteps } from "./people.js";
@@ -136,6 +137,11 @@ test("first posts wait in turn until two are let up; staff never wait, and a no 
         asks(admin, "POST", `${LIST}/${id}/${verdict}`, verdict === "approve" && status < 400 ? { version: await versionFor(id) } : {}, status);
       await decide(three, "reject");
       await decide(three, "reject", 404);
+      // Only what the desk was shown can go up.
+      await isTold(admin, 409, "", "POST", `${LIST}/${one}/approve`, {});
+      const shown = await versionFor(one);
+      await changeRows(["UPDATE posts SET body = body || ' and more' WHERE id = ?", one]);
+      await isTold(admin, 409, "", "POST", `${LIST}/${one}/approve`, { version: shown });
       assert.deepEqual((await listed("rejected")).map(({ id }) => id), [three]);
       await decide(two, "approve");
       await decide(two, "approve", 404);
@@ -174,6 +180,8 @@ test("new members wait in turn, a no signs them out, and only somebody who waits
       await decide(here.id, "reject");
       assert.equal((await asks(here.person, "GET", "/api/session")).user, null, "somebody turned away is still signed in");
       await decide(here.id, "reject", 404);
+      const lists = await asks(admin, "GET", LIST);
+      assert.deepEqual([lists.pending, lists.rejected].map((list) => list.map(({ id }) => id).filter((id) => [...ids, here.id].includes(id))), [[ids[1], ids[0]], [here.id]], "a no moves you to the other list");
       await decide(ids[0], "approve");
       await decide(ids[0], "reject", 404);
       await decide(ids[0], "approve", 404);
@@ -310,7 +318,12 @@ test("a forum that needs signing in tells a guest nothing it wrote, not even its
       await set(owner, "global_notice", notice);
       await set(owner, "min_username_length", 4);
       await set(owner, "privacy_policy_url", "https://example.org/privacy");
+      const old = `/old/${unique("place").replaceAll("_", "-")}`;
+      await asks(owner, "POST", "/api/admin/permalinks", { from: old, path: "/c/help" }, 201);
+      const leadsTo = async () => (await outside(old)).header("location");
+      assert.equal(await leadsTo(), "/c/help");
       await set(owner, "login_required", true);
+      assert.equal(await leadsTo(), null, "an old address says nothing about where it goes");
       const settings = async (person) => (await callAs(person, "GET", "/api/site")).data;
       assert.equal((await settings(me.person)).settings.global_notice, notice);
       const forGuest = await guest.page.evaluate(async () => {
@@ -331,6 +344,7 @@ test("a forum that needs signing in tells a guest nothing it wrote, not even its
       const carried = await guest.page.evaluate((html) =>
         JSON.parse(new DOMParser().parseFromString(html, "text/html").querySelector('meta[name="site-settings"]').content), shell);
       assert.ok("login_required" in carried && "min_username_length" in carried, "what the sign-up form needs");
+      assert.equal(carried.min_username_length, 4, "the number the owner picked");
       assert.equal(carried.privacy_policy_url, "https://example.org/privacy", "what somebody agrees to when they join");
       assert.equal(shell.includes(notice), false, "the notice is in the page a guest gets");
       // What may be kept for everybody on an open forum is only this member's now.

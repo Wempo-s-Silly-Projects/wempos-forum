@@ -28,7 +28,9 @@ import { after, test } from "node:test";
 import { gzipSync } from "node:zlib";
 import { BASE_URL, closeBrowser } from "./browser.js";
 import { firstAnswer } from "./deep-server1-kit.js";
+import { outside } from "./deep-server2-kit.js";
 import { asks, isTold, look, newMember, openOwner, unique, withPeople } from "./deep-staff-kit.js";
+import { eventually } from "./kit.js";
 import { changeRows } from "./rows.js";
 import { ROOT } from "./server.js";
 
@@ -95,6 +97,18 @@ test("an old forum comes in: the picture too big to send is listed by name, the 
       assert.equal(new URL(member.person.page.url()).pathname + new URL(member.person.page.url()).hash, `/posts/${now[topic]}#reply-${now[reply]}`);
       await member.person.page.locator(`article[data-post-id="${now[topic]}"] img.post-attachment`).first().waitFor();
       await member.person.page.locator(`article[data-post-id="${now[reply]}"]`).first().waitFor();
+      const short = await outside(`/posts/${reply}/`);
+      assert.deepEqual([short.status, short.header("location")], [301, `/posts/${now[topic]}#reply-${now[reply]}`], "XenForo's short address of a post");
+
+      // What it may write counts per day, and the owner can have a limit of their own.
+      const budget = async (day) => {
+        await changeRows(["UPDATE import_jobs SET budget_day = ?, budget_used = 500, settings_json = json_set(settings_json, '$.dailyRowBudget', 1000) WHERE id = ?", day, job.id]);
+        const { used, limit } = (await status()).budget;
+        return [used, limit];
+      };
+      assert.deepEqual(await budget("2026-01-01"), [0, 1000], "another day's rows don't count today");
+      const today = async () => budget((await status()).budget.day);
+      await eventually("today's do", async () => String(await today()) === "500,1000");
       // Away from the topic before it's hidden, so no open page asks for it again.
       await member.person.goto("/about");
       await changeRows(["UPDATE posts SET visibility = 'hidden' WHERE id IN (SELECT post_id FROM import_posts WHERE job_id = ?)", job.id]);

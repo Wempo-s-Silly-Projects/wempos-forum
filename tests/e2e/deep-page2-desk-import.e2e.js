@@ -81,7 +81,7 @@ test("an import, wherever it is: what's done, what's left, what couldn't come, a
 
     const scan = { posts: 1200, members: 34, imageBytes: 5.4 * 1024 * 1024 };
     for (const [estimate, wanted] of [
-      [{ days: 1, fits: true }, [say("import.estimate.oneDay")]], [{ days: 4, fits: false, leftOutMb: 700 }, [say("import.estimate.days", { days: 4 }), say("import.estimate.tooBig", { mb: 700 })]],
+      [{ days: 1, fits: true }, [say("import.estimate.oneDay")]], [{ days: 2, fits: true }, [say("import.estimate.days", { days: 2 })]], [{ days: 4, fits: false, leftOutMb: 700 }, [say("import.estimate.days", { days: 4 }), say("import.estimate.tooBig", { mb: 700 })]],
     ]) {
       await show(job({ status: "scanned", scan, estimate }));
       assert.deepEqual(await words(), [say("import.estimate.found", { posts: "1,200", members: 34, mb: 5 }), ...wanted]);

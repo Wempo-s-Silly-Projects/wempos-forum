@@ -22,9 +22,10 @@
 // Everybody in these checks comes from one network, so this one runs alone.
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import { asks, newMember, openAdmin, openOwner, unique, withPeople } from "./deep-staff-kit.js";
+import { DAY, asks, newMember, now, openAdmin, openOwner, unique, withPeople } from "./deep-staff-kit.js";
 import { PASSWORD, Person, closeBrowser } from "./browser.js";
 import { callAs, signIn } from "./people.js";
+import { changeRows } from "./rows.js";
 
 after(closeBrowser);
 
@@ -46,5 +47,19 @@ test("the owner bans a member's network too, and lifting the ban opens it again"
     }
     await asks(visitor, ...join(unique("newcomer")), 201);
     await signIn(member.person, member.username);
+
+    // A ban for a day closes the network for that day, and not a minute longer.
+    const isOver = () => changeRows(["UPDATE bans SET expires_at = ? WHERE user_id = ? AND expires_at IS NOT NULL", now() - 60, member.id]);
+    const next = await Person.open("visitor-later");
+    try {
+      await next.goto("/about");
+      await asks(owner, "POST", bans, { reason: "for a day", ipBan: true, expiresAt: now() + DAY }, 201);
+      await asks(next, ...join(unique("newcomer")), 403);
+      await isOver();
+      await asks(next, ...join(unique("newcomer")), 201);
+    } finally {
+      await isOver();
+      await next.close();
+    }
   });
 });
