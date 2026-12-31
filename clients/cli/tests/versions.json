@@ -1,0 +1,20 @@
+[
+  {"version": "1.0.0", "address": "GET /api/posts", "came": null},
+  {"version": "1.0.0", "address": "PUT /api/posts/{post}/bookmark", "came": "came with 2.5.0"},
+  {"version": "1.0.0", "address": "GET /api/posts", "input": "board", "came": "came with 2.4.1"},
+  {"version": "2.4.1", "address": "GET /api/posts", "input": "board", "came": null},
+  {"version": "4.44.7", "address": "GET /api/posts", "input": "sort", "came": null},
+  {"version": "4.9.9", "address": "GET /api/posts", "input": "sort", "came": "came with 4.38.0"},
+  {"version": "4.9.9", "address": "GET /api/posts", "input": "board=help", "came": null},
+  {"version": "4.9.9", "address": "GET /api/posts", "input": "board=polls", "came": "came with 5.15.0"},
+  {"version": "5.97.0+my.fork", "address": "GET /api/top-lists", "came": "came with 5.1XTENDED"},
+  {"version": "5.97.99", "address": "GET /api/admin/modules", "came": null},
+  {"version": "5.1XTENDED", "address": "GET /api/me/push", "came": "came after 5.1XTENDED"},
+  {"version": "3.1.0classic", "address": "GET /api/users/{member}/wall", "came": "came with 3.1.0"},
+  {"version": "3.1.0classic", "address": "GET /api/leaderboard", "came": null},
+  {"version": "3.1.0classic", "address": "POST /api/auth/totp", "came": "came with 4.0.0"},
+  {"version": "5.3XTENDED", "address": "GET /api/me/push", "came": null},
+  {"version": "", "address": "GET /api/me/push", "came": null},
+  {"version": "somebody's own", "address": "GET /api/me/push", "came": null},
+  {"version": "5.1XTENDED", "address": "GET /api/something/new", "came": null}
+]

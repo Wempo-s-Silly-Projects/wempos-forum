@@ -29,9 +29,13 @@
 // site_settings. The bigger the forum, the older they may get.
 //
 // Only the numbers get old. Who may be on a list (bans, hidden profiles, kid
-// accounts, blocks) is asked by the pages, every time.
+// accounts, blocks) is asked every time, with membersShownTo.
+import { viewerBlockFilterSql } from "./core/blocks.js";
 import { db, nowSeconds, rows } from "./core/db.js";
 import { EDGE_TEXT_TTL_SECONDS, edgeCachedJson, edgeCachedText } from "./core/edge-cache.js";
+import { NOT_KID_SQL } from "./core/kid-limits.js";
+import { hiddenProfileSql } from "./core/post-flags.js";
+import { isStaffViewer } from "./core/roles.js";
 import { ACTIVE_BAN_SQL } from "./core/visibility.js";
 import { publicFaceSql } from "./user-summary.js";
 
@@ -206,6 +210,18 @@ export async function askMemberCounts(request, env, { period = "all", key, sql, 
   if (!stamp) return edgeCachedJson(request, env, path, () => ask(liveSql(period, nowSeconds())), EDGE_TEXT_TTL_SECONDS);
   // A new count has a new stamp, so this copy can stay.
   return JSON.parse(await edgeCachedText(request, `/${stamp.at}${path}`, async () => JSON.stringify(await ask(storedSql(period, stamp.lastId, top))), maxAge));
+}
+
+/** Who of these this viewer may see on a list of members: a map from id to the member's row. */
+export async function membersShownTo(env, viewer, ids) {
+  const hidden = hiddenProfileSql("u.id");
+  const blocks = viewerBlockFilterSql(viewer, "u.id");
+  const profiles = isStaffViewer(viewer) ? "" : ` AND (u.id = ? OR NOT ${hidden})`;
+  const found = await rows(db(env).prepare(
+    "SELECT u.id, u.username, u.username_key, u.created_at FROM users u WHERE u.id IN (SELECT value FROM json_each(?)) " +
+      `AND u.role IN ('member', 'moderator', 'admin') AND NOT ${ACTIVE_BAN_SQL("u.id")} AND ${NOT_KID_SQL("u")}${profiles}${blocks}`,
+  ).bind(JSON.stringify(ids), ...(profiles ? [viewer?.id ?? 0] : []), ...(blocks ? [viewer.id, viewer.id] : [])));
+  return new Map(found.map((row) => [Number(row.id), row]));
 }
 
 /** What the whole forum has: { topics, topicsWeek, replies, repliesWeek, members }. The same for everyone. */

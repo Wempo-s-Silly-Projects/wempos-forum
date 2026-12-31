@@ -177,9 +177,11 @@ test("a ban, a hidden profile, a kid account, a block and a new name show at onc
 
     setting("setting.allow_users_to_hide_profile", "true");
     setting("hide_profile." + ANN, "1");
-    assert.ok(!(await directory(guest)).includes("Ann"));
-    assert.ok((await directory(ann)).includes("Ann"), "you always see yourself");
-    assert.ok((await directory(owner)).includes("Ann"), "staff see everyone");
+    for (const names of [directory, board]) {
+      assert.ok(!(await names(guest)).includes("Ann"));
+      assert.ok((await names(ann)).includes("Ann"), "you always see yourself");
+      assert.ok((await names(owner)).includes("Ann"), "staff see everyone");
+    }
 
     run("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, 1)", BOB, ANN);
     assert.ok(!(await board(ann)).includes("Bob"));
@@ -189,8 +191,9 @@ test("a ban, a hidden profile, a kid account, a block and a new name show at onc
     assert.ok((await board(guest)).includes("Bobby"));
     run("INSERT INTO bans (user_id, reason, created_by, created_at) VALUES (?, 'x', ?, ?)", BOB, OWNER, NOW);
     for (const names of [await board(guest), await directory(guest), await directory(owner)]) assert.ok(!names.includes("Bobby"));
+    assert.ok((await board(guest)).includes("Blo"));
     run("INSERT INTO kid_accounts (user_id, parent_email, created_at, updated_at) VALUES (?, 'x@example.test', ?, ?)", BLOCKED, NOW, NOW);
-    assert.ok(!(await directory(guest)).includes("Blo"));
+    for (const names of [directory, board]) assert.ok(!(await names(guest)).includes("Blo"));
   }
 });
 

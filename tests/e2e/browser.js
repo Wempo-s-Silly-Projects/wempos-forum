@@ -167,7 +167,7 @@ export class Person {
 
   // Opens a fresh browser profile. With a name from the world step
   // (owner, member_a, ...), it starts signed in as that person.
-  static async open(name, signedInAs) {
+  static async open(name, signedInAs, device = {}) {
     assert.ok(BASE_URL, "E2E_BASE_URL is not set: run the check with `pnpm e2e`");
     const storageState = signedInAs ? stateFile(signedInAs) : undefined;
     const launched = await getBrowser();
@@ -175,7 +175,7 @@ export class Person {
     // signed-out visitor as a crawler (api/core/crawler-budget.js): a copy of
     // the feed up to 60 s old. People don't get that, so say what people say.
     const userAgent = `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${launched.version().split(".")[0]}.0.0.0 Safari/537.36`;
-    const context = await launched.newContext({ userAgent, locale: "en-US", timezoneId: "UTC", reducedMotion: "reduce", ...(storageState ? { storageState } : {}) });
+    const context = await launched.newContext({ userAgent, locale: "en-US", timezoneId: "UTC", reducedMotion: "reduce", ...device, ...(storageState ? { storageState } : {}) });
     context.setDefaultTimeout(STEP_MS);
     const page = await context.newPage();
     if (LATE_MS > 0) await makeLate(context, page);

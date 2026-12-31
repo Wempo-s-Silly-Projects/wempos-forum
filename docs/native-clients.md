@@ -22,9 +22,10 @@ without the parts that made Phoenix hard for them (voice, video, calls).
 | 1 | Framework | Rust shared core + GPUI on desktop. **No Electron, no webview, no Tauri.** |
 | 2 | Challenge | Desktop clients self-declare with a header and get an **Altcha proof-of-work** instead of Anubis. Browsers keep Anubis untouched. |
 | 3 | Auth | **Cookie jar.** Sign in with username + password (+ Altcha PoW), hold the `__Host-` session cookie like a browser. API keys stay a later option, not v1. |
-| 4 | Scope | **Full parity v1**: read, write (composer), DMs/chat, uploads, settings, moderation views. |
+| 4 | Scope | **Full parity v1**: read, write (composer), uploads, settings, moderation views. No chat or DMs: the forum doesn't have them anymore. |
 | 5 | Mobile | **Rust core first.** iOS (SwiftUI) and Android (Kotlin) come later through UniFFI bindings of the same core. The Capacitor scaffold is parked, not shipped. |
 | 6 | GPUI tracking | **Track releases**, not a pin. The crate is pre-1.0 with breaking changes between versions; bump deliberately, eat the churn consciously. |
+| 7 | Screens | **Written once, in JavaScript and CSS**, and translated to Rust, Kotlin and Swift source. No JavaScript engine in the app. The translator is its own project (`clients/translator`, no forum code inside) and moves to its own repo later. |
 
 ## Architecture
 
@@ -34,11 +35,11 @@ wempos-forum-core (Rust crate)
   tokio-tungstenite       — /api/live websocket (the live hub)
   altcha solver           — sha2 + hmac, solves the PoW at sign-in
   serde models            — one type per API shape, shared everywhere
-  state machine           — feed, threads, DMs, moderation state; the only
+  state machine           — feed, threads, moderation state; the only
                             place that talks to the network
 
 wempos-forum-desktop (GPUI binary)
-  feed / thread / composer / DMs / settings / moderation views
+  feed / thread / composer / settings / moderation views
   tray, unread badge, deep links, notifications — see "desktop-only" below
   GPUI for every pixel: Metal (macOS), DirectX 11 + DirectWrite (Windows),
   Vulkan (Linux)
@@ -51,6 +52,46 @@ wempos-forum-mobile (later)
 The core never imports UI. The UI never does networking. That line is the
 whole point of the Phoenix pattern: desktop and mobile ship the same core
 once, and mobile never becomes a rewrite.
+
+## One screen, every app
+
+A screen is a plain function in `clients/screens/`: state in, a tree of `el()`
+pieces out, with a CSS file next to it. It never touches a page, the clock or
+the network, so the same file runs in a browser and as Rust, Kotlin or Swift.
+
+```
+clients/screens/posts.js + posts.css
+   │  node clients/screens/build.js   (clients/translator does the work)
+   ├─▶ desktop/src/screens/posts.rs          drawn by translator/runtime/gpui
+   ├─▶ mobile/android/screens/.../Posts.kt   drawn by translator/runtime/compose
+   └─▶ mobile/ios/Screens/Posts.swift        drawn by translator/runtime/swiftui
+```
+
+- `core/src/app.rs` is the whole app without a window: it keeps what was opened,
+  answers `view()` with the state a screen draws, and takes a click as a name
+  and some values, like `openBoard "help"`. It answers with steps only a window
+  can do (ask the forum, open a browser, copy, scroll up, save the settings).
+- Every text comes from the website's own languages: `node clients/core/words.js`
+  writes the ones the app uses to `core/src/words.json`. Run it after a screen or
+  the core uses a new one. Post text goes through `core/src/text.rs`, a port of
+  `public/js/shared/markdown-core.js`; a test compares the two on 4,000 texts.
+- `screens/posts.example.json` is what the core makes of `posts.made-up.json`
+  (the command is at the top of `core/examples/show_posts.rs`). The tests and
+  the Android pictures use it.
+- The made files are committed, so building an app needs no Node. A test fails
+  when they are older than the screen.
+- `node --test clients/core/*.native.js clients/screens/*.native.js clients/translator/tests/*.native.js`
+  (not part of `pnpm test`) builds real Rust, Kotlin and Swift programs and compares their answers with
+  JavaScript's. A language whose compiler isn't installed is skipped.
+- So far there's one screen, the post list, and it only reads: nobody is signed
+  in, and a post, a profile or the search opens in the browser.
+- iOS: the translated Swift is compiled and tested on Linux, but SwiftUI needs
+  a Mac, so `runtime/swiftui` has never been built or seen on a screen.
+
+Try the desktop: `cd clients && WEMPO_FORUM=http://localhost:8787 cargo run -p
+wempos-forum-desktop` next to `pnpm dev`. Linux needs `libxkbcommon-dev`,
+`libxkbcommon-x11-dev` and Vulkan. The pictures of the Android version:
+`cd clients/mobile/android && gradle :screens:recordPaparazziDebug`.
 
 ## The Altcha flow (desktop instead of Anubis)
 
@@ -158,8 +199,9 @@ tested against and show the site's stale-build warning if versions drift.
   `mobile/` are **removed** when the Rust workspace lands. They were
   research builds; both are dead ends by decisions 1 and 5.
 - New workspace lives in `clients/`:
-  `clients/core/`, `clients/desktop/`, `clients/mobile/` (when mobile
-  starts), `clients/uniffi/` (bindings crate).
+  `clients/core/`, `clients/desktop/`, `clients/mobile/`, `clients/screens/`,
+  `clients/translator/`, `clients/fonts/`, later `clients/uniffi/` (bindings
+  crate).
 - The root repo stays Node/pnpm for the server, scripts and tests. The Rust
   workspace is separate toolchain, separate lockfile, own CI job.
 - Everything is AGPL-3.0-or-later. GPUI is Apache-2.0 (compatible), every
@@ -183,7 +225,7 @@ tested against and show the site's stale-build warning if versions drift.
    integration tests against `pnpm dev`.
 2. **Desktop read** — GPUI feed/threads/notifications, tray, badge, deep
    links. First thing that ships.
-3. **Desktop write** — composer, DMs, uploads.
+3. **Desktop write** — composer, uploads.
 4. **Server Altcha mode** — lands before the first packaged release (the
    packaged client must not depend on the desktop header being exempt).
 5. **Settings + moderation views.**

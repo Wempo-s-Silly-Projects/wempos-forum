@@ -109,6 +109,12 @@ yarn-error.log
 
 # Rust client workspace build output
 clients/target/
+clients/translator/runtime/**/target/
+clients/translator/runtime/**/Cargo.lock
+clients/mobile/android/.gradle/
+clients/mobile/android/build/
+clients/mobile/android/.kotlin/
+clients/mobile/android/screens/src/test/snapshots/
 
 # Local awesome list mirror (cloned third-party repos)
 /awesome/repos/

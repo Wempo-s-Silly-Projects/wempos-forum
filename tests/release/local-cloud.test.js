@@ -218,7 +218,7 @@ test("an upload doesn't touch the triggers, and a build that can't compile isn't
 });
 
 test("right after a deploy some requests still meet the old deployment", async (t) => {
-  const cloud = await cheap(t, { propagationMs: 60_000 });
+  const cloud = await cheap(t, { propagationMs: 60_000, random: () => 0.5 });
   const { stable, candidate } = await uploaded(cloud, says("new"));
   await cloud.deploy([{ versionId: candidate, percentage: 100 }], "100%");
   assert.deepEqual((await cloud.visitor(["/"], { times: 5 })).byVersion, { [stable]: 5 });
