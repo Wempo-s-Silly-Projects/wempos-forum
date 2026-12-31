@@ -27,6 +27,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -46,6 +47,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
@@ -278,6 +281,14 @@ class ForumOnAForum {
       tap("start a conversation")
       waitFor("category")
       val words = "what's on your mind?"
+      // What was copied from a web page keeps its looks.
+      it.onActivity { activity ->
+        val phone = activity.getSystemService(ClipboardManager::class.java)
+        phone.setPrimaryClip(ClipData.newHtmlText("", "very good", "<b>very</b> <a href=\"https://moss.example/soup\">good</a>"))
+      }
+      box(words).performSemanticsAction(SemanticsActions.PasteText)
+      waitFor("**very** [good](https://moss.example/soup)")
+      box(words).performTextClearance()
       box(words).performTextInput("WHY IS THERE SO MUCH SOUP")
       waitFor("lower the caps")
       picture("32-loud")

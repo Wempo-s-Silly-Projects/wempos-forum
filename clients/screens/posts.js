@@ -608,7 +608,7 @@ const hintNote = ({ post, text, urgent }, words) => aside(urgent ? ICONS.warning
 const writeBox = ({ name, text, count, full, trouble: why, report, plain, attached, names, caps, hint, template, emoji, saved, restored }, label, state) => [
   hint && hintNote(hint, state.words),
   !report && !plain && toolbar({ name, emoji, saved }, state),
-  el("textarea", { class: "box write-box", name, "aria-label": label, placeholder: label, value: text, on: { input: () => act.typed(name), enter: () => act.send(name) } }),
+  el("textarea", { class: "box write-box", name, "aria-label": label, placeholder: label, "data-paste": report || plain ? "" : "page", value: text, on: { input: () => act.typed(name), enter: () => act.send(name) } }),
   names.length > 0 && nameList(name, names, state),
   restored && el("div", { class: "answering" }, countIcon(ICONS.history), el("span", { class: "muted small grow", text: restored }), el("button", { class: "button quiet small-button", on: { click: () => act.tossDraft(name) } }, countIcon(ICONS.trash), state.words["drafts.discard"])),
   el("p", { class: full ? "small too-long" : "muted small", text: count }),

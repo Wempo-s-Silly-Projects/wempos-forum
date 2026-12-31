@@ -106,6 +106,13 @@ pub fn is_picture(start: Vec<u8>) -> bool {
     wempos_forum_core::picture::kind(&start).is_some()
 }
 
+/// What was copied from a web page, as the forum's own markup. None: nothing in
+/// it is formatted, so the plain text will do.
+#[uniffi::export]
+pub fn pasted_page(html: String) -> Option<String> {
+    wempos_forum_core::paste::to_markup(&html)
+}
+
 /// What a formatting button does: put `text` over `start..end`, then select
 /// `from..to`. Phones count in UTF-16.
 #[derive(Debug, PartialEq, Eq, uniffi::Record)]

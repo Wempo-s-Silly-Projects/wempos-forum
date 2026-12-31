@@ -97,6 +97,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -183,6 +184,8 @@ class Screen(
   private val picture: (String) -> ImageBitmap?,
   /** The file behind an address whose picture moves. */
   private val moving: (String) -> ByteArray? = { null },
+  /** What a copied web page becomes in a text box with `data-paste: "page"`. */
+  private val pasted: ((String) -> String?)? = null,
   /** For a picture of the screen: nothing moves, everything is where it ends up. */
   private val still: Boolean = false,
   private val places: Places = Places(),
@@ -407,7 +410,9 @@ class Screen(
     val one = piece.field("tag").asText() == "input"
     val type = props.field("type").asText()
     val inside = Modifier.padding((style.paddingLeft ?: 0f).dp, (style.paddingTop ?: 0f).dp, (style.paddingRight ?: 0f).dp, (style.paddingBottom ?: 0f).dp)
-    BasicTextField(
+    val phone = LocalClipboard.current
+    val clipboard = remember(phone) { pasted?.takeIf { props.field("data-paste").asText() == "page" }?.let { PagesAsText(phone, it) } ?: phone }
+    CompositionLocalProvider(LocalClipboard provides clipboard) { BasicTextField(
       typed,
       { next ->
         val changed = next.text != typed.text
@@ -435,7 +440,7 @@ class Screen(
           field()
         }
       },
-    )
+    ) }
   }
 
   /**

@@ -59,6 +59,7 @@ pub struct TextBox {
     agreed: Rc<RefCell<String>>,
     does: Rc<RefCell<Does>>,
     is_password: bool,
+    takes_pages: bool,
     /// Whether it was on the screen since `forget_passwords` looked.
     is_seen: bool,
     _heard: [Subscription; 2],
@@ -97,6 +98,11 @@ impl TextBox {
             Kind::Line(state) => state.focus_handle(cx),
             Kind::Page(state) => state.focus_handle(cx),
         }
+    }
+
+    /// `data-paste: "page"`: what was copied from a web page keeps its looks in here.
+    pub fn takes_pages(&self) -> bool {
+        self.takes_pages
     }
 
     pub fn is_focused(&self, window: &Window, cx: &App) -> bool {
@@ -164,6 +170,7 @@ impl TextBox {
             agreed,
             does,
             is_password: props.field("type").as_text() == Some("password"),
+            takes_pages: props.field("data-paste").as_text() == Some("page"),
             is_seen: true,
             _heard: heard,
         }

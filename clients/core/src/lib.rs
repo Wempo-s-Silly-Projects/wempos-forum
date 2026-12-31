@@ -49,6 +49,7 @@ pub mod math;
 pub mod member;
 pub mod models;
 pub mod more;
+pub mod paste;
 pub mod picture;
 pub mod prism;
 pub mod profile;

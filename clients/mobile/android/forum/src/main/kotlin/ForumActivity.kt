@@ -50,6 +50,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.wemposforum.shell.ForumScreen
 import kotlinx.coroutines.delay
+import uniffi.wempos_forum_phone.pastedPage
 import wempiler.Rule
 import wempiler.fitted
 import wempiler.screens.posts.STRONG
@@ -97,7 +98,7 @@ class ForumActivity : ComponentActivity() {
       val strong = when (look.field("contrast").asText()) { "on" -> true; "off" -> false; else -> phoneWantsContrast() }
       val styles = remember(look.toJson(), strong) { fitted(STYLES, STRONG.takeIf { strong }, look) }
       val around = remember(styles, shown.dark) { table(styles, shown.dark) }
-      ForumScreen(posts(shown.state), styles, shown.dark, around, model::picture, model.places, look.field("plain").truthy(), model::moving, model::act)
+      ForumScreen(posts(shown.state), styles, shown.dark, around, model::picture, model.places, look.field("plain").truthy(), model::moving, ::pastedPage, model::act)
     }
   }
 
