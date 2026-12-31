@@ -80,7 +80,7 @@ impl SearchRequest {
 }
 
 /// Puts the chosen filters behind the words, like the website's own links.
-fn address(path: &str, more: &[(&str, &str)]) -> String {
+pub(crate) fn address(path: &str, more: &[(&str, &str)]) -> String {
     let more = more.iter().filter(|(_, value)| !value.is_empty());
     // Only what comes behind the question mark is used.
     let whole = Url::parse_with_params("https://forum.invalid/", more).ok();

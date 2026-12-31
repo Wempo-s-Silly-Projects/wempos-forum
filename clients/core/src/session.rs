@@ -37,7 +37,7 @@ use crate::altcha::Challenge;
 use crate::app::{Answer, Ask};
 use crate::error::ForumError;
 use crate::feed::{FeedPage, FeedRequest};
-use crate::member::Secret;
+use crate::member::{Secret, FOLDERS};
 use crate::models::{Notification, Session};
 use crate::server::{wants_human, Server};
 use crate::site::Site;
@@ -290,6 +290,11 @@ impl ForumClient {
                 Answer::Tags(body["tags"].take())
             }
             Ask::Search(asked) => Answer::Search(self.get(self.url(asked.address())?).await?),
+            Ask::List(asked) => Answer::List(self.get(self.url(asked.address())?).await?),
+            Ask::Folders => {
+                let mut body = self.get(self.url(FOLDERS)?).await?;
+                Answer::Folders(list(body["folders"].take()))
+            }
             Ask::Check(address) => Answer::Server(Server::check(address).await?),
             Ask::Who => {
                 let user = self.who().await?;

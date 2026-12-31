@@ -90,6 +90,9 @@ class PostsPicture {
 
   @Test fun ownProfile() = phone.snapshot { Posts("ownProfile", dark = true) }
   @Test fun memberCard() = phone.snapshot { Posts("memberCard", dark = false) }
+  @Test fun leaders() = phone.snapshot { Posts("leaders", dark = false) }
+  @Test fun recent() = phone.snapshot { Posts("recent", dark = true) }
+  @Test fun folder() = phone.snapshot { Posts("folder", dark = false) }
   @Test fun gone() = phone.snapshot { Posts("gone", dark = false) }
   @Test fun failed() = phone.snapshot { Posts("failed", dark = false) }
 

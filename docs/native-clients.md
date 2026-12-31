@@ -87,7 +87,9 @@ clients/screens/posts.js + posts.css
   step, liking, voting, sharing, quoting, the alerts, and writing posts and replies
   with pictures, GIFs, a poll, @names and the website's smaller tools: the emoji
   picker, the note about capitals, link previews, hints, a board's starting text and
-  saved replies (`src/tools.rs`, `src/app/tools.rs`). Profiles too, with the wall, the
+  saved replies (`src/tools.rs`, `src/app/tools.rs`). Tags, the leaderboard, top posts,
+  the filter, the member list, folders for saved posts and the last searches, which stay on
+  the device (`src/lists.rs`, `src/app/lists.rs`). Profiles too, with the wall, the
   summary and the small card behind a name (`src/profile.rs`, `src/app/profiles.rs`); a
   member's own CSS and header pattern stay on the website. The settings and making an
   account open in the browser.

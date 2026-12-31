@@ -437,3 +437,14 @@
 .wall-note { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.65rem 0.85rem; background: var(--field); border: 1.5px solid var(--line); border-radius: 0.45rem 0.65rem 0.4rem 0.55rem; }
 .wall-pinned { border: 2px solid var(--green); }
 .card-window { width: 22rem; }
+
+/* Tags, the leaderboard, top posts and the members. */
+.person-row { flex-direction: row; align-items: center; gap: 0.8rem; }
+.person-name { font-weight: 700; line-clamp: 1; text-align: start; }
+.recent-text { line-clamp: 1; text-align: start; }
+.place { display: flex; align-items: center; justify-content: center; width: 2.6rem; height: 2.2rem; border: 1.5px solid var(--line); border-radius: 0.4rem 0.6rem 0.45rem 0.65rem; color: var(--muted); font-weight: 700; }
+.place-first { background: #f3cf67; color: #24190a; transform: rotate(-4deg); }
+.place-second { background: #6d9ba4; color: #24190a; transform: rotate(3deg); }
+.place-third { background: #d48764; color: #24190a; transform: rotate(-2deg); }
+.score { display: flex; flex-direction: column; align-items: center; }
+.post-tag-big { min-height: 2.5rem; padding: 0.3rem 1rem; font-size: 1rem; }

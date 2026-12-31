@@ -96,6 +96,13 @@ class ForumOnAForum {
     tap(text)
   }
 
+  /** From the menu in the bar below. */
+  private fun toPage(text: String) {
+    tap("more")
+    waitFor(text)
+    tap(text)
+  }
+
   private fun picture(name: String) {
     screen.waitForIdle()
     val folder = File(System.getProperty("java.io.tmpdir"), "forum").apply { mkdirs() }
@@ -330,6 +337,60 @@ class ForumOnAForum {
       tap("past month")
       waitFor("devlog")
       picture("52-search")
+    }
+  }
+
+  /** Needs a forum with top-lists, list-filter and user-directory on. */
+  @Test fun findsThingsInTheOtherLists() {
+    val folder = "soups ${System.currentTimeMillis() % 1_000_000}"
+    ActivityScenario.launch(ForumActivity::class.java).use {
+      waitFor("plants?")
+      signIn("70-list", "71-door")
+      toPage("top")
+      waitFor("past month")
+      tap("all time")
+      waitFor("pixelpickle")
+      picture("72-top")
+      toPage("leaderboard")
+      waitFor("#1")
+      picture("73-leaders")
+      screen.onAllNodesWithText("see all members").onLast().performScrollTo().performClick()
+      waitFor("member since")
+      box("search members by name").performTextInput("moss")
+      screen.onAllNodes(hasContentDescription("search")).onFirst().performClick()
+      waitFor("mossgoblin42")
+      picture("74-members")
+      toPage("filter")
+      waitFor("type tokens exactly")
+      box("filter posts").performTextInput("by:mossgoblin42")
+      screen.onAllNodes(hasContentDescription("search")).onFirst().performClick()
+      waitFor("devlog")
+      picture("75-filter")
+      tap("search")
+      box("search posts and people").performTextInput("frog")
+      screen.onAllNodes(hasContentDescription("search")).onLast().performClick()
+      waitFor("past week")
+      tap("search")
+      waitFor("clear recent searches")
+      picture("76-recent")
+      tap("clear recent searches")
+      screen.waitUntil(PATIENCE_MS) { screen.onAllNodesWithText("clear recent searches").fetchSemanticsNodes().isEmpty() }
+      toPage("saved posts")
+      waitFor("new folder")
+      tap("new folder")
+      waitFor("folder name")
+      box("folder name (1 to 40 characters)").performTextInput(folder)
+      picture("77-folder")
+      tap("save")
+      waitFor("folder created!")
+      waitFor("nothing in this folder yet.")
+      picture("78-folder")
+      tap("delete folder")
+      waitFor("the posts in it stay saved")
+      tap("delete folder")
+      waitFor("folder deleted.")
+      screen.waitForIdle()
+      screen.onAllNodesWithText(folder).assertCountEquals(0)
     }
   }
 

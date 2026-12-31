@@ -130,7 +130,7 @@ it("every button has an icon", () => {
     const bare = find(tree, ({ tag, props }) => tag === "button" && props.class?.split(" ").some((look) => styled.includes(look)))
       .filter((button) => !find(button, ({ props }) => props.class?.split(" ").includes("icon")).length);
     // The choices of a search share the icon at the start of their row; the picked one has a check.
-    assert.deepEqual(bare.map(words).filter((text) => !/^ ?(any time|past \w+|most relevant|newest)$/.test(text)), [], name);
+    assert.deepEqual(bare.map(words).filter((text) => !/^ ?(any time|all time|past \w+|last \d+ days|most relevant|newest|joined|likes \w+|posts|replies)$/.test(text)), [], name);
   }
 });
 
@@ -184,4 +184,34 @@ it("a member's page", () => {
   assert.match(said.blocking, /block @mossgoblin42\?/);
   assert.match(said.reportingMember, /report this profile.*0 \/ 500/s);
   assert.match(said.memberCard, /@mossgoblin42.*i collect moss.*31 posts.*view profile/s);
+});
+
+it("the lists besides the boards", () => {
+  const does = (tree, name) => find(tree, ({ on }) => on.click?.some((call) => call.do === name)).length;
+  const sideOf = (tree) => find(tree, ({ props }) => props.class?.includes("side-picked")).map(words).join("|");
+  assert.match(said.tagList, /tags.*soup.*stairs.*houseplants/s);
+  assert.match(said.tagged, /soup.*mossgoblin42.*▒▒▒/s);
+  assert.doesNotMatch(JSON.stringify(drawn.tagged), /soup all along/);
+  assert.match(said.leaders, /all time.*each post is worth 5.*#1.*mossgoblin42.*31 posts.*84 replies.*120 reactions.*443.*see all members/s);
+  assert.match(said.top, /top.*past month.*soup or sandwich\?.*snail.*conversation/s, "the post opens beside the list");
+  assert.match(sideOf(drawn.top), /top/);
+  assert.match(said.listFilter, /exactly as written.*board:<slug>.*skipped: colour:red.*mossgoblin42/s);
+  assert.match(said.members, /past week.*sort|joined.*snaccoon.*8 likes received.*mossgoblin42/s);
+  assert.deepEqual([does(drawn.top, "loadMore"), does(drawn.listFilter, "loadMore"), does(drawn.members, "findInList")], [1, 0, 1]);
+  assert.doesNotMatch(said.oldPhone, /leaderboard|filter/, "not on a forum without them");
+});
+
+it("the last searches and the folders for saved posts", () => {
+  const does = (tree, name) => find(tree, ({ on }) => on.click?.some((call) => call.do === name)).length;
+  for (const name of ["recent", "bigRecent"]) {
+    assert.match(said[name], /recent searches.*soup.*clear recent searches/s, name);
+    assert.equal(does(drawn[name], "searchAgain"), 1, name);
+  }
+  assert.match(said.savedPosts, /just for you.*all saved.*soup research.*stairs.*new folder/s);
+  assert.deepEqual(["renameFolder", "deleteFolder", "newFolder"].map((name) => does(drawn.folder, name)), [1, 1, 1]);
+  assert.equal(does(drawn.savedPosts, "deleteFolder"), 0);
+  assert.match(said.folder, /remove from folder/);
+  assert.match(said.shelving, /add to folder.*soup research.*stairs.*cancel/s);
+  assert.match(said.naming, /new folder.*1 to 40 characters.*save.*cancel/s);
+  assert.equal(does(drawn.phone, "openShelf"), 0);
 });

@@ -181,6 +181,18 @@ pub enum Change {
     },
     /// The post on top of the member's own page, or none.
     PinPost(Option<i64>),
+    /// A folder for saved posts: a new one, or another name for this one.
+    NameFolder {
+        folder: Option<i64>,
+        name: String,
+    },
+    DropFolder(i64),
+    /// Put a saved post in a folder, or take it out.
+    Shelve {
+        folder: i64,
+        post: i64,
+        on: bool,
+    },
     /// This saved reply was used.
     UseReply(String),
     /// A picture for the gallery everybody can use, from the window with that place.
@@ -197,6 +209,9 @@ pub struct Files<'a> {
     pub pictures: &'a [Picture],
     pub gifs: &'a [String],
 }
+
+/// Where a member's own folders for saved posts are.
+pub const FOLDERS: &str = "/api/me/bookmark-folders";
 
 impl Change {
     /// What to send: how, where and what.
@@ -283,6 +298,18 @@ impl Change {
                     Some(post) => (Method::PUT, path, Some(json!({ "postId": post }))),
                     None => (Method::DELETE, path, None),
                 }
+            }
+            Self::NameFolder { folder, name } => {
+                let name = Some(json!({ "name": name }));
+                match folder {
+                    Some(folder) => (Method::PATCH, format!("{FOLDERS}/{folder}"), name),
+                    None => (Method::POST, FOLDERS.into(), name),
+                }
+            }
+            Self::DropFolder(folder) => (Method::DELETE, format!("{FOLDERS}/{folder}"), None),
+            Self::Shelve { folder, post, on } => {
+                let method = if *on { Method::PUT } else { Method::DELETE };
+                (method, format!("{FOLDERS}/{folder}/items/{post}"), None)
             }
             Self::UseReply(id) => (Method::POST, format!("/api/canned-replies/{id}/use"), None),
             Self::Give { .. } => (Method::POST, "/api/gifs".into(), None),

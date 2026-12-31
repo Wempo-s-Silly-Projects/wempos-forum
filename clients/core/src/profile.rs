@@ -260,7 +260,7 @@ pub fn social_links(profile: &Value, plain: bool) -> Vec<Value> {
 }
 
 /// The start of a post, for a list of them.
-fn excerpt(body: &Value, words: &Words) -> String {
+pub fn excerpt(body: &Value, words: &Words) -> String {
     let line = one_line(body.as_str().unwrap_or_default());
     if line.is_empty() {
         return words.fill("profile.threadUntitled", &[]);

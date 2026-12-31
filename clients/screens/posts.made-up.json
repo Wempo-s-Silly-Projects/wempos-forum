@@ -6,7 +6,7 @@
     "app-build": "5.3XTENDED@1a2b3c4",
     "site-name": "Demo forum",
     "site-modules-off": "about",
-    "site-modules-on": "hashtags,featured-link,discourse-cakeday,suggested-topics,composer-messages,topic-templates,discourse-templates,user-summary,user-fields,user-card",
+    "site-modules-on": "hashtags,top-lists,list-filter,user-directory,discourse-gamification,featured-link,discourse-cakeday,suggested-topics,composer-messages,topic-templates,discourse-templates,user-summary,user-fields,user-card",
     "site-settings": "{\"canned_replies_groups\": \"members\", \"global_notice\": \"snack night is on friday, bring snacks\", \"topic_views_heat_low\": 20, \"topic_views_heat_medium\": 100, \"topic_views_heat_high\": 500, \"topic_post_like_heat_low\": 0.5, \"topic_post_like_heat_medium\": 1, \"topic_post_like_heat_high\": 2}"
   },
   "people": {
@@ -729,6 +729,27 @@
       { "id": "5f4e3d2c1b0a", "title": "wrong board", "body": "this fits better in games, so I moved it there :3" }
     ],
     "canManage": false
+  },
+  "folders": [{ "id": 1, "name": "soup research" }, { "id": 2, "name": "stairs" }],
+  "lists": {
+    "tags": { "tags": [{ "id": 1, "slug": "soup", "label": "soup" }, { "id": 2, "slug": "stairs", "label": "stairs" }, { "id": 3, "slug": "houseplants", "label": "houseplants" }] },
+    "tag": { "tag": { "label": "soup" }, "nextBefore": 4, "threads": [
+      { "id": 2, "excerpt": "soup or sandwich? ||the soup all along||", "board": "general", "authorName": "mossgoblin42", "replyCount": 8, "createdAt": "2026-12-29T10:00:00Z" },
+      { "id": 6, "excerpt": "what goes in a soup of only leftovers?", "board": "help", "authorName": null, "replyCount": 0, "createdAt": "2026-12-20T10:00:00Z" }] },
+    "leaders": { "period": "all", "weights": { "thread": 5, "reply": 2, "reaction": 1 }, "board": { "leaderboard": [
+      { "userId": 2, "username": "mossgoblin42", "threads": 31, "replies": 84, "reactionsReceived": 120, "score": 443 },
+      { "userId": 9, "username": "pixelpickle", "threads": 12, "replies": 40, "reactionsReceived": 33, "score": 173 },
+      { "userId": 4, "username": "snaccoon", "threads": 6, "replies": 51, "reactionsReceived": 8, "score": 140 },
+      { "userId": 5, "username": "quietfrog", "threads": 1, "replies": 3, "reactionsReceived": 0, "score": 11 }] } },
+    "top": { "period": "month", "page": 0, "hasMore": true, "rows": [
+      { "id": 2, "board": "general", "author": "mossgoblin42", "excerpt": "soup or sandwich?", "createdAt": "2026-12-29T10:00:00Z", "replies": 8, "likes": 12 },
+      { "id": 7, "board": "showcase", "author": "snaccoon", "excerpt": "i built a tiny house for my snail", "createdAt": "2026-12-11T10:00:00Z", "replies": 5, "likes": 9 },
+      { "id": 8, "board": "game-dev", "author": "pixelpickle", "excerpt": "my stairs simulator has an elevator now", "createdAt": "2026-12-05T10:00:00Z", "replies": 3 }] },
+    "filter": { "page": 0, "hasMore": false, "ignored": ["colour:red"], "rows": [
+      { "id": 2, "board": "general", "author": "mossgoblin42", "excerpt": "soup or sandwich?", "createdAt": "2026-12-29T10:00:00Z", "replies": 8, "likes": 12 }] },
+    "members": { "more": true, "members": [
+      { "id": 4, "username": "snaccoon", "posts": 6, "replies": 51, "likesReceived": 8, "likesGiven": 70, "joinedAt": "2026-11-02T00:00:00Z" },
+      { "id": 2, "username": "mossgoblin42", "posts": 31, "replies": 84, "joinedAt": "2025-01-02T00:00:00Z" }] }
   },
   "templates": { "general": "what's on your mind:\n\nwhich snack goes with it:", "help": "what broke:" },
   "hint": { "message": { "id": "dominating_topic" } },

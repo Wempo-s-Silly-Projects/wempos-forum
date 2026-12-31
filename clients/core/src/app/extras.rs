@@ -24,6 +24,7 @@
 use reqwest::Url;
 use serde_json::{json, Value};
 
+use super::lists::Naming;
 use super::profiles::Card;
 use super::tools::{Part, Saved};
 use super::{Answer, App, Ask, Page, Room, Step, Window, NEW, REPLY};
@@ -54,6 +55,10 @@ pub(super) enum Over {
     Part(Box<Part>),
     /// The small card behind a name.
     Card(Box<Card>),
+    /// A name for a folder of saved posts.
+    Folder(Naming),
+    /// In which folder this post goes.
+    Shelf(i64),
 }
 
 impl App {

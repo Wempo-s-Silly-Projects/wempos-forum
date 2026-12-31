@@ -73,6 +73,12 @@ impl Forum {
                     let name = before.map_or("under", |_| "older");
                     Answer::Replies(self.made_up[name].clone())
                 }
+                Ask::Folders => Answer::Folders(list("folders")),
+                Ask::List(_) => {
+                    let kind = app.view(&self.window)["listed"]["kind"].clone();
+                    let kind = kind.as_str().unwrap_or_default();
+                    Answer::List(self.made_up["lists"][kind].clone())
+                }
                 Ask::Tags(_) => Answer::Tags(list("tags").into()),
                 Ask::Search(_) => {
                     let mut found = self.made_up["search"].clone();
@@ -501,6 +507,60 @@ fn main() -> Outcome<()> {
         ("bell", "en", &seen[..1], phone),
         ("bigBell", "en", &seen[..2], big),
         ("arabicBell", "ar", &seen[..], desk),
+    ] {
+        states.insert(name.into(), member.after(language, acts, window)?);
+    }
+    let go = |href: &str| ("openLink", json!([href]));
+    let looked = [
+        typed("search", "soup"),
+        ("search", json!([])),
+        ("startSearch", json!([])),
+    ];
+    let saved_posts = go("/bookmarks");
+    let folder = go("/bookmarks?folder=2");
+    let shelve = [
+        saved_posts.clone(),
+        ("openMenu", json!([2])),
+        ("openShelf", json!([2])),
+    ];
+    let naming = [
+        saved_posts.clone(),
+        ("newFolder", json!([])),
+        typed("folder", "soups"),
+    ];
+    for (name, language, acts, window) in [
+        ("tagList", "en", &[go("/tags")][..], phone),
+        ("tagged", "ar", &[go("/tag/soup")][..], big),
+        ("leaders", "en", &[go("/leaderboard")][..], phone),
+        ("top", "en", &[go("/top"), ("pick", json!([2]))][..], big),
+        (
+            "listFilter",
+            "en",
+            &[go("/filter?q=by:moss+colour:red")][..],
+            phone,
+        ),
+        ("members", "en", &[go("/users?order=joined")][..], desk),
+        ("recent", "en", &looked[..], phone),
+        (
+            "bigRecent",
+            "en",
+            &[&looked[..2], &[typed("search", ""), ("key", json!(["/"]))]].concat()[..],
+            big,
+        ),
+        (
+            "savedPosts",
+            "en",
+            &[saved_posts.clone(), typed("in-saved", "stairs")][..],
+            desk,
+        ),
+        (
+            "folder",
+            "en",
+            &[folder, ("openMenu", json!([2]))][..],
+            phone,
+        ),
+        ("shelving", "en", &shelve[..], phone),
+        ("naming", "en", &naming[..], big),
     ] {
         states.insert(name.into(), member.after(language, acts, window)?);
     }

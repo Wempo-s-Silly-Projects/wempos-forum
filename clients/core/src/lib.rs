@@ -40,6 +40,7 @@ pub mod error;
 pub mod feed;
 pub mod format;
 pub mod keys;
+pub mod lists;
 pub mod live;
 pub mod member;
 pub mod models;

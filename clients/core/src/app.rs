@@ -39,6 +39,7 @@ use crate::error::ForumError;
 use crate::feed::{Feed, FeedPage, FeedRequest, Own, Status};
 use crate::format;
 use crate::keys::Keys;
+use crate::lists::{is_tag, List, ListRequest};
 use crate::member::{is_staff, length, mark, react, vote, Change, Mark, Secret, Seen, To};
 use crate::picture::{Picture, Raw};
 use crate::profile::Profile;
@@ -49,6 +50,7 @@ use crate::thread::{id_of, Thread, ENOUGH_TO_LIST, FEW};
 use crate::words::Words;
 
 mod extras;
+mod lists;
 mod profiles;
 mod tools;
 
@@ -131,6 +133,10 @@ pub enum Ask {
     Tags(i64),
     Suggested(i64),
     Search(SearchRequest),
+    /// Tags, the leaderboard and the others.
+    List(ListRequest),
+    /// The member's folders for saved posts.
+    Folders,
     /// Is there a forum at this address, and which version? Any forum's
     /// client can ask this.
     Check(String),
@@ -187,6 +193,8 @@ pub enum Answer {
     Tags(Value),
     Suggested(Value),
     Search(Value),
+    List(Value),
+    Folders(Vec<Value>),
     Server(Server),
     /// The member who is signed in.
     Member(Option<Value>),
@@ -324,6 +332,9 @@ pub struct Place {
     /// The GIFs the reader used last.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub gifs: Vec<String>,
+    /// What the member looked for lately, the last one first.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub searches: Vec<String>,
 }
 
 /// What the app remembers between two starts.
@@ -393,6 +404,7 @@ enum Page {
     Post(Box<Thread>),
     Profile(Box<Profile>),
     Search(Search),
+    List(Box<List>),
     Bell(Bell),
 }
 
@@ -416,6 +428,10 @@ enum Asking {
     StartOver,
     Block {
         member: i64,
+        name: String,
+    },
+    DropFolder {
+        folder: i64,
         name: String,
     },
 }
@@ -524,6 +540,8 @@ pub struct App {
     mastodon: String,
     mastodon_wrong: bool,
     tools: Toolbox,
+    /// The member's folders for saved posts.
+    folders: Vec<Value>,
 }
 
 impl App {
@@ -583,6 +601,7 @@ impl App {
             mastodon: String::new(),
             mastodon_wrong: false,
             tools: Toolbox::default(),
+            folders: vec![],
         }
     }
 
@@ -838,6 +857,9 @@ impl App {
         if let Some(steps) = self.act_on_profiles(name, with) {
             return steps;
         }
+        if let Some(steps) = self.act_on_lists(name, with) {
+            return steps;
+        }
         match (name, text, id) {
             // Where the keyboard opens a menu there is no mouse to close it with.
             ("openMenu", _, Some(id)) => {
@@ -885,7 +907,7 @@ impl App {
                     return vec![];
                 }
                 match key {
-                    "f" | "k" => vec![Step::Focus("search".into())],
+                    "f" | "k" => self.go_find(),
                     "n" => self.start_post(),
                     "r" => self.refresh(window.room),
                     "w" => {
@@ -1040,11 +1062,11 @@ impl App {
                 self.kept.theme = (dark != window.dark).then(|| theme.to_owned());
                 vec![Step::Keep]
             }
-            ("search", ..) => self.follow(&self.search_address()),
+            ("search", ..) => self.find(),
             ("key", Some(key), _) => match self.keys.read(key, window.now, !self.kept.no_keys) {
                 Some(act) if act != "close" && self.is_covered() => vec![],
                 Some("home") => self.follow("/"),
-                Some("search") => vec![Step::Focus("search".into())],
+                Some("search") => self.go_find(),
                 Some("help") => {
                     self.help = true;
                     vec![]
@@ -1064,12 +1086,13 @@ impl App {
                 vec![Step::Keep]
             }
             ("loadMore", ..) => {
-                let search = self.pages.iter_mut().rev().find_map(|page| match page {
-                    Page::Search(page) => Some(page),
+                let aside = self.pages.iter_mut().rev().find(|page| !page.is_read());
+                let more = match aside {
+                    Some(Page::Search(page)) => Some(page.load_more().map(Ask::Search)),
+                    Some(Page::List(page)) => Some(page.load_more().map(Ask::List)),
                     _ => None,
-                });
-                if let Some(page) = search {
-                    let more = page.load_more().map(Ask::Search);
+                };
+                if let Some(more) = more {
                     return more.into_iter().map(Step::Ask).collect();
                 }
                 let more = self.feed.load_more();
@@ -1153,10 +1176,10 @@ impl App {
         if let Some(search) = self.search(room) {
             return Some(search.posts().collect());
         }
-        if self.bell(room).is_some() {
+        if self.aside(room).is_some() {
             return Some(vec![]);
         }
-        (room == Room::Three || self.pages.is_empty()).then(|| self.feed.posts.iter().collect())
+        (room == Room::Three || self.pages.is_empty()).then(|| self.feed.shown().collect())
     }
 
     /// Opens a post of the list beside it, instead of the one that was open.
@@ -1244,6 +1267,7 @@ impl App {
                     let asked = page.start().map(Ask::Search);
                     return asked.into_iter().map(Step::Ask).collect();
                 }
+                Page::List(page) => return vec![Step::Ask(Ask::List(page.start()))],
                 Page::Bell(bell) => {
                     if matches!(bell.status, Status::Failed(_)) {
                         bell.status = Status::Loading;
@@ -1253,7 +1277,9 @@ impl App {
                 Page::Post(_) | Page::Profile(_) => {}
             }
         }
-        vec![Step::Ask(Ask::Posts(self.feed.reload()))]
+        let mut steps = vec![Step::Ask(Ask::Posts(self.feed.reload()))];
+        steps.extend(self.ask_for_folders());
+        steps
     }
 
     /// Everything on the screen again.
@@ -1323,6 +1349,7 @@ impl App {
                 }
             }
             (Some("filter"), Some(Page::Post(page))) => page.filter = text,
+            (Some(name @ ("in-list" | "in-saved" | "folder")), _) => self.typed_in_list(name, text),
             _ => {}
         }
     }
@@ -1391,14 +1418,12 @@ impl App {
     /// The name of the list for the window, which keeps each part of the
     /// screen scrolled where it was.
     fn list_place(&self, room: Room) -> String {
-        if self.bell(room).is_some() {
-            return "bell".into();
+        match self.aside(room) {
+            Some(Page::Bell(_)) => "bell".into(),
+            Some(Page::Search(page)) => format!("search-{}", page.turn),
+            Some(Page::List(page)) => format!("list-{}", page.turn),
+            _ => FEED.into(),
         }
-        let search = self.search(room);
-        search.map_or_else(
-            || FEED.to_owned(),
-            |search| format!("search-{}", search.turn),
-        )
     }
 
     /// The name of what's open beside the list.
@@ -1530,6 +1555,8 @@ impl App {
                     self.trouble = Some(trouble);
                 }
             }
+            (Ask::List(request), answer) => self.receive_list(request, answer),
+            (Ask::Folders, Ok(Answer::Folders(folders))) => self.folders = folders,
             (Ask::Posts(request), answer) => {
                 let page = answer.and_then(|answer| match answer {
                     Answer::Posts(page) => Ok(page),
@@ -1671,6 +1698,7 @@ impl App {
             place.drafts.clear();
             place.tries.clear();
             place.gifs.clear();
+            place.searches.clear();
             // The first one here may have picked theirs on another forum.
             let another = place.writer.is_some();
             place.writer = writer;
@@ -1722,6 +1750,8 @@ impl App {
         self.sending.clear();
         self.changing.clear();
         self.tools = Toolbox::default();
+        self.wanted.clear();
+        self.folders.clear();
         self.close_all();
         self.door = why.map(|why| Door {
             trouble: Some(why),
@@ -1733,6 +1763,7 @@ impl App {
                 place.drafts.clear();
                 place.tries.clear();
                 place.gifs.clear();
+                place.searches.clear();
             }
             self.attached.clear();
             self.poll_form = PollForm::default();
@@ -1773,6 +1804,7 @@ impl App {
             let ask = match page {
                 Page::Post(page) => Some(Ask::Thread(page.id)),
                 Page::Search(page) => page.start().map(Ask::Search),
+                Page::List(page) => Some(Ask::List(page.start())),
                 Page::Bell(_) => Some(Ask::Bell),
                 Page::Profile(page) => Some(Ask::About {
                     name: page.name.clone(),
@@ -1809,7 +1841,7 @@ impl App {
         let open = self.pages.iter_mut().flat_map(|page| match page {
             Page::Post(page) => page.cards_mut().collect::<Vec<_>>(),
             Page::Search(page) => page.posts_mut().collect(),
-            Page::Bell(_) | Page::Profile(_) => vec![],
+            Page::Bell(_) | Page::Profile(_) | Page::List(_) => vec![],
         });
         let all = self.feed.posts.iter_mut().chain(open);
         all.filter(move |post| id_of(post) == id)
@@ -1955,6 +1987,9 @@ impl App {
             Some(Asking::StartOver) => self.empty_new(),
             Some(Asking::Block { member, name }) => {
                 vec![Step::Ask(Ask::Change(Change::Block { member, name }))]
+            }
+            Some(Asking::DropFolder { folder, .. }) => {
+                vec![Step::Ask(Ask::Change(Change::DropFolder(folder)))]
             }
             None => vec![],
         }
@@ -2234,6 +2269,9 @@ impl App {
             | Change::WriteOnWall { .. }
             | Change::PinNote { .. }
             | Change::PinPost(_) => self.member_changed(change, answer),
+            Change::NameFolder { .. } | Change::DropFolder(_) | Change::Shelve { .. } => {
+                self.folder_changed(change, answer)
+            }
             Change::Poll { post, held, .. } => self.poll_sent(*post, *held, answer.is_ok()),
             Change::RunPoll { post, .. } => self.poll_ran(*post, answer),
             // Nobody waits for that.
@@ -2367,8 +2405,8 @@ impl App {
         match url.path() {
             "/signin" if self.me.is_none() => self.knock(),
             "/posts/new" => self.start_post(),
-            "/mine" => self.open_own(Own::Mine),
-            "/bookmarks" if url.query().is_none() => self.open_own(Own::Saved),
+            "/mine" => self.open_own(Own::Mine, None),
+            "/bookmarks" => self.open_own(Own::Saved, folder_in(&asked("folder"))),
             "/notifications" => self.open_bell(),
             "/" if !words.is_empty() => {
                 self.look_for(&words, false, &asked("since"), &asked("sort"))
@@ -2383,20 +2421,23 @@ impl App {
                     self.open(Some(slug.to_owned()), newest)
                 }
                 _ => {
-                    let profile = self.open_profile(path);
-                    profile.unwrap_or_else(|| vec![Step::Browse(url)])
+                    let opened = self.open_profile(path);
+                    let opened = opened.or_else(|| self.open_list(path, asked));
+                    opened.unwrap_or_else(|| vec![Step::Browse(url)])
                 }
             },
         }
     }
 
-    fn open_own(&mut self, own: Own) -> Vec<Step> {
+    fn open_own(&mut self, own: Own, folder: Option<i64>) -> Vec<Step> {
         if self.me.is_none() {
             return self.knock();
         }
         self.close_all();
-        let list = self.feed.open_own(own);
-        vec![Step::Top(FEED.into()), Step::Ask(Ask::Posts(list))]
+        let list = self.feed.open_own(own, folder);
+        let mut steps = vec![Step::Top(FEED.into()), Step::Ask(Ask::Posts(list))];
+        steps.extend(self.ask_for_folders());
+        steps
     }
 
     fn open_post(&mut self, id: i64, reply: Option<i64>) -> Vec<Step> {
@@ -2538,7 +2579,7 @@ impl App {
             "message": message,
             "post": ready.then(|| self.draw(&page.post, window, None, None)),
             "at": page.at,
-            "tags": page.tags.iter().filter(|tag| tag["slug"].as_str().is_some_and(usable))
+            "tags": page.tags.iter().filter(|tag| tag["slug"].as_str().is_some_and(is_tag))
                 .map(|tag| json!({ "label": tag["label"], "href": format!("/tag/{}", tag["slug"].as_str().unwrap_or_default()) }))
                 .collect::<Vec<_>>(),
             "share": self.can_share(&page.post),
@@ -2665,9 +2706,16 @@ impl App {
                 Some("profile.blockBody"),
                 "common.block",
             ),
+            // A sentence this long would run out of a title.
+            Asking::DropFolder { .. } => (
+                "folders.delete",
+                Some("folders.deleteConfirm"),
+                "folders.delete",
+            ),
         };
         let (kind, name) = match asking {
             Asking::Block { name, .. } => ("block", name.as_str()),
+            Asking::DropFolder { name, .. } => ("delete", name.as_str()),
             Asking::StartOver => ("undo", ""),
             _ => ("delete", ""),
         };
@@ -2689,8 +2737,7 @@ impl App {
         let ideas = board == Some(IDEAS);
         let posts: Vec<Value> = self
             .feed
-            .posts
-            .iter()
+            .shown()
             .filter(|_| {
                 self.aside(window.room).is_none()
                     && (reading.is_none() || window.room == Room::Three)
@@ -2699,7 +2746,7 @@ impl App {
             .map(|(index, post)| self.draw(post, window, ideas.then_some(index + 1), None))
             .collect();
         let empty = match board {
-            _ if self.feed.own == Some(Own::Saved) => self.words.fill("feed.bookmarksEmpty", &[]),
+            _ if self.feed.own == Some(Own::Saved) => self.words.fill(self.nothing_saved(), &[]),
             None => self.words.fill("render.noPosts", &[]),
             Some(IDEAS) => self.words.fill("feed.suggestionsEmpty", &[]),
             Some(slug) => {
@@ -2763,6 +2810,7 @@ impl App {
             .chain(self.show_over())
             .chain(self.show_tool_windows())
             .chain(self.show_people(window))
+            .chain(self.show_lists(window))
         {
             view[name] = part;
         }
@@ -2813,6 +2861,9 @@ impl App {
             "leaderboard": server.has("GET /api/leaderboard"),
             "rules": server.has("GET /api/rules"),
             "tags": server.has("GET /api/tags"),
+            "top": self.has_list("/top"),
+            "filter": self.has_list("/filter"),
+            "members": self.has_list("/users"),
             "unvote": server.has("DELETE /api/posts/{post}/poll"),
         })
     }
@@ -2880,6 +2931,7 @@ impl App {
             "deletes": own && server.has("DELETE /api/posts/{post}"),
             "reports": me.is_some() && !own && post["visibility"] != "hidden" && server.has("POST /api/posts/{post}/reports"),
             "share": self.can_share(post),
+            "shelf": self.shelf_of(id),
             "quotes": open.is_some_and(|page| self.may_answer(page)) && post["body"].is_string(),
             "words": post["body"].as_str().is_some_and(|body| !body.trim().is_empty()),
             "id": id,
@@ -2979,12 +3031,11 @@ fn post_in(path: &str) -> Option<i64> {
     digits.then(|| number.parse().ok())?
 }
 
-/// A tag whose address works.
-fn usable(slug: &str) -> bool {
-    (2..=24).contains(&slug.len())
-        && slug
-            .bytes()
-            .all(|byte| matches!(byte, b'a'..=b'z' | b'0'..=b'9' | b'-'))
+/// The number of a folder in an address.
+fn folder_in(text: &str) -> Option<i64> {
+    let fits = (1..=15).contains(&text.len()) && text.bytes().all(|byte| byte.is_ascii_digit());
+    let number = fits.then(|| text.parse().ok())?;
+    number.filter(|number| *number > 0)
 }
 
 /// The reader's pick, else the owner's for the whole forum, else the computer's.
@@ -3052,8 +3103,8 @@ mod tests {
             [Step::Top("post-5-0".into()), Step::Ask(Ask::Thread(5))]
         );
         assert_eq!(
-            browsed(&follow("/leaderboard")),
-            Some("https://forum.example/leaderboard")
+            browsed(&follow("/rules")),
+            Some("https://forum.example/rules")
         );
         assert_eq!(
             browsed(&follow("/c/nope")),
@@ -4059,7 +4110,7 @@ mod tests {
         let mut app = with_posts(&[]);
         member(&mut app);
         let steps = act(&mut app, "openLink", json!(["/bookmarks"]));
-        let Some(Step::Ask(list @ Ask::Posts(_))) = steps.last() else {
+        let Some(Step::Ask(list @ Ask::Posts(_))) = steps.get(1) else {
             panic!("{steps:?}");
         };
         let page =
