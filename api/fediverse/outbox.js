@@ -58,6 +58,9 @@ const MAX_ACTIVITY_CHARS = 60_000;
 
 const CURSOR_KEY = "fediverse.cursor_id";
 
+// For the every-minute "who has work?" question (WAITING in api/scheduled.js).
+export const FEDIVERSE_ON_SQL = "FROM instance_modules WHERE id = 'fediverse' AND enabled = 1";
+
 // --- delivery ---------------------------------------------------------------
 
 export async function blockedDomains(env) {
