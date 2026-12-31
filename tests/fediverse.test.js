@@ -845,3 +845,36 @@ test("a post that was just going out when the owner stopped for good is taken ba
   assert.equal(announced(l, "Delete").length, 1);
   assert.equal(l.row("SELECT enabled FROM instance_modules WHERE id = 'fediverse'").enabled, 0);
 });
+
+test("sharing made-up addresses can't have us ask one server, or many, over and over", async (t) => {
+  const l = await lab(t);
+  l.post(100, ANN);
+  const hits = new Map();
+  l.env.POST_WRITE_RATE_LIMITER = { limit: async ({ key }) => { hits.set(key, (hits.get(key) ?? 0) + 1); return { success: hits.get(key) <= 20 }; } };
+  const share = async (id) => (await inbox(l, { type: "Announce", object: { type: "Note", id, inReplyTo: `${ORIGIN}/ap/p/100` } })).status;
+  const statuses = [];
+  for (let i = 0; i < 25; i += 1) statuses.push(await share(`https://host-${i}.example/x`));
+  assert.equal(l.asked.filter((url) => url !== ACTOR).length, 20);
+  assert.equal(statuses.at(-1), 429);
+  l.asked.length = 0;
+  hits.clear();
+  await share("https://admin.forum.test/x");
+  assert.deepEqual(l.asked, [], "never a name under our own");
+});
+
+test("a Follow's answer never repeats what was sent with it", async (t) => {
+  const l = await lab(t);
+  assert.equal((await inbox(l, { ...follow, junk: "x".repeat(200_000) })).status, 202);
+  assert.deepEqual([l.sent[0].body.type, Object.keys(l.sent[0].body.object).sort()], ["Accept", ["actor", "id", "object", "type"]]);
+  const headers = [];
+  const { fetch } = globalThis;
+  t.mock.method(globalThis, "fetch", (url, init) => {
+    if (init?.method === "POST") headers.push(init.headers.get("Signature"));
+    return fetch(url, init);
+  });
+  for (const object of [`${ORIGIN}/ap/u/1",headers="date`, `${ORIGIN}/ap/u/1\r\nX: y`, `${ORIGIN}/ap/${"x".repeat(700)}`]) {
+    assert.equal((await inbox(l, { type: "Follow", object })).status, 202, object.slice(0, 60));
+  }
+  assert.equal(headers.length, 2, "one that is too long gets no answer");
+  for (const header of headers) assert.match(header, /^keyId="https:\/\/forum\.test\/ap\/actor#main-key",algorithm/);
+});
