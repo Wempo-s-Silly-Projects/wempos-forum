@@ -55,6 +55,11 @@ export function forumSource(env, stamp) {
       return { head: head ? { gen: Number(head.gen), id: Number(head.id) } : null, changes: found.results, isOpen, stamp };
     },
 
+    /** false once ready.js has begun to take everything away without us. */
+    async isStillOurs(seen) {
+      return !(await database.prepare("SELECT 1 FROM page_changes WHERE id > ? AND kind IN ('losing', 'lost') LIMIT 1").bind(seen ?? 0).first());
+    },
+
     /** Turns a picture's hash into the pictures that have it. */
     async resolve(changes) {
       const hashes = [...new Set(changes.filter(({ kind }) => kind === "hash").map(({ word }) => word))];

@@ -41,7 +41,7 @@ const UPLOAD_LIMIT_MS = 25_000;
 
 export function readyTarget(env) {
   const place = cloudflareTarget({ accountId: env.FILES_ACCOUNT_ID, scriptName: env.FILES_SCRIPT, token: env.FILES_TOKEN });
-  return { publish: (files, readBody) => place.publish(files, readBody, { timeLimitMs: UPLOAD_LIMIT_MS }) };
+  return { publish: (files, readBody, options) => place.publish(files, readBody, { ...options, timeLimitMs: UPLOAD_LIMIT_MS }) };
 }
 
 const askPublisher = (env) => env.READY.getByName("publisher").fetch(LOOK, { method: "POST", signal: AbortSignal.timeout(ASK_TIMEOUT_MS) });
@@ -71,9 +71,12 @@ export async function checkReady(env, { target = readyTarget, isWrite = false } 
      AND id > MAX(?, COALESCE((SELECT MAX(id) FROM page_changes WHERE kind = 'lost'), 0))`,
   ).bind(done?.seen ?? 0).first();
   if (since === null || (done && nowSeconds() - Number(since) <= TOO_LATE_SECONDS)) return;
+  // The publisher doesn't know these kinds of change, so it starts from
+  // nothing. "losing" stops an upload of its that's still on the way.
+  const note = (kind) => db(env).prepare("INSERT INTO page_changes (kind, bumps, at) VALUES (?, 0, ?)").bind(kind, nowSeconds()).run();
+  await note("losing");
   await target(env).publish(new Map(), async () => null);
-  // The publisher doesn't know this kind of change, so it starts from nothing.
-  await db(env).prepare("INSERT INTO page_changes (kind, bumps, at) VALUES ('lost', 0, ?)").bind(nowSeconds()).run();
+  await note("lost");
 }
 
 /** After a write: a promise that never rejects, or null when there are no ready files. */

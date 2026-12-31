@@ -32,8 +32,8 @@ const page = (body, type) => new Response(body, { headers: { "Content-Type": typ
 
 /** Where the files go. `up` is what visitors get: Map(path -> { type, text }). */
 export function madeUpPlace() {
-  const place = { up: new Map(), bodies: new Map(), publishes: 0, isDown: false, afterPublish: null };
-  place.publish = async (files, readBody) => {
+  const place = { up: new Map(), bodies: new Map(), publishes: 0, sizes: [], isDown: false, afterPublish: null, beforeLive: null };
+  place.publish = async (files, readBody, { check } = {}) => {
     if (place.isDown) throw new Error("the place is down");
     const missing = [];
     const next = new Map();
@@ -47,8 +47,11 @@ export function madeUpPlace() {
       place.bodies.set(hash, body);
       next.set(path, { type, body });
     }
+    await place.beforeLive?.(files);
+    if (check && !(await check())) throw new Error("stopped before going live");
     place.up = next;
     place.publishes += 1;
+    place.sizes.push(next.size);
     await place.afterPublish?.();
     return { missing };
   };

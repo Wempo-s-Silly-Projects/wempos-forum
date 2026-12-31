@@ -154,6 +154,40 @@ test("a change that waited too long takes everything away; a new post doesn't", 
   assert.equal(f.place.up.size, 0);
 });
 
+test("a slow upload can't put files back after everything was taken away", async () => {
+  const f = await hubForum();
+  f.post(50, 3);
+  await f.ring();
+  f.place.beforeLive = async (files) => {
+    if (!files.size) return;
+    f.place.beforeLive = null;
+    await f.run("INSERT INTO page_changes (kind, ref, bumps, at) VALUES ('post', 1, 0, ?)", Math.floor(Date.now() / 1000));
+    f.net.isDown = true;
+    f.place.sizes = [];
+    await f.check();
+    f.net.isDown = false;
+  };
+  f.run("UPDATE posts SET visibility = 'hidden' WHERE id = 50");
+  await f.ring();
+  assert.equal(f.place.beforeLive, null, "the look was uploading");
+  assert.ok(f.place.sizes.length > 0 && f.place.sizes.every((size) => size === 0), "nothing went live in between");
+  assert.equal(f.place.up.size, 0);
+  await f.ring();
+  assert.equal(f.place.up.size, 0);
+});
+
+test("when taking everything away fails, the next minute tries again", async () => {
+  const f = await hubForum();
+  await f.ring();
+  f.run("INSERT INTO page_changes (kind, ref, bumps, at) VALUES ('post', 1, 0, ?)", Math.floor(Date.now() / 1000));
+  Object.assign(f.net, { isDown: true });
+  f.place.isDown = true;
+  await assert.rejects(f.check());
+  f.place.isDown = false;
+  await f.check();
+  assert.equal(f.place.up.size, 0);
+});
+
 test("READY_PAGES off takes every file away", async () => {
   const f = await hubForum();
   await f.ring();

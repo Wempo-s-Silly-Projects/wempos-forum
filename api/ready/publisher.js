@@ -157,7 +157,7 @@ export class Publisher {
     const state = this.#state;
     state.isUp = false;
     await this.store.save(state, this.#files, changed);
-    const { missing } = await this.target.publish(this.#files, async (hash) => this.#bodies.get(hash) ?? null);
+    const { missing } = await this.target.publish(this.#files, async (hash) => this.#bodies.get(hash) ?? null, { check: () => this.source.isStillOurs(state.seen) });
     if (missing.length) {
       // Nobody has these any more. They weren't published; make them again.
       const lost = new Set(missing);
