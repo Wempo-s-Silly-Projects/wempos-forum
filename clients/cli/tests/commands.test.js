@@ -46,13 +46,19 @@ const isKnown = (method, path) => known.some((one) => one.method === method && o
 
 const actions = Object.keys(RULES).map((action) => ({ action, method: action.split(" ")[0], path: action.split(" ")[1].split("?")[0].replace("/:anything", "/1").replace(/:\w+/g, "1") }));
 
+const HOW_TO_ADD = `the command line app doesn't know an address of the forum yet (the list is below).
+Add one line for each to clients/cli/commands.txt, under the "## " heading where it fits:
+  for a command:   post pin <post:post> | PUT /api/posts/{post}/pin | pin a post
+  if it needs none: ~ PUT /api/posts/{post}/pin | why nobody needs it in a terminal
+The top of that file explains the rest.`;
+
 test("everything the website can change has a command, or a reason why not", () => {
   const missing = actions.filter(({ method, path }) => !isKnown(method, path)).map(({ action }) => action);
-  assert.deepEqual([...new Set(missing)], []);
+  assert.deepEqual([...new Set(missing)], [], HOW_TO_ADD);
 });
 
 test("everything the website can read has a command, or a reason why not", () => {
-  assert.deepEqual(READS.filter((path) => !NOT_READ.test(path) && !isKnown("GET", path)), []);
+  assert.deepEqual(READS.filter((path) => !NOT_READ.test(path) && !isKnown("GET", path)), [], HOW_TO_ADD);
 });
 
 // The ones that read are asked for real in forum.test.js.
