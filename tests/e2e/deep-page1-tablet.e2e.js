@@ -21,7 +21,7 @@
 // The forum on a tablet: the menu is a rail down the side that stays in view,
 // everything is big enough for a finger, and lying down the boards stand
 // beside the posts. A laptop of the same width keeps its header.
-/* global document, getComputedStyle, innerHeight, innerWidth, scrollTo */
+/* global Image, document, getComputedStyle, innerHeight, innerWidth, scrollTo */
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { closeBrowser, Person } from "./browser.js";
@@ -138,4 +138,29 @@ test("a laptop of the same width keeps its header, without a rail", async () => 
     assert.equal(await page.locator(".mobile-bar").isVisible(), false);
     assert.equal(await page.evaluate(() => getComputedStyle(document.body).paddingInlineStart), "0px");
   }, {});
+});
+
+test("the pictures for the home screen show the W from icon.svg, in its colors", async () => {
+  await onATablet("tablet-home-icons", SIZES["a big one"], async (page, person) => {
+    await person.goto("/rules");
+    for (const [name, size] of [["icon-192.png", 192], ["icon-512.png", 512], ["apple-touch-icon.png", 180]]) {
+      const seen = await page.evaluate(async (src) => {
+        const picture = Object.assign(new Image(), { src });
+        await picture.decode();
+        const { naturalWidth: width, naturalHeight: height } = picture;
+        const pen = Object.assign(document.createElement("canvas"), { width, height }).getContext("2d");
+        pen.drawImage(picture, 0, 0);
+        const at = (x, y) => [...pen.getImageData(Math.round(x * width), Math.round(y * height), 1, 1).data].join();
+        const { data } = pen.getImageData(0, 0, width, height);
+        let yellow = 0;
+        for (let i = 0; i < data.length; i += 4) if (data[i] === 243 && data[i + 1] === 207 && data[i + 2] === 103) yellow += 1;
+        return { width, height, edge: at(0.5, 0.03), betweenLegs: at(0.5, 0.65), yellow: yellow / (width * height), corner: at(0, 0) };
+      }, `/icons/${name}`);
+      assert.deepEqual([seen.width, seen.height], [size, size], name);
+      assert.deepEqual([seen.edge, seen.betweenLegs], ["29,22,13,255", "29,22,13,255"], `${name} has another background`);
+      assert.ok(seen.yellow > 0.05 && seen.yellow < 0.2, `${name} has no yellow W: ${seen.yellow}`);
+      // iOS rounds the corners itself and fills see-through ones with black.
+      if (name === "apple-touch-icon.png") assert.equal(seen.corner, "29,22,13,255", name);
+    }
+  });
 });

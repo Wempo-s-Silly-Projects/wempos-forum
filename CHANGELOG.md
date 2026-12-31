@@ -45,6 +45,8 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Fixed
 
+- The forum's picture on your home screen is the yellow W now, not a light
+  blue box.
 - The box for a new password says how long it has to be on this forum, on every
   page that has one.
 - With the forum closed from the admin panel, a signed-out owner couldn't get to
