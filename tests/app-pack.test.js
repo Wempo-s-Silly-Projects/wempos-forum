@@ -42,7 +42,7 @@ test("together they hold every script and style of ours once", () => {
   const packed = [...Object.keys(start.files), ...Object.keys(rest.files)];
   assert.equal(new Set(packed).size, packed.length);
   const ours = tracked("public").map((path) => path.slice("public".length))
-    .filter((path) => /^\/(?:js\/(?!vendor\/).+\.js|[\w-]+\.css|locales\/en\.json|icons\/lucide\/.+\.svg)$/.test(path));
+    .filter((path) => /^\/(?:js\/(?!vendor\/).+\.js|[\w-]+\.css|locales\/en\.json)$/.test(path));
   assert.deepEqual(packed.toSorted(), ours.toSorted());
   for (const path of ["/js/app.js", "/js/early-fetch.js", "/js/read/feed.js", "/js/read/post.js", "/js/members/sign-in.js", "/locales/en.json"]) assert.ok(start.files[path], path);
 });

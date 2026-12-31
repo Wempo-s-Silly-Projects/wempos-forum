@@ -118,7 +118,7 @@ another origin, so they stay in the repo and ship with the forum:
 
 SVGKit's icons don't load from jsDelivr or the Iconify API. They were copied from
 the pinned `@iconify-json/lucide` dev dependency (Lucide, ISC) into
-`public/icons/svgkit/`, and are committed and served same-origin, so nothing
+`public/icons/svgkit/` and into `public/styles.css`, and are committed and served same-origin, so nothing
 about visitors reaches Iconify. The list and the licence manifest are in
 [svgkit-icons.md](svgkit-icons.md).
 
