@@ -29,6 +29,9 @@ const VERSION = "lookout/v1";
 const RULES_KEPT = 8;
 const EVIDENCE_KEPT = 60;
 const MAX_RULES_CHARS = 2000;
+// Enough to find one bad post among a full minute's and still stay under the
+// free plan's 50 database calls a run.
+const MAX_SAVE_TRIES = 16;
 
 // ---- reading ------------------------------------------------------------------------
 
@@ -84,17 +87,21 @@ export async function unqueue(database, ids, at) {
 
 // ---- reports and verdicts -----------------------------------------------------------
 
+// The AI takes seconds, and a post can be hidden or deleted in that time.
+// Whoever did that has dealt with it: no report and no note comes after.
+const STILL_READABLE_SQL = `EXISTS (SELECT 1 FROM posts p JOIN users u ON u.id = p.author_id WHERE p.id = ? AND ${READABLE_SQL})`;
 const REPORT_COLUMNS = "INSERT INTO automod_actions (actor, action, target_type, target_id, target_user_id, reason, created_at) ";
 // One report per post, except when an edit made since then brings a different
 // kind of problem than Lookout already flagged.
 const REPORT_SQL = REPORT_COLUMNS +
-  "SELECT 'AutoMod', 'report', 'post', ?, ?, ?, ? WHERE NOT EXISTS (" +
+  `SELECT 'AutoMod', 'report', 'post', ?, ?, ?, ? WHERE ${STILL_READABLE_SQL} AND NOT EXISTS (` +
   "SELECT 1 FROM automod_actions WHERE action = 'report' AND target_type = 'post' AND target_id = ? AND NOT (" +
   "created_at < COALESCE((SELECT edited_at FROM posts WHERE id = automod_actions.target_id), 0) AND NOT EXISTS (" +
   "SELECT 1 FROM lookout_verdicts v WHERE v.post_id = automod_actions.target_id AND v.flagged_kind = ?)))";
 const VERDICT_SQL =
   "INSERT INTO lookout_verdicts (post_id, author_id, lang, text_hash, rules, screen, judge, ai_status, flagged_kind, " +
-  "flag_score, reported, raid, version, posted_at, read_at, flagged_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
+  "flag_score, reported, raid, version, posted_at, read_at, flagged_at) " +
+  `SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${STILL_READABLE_SQL} ` +
   "ON CONFLICT(post_id) DO UPDATE SET " +
   "lang = CASE WHEN excluded.lang = 'und' THEN lookout_verdicts.lang ELSE excluded.lang END, text_hash = excluded.text_hash, rules = excluded.rules, " +
   "screen = excluded.screen, judge = excluded.judge, ai_status = excluded.ai_status, " +
@@ -118,26 +125,66 @@ const judgeJson = (judge) => judge && JSON.stringify({
 });
 
 const reportStatement = (database, { verdict, decision }, at) => database.prepare(REPORT_SQL)
-  .bind(verdict.postId, verdict.authorId, reportReason(verdict, decision, at), at, verdict.postId, decision.kind);
+  .bind(verdict.postId, verdict.authorId, reportReason(verdict, decision, at), at, verdict.postId, verdict.postId, decision.kind);
 
 const verdictStatement = (database, { verdict, decision }, at) => database.prepare(VERDICT_SQL).bind(
   verdict.postId, verdict.authorId, verdict.lang, verdict.hash, rulesJson(verdict.rules), verdict.screen, judgeJson(verdict.judge),
   verdict.aiStatus, decision?.kind ?? null, decision ? Math.min(1, Math.max(0, decision.score)) : null, decision ? 1 : 0,
-  verdict.raid ? 1 : 0, VERSION, verdict.postedAt, at, decision ? at : null,
+  verdict.raid ? 1 : 0, VERSION, verdict.postedAt, at, decision ? at : null, verdict.postId,
 );
 
-/**
- * Files a report for each { verdict, decision } that has a decision, and keeps
- * every verdict. Answers how many reports are new. One batch, because the free
- * plan gives a run 50 database calls and a batch counts as one. A post's
- * report goes before its verdict: it looks at what was flagged last time.
- */
-export async function settle(database, items, at) {
-  if (!items.length) return 0;
+/** One batch, so all of it or nothing. A post's report goes before its verdict: it looks at what was flagged last time. */
+async function saveTogether(database, items, at) {
   const filed = items.filter(({ decision }) => decision).map((item) => reportStatement(database, item, at));
   const kept = items.map((item) => verdictStatement(database, item, at));
   const results = await database.batch([...filed, ...kept]);
   return results.slice(0, filed.length).filter(wroteRow).length;
+}
+
+/**
+ * Posts that can't be saved are let go, or they'd be read and paid for every
+ * minute. If the database is down this fails too, and then the whole read is
+ * done again. "failed" is tried again for a few minutes only (lookout.js).
+ */
+async function letGo(database, ids, error) {
+  await database.prepare(`UPDATE lookout_verdicts SET ai_status = 'failed' WHERE post_id IN (${marks(ids)})`).bind(...ids).run();
+  console.error("lookout: couldn't save what it read about", ids.join(", "), error);
+}
+
+/**
+ * Files a report for each { verdict, decision } that has a decision, and keeps
+ * every verdict. Answers how many reports are new. All in one batch, because
+ * the free plan gives a run 50 database calls and a batch counts as one. When
+ * that breaks it halves the batch until the post it breaks on is alone, tries
+ * that one twice, and saves the rest.
+ */
+export async function settle(database, items, at) {
+  let groups = items.length ? [items] : [];
+  let reported = 0;
+  let triedAlone = null;
+  let problem = null;
+  const stuck = [];
+  for (let tries = 0; groups.length; tries += 1) {
+    if (tries === MAX_SAVE_TRIES) throw problem;
+    const [group, ...rest] = groups;
+    try {
+      reported += await saveTogether(database, group, at);
+      groups = rest;
+    } catch (error) {
+      problem = error;
+      const half = Math.ceil(group.length / 2);
+      if (group.length > 1) {
+        groups = [group.slice(0, half), group.slice(half), ...rest];
+      } else if (triedAlone === group) {
+        stuck.push(group[0].verdict.postId);
+        groups = rest;
+      } else {
+        triedAlone = group;
+      }
+    }
+  }
+  if (stuck.length) await letGo(database, stuck, problem);
+  return reported;
 }
 
 /** Tells staff about something bigger than one post. On nobody's record. */

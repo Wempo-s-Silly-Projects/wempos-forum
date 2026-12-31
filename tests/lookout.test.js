@@ -25,6 +25,7 @@ import { beforeEach, test } from "node:test";
 import { JUDGE_MODEL, SCREEN_MODEL, clipForAi } from "../api/lookout/ai.js";
 import { LINES, decide, needsJudge } from "../api/lookout/decide.js";
 import { CATCH_UP_MAX_POSTS, FAILED_RETRY_SECONDS, TICK_MAX_POSTS, lookAgain, runLookoutTick } from "../api/lookout/lookout.js";
+import { runLookoutJob } from "../api/lookout/own-run.js";
 import { PENDING_SQL, QUEUED_SQL, RETRY_SQL } from "../api/lookout/store.js";
 import { runScheduledJobs } from "../api/scheduled.js";
 import { ADMIN, ANN, BANNED, NOW, forum } from "./helpers/forum.js";
@@ -188,6 +189,98 @@ test("a minute that catches up stays under 50 database calls too", async () => {
   const catching = countDatabaseCalls();
   assert.equal((await runLookoutTick(f.env)).read, CATCH_UP_MAX_POSTS + TICK_MAX_POSTS / 2 - 1);
   assert.ok(catching.calls <= 45, `${catching.calls} calls for a minute that catches up`);
+});
+
+test("while it's off, a site without a hub pays one database call and no reading", async () => {
+  f.run("DELETE FROM instance_modules");
+  write(SCAM);
+  const off = countDatabaseCalls();
+  await runLookoutJob(f.env);
+  assert.deepEqual([off.calls, calls.length], [1, 0]);
+});
+
+/** The database refuses this post's verdict, every time. */
+const refuseVerdict = (id) => f.run(`CREATE TRIGGER refuse_${id} BEFORE INSERT ON lookout_verdicts WHEN NEW.post_id = ${id} ` +
+  "BEGIN SELECT RAISE(ABORT, 'refused'); END");
+
+test("one post that can't be saved doesn't take the full minute's others with it", async (t) => {
+  const complaints = [];
+  t.mock.method(console, "error", (...words) => complaints.push(words.join(" ")));
+  const ids = Array.from({ length: TICK_MAX_POSTS }, (_, index) => write(`${SCAM} number ${index}`));
+  refuseVerdict(ids[17]);
+  const real = f.env.FORUM_DB;
+  const saving = countDatabaseCalls();
+  assert.equal((await runLookoutTick(f.env)).reported, TICK_MAX_POSTS - 1);
+  assert.ok(saving.calls <= 45, `${saving.calls} calls for a minute with a post that can't be saved`);
+  f.env.FORUM_DB = real;
+  assert.deepEqual(ids.filter((id) => !verdict(id)), [ids[17]]);
+  assert.match(complaints.join("\n"), new RegExp(`lookout: .*${ids[17]}`));
+  assert.equal((await runLookoutTick(f.env)).read, 0, "nothing is read or paid for again");
+});
+
+test("an edited post that can't be saved leaves the queue, and new posts are still read", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const id = write("nice clip, well played");
+  await runLookoutTick(f.env, NOW - 60);
+  refuseVerdict(id);
+  changeBody(id, SCAM, NOW - 50);
+  await lookAgain(f.env, null, id, NOW - 50);
+  await runLookoutTick(f.env, NOW - 30);
+  assert.equal(queueLength(), 0);
+  const next = write(RUDE);
+  await runLookoutTick(f.env);
+  assert.equal(reports(next).length, 1);
+});
+
+test("a waiting post that can't be saved isn't paid for every minute", async (t) => {
+  t.mock.method(console, "error", () => {});
+  f.env.LOOKOUT_DAILY_NEURONS = "0";
+  const id = write(SCAM);
+  const longAgo = NOW - FAILED_RETRY_SECONDS - 60;
+  await runLookoutTick(f.env, longAgo);
+  delete f.env.LOOKOUT_DAILY_NEURONS;
+  refuseVerdict(id);
+  await runLookoutTick(f.env);
+  assert.equal(verdict(id).ai_status, "failed");
+  calls = [];
+  await runLookoutTick(f.env);
+  assert.equal(calls.length, 0);
+});
+
+test("a save that breaks once is tried again, and a database that's down loses nothing", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const real = f.env.FORUM_DB;
+  const breakBatches = (times) => {
+    let left = times;
+    f.env.FORUM_DB = { prepare: (sql) => real.prepare(sql), batch: (statements) => {
+      left -= 1;
+      return left >= 0 ? Promise.reject(new Error("storage reset")) : real.batch(statements);
+    } };
+  };
+  const first = write(SCAM);
+  breakBatches(1);
+  await runLookoutTick(f.env);
+  assert.equal(reports(first).length, 1);
+  const many = Array.from({ length: 30 }, (_, index) => write(`${SCAM} number ${index}`));
+  breakBatches(Infinity);
+  await assert.rejects(runLookoutTick(f.env), /storage reset/);
+  f.env.FORUM_DB = real;
+  await runLookoutTick(f.env);
+  await runLookoutTick(f.env);
+  assert.deepEqual(many.filter((id) => reports(id).length !== 1), []);
+});
+
+test("a post hidden, deleted or put under a hidden one while the AI reads it leaves no report and no note", async () => {
+  const [hidden, gone, reply, stays] = [write(SCAM), write(`${SCAM} two`), write(RUDE), write(`${RUDE} two`)];
+  f.env.AI = { run: async (model, input) => {
+    f.run("UPDATE posts SET visibility = 'hidden' WHERE id = ?", hidden);
+    f.run("DELETE FROM posts WHERE id = ?", gone);
+    f.run("UPDATE posts SET parent_id = ? WHERE id = ?", hidden, reply);
+    return pretendAi(model, input);
+  } };
+  assert.equal((await runLookoutTick(f.env)).reported, 1);
+  assert.deepEqual([hidden, gone, reply, stays].map((id) => [reports(id).length, Boolean(verdict(id))]),
+    [[0, false], [0, false], [0, false], [1, true]]);
 });
 
 test("reads every new public post once and reports only what the judge is sure of", async () => {
