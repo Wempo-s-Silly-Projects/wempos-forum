@@ -35,12 +35,13 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$scratch/forum.iconset
 cp "$built" "$app/Contents/MacOS/phone-and-tablet-test"
 strip -x "$app/Contents/MacOS/phone-and-tablet-test"
 
-# The website's own icon, in the sizes a Mac asks for.
-for size in 16 32 128 256; do
-  sips -z "$size" "$size" ../public/icons/icon-512.png --out "$scratch/forum.iconset/icon_${size}x${size}.png" >/dev/null
-  sips -z "$((size * 2))" "$((size * 2))" ../public/icons/icon-512.png --out "$scratch/forum.iconset/icon_${size}x${size}@2x.png" >/dev/null
+for size in 16 32 128 256 512; do
+  for scale in 1 2; do
+    file="icon_${size}x${size}.png"
+    [[ $scale == 2 ]] && file="icon_${size}x${size}@2x.png"
+    sips -z "$((size * scale))" "$((size * scale))" screens/art/phone-test-icon.png --out "$scratch/forum.iconset/$file" >/dev/null
+  done
 done
-cp ../public/icons/icon-512.png "$scratch/forum.iconset/icon_512x512.png"
 iconutil -c icns -o "$app/Contents/Resources/forum.icns" "$scratch/forum.iconset"
 
 # The app has to come with its licence.

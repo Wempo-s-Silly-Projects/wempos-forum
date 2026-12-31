@@ -25,5 +25,9 @@ wempos-forum-core = { path = "../core" }
 [target.'cfg(target_os = "linux")'.dependencies]
 gpui_platform = { version = "0.3.0", features = ["wayland", "x11"] }
 
+# Without font-kit a Mac draws no text at all.
+[target.'cfg(target_os = "macos")'.dependencies]
+gpui_platform = { version = "0.3.0", features = ["font-kit"] }
+
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging"] }
