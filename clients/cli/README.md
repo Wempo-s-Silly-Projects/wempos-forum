@@ -56,6 +56,19 @@ wf signin
 
 Your password is never saved. What's saved is the same session cookie a browser would keep, in `~/.config/wempos-forum/sessions.json`, and only you can read that file. `wf signout` ends it.
 
+## Other forums
+
+It starts on wempos-forum.com, but any Wempo's Forum works, also old ones, all the way back to 1.0, and Forum Classic:
+
+```sh
+wempos-forum forums add forum.example
+wempos-forum forums
+wempos-forum forums use wempos-forum.com
+wempos-forum forums remove forum.example
+```
+
+Every forum has its own sign-in, and nothing of one is ever sent to another. When a forum is too old for something, `help` doesn't show it. Some older forums (and Classic) have a captcha that only works in a browser. You can read those, but not sign in from here.
+
 ## Tab completion (bash)
 
 Put this in your `~/.bashrc`:
@@ -83,6 +96,8 @@ Every command is one line in `commands.txt`, and both versions read that file. T
 node --test clients/cli/tests/*.test.js     # from the forum's folder
 node clients/cli/tests/server.js            # a little forum on your computer, to try things on
 ```
+
+`versions.txt` says which version of the forum brought what. A new address goes in there too. To try the app on a real old version: `node clients/cli/tests/old-forum.js v5.30.0` (needs the whole git history).
 
 ## Licence
 
