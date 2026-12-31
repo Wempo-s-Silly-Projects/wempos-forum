@@ -30,6 +30,7 @@ import { HttpError, fail, rateLimit } from "../core/http.js";
 import { isAdminOrOwner } from "../core/roles.js";
 import { ACTIVE_BAN_SQL } from "../core/visibility.js";
 import { unreadCount } from "../notifications.js";
+import { pokeReady } from "../ready/ready.js";
 
 export const LIVE_PATH = "/api/live";
 const HUB_ORIGIN = "https://live.internal";
@@ -117,8 +118,7 @@ export function pokeAfterWrite(request, response, env, ctx) {
   const { pathname } = new URL(request.url);
   const canChangeSomething = pathname.startsWith("/api/") || pathname === "/mcp";
   if (!canChangeSomething || QUIET_PATHS.has(pathname)) return;
-  const poke = pokeLiveHub(env, ROSTER_PATH.test(pathname));
-  if (poke) ctx?.waitUntil?.(poke);
+  for (const poke of [pokeLiveHub(env, ROSTER_PATH.test(pathname)), pokeReady(env)]) if (poke) ctx?.waitUntil?.(poke);
 }
 
 // A promise that never rejects, or null when there's no hub to tell.

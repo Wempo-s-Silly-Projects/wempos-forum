@@ -307,6 +307,16 @@ new_sqlite_classes = ["AnubisRuntime"]
 tag = "v2"
 new_sqlite_classes = ["LiveHub"]
 
+# Keeps the ready-made pages in step with the forum (docs/ready-pages.md). Does
+# nothing until FILES_ACCOUNT_ID, FILES_SCRIPT and the secret FILES_TOKEN are set.
+[[env.beta.durable_objects.bindings]]
+name = "READY"
+class_name = "ReadyPublisher"
+
+[[env.beta.migrations]]
+tag = "v3"
+new_sqlite_classes = ["ReadyPublisher"]
+
 [[env.beta.d1_databases]]
 binding = "FORUM_DB"
 database_name = "wempo-forum-data-beta"

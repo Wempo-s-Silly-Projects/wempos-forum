@@ -41,6 +41,7 @@ import { runLookoutJob } from "./lookout/own-run.js";
 import { runMediaTick } from "./media-tick.js";
 import { refreshMemberCounts } from "./member-counts.js";
 import { DUE_TIMERS_SQL, runDueTimers } from "./post-timers.js";
+import { checkReady } from "./ready/ready.js";
 import { pruneEmailTokens } from "./recovery-email.js";
 import { isClockReady, runPictureSearch, runRemovalClock } from "./removal-clock.js";
 import { runRemovalDrills } from "./removal-drill.js";
@@ -104,6 +105,7 @@ async function checkHealth(env, answerApi, cron) {
 const JOBS = Object.freeze([
   // First: whatever runs later can't cost anybody an alert.
   { name: "removal clock", when: minuteOnly, run: (env) => runRemovalClock(env) },
+  { name: "ready pages", when: minuteOnly, run: (env) => checkReady(env) },
   { name: "recovery email clean-up", when: daily, run: pruneEmailTokens },
   { name: "kid account clean-up", when: daily, run: pruneKidRequests },
   { name: "take-it-down contacts clean-up", when: daily, run: clearOldTakeItDownContacts },
