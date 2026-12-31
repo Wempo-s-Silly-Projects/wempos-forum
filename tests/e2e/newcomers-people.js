@@ -90,7 +90,7 @@ export const DEVICES = Object.freeze({
  *   pace                          1 is usual, 2 is twice as slow at typing and reading
  *   net: "good", "slow" (3G) or "far" (long waits)
  *   english                       reads English too
- *   from                          the address they arrive at
+ *   from                          the address they arrive at, or "post", "reply", "locked" or "missing" for a post like that
  *   refused                       why they must NOT get an account, or null
  */
 export function newcomer(id, given = {}) {
@@ -131,7 +131,7 @@ export function crowd(count, seed, now = new Date()) {
       looks: pick([["headings", 7], ["boxes", 3]]), gives: pick([[2, 2], [3, 3], [5, 3]]),
       hands: DEVICES[device].hasTouch ? pick([["touch", 14], ["screen reader", 1]]) : pick([["mouse", 7], ["keyboard", 2], ["screen reader", 1]]),
       pace: age > 60 ? 1.8 : pick([[0.8, 2], [1, 5], [1.4, 2]]), net: pick([["good", 7], ["slow", 2], ["far", 1]]),
-      english: language === "en" || roll() < 0.4, from: pick([["/", 6], ["post", 3], ["/c/general", 1]]), refused: tooYoung ? "too young" : null,
+      english: language === "en" || roll() < 0.4, from: pick([["/", 60], ["post", 20], ["reply", 4], ["locked", 2], ["missing", 2], ["/c/general", 5], ["/c/updates", 2], ["/c/suggestions", 2], ["/rules", 1], ["/top", 1], ["/users", 1]]), refused: tooYoung ? "too young" : null,
     });
   });
 }
@@ -152,6 +152,12 @@ export function firstSet(now = new Date()) {
     newcomer("far-away", { net: "far", language: "sw", english: true }),
     newcomer("from-a-post", { from: "post", device: "phone" }),
     newcomer("from-a-board", { from: "/c/game-dev", device: "desktop" }),
+    ...["reply", "locked", "missing", "/c/updates", "/c/polls", "/c/general", "/c/suggestions", "/c/showcase", "/rules", "/top", "/users", "/users/wempo_owner"]
+      .map((from) => newcomer(`from-${from.replaceAll("/", "")}`, { from })),
+    newcomer("from-a-post-small", { from: "post", device: "small phone" }),
+    newcomer("from-a-post-desktop", { from: "post", device: "desktop" }),
+    newcomer("from-a-post-slowly", { from: "post", net: "slow" }),
+    newcomer("from-a-board-small", { from: "/c/general", device: "small phone" }),
     newcomer("name-taken", { exact: true, names: ["wempo_owner", "wempo_fan"] }),
     newcomer("just-13", { birth: { year: year - 14, month: 1 } }),
     newcomer("too-young-us", { birth: { year: year - 10, month: 6 }, refused: "too young" }),

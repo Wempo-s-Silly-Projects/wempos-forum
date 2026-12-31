@@ -21,6 +21,8 @@
 // Where somebody goes once they're signed in: back to the post or board they
 // were reading, else home. A new member there finds the writing box first.
 import { setCsrfToken } from "./api.js";
+import { jumpTo } from "./dom.js";
+import { navigate } from "./router.js";
 import { tab } from "./storage.js";
 
 const LAST_READ = "forum-last-read";
@@ -44,9 +46,19 @@ export function arrive(answer, isNew = false) {
   location.assign(place);
 }
 
-/** True once, for a new member on the first page they get. */
-export function justCame(path) {
-  const isHere = tab.get(JUST_CAME) === path;
+/**
+ * For a new member on the first page they get: puts them in front of the box to
+ * write in. Where there's none (a locked post, the news board), they go on to
+ * `instead`: the post a reply belongs to, or home, which has one.
+ */
+export function startWriting(box, instead = "/") {
+  const isHere = tab.get(JUST_CAME) === location.pathname;
   tab.remove(JUST_CAME);
-  return isHere;
+  if (!isHere) return;
+  if (box) {
+    jumpTo(box, "center");
+    return;
+  }
+  tab.set(JUST_CAME, instead);
+  navigate(instead, { replace: true });
 }

@@ -529,10 +529,10 @@ async function connect(person, who) {
 const tagged = (name, tag) => (name.length > 24 ? name : name.slice(0, 24 - tag.length)).replace(/\s*$/, (end) => tag + end);
 
 /**
- * One newcomer's visit. forum: { postId } to arrive at; tag: makes their name
+ * One newcomer's visit. places: the addresses of a "post", a "reply" and so on; tag: makes their name
  * theirs alone. Answers what became of them; nothing about them stays anywhere.
  */
-export async function visit(who, { postId, tag = "", pictures = "" } = {}) {
+export async function visit(who, { places = {}, tag = "", pictures = "" } = {}) {
   const own = { ...who, names: who.names.map((name) => (tag && name.length > 2 && !who.exact ? tagged(name, tag) : name)) };
   const person = await Person.open(who.id, undefined, { locale: who.language, ...DEVICES[who.device] });
   const walk = new Walk(own, person);
@@ -542,7 +542,7 @@ export async function visit(who, { postId, tag = "", pictures = "" } = {}) {
   try {
     await connect(person, own);
     const began = Date.now();
-    await person.page.goto(process.env.E2E_BASE_URL + (who.from === "post" ? `/posts/${postId}` : who.from), { waitUntil: "commit" });
+    await person.page.goto(process.env.E2E_BASE_URL + (places[who.from] ?? who.from), { waitUntil: "commit" });
     walk.clock += (Date.now() - began) / 1000;
     await walk.findDoor();
     if (await walk.signUp()) {

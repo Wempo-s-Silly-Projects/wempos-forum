@@ -49,8 +49,8 @@ async function whoComes() {
   return values.crowd ? crowd(Number(values.crowd), Number(values.seed)) : firstSet();
 }
 
-/** The owner and one post, straight through the forum's own API. */
-async function openDoors({ baseUrl, setupSecret }) {
+/** The owner and a few posts, straight through the forum's own API. */
+async function openDoors({ baseUrl, setupSecret }, changeRows) {
   const headers = { origin: baseUrl, "content-type": "application/json" };
   const ask = async (path, body) => {
     const reply = await fetch(baseUrl + path, { method: body ? "POST" : "GET", headers, body: body && JSON.stringify(body) });
@@ -65,9 +65,17 @@ async function openDoors({ baseUrl, setupSecret }) {
   await ask("/api/setup", { username: "wempo_owner", password: SECRET_PASSWORD, setupKey: setupSecret });
   await ask("/api/me/facts", { country: "CA", region: "", age: { birthYear: 1990, birthMonth: 1 } });
   const bodies = ["welcome! say hi and tell us what you're into :3", "what's everyone playing this week?", "i made a little pixel art cat"];
-  let last = null;
-  for (const body of bodies) last = await ask("/api/posts", { body, board: "general" });
-  return Number(last.id ?? last.post?.id);
+  const ids = [];
+  const write = async (path, body) => {
+    const made = await ask(path, body);
+    return Number(made.id ?? made.post?.id);
+  };
+  for (const body of bodies) ids.push(await write("/api/posts", { body, board: "general" }));
+  const [locked, , post] = ids;
+  const reply = await write(`/api/posts/${post}/replies`, { body: "aww" });
+  // By hand: the desk wants two-step sign-in first.
+  await changeRows(["INSERT INTO thread_locks (post_id, locked_by, locked_at) SELECT ?, id, 1 FROM users LIMIT 1", locked]);
+  return { post: `/posts/${post}`, reply: `/posts/${reply}`, locked: `/posts/${locked}`, missing: "/posts/999999" };
 }
 
 // The captcha is off here, so a stand-in does (as in scripts/e2e.js).
@@ -79,7 +87,7 @@ try {
   await fetchLibraries();
   const { score, visit } = await import("../tests/e2e/newcomers.js");
   const { changeRows } = await import("../tests/e2e/rows.js");
-  const postId = await openDoors(forum);
+  const places = await openDoors(forum, changeRows);
   const everyone = (await whoComes()).filter(({ id }) => id.includes(values.only));
   if (values.pictures) mkdirSync(values.pictures, { recursive: true });
   const visits = [];
@@ -88,7 +96,7 @@ try {
     const waiting = [...people];
     await Promise.all(Array.from({ length: Number(values.once) }, async () => {
       for (let who = waiting.shift(); who; who = waiting.shift()) {
-        visits.push(await visit(who, { postId, tag: `n${everyone.indexOf(who).toString(36)}`, pictures: values.pictures }));
+        visits.push(await visit(who, { places, tag: `n${everyone.indexOf(who).toString(36)}`, pictures: values.pictures }));
         const { id, ended, seconds, tries, walls } = visits.at(-1);
         if (everyone.length <= 100) process.stderr.write(`${id}: ${ended}, ${seconds} s, ${tries} tries. ${walls.join(" / ")}\n`);
         else if (visits.length % 50 === 0) {

@@ -20,6 +20,7 @@
 
 // The feeds: home, a board and your own posts.
 import { api } from "../core/api.js";
+import { startWriting } from "../core/arrive.js";
 import { boardBlurb, boardChoices, boardIcon, boardLabel } from "../core/boards.js";
 import { emit } from "../core/bus.js";
 import { el, heading, later, panel } from "../core/dom.js";
@@ -187,6 +188,7 @@ async function category({ main, route, user, signal }) {
   if (isIdeas) numberIdeas(main);
   if (feed.nextBefore) main.append(olderPosts("feed.loadOlderPosts", feed, { board: slug, view: route.view }));
   if (moduleOptedIn("fediverse")) main.append(later(import("./outside.js").then(({ outsideThreads }) => outsideThreads(slug, user, signal))));
+  if (user) startWriting(main.querySelector("#post-create-new-body"));
 }
 
 // ---- Your own posts

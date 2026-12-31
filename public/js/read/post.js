@@ -20,9 +20,9 @@
 
 // A post on its own page: the post, its replies, and the box to answer in.
 import { api } from "../core/api.js";
-import { justCame } from "../core/arrive.js";
+import { startWriting } from "../core/arrive.js";
 import { emit } from "../core/bus.js";
-import { el, heading, jumpTo, later, panel, setMessage } from "../core/dom.js";
+import { el, heading, later, panel, setMessage } from "../core/dom.js";
 import { t } from "../core/i18n.js";
 import { guestDoor } from "../core/join-panel.js";
 import { shortcutSheet } from "../core/keys.js";
@@ -139,7 +139,7 @@ async function post({ main, route, user, signal }) {
   readingLine(main, signal);
   showLinkedReply(main);
   // They made an account to answer this.
-  if (canReply && justCame(location.pathname)) jumpTo(main.querySelector(`#reply-${id}-body`), "center");
+  startWriting(canReply && main.querySelector(`#reply-${id}-body`), parent ? `/posts/${parent.id}` : "/");
   addEventListener("hashchange", () => showLinkedReply(main), { signal });
 }
 

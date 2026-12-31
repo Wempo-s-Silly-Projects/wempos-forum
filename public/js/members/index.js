@@ -87,6 +87,7 @@ function onStart() {
   on("place", (name, box) => {
     if (Object.hasOwn(PLACES, name)) Promise.resolve(PLACES[name](box)).catch((error) => console.error("Members:", error));
   });
+  on("post-opened", () => { if (!state.user) rememberPlace(location.pathname); });
   // The server won't take posts until the warning is read.
   on("warning", showNotices);
   document.addEventListener("keydown", (event) => {
@@ -143,9 +144,9 @@ function onClick(event) {
   return true;
 }
 
-/** Signing in or up brings a guest back here. */
+/** Signing in or up brings a guest back here. A post has to be there first (post-opened). */
 function afterPage() {
-  if (!state.user) rememberPlace(location.pathname);
+  if (!state.user && state.page?.name !== "post") rememberPlace(location.pathname);
 }
 
 export default { modules, onStart, onSession, onSignOut, onClick, afterPage };

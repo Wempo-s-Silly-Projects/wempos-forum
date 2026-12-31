@@ -67,3 +67,8 @@ test("an old invite link to the sign-in page still ends up at the sign-up form",
   await eventually("on the new page, code and all", async () => new URL(guest.page.url()).pathname + new URL(guest.page.url()).search === "/register?invite=ABCDEFGHIJKLMNOPQRST");
   await guest.close();
 });
+
+test("where a newcomer can't write, they end up where they can", async () => {
+  const { joined, posted, walls } = await visit(newcomer("news-reader", { from: "/c/updates" }), { tag: unique("n").slice(-6) });
+  assert.deepEqual({ joined, posted }, { joined: true, posted: true }, walls.join(", "));
+});
