@@ -66,8 +66,8 @@ const contrastOf = (locator) => locator.evaluate((node) => {
   return (one + 0.05) / (other + 0.05);
 });
 
-// 4.5 is what WCAG asks for; the delete button is just under it (4.4), which its own fix may raise.
-const READABLE = 4.3;
+// 4.5 is what WCAG asks for.
+const READABLE = 4.5;
 
 const LOUD = [
   ["button.button.button-primary", {}, "save"], ["button.button.button-secondary", {}, "cancel"], ["button.button.button-danger", {}, "delete"],
