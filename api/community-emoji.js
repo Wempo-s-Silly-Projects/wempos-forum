@@ -54,11 +54,15 @@ const TYPES = new Set(["image/png", "image/webp", "image/gif"]);
 
 const pictureUrl = (row) => `/api/emoji/i/${row.id}?v=${encodeURIComponent(row.version)}`;
 
+// A picture staff took down, or one under a take-down request, stays down here too.
+const NOT_SHUT_OUT_SQL = "NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = community_emoji.hash) " +
+  "AND NOT EXISTS (SELECT 1 FROM ncii_hashes n WHERE n.hash = community_emoji.hash)";
+
 // ---- looking ------------------------------------------------------------------
 
 async function approvedOnes(request, env) {
   const found = await rows(db(env).prepare(
-    `SELECT id, name, version FROM community_emoji WHERE status = 'approved' ORDER BY name LIMIT ${MAX_EMOJI}`,
+    `SELECT id, name, version FROM community_emoji WHERE status = 'approved' AND ${NOT_SHUT_OUT_SQL} ORDER BY name LIMIT ${MAX_EMOJI}`,
   ));
   return json({ emoji: found.map((row) => ({ name: row.name, url: pictureUrl(row) })) }, 200, { "Cache-Control": "public, max-age=300" });
 }
@@ -79,7 +83,7 @@ async function picture(env, row, cacheControl) {
 }
 
 async function serve(request, env, ctx, id) {
-  const row = await db(env).prepare("SELECT id, status, uploader_id, mime, version FROM community_emoji WHERE id = ?").bind(Number(id)).first();
+  const row = await db(env).prepare(`SELECT id, status, uploader_id, mime, version FROM community_emoji WHERE id = ? AND (status <> 'approved' OR (${NOT_SHUT_OUT_SQL}))`).bind(Number(id)).first();
   let answer = null;
   // The row is checked on every request; only the bytes come from the cache.
   if (row?.status === "approved") {

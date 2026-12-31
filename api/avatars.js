@@ -29,9 +29,9 @@ import { db, nowSeconds, wroteRow } from "./core/db.js";
 import { HttpError } from "./core/errors.js";
 import { fail, isMultipartRequest, json, rateLimit, readJson, readLimitedBody, requireRowChanged } from "./core/http.js";
 import { assertPictureAllowed } from "./core/image-scan.js";
-import { cachedImageResponse, createAvatarVersion, imageResponse, inspectImageUpload, sniffImageMime } from "./core/images.js";
-import { assertNotKidAccount } from "./core/kid-limits.js";
-import { isAdminOrOwner } from "./core/roles.js";
+import { PRIVATE_PICTURE, cachedImageResponse, createAvatarVersion, imageResponse, inspectImageUpload, sniffImageMime } from "./core/images.js";
+import { NOT_KID_SQL, assertNotKidAccount } from "./core/kid-limits.js";
+import { isAdminOrOwner, isStaffViewer } from "./core/roles.js";
 
 export const MAX_AVATAR_BYTES = 1024 * 1024;
 export const MAX_AVATAR_REQUEST_BYTES = MAX_AVATAR_BYTES + 64 * 1024;
@@ -46,7 +46,7 @@ async function pendingAvatar(request, env, userId, row) {
   const isStaff = viewer && (viewer.role === "owner" || viewer.role === "admin");
   if (!viewer || (viewer.id !== userId && !isStaff)) return null;
   const pending = await fetchAvatarBytes(env, userId, "pending", row.pending_avatar_version);
-  return pending && imageResponse(pending, row.pending_avatar_mime, "no-store");
+  return pending && imageResponse(pending, row.pending_avatar_mime, PRIVATE_PICTURE);
 }
 
 async function approvedAvatar(request, env, url, userId, row) {
@@ -71,11 +71,27 @@ async function readAvatar(request, env, url, userId) {
   if (!Number.isSafeInteger(userId) || userId < 1) throw new HttpError(404, NOT_FOUND);
   const row = await db(env).prepare(
     "SELECT avatar_mime, avatar_version, avatar_data IS NOT NULL AS has_avatar, " +
-    "pending_avatar_mime, pending_avatar_version, pending_avatar_data IS NOT NULL AS has_pending FROM users WHERE id = ? LIMIT 1",
+    `pending_avatar_mime, pending_avatar_version, pending_avatar_data IS NOT NULL AS has_pending, NOT ${NOT_KID_SQL("users")} AS is_kid FROM users WHERE id = ? LIMIT 1`,
   ).bind(userId).first();
   if (!row) throw new HttpError(404, NOT_FOUND);
+  // With no picture to serve, the answer is the same for everyone, so settle it
+  // here, before looking at the viewer.
+  const hasApproved = row.avatar_mime && Number(row.has_avatar) === 1;
+  const hasPending = row.pending_avatar_mime && Number(row.has_pending) === 1;
+  if (!hasApproved && !hasPending) throw new HttpError(404, NOT_FOUND);
+  // A kid account's picture is for the kid and staff only, never a shared copy.
+  const forFew = Number(row.is_kid) === 1;
+  if (forFew) {
+    const viewer = (await readSession(request, env))?.user;
+    if (!viewer || (Number(viewer.id) !== userId && !isStaffViewer(viewer))) throw new HttpError(404, NOT_FOUND);
+  }
   const response = await pendingAvatar(request, env, userId, row) ?? await approvedAvatar(request, env, url, userId, row);
-  if (response) return response;
+  if (response && !forFew) return response;
+  if (response) {
+    const own = new Response(response.body, response);
+    own.headers.set("Cache-Control", PRIVATE_PICTURE);
+    return own;
+  }
   throw new HttpError(404, NOT_FOUND);
 }
 
