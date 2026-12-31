@@ -123,6 +123,10 @@ test("a two-step secret from before they were sealed still opens the account, an
     await saves(phone, "the code step", "POST", /^\/api\/auth\/totp$/, () => page.locator("form:has([name=code]) button[type=submit]").first().click());
     assert.equal(await whoAmI(phone), username);
     assert.notEqual((await stored()).totp_secret, secret, "the plain secret is still there");
+    // The first thing done with an old secret may also be switching it off.
+    await changeRows(["UPDATE users SET totp_secret = ? WHERE id = ?", secret, id], ["DELETE FROM totp_used_steps WHERE user_id = ?", id]);
+    await asks(phone, "POST", "/api/me/totp/disable", { code: authenticatorCode(secret) });
+    assert.deepEqual([(await stored()).totp_secret, (await asks(phone, "GET", "/api/me/security")).totpEnabled], [null, false]);
   });
 });
 
@@ -206,19 +210,19 @@ test("two people adding a passkey at the same moment both get theirs, and the li
 test("a second responder sees their own alert address, never somebody else's, and the owner sees all", async () => {
   const [owner, admin] = [await openOwner(), await openAdmin()];
   await withPeople("more-responder", [owner, admin], async () => {
-    const { user } = await asks(admin, "GET", "/api/session");
+    const [{ user }, { user: boss }] = [await asks(admin, "GET", "/api/session"), await asks(owner, "GET", "/api/session")];
     const people = async (person) => (await asks(person, "GET", "/api/admin/take-it-down")).alerts;
     try {
       await asks(owner, "POST", "/api/admin/removal-responders", { username: "admin_c", email: "second@example.com" }, 201);
-      await changeRows(["UPDATE removal_responders SET alert_email = 'first@example.com' WHERE user_id <> ?", user.id]);
+      await changeRows(["INSERT INTO removal_responders (user_id, alert_email, created_at) VALUES (?, 'first@example.com', ?)", boss.id, now()]);
       const emails = (list) => Object.fromEntries(list.people.map(({ username, email }) => [username, email]));
       const [all, own] = [await people(owner), await people(admin)];
-      assert.equal(emails(all).admin_c, "second@example.com");
+      assert.ok(Object.values(emails(all)).includes("first@example.com") && emails(all).admin_c === "second@example.com", JSON.stringify(emails(all)));
       assert.equal(emails(own).admin_c, "second@example.com");
       for (const [name, email] of Object.entries(emails(own))) if (name !== "admin_c") assert.equal(email, null, `${name}'s address shows`);
       assert.equal(all.unreachable, !(all.emailReady || (all.pushReady && all.people.some(({ devices }) => devices > 0))), "nobody can be reached, and it doesn't say so");
     } finally {
-      await changeRows(["DELETE FROM removal_responders WHERE user_id = ?", user.id]);
+      await changeRows(["DELETE FROM removal_responders WHERE user_id = ? OR alert_email = 'first@example.com'", user.id]);
     }
   });
 });

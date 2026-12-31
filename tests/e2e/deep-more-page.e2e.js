@@ -21,7 +21,7 @@
 // Small parts of the page: numbers that count up, the share menu's word after a
 // copy, consent boxes, an open group of answers that grows, players, and
 // a reply that waited while the tab was closed.
-/* global document, requestAnimationFrame, IDBFactory */
+/* global document, requestAnimationFrame, HTMLMediaElement, IDBFactory */
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { say } from "./account-kit.js";
@@ -100,7 +100,7 @@ test("an open group of answers grows, its button keeps saying it's open, and 'no
   await reader.run("more-group", async () => {
     const root = await postAs(writer, unique("a post with a group"));
     const parent = await replyAs(writer, root, "the parent");
-    const only = await replyAs(writer, parent, "answer one");
+    await replyAs(writer, parent, "answer one");
     await reader.goto(`/posts/${root}`);
     const button = card(reader, parent).locator('[data-action="expand-sub-replies"]');
     const group = reader.page.locator(`[data-sub-replies-for="${parent}"]`);
@@ -116,8 +116,20 @@ test("an open group of answers grows, its button keeps saying it's open, and 'no
     await button.click();
     assert.equal(await label(), shut(2));
     await button.click();
-    await asks(writer, "DELETE", `/api/posts/${only}`);
     await reader.expectClean("a group that grows");
+
+    // Everything in the group went away before it was opened; then an answer comes.
+    const lonely = await replyAs(writer, root, "the other parent");
+    const early = await replyAs(writer, lonely, "gone soon");
+    await reader.goto(`/posts/${root}`);
+    const second = reader.page.locator(`[data-sub-replies-for="${lonely}"]`);
+    await card(reader, lonely).locator('[data-action="expand-sub-replies"]').waitFor();
+    await asks(writer, "DELETE", `/api/posts/${early}`);
+    await card(reader, lonely).locator('[data-action="expand-sub-replies"]').click();
+    await second.locator(".empty-state").waitFor();
+    await replyAs(writer, lonely, "here after all");
+    await second.getByText("here after all").waitFor();
+    assert.equal(await second.locator(".empty-state").count(), 0, "it still says there's nothing");
   });
   await writer.close();
   await reader.close();
@@ -141,6 +153,17 @@ test("a reply that waited goes out when the forum is opened again, also in a new
     const { replies } = await asks(reader, "GET", `/api/posts/${thread}/replies`);
     await reader.close();
     assert.deepEqual(replies.map(({ body, author }) => [body, author.username]), [[words, username]]);
+
+    // Signed out somewhere else: whoever opens this browser next finds none of it.
+    const kept = () => me.page.evaluate(async () => {
+      const store = await import("/js/core/offline-store.js");
+      return [await store.readingOwner() !== null, (await store.savedThreads()).length];
+    });
+    await me.goto(`/posts/${thread}`);
+    await eventually("the thread is kept to read offline", async () => (await kept())[1] > 0);
+    await me.context.clearCookies();
+    await me.goto("/about");
+    await eventually("the kept threads are gone", async () => (await kept()).join() === "false,0");
   });
   await me.close();
 });
@@ -170,6 +193,8 @@ test("a stream asks for its first piece when somebody presses play, not before",
     await route.fulfill(pathname.endsWith(".ts") ? { status: 200, contentType: "video/mp2t", body: Buffer.alloc(188 * 10, 0x47) }
       : { status: 200, contentType: "application/vnd.apple.mpegurl", body: "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:4\n#EXTINF:4.0,\npiece0.ts\n#EXT-X-ENDLIST\n" });
   });
+  // Newer Chromium plays these by itself; most browsers can't.
+  await page.evaluate(() => { HTMLMediaElement.prototype.canPlayType = () => ""; });
   const list = page.waitForResponse(/show\.m3u8$/);
   await showText(page, `[a show](${new URL(page.url()).origin}/files/show.m3u8)`);
   const media = page.locator("#card video, #card audio").first();

@@ -166,6 +166,24 @@ test("a player's button fills its picture with the words in the middle, and old 
   assert.equal(await sidewaysRoom(page), 0, "the page can be pushed sideways");
 }, { size: { width: 390, height: 800 } }));
 
+test("a countdown has its picture, a different one as time runs out", () => onAPage("more-clock", async (page) => {
+  const looks = await page.evaluate(async () => {
+    const { paintClock } = await import("/js/read/removal-desk-parts.js");
+    return [40, 20, 5, -1].map((hours) => {
+      const clock = document.createElement("p");
+      clock.className = "removal-clock";
+      clock.dataset.due = new Date(Date.now() + hours * 3_600_000).toISOString();
+      document.querySelector("main").append(clock);
+      paintClock(document, clock, Date.now());
+      const [icon] = clock.children;
+      const { width, height } = icon.getBoundingClientRect();
+      return [width >= 10 && height >= 10 && width <= 40, getComputedStyle(icon).maskImage || getComputedStyle(icon).webkitMaskImage];
+    });
+  });
+  assert.ok(looks.every(([seen, picture]) => seen && picture !== "none"), "no picture to see");
+  assert.ok(new Set(looks.map(([, picture]) => picture)).size >= 3, "the same picture all the time");
+}));
+
 for (const theme of ["light", "dark"]) {
   test(`what waits for a look can be read in the ${theme} theme`, () => onAPage(`more-pending-${theme}`, async (page) => {
     await page.evaluate((name) => { document.documentElement.dataset.theme = name; }, theme);

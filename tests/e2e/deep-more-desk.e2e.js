@@ -100,6 +100,10 @@ test("a file that isn't there is said in a few plain words, not with a whole pag
   await guest.run("more-elsewhere", async () => {
     await guest.page.goto(`${ADMIN_URL}/search?q=${unique("fish")}#top`);
     await guest.page.waitForURL((url) => url.host === forum.host && url.pathname === "/search" && url.searchParams.get("q")?.startsWith("fish") && url.hash === "#top");
+    // A link inside the page does the same the other way round.
+    await guest.goto("/about");
+    await guest.page.evaluate(async () => { (await import("/js/core/router.js")).navigate("/admin/reports?view=profiles"); });
+    await guest.page.waitForURL(`${ADMIN_URL}/admin/reports?view=profiles`);
   });
   await guest.close();
 });
