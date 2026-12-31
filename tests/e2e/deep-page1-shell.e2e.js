@@ -37,8 +37,8 @@ after(closeBrowser);
 test("the rules the page and the server share: boards, addresses, languages, reactions, links", () => onAPage("page1-rules", async (page) => {
   const ask = (path, name, ...words) => answerOf(page, `/js/${path}.js`, name, ...words);
   const boards = async (user) => (await ask("core/boards", "boardChoices", user)).map(({ value }) => value);
-  assert.deepEqual(await boards({ role: "member" }), ["general", "game-dev", "showcase", "help", "suggestions"], "only staff post in the news and in polls");
-  for (const role of ["owner", "admin"]) assert.deepEqual((await boards({ role })).slice(-2), ["updates", "polls"], role);
+  assert.deepEqual(await boards({ role: "member" }), ["general", "game-dev", "showcase", "help", "suggestions", "vertexia-general", "vertexia-off-topic", "vertexia-showcases", "vertexia-trading"], "only staff post in the news and in polls");
+  for (const role of ["owner", "admin"]) assert.deepEqual((await boards({ role })).slice(5, 7), ["updates", "polls"], role);
   for (const [role, staff] of [["owner", true], ["admin", true], ["member", false]]) assert.equal(await ask("core/state", "isStaff", { role }), staff, role);
 
   for (const [path, search, wanted] of [
@@ -510,3 +510,20 @@ test("two tabs share one answer: what one of them heard shows in the other, and 
   assert.deepEqual(await heard(page), [0, ["known here"]]);
   await other.close();
 }));
+
+test("Vertexia's subforums: a heading in the menu, one tab, and a row of their own inside", () => onAPage("page1-vertexia", async (page) => {
+  const names = ["Vertexia General", "Off-Topic", "Showcases", "Trading talk"];
+  const inside = page.locator(".feed-subtabs");
+  assert.deepEqual(await inside.locator("a").allTextContents(), names);
+  assert.equal(await inside.locator('[aria-selected="true"]').textContent(), "Off-Topic");
+  assert.equal(await page.locator('.feed-tabs:not(.feed-subtabs) [aria-selected="true"]').textContent(), "Vertexia");
+  await page.locator(".nav-browse > button").click();
+  const group = page.getByRole("group", { name: "Vertexia", exact: true }).filter({ visible: true }).filter({ has: page.locator(".nav-menu-item") });
+  assert.deepEqual(await group.locator("a").allTextContents(), names);
+  await group.getByText("Trading talk").click();
+  await page.waitForURL("**/c/vertexia-trading");
+  await page.getByRole("heading", { name: "Vertexia: Trading talk" }).waitFor();
+  await page.locator(".feed-tab", { hasText: "general chatter" }).click();
+  await page.waitForURL("**/c/general");
+  await inside.waitFor({ state: "detached" });
+}, { path: "/c/vertexia-off-topic" }));

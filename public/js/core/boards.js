@@ -24,17 +24,27 @@ import { t } from "./i18n.js";
 import { isStaff } from "./state.js";
 
 // The order they're listed in everywhere, and the start of their text keys.
+// The boards of a category come after them and bring their own words.
 const KEYS = Object.freeze({
   general: "general", "game-dev": "gameDev", showcase: "showcase", help: "help", suggestions: "suggestions", updates: "updates", polls: "polls",
 });
 
-export const BOARD_SLUGS = Object.freeze(Object.keys(KEYS));
-export const boardLabel = (slug) => t(`boards.${Object.hasOwn(KEYS, slug) ? KEYS[slug] : "general"}Label`);
+const categoryOf = (slug) => (Object.hasOwn(BOARDS, slug) ? BOARDS[slug].category : undefined);
+/** The boards that stand on their own, without a category. */
+export const MAIN_BOARDS = Object.freeze(Object.keys(KEYS));
+/** [category, its boards] */
+export const BOARD_CATEGORIES = Object.freeze(Object.entries(Object.groupBy(Object.keys(BOARDS).filter(categoryOf), categoryOf)));
+export const BOARD_SLUGS = Object.freeze([...MAIN_BOARDS, ...BOARD_CATEGORIES.flatMap(([, slugs]) => slugs)]);
+
+export const boardLabel = (slug) => (categoryOf(slug) ? BOARDS[slug].label : t(`boards.${Object.hasOwn(KEYS, slug) ? KEYS[slug] : "general"}Label`));
+/** Its name where the category is already written above it. */
+export const boardName = (slug) => (categoryOf(slug) ? BOARDS[slug].name : boardLabel(slug));
 const ICONS = Object.freeze({
   general: "chat", "game-dev": "puzzle", showcase: "palette", help: "circle-help", suggestions: "lightbulb", updates: "megaphone", polls: "poll",
+  "vertexia-general": "puzzle", "vertexia-off-topic": "chat", "vertexia-showcases": "palette", "vertexia-trading": "tag",
 });
 export const boardIcon = (slug) => ICONS[slug] ?? "hash";
-export const boardBlurb = (slug) => t(`boards.${KEYS[slug]}Blurb`);
+export const boardBlurb = (slug) => (categoryOf(slug) ? BOARDS[slug].blurb : t(`boards.${KEYS[slug]}Blurb`));
 /** The boards this member may start a post in. */
 export const boardChoices = (user) => BOARD_SLUGS.filter((slug) => !BOARDS[slug].staffOnly || isStaff(user))
   .map((slug) => ({ value: slug, label: boardLabel(slug) }));

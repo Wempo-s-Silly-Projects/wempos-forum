@@ -361,5 +361,5 @@ export async function desk(cli) {
 
 export const boards = (cli) => cli.say(Object.keys(BOARDS).map((slug) => {
   const [label, blurb] = aboutBoard(slug, cli.words).map(cleanText);
-  return `${cli.bold(slug.padEnd(12))} ${label}\n             ${blurb}`;
+  return `${cli.bold(slug.padEnd(18))} ${label}\n                   ${blurb}`;
 }).join("\n"));

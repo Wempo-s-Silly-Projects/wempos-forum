@@ -22,6 +22,11 @@
 //
 // The English name and description the server writes into /c/<board> pages.
 // The browser has its own translations in public/locales.
+//
+// A board with a `category` stands under that heading. These four are the
+// subforums of Vertexia (https://vertexia.xyz/forum, read 2026-12-31), for
+// Wempo's own copy of it. `name` is what they're called there, in every
+// language, and their descriptions are only in English.
 export const BOARDS = Object.freeze({
   general: { label: "general chatter", blurb: "everyday chatter. talk about whatever's on your mind :3" },
   suggestions: {
@@ -37,4 +42,8 @@ export const BOARDS = Object.freeze({
     staffOnly: true,
   },
   polls: { label: "polls", blurb: "vote on stuff and help decide what changes on the forum!", staffOnly: true },
+  "vertexia-general": { category: "Vertexia", name: "Vertexia General", label: "Vertexia General", blurb: "anything about Vertexia, the building game. questions, news, ideas, all of it!" },
+  "vertexia-off-topic": { category: "Vertexia", name: "Off-Topic", label: "Vertexia: Off-Topic", blurb: "for Vertexia people, about anything that isn't Vertexia." },
+  "vertexia-showcases": { category: "Vertexia", name: "Showcases", label: "Vertexia: Showcases", blurb: "show off your Vertexia games, items, clans, themes and whatever else you made!" },
+  "vertexia-trading": { category: "Vertexia", name: "Trading talk", label: "Vertexia: Trading talk", blurb: "trade requests and anything else about trading in Vertexia." },
 });

@@ -32,7 +32,7 @@ use crate::text::{is_long, mask_spoilers, one_line, read, Reading};
 use crate::words::Words;
 
 /// Every board and the start of its texts, in the website's order.
-pub const BOARDS: [(&str, &str, &str); 7] = [
+pub const BOARDS: [(&str, &str, &str); 11] = [
     ("general", "boards.generalLabel", "boards.generalBlurb"),
     ("game-dev", "boards.gameDevLabel", "boards.gameDevBlurb"),
     ("showcase", "boards.showcaseLabel", "boards.showcaseBlurb"),
@@ -44,6 +44,27 @@ pub const BOARDS: [(&str, &str, &str); 7] = [
     ),
     ("updates", "boards.updatesLabel", "boards.updatesBlurb"),
     ("polls", "boards.pollsLabel", "boards.pollsBlurb"),
+    // Vertexia's have no text key: they keep their own words in every language.
+    (
+        "vertexia-general",
+        "Vertexia General",
+        "anything about Vertexia, the building game. questions, news, ideas, all of it!",
+    ),
+    (
+        "vertexia-off-topic",
+        "Vertexia: Off-Topic",
+        "for Vertexia people, about anything that isn't Vertexia.",
+    ),
+    (
+        "vertexia-showcases",
+        "Vertexia: Showcases",
+        "show off your Vertexia games, items, clans, themes and whatever else you made!",
+    ),
+    (
+        "vertexia-trading",
+        "Vertexia: Trading talk",
+        "trade requests and anything else about trading in Vertexia.",
+    ),
 ];
 const BOTS: [&str; 2] = ["WemposClaude", "WempoGPT"];
 const PREVIEW_REPLIES: usize = 3;

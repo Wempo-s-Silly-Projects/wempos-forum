@@ -20,7 +20,7 @@
 
 // What stands above the posts of a feed, and where its posts come from. Shared
 // with the server, which paints it before the app is up (api/first-screen.js).
-import { BOARD_SLUGS, boardBlurb, boardIcon, boardLabel } from "../core/boards.js";
+import { BOARD_CATEGORIES, MAIN_BOARDS, boardBlurb, boardIcon, boardLabel, boardName } from "../core/boards.js";
 import { el, heading } from "../core/dom.js";
 import { t } from "../core/i18n.js";
 import { moduleOptedIn, setting } from "../core/site.js";
@@ -34,9 +34,17 @@ export const introduction = () => el("section", { class: "personal-intro" },
   el("span", { class: "intro-doodle", "aria-hidden": "true", text: ":3" }));
 
 const tab = (href, picture, label, active, title) => el("a", { class: "feed-tab", icon: picture, href, title, "aria-selected": String(active), text: label });
-export const boardTabs = (active) => el("div", { class: "feed-tabs" },
-  tab("/", "activity", t("feed.recentActivity"), active === "all"),
-  BOARD_SLUGS.map((slug) => tab(`/c/${slug}`, boardIcon(slug), boardLabel(slug), active === slug, boardBlurb(slug))));
+const boardTab = (slug, label, active) => tab(`/c/${slug}`, boardIcon(slug), label, active === slug, boardBlurb(slug));
+/** The boards, and one tab a category. Inside a category its boards get a row of their own. */
+export function boardTabs(active) {
+  const open = BOARD_CATEGORIES.find(([, slugs]) => slugs.includes(active));
+  const all = el("div", { class: "feed-tabs" },
+    tab("/", "activity", t("feed.recentActivity"), active === "all"),
+    MAIN_BOARDS.map((slug) => boardTab(slug, boardLabel(slug), active)),
+    BOARD_CATEGORIES.map(([name, slugs]) => tab(`/c/${slugs[0]}`, boardIcon(slugs[0]), name, slugs.includes(active))));
+  return open ? el("div", {}, all, el("div", { class: "feed-tabs feed-subtabs", role: "group", "aria-label": open[0] },
+    open[1].map((slug) => boardTab(slug, boardName(slug), active)))) : all;
+}
 
 // ---- Active or newest
 

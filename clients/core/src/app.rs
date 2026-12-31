@@ -739,7 +739,7 @@ impl App {
         vec![Step::Scroll { place, by }]
     }
 
-    /// Ctrl+1 is everything, Ctrl+2 to Ctrl+8 are the boards.
+    /// Ctrl+1 is everything, Ctrl+2 to Ctrl+9 are the first boards.
     fn numbered(&mut self, number: &str) -> Vec<Step> {
         match number.parse::<usize>() {
             Ok(1) => self.open(None, false),
@@ -1806,7 +1806,7 @@ mod tests {
         assert_eq!(app.act("held", &["r".into()], &BIG).len(), 2, "both again");
         app.act("held", &["w".into()], &BIG);
         assert!(app.view(&BIG)["thread"].is_null());
-        assert_eq!(app.act("held", &["9".into()], &BIG), []);
+        assert_eq!(app.act("held", &["0".into()], &BIG), []);
         app.act("held", &["3".into()], &BIG);
         assert_eq!(app.view(&BIG)["board"], "game-dev");
     }

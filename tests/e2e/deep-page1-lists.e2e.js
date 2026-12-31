@@ -119,7 +119,7 @@ test("small parts of a page: tags already on a post, boards to move to, back to 
     const { staffForms } = await import("/js/read/thread-staff.js");
     const [slow, move] = staffForms({ id: 9, board: "help", slowModeSeconds: 300 });
     return [slow.querySelector("select").value, [...move.querySelectorAll("option")].map((node) => node.value)];
-  }), ["300", ["general", "game-dev", "showcase", "suggestions"]], "not the board it's already on");
+  }), ["300", ["general", "game-dev", "showcase", "suggestions", "vertexia-general", "vertexia-off-topic", "vertexia-showcases", "vertexia-trading"]], "not the board it's already on");
 
   await page.evaluate(async () => {
     const { feedEnd } = await import("/js/read/post-list.js");
