@@ -44,6 +44,7 @@ pub mod lists;
 pub mod live;
 pub mod member;
 pub mod models;
+pub mod more;
 pub mod picture;
 pub mod profile;
 pub mod search;

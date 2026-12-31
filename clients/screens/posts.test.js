@@ -128,7 +128,7 @@ it("every button has an icon", () => {
   const styled = ["button", "view", "tab", "menu-item", "side-item", "bar-item", "post-tag", "footer-link"];
   for (const [name, tree] of Object.entries(drawn)) {
     const bare = find(tree, ({ tag, props }) => tag === "button" && props.class?.split(" ").some((look) => styled.includes(look)))
-      .filter((button) => !find(button, ({ props }) => props.class?.split(" ").includes("icon")).length);
+      .filter((button) => !find(button, ({ props }) => ["icon", "emoji-face"].some((look) => props.class?.split(" ").includes(look))).length);
     // The choices of a search share the icon at the start of their row; the picked one has a check.
     assert.deepEqual(bare.map(words).filter((text) => !/^ ?(any time|all time|past \w+|last \d+ days|most relevant|newest|joined|likes \w+|posts|replies)$/.test(text)), [], name);
   }
@@ -214,4 +214,21 @@ it("the last searches and the folders for saved posts", () => {
   assert.match(said.shelving, /add to folder.*soup research.*stairs.*cancel/s);
   assert.match(said.naming, /new folder.*1 to 40 characters.*save.*cancel/s);
   assert.equal(does(drawn.phone, "openShelf"), 0);
+});
+
+it("what the owner can switch on for a post", () => {
+  const does = (tree, name) => find(tree, ({ on }) => on.click?.some((call) => call.do === name)).length;
+  assert.match(said.answers, /solved.*accepted so far: 3.*i accept.*who accepted: snaccoon.*back to oldest first.*the answer.*unmark answer/s);
+  assert.deepEqual(find(drawn.answers, ({ props }) => props.class === "vote-score").map(words), ["5", "1", "0"], "the most votes first");
+  assert.deepEqual([does(drawn.answers, "voteOn"), does(drawn.answers, "markAnswer")], [6, 8]);
+  assert.equal(find(drawn.answers, ({ props }) => props.class?.includes("emoji-mine")).length, 1);
+  assert.match(said.bigAnswers, /remind me.*unpin for me.*make it a wiki.*tags.*add a link.*publish page/s);
+  assert.match(said.guestAnswers, /see the answer/);
+  assert.equal(does(drawn.guestAnswers, "reactWith"), 0, "guests only look");
+  assert.match(said.reminding, /later today.*tomorrow morning.*next week.*no reminder.*cancel/s);
+  assert.match(said.publishing, /page address.*update address.*unpublish/s);
+  assert.equal(find(drawn.publishing, ({ props }) => props.name === "more")[0].props.value, "what-s-for-lunch");
+  assert.match(said.linking, /paste the full link.*save.*cancel/s);
+  assert.match(said.tagging, /tags \(up to 3\).*soup.*stairs.*houseplants.*save/s);
+  assert.equal(does(drawn.thread, "sortByVotes") + does(drawn.thread, "reactWith"), 0, "off until the owner wants it");
 });

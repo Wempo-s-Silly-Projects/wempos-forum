@@ -59,6 +59,8 @@ pub(super) enum Over {
     Folder(Naming),
     /// In which folder this post goes.
     Shelf(i64),
+    /// A reminder, a link, an address or tags for a post.
+    More(Box<super::more::Form>),
 }
 
 impl App {

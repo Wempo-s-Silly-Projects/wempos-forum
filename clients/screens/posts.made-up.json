@@ -730,6 +730,16 @@
     ],
     "canManage": false
   },
+  "extras": {
+    "reactions": { "2": [{ "emoji": "👍", "count": 2, "mine": true }, { "emoji": "🎉", "count": 1, "mine": false }], "12": [{ "emoji": "😆", "count": 3, "mine": false }] },
+    "wiki": [13], "canEdit": [13], "canToggle": [2, 13],
+    "reminders": { "2": "2026-12-31T14:00:00.000Z" },
+    "scores": { "11": 1, "12": 5, "13": 0 }, "mine": { "12": 1 }, "votable": [11, 12, 13], "own": [], "canVote": true,
+    "solved": [2, 3]
+  },
+  "answer": { "eligible": true, "canMark": true, "solved": true, "answerId": 12 },
+  "policy": { "policy": { "version": 2, "acceptedCount": 3, "accepted": false, "members": [{ "username": "snaccoon", "acceptedAt": "2026-12-30T20:00:00.000Z" }] }, "canManage": true, "canAccept": true },
+  "published": { "slug": "what-s-for-lunch", "canPublish": true },
   "folders": [{ "id": 1, "name": "soup research" }, { "id": 2, "name": "stairs" }],
   "lists": {
     "tags": { "tags": [{ "id": 1, "slug": "soup", "label": "soup" }, { "id": 2, "slug": "stairs", "label": "stairs" }, { "id": 3, "slug": "houseplants", "label": "houseplants" }] },

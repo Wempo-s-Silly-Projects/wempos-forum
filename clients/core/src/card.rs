@@ -29,6 +29,7 @@ use reqwest::Url;
 use serde_json::{json, Value};
 
 use crate::drawing::drawing;
+use crate::more::safe_link;
 use crate::site::Site;
 use crate::text::{is_long, mask_spoilers, one_line, read, Reading};
 use crate::words::Words;
@@ -51,7 +52,6 @@ const BOTS: [&str; 2] = ["WemposClaude", "WempoGPT"];
 const PREVIEW_REPLIES: usize = 3;
 /// More than two lines of the list ever show.
 const GIST: usize = 240;
-const LINK_MAX: usize = 500;
 
 /// Everything around a post that decides how it looks.
 pub struct Look<'a> {
@@ -217,22 +217,10 @@ pub fn plain_links(author: &Value) -> bool {
 
 /// The outside link a post can carry, by the name of its site.
 fn featured(post: &Value, site: &Site) -> Value {
-    let link = post["featuredLink"].as_str().unwrap_or_default().trim();
-    let odd = |char: char| char <= ' ' || char == '\u{7f}' || char == '\\';
-    if !site.opted_in("featured-link")
-        || link.is_empty()
-        || link.len() > LINK_MAX
-        || link.contains(odd)
-    {
-        return Value::Null;
-    }
-    let Ok(url) = link.parse::<Url>() else {
-        return Value::Null;
-    };
-    let safe = matches!(url.scheme(), "http" | "https")
-        && url.username().is_empty()
-        && url.password().is_none();
-    let Some(host) = url.host_str().filter(|_| safe) else {
+    let link = post["featuredLink"].as_str().and_then(safe_link);
+    let url = link.and_then(|link| link.parse::<Url>().ok());
+    let url = url.filter(|_| site.opted_in("featured-link"));
+    let Some((url, host)) = url.as_ref().and_then(|url| Some((url, url.host_str()?))) else {
         return Value::Null;
     };
     let href = (!plain_links(&post["author"])).then(|| url.as_str());

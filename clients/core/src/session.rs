@@ -289,6 +289,11 @@ impl ForumClient {
                     .await?;
                 Answer::Tags(body["tags"].take())
             }
+            Ask::Extra(asked) => Answer::Extra(self.get(self.url(&asked.address())?).await?),
+            Ask::TagChoices(_) => {
+                let mut answer: Value = self.get(self.url("/api/tags")?).await?;
+                Answer::Tags(answer["tags"].take())
+            }
             Ask::Search(asked) => Answer::Search(self.get(self.url(asked.address())?).await?),
             Ask::List(asked) => Answer::List(self.get(self.url(asked.address())?).await?),
             Ask::Folders => {

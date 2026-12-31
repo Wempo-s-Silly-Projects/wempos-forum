@@ -243,6 +243,8 @@
 .top-line { display: flex; align-items: center; gap: 1rem; }
 .top-line-narrow { flex-direction: column; align-items: stretch; gap: 0.2rem; }
 .author { display: flex; flex-wrap: wrap; align-items: center; flex-grow: 1; gap: 0.6rem; }
+.card-answer { border: 2px solid var(--green-ink); border-left: 6px solid var(--green-ink); }
+.answer-chip { background: var(--soft-green); color: var(--green-ink); border: 1px solid var(--green-ink); }
 .marks { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
 .rank { color: var(--muted); font-size: 0.85rem; font-weight: 800; }
 .avatar { width: 2.5rem; height: 2.5rem; border: 2px solid #738467; border-radius: 1.25rem; background: var(--field); overflow-y: hidden; }
@@ -299,6 +301,16 @@
 .reply-name { color: var(--green-title); font-weight: 700; }
 .reply-text { flex-grow: 1; line-clamp: 1; }
 .reply-time { color: var(--muted); font-size: 0.78rem; }
+.votes { display: flex; align-items: center; gap: 0.25rem; }
+.vote-score { width: 2rem; font-weight: 700; text-align: center; }
+.emoji-face { font-size: 1.05rem; font-weight: 400; line-height: 1; }
+.emoji-reactions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+.emoji-reaction { padding: 0.25rem 0.6rem; border: 1.5px solid var(--line); border-radius: 1rem; }
+.emoji-choice:hover { background: var(--quiet-hover); }
+.emoji-choice:focus-visible { outline: 3px solid var(--focus); }
+.emoji-mine { background: var(--soft-green); color: var(--green-title); border: 1.5px solid var(--green); }
+.emoji-old { opacity: 0.6; }
+.agreed { color: var(--green-ink); font-weight: 700; }
 .poll { display: flex; flex-direction: column; gap: 0.3rem; padding: 0.65rem 0.85rem; border: 1.5px solid var(--line); border-radius: 0.45rem 0.65rem 0.4rem 0.55rem; }
 .poll-question { display: flex; align-items: center; gap: 0.5rem; color: var(--green-title); font-weight: 700; }
 .poll-foot { display: flex; flex-wrap: wrap; gap: 0.9rem; }

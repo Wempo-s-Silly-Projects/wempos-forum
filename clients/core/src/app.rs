@@ -41,6 +41,7 @@ use crate::format;
 use crate::keys::Keys;
 use crate::lists::{is_tag, List, ListRequest};
 use crate::member::{is_staff, length, mark, react, vote, Change, Mark, Secret, Seen, To};
+use crate::more::ExtraRequest;
 use crate::picture::{Picture, Raw};
 use crate::profile::Profile;
 use crate::search::{Search, SearchRequest};
@@ -51,6 +52,7 @@ use crate::words::Words;
 
 mod extras;
 mod lists;
+mod more;
 mod profiles;
 mod tools;
 
@@ -132,6 +134,10 @@ pub enum Ask {
     },
     Tags(i64),
     Suggested(i64),
+    /// What the features an owner can switch on say about these posts.
+    Extra(ExtraRequest),
+    /// The forum's tags, to pick some for this post.
+    TagChoices(i64),
     Search(SearchRequest),
     /// Tags, the leaderboard and the others.
     List(ListRequest),
@@ -192,6 +198,7 @@ pub enum Answer {
     Replies(Value),
     Tags(Value),
     Suggested(Value),
+    Extra(Value),
     Search(Value),
     List(Value),
     Folders(Vec<Value>),
@@ -434,6 +441,8 @@ enum Asking {
         folder: i64,
         name: String,
     },
+    /// Nobody has to agree to this post any more.
+    StopPolicy(i64),
 }
 
 /// The list of forums while it's open, and the one being added.
@@ -542,6 +551,7 @@ pub struct App {
     tools: Toolbox,
     /// The member's folders for saved posts.
     folders: Vec<Value>,
+    extras: more::Extras,
 }
 
 impl App {
@@ -602,6 +612,7 @@ impl App {
             mastodon_wrong: false,
             tools: Toolbox::default(),
             folders: vec![],
+            extras: more::Extras::default(),
         }
     }
 
@@ -723,6 +734,7 @@ impl App {
         if is_silent {
             steps.push(Step::Ask(Ask::Check(before.origin)));
         }
+        steps.extend(self.extras_again());
         steps
     }
 
@@ -858,6 +870,9 @@ impl App {
             return steps;
         }
         if let Some(steps) = self.act_on_lists(name, with) {
+            return steps;
+        }
+        if let Some(steps) = self.act_on_more(name, with, window) {
             return steps;
         }
         match (name, text, id) {
@@ -1350,6 +1365,7 @@ impl App {
             }
             (Some("filter"), Some(Page::Post(page))) => page.filter = text,
             (Some(name @ ("in-list" | "in-saved" | "folder")), _) => self.typed_in_list(name, text),
+            (Some("more"), _) => self.typed_more(text),
             _ => {}
         }
     }
@@ -1487,6 +1503,7 @@ impl App {
                 steps.push(Step::Ask(Ask::Suggested(id)));
             }
         }
+        steps.extend(self.ask_about_page(id));
         steps.extend(shown.map(|reply| show(reply, id)));
         steps
     }
@@ -1518,6 +1535,11 @@ impl App {
                     Answer::Replies(page) => Ok(page),
                     _ => Err(ForumError::Json("not a list of replies".into())),
                 });
+                let new: Vec<i64> = replies
+                    .iter()
+                    .flat_map(|page| page["replies"].as_array().into_iter().flatten())
+                    .map(id_of)
+                    .collect();
                 let Some(page) = self
                     .posts()
                     .find(|page| page.id == *to || page.under.contains_key(to))
@@ -1527,7 +1549,9 @@ impl App {
                 match page.receive_replies(*to, *before, replies) {
                     Ok(shown) => {
                         let id = page.id;
-                        return shown.map(|reply| show(reply, id)).into_iter().collect();
+                        let mut steps = self.ask_about_cards(&new);
+                        steps.extend(shown.map(|reply| show(reply, id)));
+                        return steps;
                     }
                     Err(trouble) => self.trouble = Some(trouble),
                 }
@@ -1554,7 +1578,10 @@ impl App {
                 if let Some(trouble) = page.and_then(|page| page.receive(request, found)) {
                     self.trouble = Some(trouble);
                 }
+                return self.ask_for_solved(false);
             }
+            (Ask::Extra(asked), answer) => self.receive_extra(asked, answer),
+            (Ask::TagChoices(post), answer) => self.receive_tag_choices(*post, answer),
             (Ask::List(request), answer) => self.receive_list(request, answer),
             (Ask::Folders, Ok(Answer::Folders(folders))) => self.folders = folders,
             (Ask::Posts(request), answer) => {
@@ -1563,6 +1590,7 @@ impl App {
                     _ => Err(ForumError::Json("not a list of posts".into())),
                 });
                 self.trouble = self.feed.receive(request, page).or(self.trouble.take());
+                return self.ask_for_solved(request.is_first());
             }
             (_, Ok(Answer::Site(site))) => return self.receive_site(site),
             // Perhaps only its front page is closed.
@@ -1593,6 +1621,7 @@ impl App {
                 let mut steps = self.welcome(member);
                 // Opened before anybody knew who's reading.
                 steps.extend(self.profiles_again());
+                steps.extend(self.extras_again());
                 return steps;
             }
             (Ask::SignOut, Ok(_)) => return self.leave(None),
@@ -1694,6 +1723,7 @@ impl App {
         let mut steps = vec![Step::Session(name_of(&member))];
         let writer = member["id"].as_i64();
         self.me = Some(member);
+        self.extras.forget();
         if let Some(place) = self.place_mut().filter(|place| place.writer != writer) {
             place.drafts.clear();
             place.tries.clear();
@@ -1752,6 +1782,7 @@ impl App {
         self.tools = Toolbox::default();
         self.wanted.clear();
         self.folders.clear();
+        self.extras.forget();
         self.close_all();
         self.door = why.map(|why| Door {
             trouble: Some(why),
@@ -1991,6 +2022,7 @@ impl App {
             Some(Asking::DropFolder { folder, .. }) => {
                 vec![Step::Ask(Ask::Change(Change::DropFolder(folder)))]
             }
+            Some(Asking::StopPolicy(post)) => self.stop_policy(post),
             None => vec![],
         }
     }
@@ -2218,6 +2250,9 @@ impl App {
                         self.trouble = Some(error.message());
                     }
                     (Ok(_), _, Change::Mark { mark, on, .. }) => {
+                        if *mark == Mark::Save && !on {
+                            self.drop_reminder(*post);
+                        }
                         self.said = Some(self.words.fill(mark.done(*on), &[]));
                         if self.feed.own == Some(Own::Saved) && *mark == Mark::Save && !on {
                             self.feed.posts.retain(|saved| id_of(saved) != *post);
@@ -2272,6 +2307,7 @@ impl App {
             Change::NameFolder { .. } | Change::DropFolder(_) | Change::Shelve { .. } => {
                 self.folder_changed(change, answer)
             }
+            Change::More { post, deed } => self.more_changed(*post, deed, answer),
             Change::Poll { post, held, .. } => self.poll_sent(*post, *held, answer.is_ok()),
             Change::RunPoll { post, .. } => self.poll_ran(*post, answer),
             // Nobody waits for that.
@@ -2484,17 +2520,32 @@ impl App {
             host: self.origin.host_str().unwrap_or_default(),
             runs_polls: self.server().has("PATCH /api/posts/{post}/poll"),
         };
-        card(post, &look)
+        let mut card = card(post, &look);
+        card["solved"] = self.is_solved(id).into();
+        card
+    }
+
+    /// A card on the page of a post says more than one in a list.
+    fn draw_on(&self, page: &Thread, post: &Value, window: &Window) -> Value {
+        let is_root = id_of(post) == page.id;
+        let starter = page.starter().filter(|_| !is_root);
+        let mut card = self.draw(post, window, None, starter);
+        card["more"] = self.more_of(post, page);
+        card
     }
 
     /// The page of one post.
     fn thread(&self, page: &Thread, window: &Window) -> Value {
-        let (words, starter) = (&self.words, page.starter());
+        let words = &self.words;
+        let by_votes = self.sorts_by_votes(page);
         let (status, message) = page.status.said();
         let writes = self.may_answer(page);
-        let first_new = page.replies.iter().find(|reply| page.is_new(reply));
-        let replies: Vec<Value> = page
-            .shown()
+        // In another order nothing is "new from here on".
+        let mut news_from = page.replies.iter().filter(|_| by_votes != Some(true));
+        let first_new = news_from.find(|reply| page.is_new(reply));
+        let replies: Vec<Value> = self
+            .sorted(page)
+            .into_iter()
             .map(|reply| {
                 let count = reply["subReplyCount"].as_u64().unwrap_or_default();
                 let under = page.under.get(&id_of(reply)).filter(|under| under.open);
@@ -2509,12 +2560,12 @@ impl App {
                 let cards = under.map(|under| {
                     let replies = under.replies.iter().flatten();
                     replies
-                        .map(|reply| self.draw(reply, window, None, starter))
+                        .map(|reply| self.draw_on(page, reply, window))
                         .collect::<Vec<_>>()
                 });
                 json!({
                     "answers": writes,
-                    "card": self.draw(reply, window, None, starter),
+                    "card": self.draw_on(page, reply, window),
                     "new": page.is_new(reply),
                     "firstNew": first_new.is_some_and(|first| first["id"] == reply["id"]),
                     "toggle": (count > 0 || under.is_some()).then(|| words.count(key, count)),
@@ -2577,7 +2628,8 @@ impl App {
             "id": page.id,
             "status": if page.gone { "gone" } else { status },
             "message": message,
-            "post": ready.then(|| self.draw(&page.post, window, None, None)),
+            "post": ready.then(|| self.draw_on(page, &page.post, window)),
+            "byVotes": by_votes,
             "at": page.at,
             "tags": page.tags.iter().filter(|tag| tag["slug"].as_str().is_some_and(is_tag))
                 .map(|tag| json!({ "label": tag["label"], "href": format!("/tag/{}", tag["slug"].as_str().unwrap_or_default()) }))
@@ -2712,6 +2764,7 @@ impl App {
                 Some("folders.deleteConfirm"),
                 "folders.delete",
             ),
+            Asking::StopPolicy(_) => ("policy.stop", None, "policy.stop"),
         };
         let (kind, name) = match asking {
             Asking::Block { name, .. } => ("block", name.as_str()),
@@ -2814,6 +2867,7 @@ impl App {
         {
             view[name] = part;
         }
+        view["form"] = self.show_form();
         view
     }
 
@@ -2906,9 +2960,10 @@ impl App {
             .into_iter()
             .flat_map(|page| std::iter::once(&page.post).chain(&page.replies));
         let listed = self.list(room).into_iter().flatten();
-        let mut all = listed
-            .chain(on_page)
-            .chain(under.flat_map(|under| under.replies.iter().flatten()));
+        // The page knows more about a post than the list does.
+        let mut all = on_page
+            .chain(under.flat_map(|under| under.replies.iter().flatten()))
+            .chain(listed);
         let Some(post) = all.find(|post| id_of(post) == id) else {
             return Value::Null;
         };
@@ -2940,6 +2995,7 @@ impl App {
             "open": open.is_some_and(|page| page.id == id),
             "name": name,
             "profile": name.map(|name| format!("/users/{name}")),
+            "more": self.held_more(post, room),
         })
     }
 

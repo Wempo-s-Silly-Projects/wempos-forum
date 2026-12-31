@@ -70,6 +70,11 @@ impl Site {
         self.settings[setting].as_f64().unwrap_or_default()
     }
 
+    /// A text the owner changed; an empty one counts too.
+    pub fn changed(&self, setting: &str) -> Option<&str> {
+        self.settings[setting].as_str()
+    }
+
     pub fn text(&self, setting: &str) -> &str {
         self.settings[setting].as_str().unwrap_or_default()
     }

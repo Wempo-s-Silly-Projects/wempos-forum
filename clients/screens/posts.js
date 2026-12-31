@@ -46,7 +46,7 @@ const ICONS = {
   bold: "\ue1ab", italic: "\ue1ac", strike: "\ue1ad", textQuote: "\ue1ae", title: "\ue1af", codeBlock: "\ue1b0", eyeOff: "\ue190",
   paperclip: "\ue1b1", images: "\ue1b2", upload: "\ue1b3", quoting: "\ue135",
   copy: "\ue11e", smile: "\ue1b4", marker: "\ue1b5", clipboard: "\ue197", capitals: "\ue1a4", unlock: "\ue131",
-  folder: "\ue19a", plus: "\ue1a1", rising: "\ue1c0",
+  folder: "\ue19a", plus: "\ue1a1", rising: "\ue1c0", answer: "\ue196",
 };
 const TAG_ICONS = [ICONS.globe, ICONS.palette, ICONS.tag, ICONS.image, ICONS.sparkles];
 const TAG_LOOKS = ["", "tag-red", "tag-yellow"];
@@ -161,7 +161,10 @@ function marks(post, words) {
       ? el("button", { class: "chip featured", text: post.featured.host, on: { click: () => act.openLink(post.featured.href) } })
       : el("span", { class: "chip featured", title: words["render.newMemberTitle"], text: post.featured.host })),
     post.locked && el("span", { class: "icon muted", text: ICONS.lock, "aria-label": words["threadLock.note"], title: words["threadLock.note"] }),
-    post.decided && el("span", { class: `chip decided-${post.decided}`, text: words[post.decided === "resolved" ? "render.resolved" : "render.declined"] }));
+    post.decided && el("span", { class: `chip decided-${post.decided}`, text: words[post.decided === "resolved" ? "render.resolved" : "render.declined"] }),
+    post.solved && el("span", { class: "chip decided-resolved", text: words["solved.badge"] }),
+    post.more && post.more.answer && el("span", { class: "chip answer-chip", text: words["solved.answer"] }),
+    post.more && post.more.wiki && el("span", { class: "chip", text: words["wiki.badge"] }));
 }
 
 // ---- Under the text
@@ -226,21 +229,55 @@ function history(post, words) {
 const openButton = (post, words) => el("button", { class: "button quiet", title: words["render.openPost"], on: { click: () => act.openLink(post.href) } }, countIcon(ICONS.open), words["feed.openThread"]);
 
 // The forum leaves a count out where it may not be shown: the button stays, the number goes.
-function reaction(post, value, label, count, heat) {
+function reaction(post, value, label, count, heat, face) {
   const name = count === null ? label : `${label} (${count})`;
   const chosen = post.opinion === value;
   return el("button", { class: chosen ? "button quiet count-button chosen" : "button quiet count-button", "aria-pressed": chosen, "aria-label": name, title: name, on: { click: () => act.react(post.id, value) } },
-    countIcon(value === "like" ? ICONS.thumbUp : ICONS.thumbDown), count !== null && el("span", { class: heat ? `heat-${heat}` : "", text: count }));
+    face ? el("span", { class: "emoji-face", text: face }) : countIcon(value === "like" ? ICONS.thumbUp : ICONS.thumbDown), count !== null && el("span", { class: heat ? `heat-${heat}` : "", text: count }));
 }
 
+/** Which of two answers is the better one: an arrow up, the score, an arrow down. */
+const voteButton = (post, up, chosen, { words }) => el("button", { class: chosen ? "button quiet icon-button chosen" : "button quiet icon-button", disabled: post.more.votes.busy, "aria-pressed": chosen, "aria-label": words[up ? "postVotes.up" : "postVotes.down"], title: words[up ? "postVotes.up" : "postVotes.down"], on: { click: () => act.voteOn(post.id, up) } }, icon(up ? ICONS.arrowUp : ICONS.arrowDown));
+const votes = (post, state) => el("div", { class: "votes" },
+  post.more.votes.can && voteButton(post, true, post.more.votes.up, state),
+  post.more.votes.score !== null && el("span", { class: "vote-score", "aria-label": post.more.votes.label, title: post.more.votes.label, text: post.more.votes.score }),
+  post.more.votes.can && voteButton(post, false, post.more.votes.down, state));
+
+/** A member has one emoji on a post, besides the like. */
+const emoji = (post, { emoji: face, count, mine, frozen, label }, me) => (frozen || !me
+  ? el("span", { class: frozen ? "emoji-reaction emoji-old" : "emoji-reaction", "aria-label": label, title: label, text: count === null ? face : `${face} ${count}` })
+  : el("button", { class: mine ? "emoji-reaction emoji-choice emoji-mine" : "emoji-reaction emoji-choice", "aria-pressed": mine, "aria-label": label, title: label, on: { click: () => act.reactWith(post.id, face) }, text: count === null ? face : `${face} ${count}` }));
+
+/** What the post asks everybody to agree to. */
+const policy = (post, { version, count, accepted, accepts, manages, names, busy }, words) => el("div", { class: "poll" },
+  el("div", { class: "poll-question" }, icon(ICONS.scroll), el("p", { class: "grow", text: words["policy.title"] })),
+  el("p", { class: "muted small", text: `${version} · ${count}` }),
+  accepted ? el("p", { class: "agreed", text: words["policy.accepted"] })
+    : accepts ? el("div", { class: "buttons" }, el("button", { class: "button primary", disabled: busy, on: { click: () => act.changePolicy("accept", post.id) } }, countIcon(ICONS.check), words["policy.accept"]))
+      : el("p", { class: "muted", text: words["policy.signIn"] }),
+  manages && el("div", { class: "buttons" },
+    el("button", { class: "button quiet small-button", disabled: busy, on: { click: () => act.changePolicy("bump", post.id) } }, countIcon(ICONS.megaphone), words["policy.bump"]),
+    el("button", { class: "button quiet small-button", disabled: busy, on: { click: () => act.changePolicy("stop", post.id) } }, countIcon(ICONS.cross), words["policy.stop"])),
+  names && el("p", { class: "small", text: `${words["policy.members"]}: ${names.length ? names.join(", ") : words["policy.noMembers"]}` }));
+
+/** What the owner switched on for the page of a post. */
+const besides = (post, { words, me }) => [
+  post.more.reactions.length > 0 && el("div", { class: "emoji-reactions", "aria-label": words["emojiReactions.label"] }, post.more.reactions.map((one) => emoji(post, one, me))),
+  post.more.reminder && el("div", { class: "said" }, countIcon(ICONS.clock), el("p", { class: "grow", text: post.more.reminder })),
+  post.more.slug && el("div", { class: "buttons" }, el("button", { class: "button quiet small-button", on: { click: () => act.openLink(post.more.slug) } }, countIcon(ICONS.page), words["publishedPage.link"])),
+  post.more.policy && policy(post, post.more.policy, words),
+];
+
 /** toggle: "show 3 replies" on a reply that has some, and `opened` when they are shown. answers: you can reply to it. */
-function buttons(post, { toggle, opened, answers }, { words, room, copied, thread }) {
+function buttons(post, { toggle, opened, answers }, state) {
+  const { words, room, copied, thread } = state;
   const starts = thread && thread.post && thread.post.id === post.id;
   // On a phone the whole card opens the post, and the way to the page you're on is only in the way.
   const opens = !starts && (room !== "phone" || thread);
   return el("div", { class: "buttons" },
-    reaction(post, "like", words["render.like"], post.likes, post.likeHeat),
-    reaction(post, "dislike", words["render.dislike"], post.dislikes, null),
+    post.more && post.more.votes && votes(post, state),
+    reaction(post, "like", words["render.like"], post.likes, post.likeHeat, post.more ? post.more.face : null),
+    reaction(post, "dislike", words["render.dislike"], post.dislikes, null, null),
     post.views !== null && el("div", { class: "button quiet count-button", "aria-label": `${words["render.views"]} (${post.views})`, title: words["render.views"] },
       countIcon(ICONS.eye), el("span", { class: post.viewHeat ? `heat-${post.viewHeat}` : "", text: post.views })),
     post.replies > 0 && el("button", { class: "button quiet count-button", "aria-label": `${words["render.replies"]} (${post.replies})`, title: words["render.replies"], on: { click: () => act.openLink(post.href) } }, countIcon(ICONS.chat), post.replies),
@@ -248,6 +285,8 @@ function buttons(post, { toggle, opened, answers }, { words, room, copied, threa
     opens && openButton(post, words),
     answers && el("button", { class: "button quiet", on: { click: () => act.answer(post.id) } }, countIcon(ICONS.reply), words["common.reply"]),
     toggle && el("button", { class: "button quiet", on: { click: () => act.toggleReplies(post.id) } }, countIcon(opened ? ICONS.up : ICONS.down), toggle),
+    post.more && post.more.see !== null && el("button", { class: "button secondary", on: { click: () => act.jumpTo(post.more.see) } }, countIcon(ICONS.answer), words["solved.jump"]),
+    post.more && post.more.marks && el("button", { class: post.more.answer ? "button secondary" : "button quiet", disabled: post.more.marking, on: { click: () => act.markAnswer(post.id) } }, countIcon(post.more.answer ? ICONS.undo : ICONS.answer), words[post.more.answer ? "solved.unmark" : "solved.mark"]),
     el("button", { class: "button quiet icon-button", "aria-label": words["threadActions.more"], title: words["threadActions.more"], on: { click: () => act.openMenu(post.id) } }, icon(ICONS.dots)),
     copied === post.id && el("span", { class: "said" }, countIcon(ICONS.check), words["render.linkCopied"]));
 }
@@ -257,7 +296,7 @@ function card(post, about, state) {
   const { index, fresh } = about;
   const { words, wide, thread } = state;
   const here = thread && thread.at === post.id;
-  const look = `card ${wide ? "" : "card-narrow"} ${post.hidden ? "card-hidden" : ""} ${fresh ? "strip-new" : STRIPS[index % 3]} ${here ? "card-here" : ""}`;
+  const look = `card ${wide ? "" : "card-narrow"} ${post.hidden ? "card-hidden" : ""} ${fresh ? "strip-new" : STRIPS[index % 3]} ${here ? "card-here" : post.more && post.more.answer ? "card-answer" : ""}`;
   const inside = [
     el("div", { class: wide ? "top-line" : "top-line top-line-narrow" }, byline(post, words), marks(post, words),
       fresh && el("span", { class: "new-chip", text: words["catchUp.newChip"] })),
@@ -268,6 +307,7 @@ function card(post, about, state) {
     post.latestReplies.length > 0 && replies(post, words),
     post.poll && poll(post, state),
     buttons(post, about, state),
+    post.more && besides(post, state),
     post.history && history(post, words),
   ];
   if (wide || thread) return el("article", { id: `post-${post.id}`, class: look, on: { contextmenu: () => act.openMenu(post.id) } }, inside);
@@ -293,6 +333,7 @@ function slip(post, index, { words, thread, copied }) {
       post.pictures.length > 0 && el("span", { class: "icon slip-icon", text: ICONS.image }),
       post.poll && el("span", { class: "icon slip-icon", text: ICONS.poll }),
       post.decided && el("span", { class: `chip decided-${post.decided}`, text: words[post.decided === "resolved" ? "render.resolved" : "render.declined"] }),
+      post.solved && el("span", { class: "chip decided-resolved", text: words["solved.badge"] }),
       post.likes !== null && slipCount(ICONS.thumbUp, words["render.like"], post.likes),
       post.replies !== null && slipCount(ICONS.chat, words["render.replies"], post.replies),
       copied === post.id && el("span", { class: "said" }, countIcon(ICONS.check), words["render.linkCopied"])));
@@ -390,6 +431,7 @@ function conversation(state) {
     ways(state),
     filter && filterBox(state),
     news && el("div", { class: "views" }, el("button", { class: "button secondary", on: { click: () => act.jumpToNew() } }, countIcon(ICONS.arrowDown), news)),
+    thread.byVotes !== null && el("div", { class: "views" }, el("button", { class: "button quiet small-button", "aria-pressed": thread.byVotes, on: { click: () => act.sortByVotes() } }, countIcon(ICONS.sort), words[thread.byVotes ? "postVotes.sortOldest" : "postVotes.sortByVotes"])),
     all.map((one, index) => answer(one, index, state)),
     hasOlder && el("button", { class: "button secondary older", disabled: loadingOlder, on: { click: () => act.loadOlder() } }, countIcon(ICONS.history), words[loadingOlder ? "common.loading" : "post.loadOlderReplies"]),
   ];
@@ -1003,6 +1045,7 @@ const phone = (state) => [
 
 const menuLink = (letter, label, href) => el("button", { class: "menu-item", on: { click: () => act.openLink(href) } }, icon(letter), label);
 const heldMark = (held, letter, label, name, on) => el("button", { class: "menu-item", on: { click: () => act.mark(held.id, name, !on) } }, icon(letter), label);
+const heldForm = (held, letter, label, kind) => el("button", { class: "menu-item", on: { click: () => act.openMore(kind, held.id) } }, icon(letter), label);
 const heldItems = ({ words, held, room }) => [
   !held.open && (room === "three" && !held.reply
     ? el("button", { class: "menu-item", on: { click: () => act.pick(held.id) } }, icon(ICONS.open), words["render.openPost"])
@@ -1016,6 +1059,14 @@ const heldItems = ({ words, held, room }) => [
   held.shelf === "out" && el("button", { class: "menu-item", on: { click: () => act.unshelve(held.id) } }, icon(ICONS.folder), words["folders.removeFrom"]),
   held.follows !== null && heldMark(held, held.follows ? ICONS.quietBell : ICONS.bell, words[held.follows ? "render.unsubscribe" : "render.subscribe"], "follow", held.follows),
   held.muted !== null && heldMark(held, ICONS.mute, words[held.muted ? "render.unmuteThread" : "render.muteThread"], "mute", held.muted),
+  held.more.reminds && heldForm(held, ICONS.clock, words["bookmarkReminder.label"], "remind"),
+  held.more.unpins && el("button", { class: "menu-item", on: { click: () => act.unpinForMe(held.id) } }, icon(ICONS.unpin), words["pinOptions.clear"]),
+  held.more.wikiEdits && !held.edits && el("button", { class: "menu-item", on: { click: () => act.edit(held.id) } }, icon(ICONS.pen), words["wiki.edit"]),
+  held.more.wiki !== null && el("button", { class: "menu-item", on: { click: () => act.makeWiki(held.id, !held.more.wiki) } }, icon(ICONS.people), words[held.more.wiki ? "wiki.unmake" : "wiki.make"]),
+  held.more.tags && heldForm(held, ICONS.tag, words["tags.chipsLabel"], "tags"),
+  held.more.link !== null && heldForm(held, ICONS.globe, words[held.more.link ? "featuredLink.change" : "featuredLink.add"], "link"),
+  held.more.makesPolicy && el("button", { class: "menu-item", on: { click: () => act.changePolicy("start", held.id) } }, icon(ICONS.scroll), words["policy.make"]),
+  held.more.publishes && heldForm(held, ICONS.page, words["publishedPage.publish"], "slug"),
   held.edits && el("button", { class: "menu-item", on: { click: () => act.edit(held.id) } }, icon(ICONS.pen), words["render.editPost"]),
   held.deletes && el("button", { class: "menu-item", on: { click: () => act.delete(held.id) } }, icon(ICONS.trash), words[held.reply ? "render.deleteReply" : "render.deleteThread"]),
   held.reports && el("button", { class: "menu-item", on: { click: () => act.report(held.id) } }, icon(ICONS.flag), words["render.reportPost"]),
@@ -1253,6 +1304,36 @@ const shareWindow = ({ words, sharing, copied, wide }) => el("div", { class: wid
     sharing.wrong && note(ICONS.warning, words["share.mastodonInvalid"], "note-red")),
   el("div", { class: "buttons" }, closeButton(words["common.close"])));
 
+const REMINDERS = [{ when: "later", word: "bookmarkReminder.later" }, { when: "tomorrow", word: "bookmarkReminder.tomorrow" }, { when: "nextWeek", word: "bookmarkReminder.nextWeek" }];
+/** When to say something about a saved post. */
+const reminderChoices = ({ words, form }) => [
+  REMINDERS.map(({ when, word }) => el("button", { class: "menu-item", disabled: form.busy, on: { click: () => act.remind(when) } }, icon(ICONS.clock), words[word])),
+  form.there && el("button", { class: "menu-item", disabled: form.busy, on: { click: () => act.remind("clear") } }, icon(ICONS.cross), words["bookmarkReminder.clear"]),
+];
+const tagChoices = ({ words, form }) => [
+  form.waiting && el("p", { class: "muted", text: words["common.loading"] }),
+  !form.waiting && !form.trouble && form.choices.length === 0 && nothing(ICONS.tag, words["tags.none"]),
+  form.choices.map(({ id, label, picked }) => el("button", { class: "check", "aria-pressed": picked, disabled: form.full && !picked, on: { click: () => act.pickTag(id) } }, el("div", { class: picked ? "check-box check-on" : "check-box" }, picked && icon(ICONS.check)), label)),
+];
+/** One line for a link, or for the end of the post's own address. */
+const moreLine = ({ words, form }) => [
+  el("p", { class: "muted", text: words[form.kind === "link" ? "featuredLink.prompt" : "publishedPage.badSlug"] }),
+  el("input", { class: "box", name: "more", type: "text", "aria-label": words[form.kind === "link" ? "featuredLink.add" : "publishedPage.slugLabel"], maxlength: form.most, value: form.text, on: { input: () => act.typed("more"), enter: () => act.saveMore() } }),
+];
+const formTitle = ({ words, form }) => (form.kind === "remind" ? words["bookmarkReminder.label"] : form.kind === "tags" ? form.tagsLabel : form.kind === "link" ? words[form.there ? "featuredLink.change" : "featuredLink.add"] : words["publishedPage.slugLabel"]);
+const FORM_ICONS = { remind: ICONS.clock, tags: ICONS.tag, link: ICONS.globe, slug: ICONS.page };
+/** The small windows for what the owner switched on. */
+const moreWindow = (state) => {
+  const { words, form, wide } = state;
+  return el("div", { class: wide ? "forums forums-wide" : "forums" },
+    el("div", { class: "filter" }, form.kind === "remind" ? reminderChoices(state) : form.kind === "tags" ? tagChoices(state) : moreLine(state)),
+    form.trouble && note(ICONS.warning, form.trouble, "note-red"),
+    el("div", { class: "buttons" },
+      form.kind !== "remind" && el("button", { class: "button primary", disabled: form.busy || form.waiting, on: { click: () => act.saveMore() } }, countIcon(form.busy ? ICONS.loader : ICONS.check), words[form.busy ? "common.loading" : form.kind === "slug" ? (form.there ? "publishedPage.update" : "publishedPage.publish") : "common.save"]),
+      form.kind === "slug" && form.there && el("button", { class: "button quiet", disabled: form.busy, on: { click: () => act.takeOff() } }, countIcon(ICONS.trash), words["publishedPage.unpublish"]),
+      closeButton(words["common.cancel"])));
+};
+
 export function posts(state) {
   return el("div", { class: "screen", dir: state.rightToLeft ? "rtl" : "ltr" },
     state.announcement && el("p", { class: "announcement", text: state.announcement }),
@@ -1272,6 +1353,7 @@ export function posts(state) {
     state.part && onTop(ICONS.marker, state.words["part.title"], partWindow(state), state),
     state.naming && onTop(ICONS.folder, state.words[state.naming.new ? "folders.new" : "folders.rename"], folderWindow(state), state),
     state.shelf && onTop(ICONS.folder, state.words["folders.addTo"], shelfWindow(state), state),
+    state.form && onTop(FORM_ICONS[state.form.kind], formTitle(state), moreWindow(state), state),
     state.asking && question(state),
     state.door && onTop(ICONS.signIn, state.words[state.door.code ? "auth.totpTitle" : "common.signIn"], signingIn(state), state),
     state.help && shortcuts(state),

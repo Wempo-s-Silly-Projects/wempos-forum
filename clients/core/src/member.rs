@@ -29,6 +29,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::compose::Poll;
+use crate::more::Deed;
 use crate::picture::Picture;
 
 /// The longest a post or reply may be, as in `public/js/write/limits.js`.
@@ -194,6 +195,11 @@ pub enum Change {
         on: bool,
     },
     /// This saved reply was used.
+    /// Something the owner switched on for posts.
+    More {
+        post: i64,
+        deed: Deed,
+    },
     UseReply(String),
     /// A picture for the gallery everybody can use, from the window with that place.
     Give {
@@ -311,6 +317,7 @@ impl Change {
                 let method = if *on { Method::PUT } else { Method::DELETE };
                 (method, format!("{FOLDERS}/{folder}/items/{post}"), None)
             }
+            Self::More { post, deed } => deed.request(*post),
             Self::UseReply(id) => (Method::POST, format!("/api/canned-replies/{id}/use"), None),
             Self::Give { .. } => (Method::POST, "/api/gifs".into(), None),
             Self::Write { to, body, .. } => match to {

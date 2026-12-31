@@ -29,6 +29,7 @@ use serde_json::{json, Map, Value};
 use wempos_forum_core::app::Place;
 use wempos_forum_core::feed::FeedPage;
 use wempos_forum_core::member::{Change, Secret};
+use wempos_forum_core::more::Extra;
 use wempos_forum_core::server::Server;
 use wempos_forum_core::site::Site;
 use wempos_forum_core::{About, Answer, App, Ask, ForumError, Kept, Room, Step, Window};
@@ -80,6 +81,16 @@ impl Forum {
                     Answer::List(self.made_up["lists"][kind].clone())
                 }
                 Ask::Tags(_) => Answer::Tags(list("tags").into()),
+                Ask::TagChoices(_) => Answer::Tags(self.made_up["lists"]["tags"]["tags"].clone()),
+                Ask::Extra(asked) => {
+                    let name = match asked.extra {
+                        Extra::Answer => "answer",
+                        Extra::Policy => "policy",
+                        Extra::Page => "published",
+                        _ => "extras",
+                    };
+                    Answer::Extra(self.made_up[name].clone())
+                }
                 Ask::Search(_) => {
                     let mut found = self.made_up["search"].clone();
                     if app.view(&self.window)["search"]["full"] == true {
@@ -564,6 +575,42 @@ fn main() -> Outcome<()> {
     ] {
         states.insert(name.into(), member.after(language, acts, window)?);
     }
+
+    // A forum whose owner switched on everything there is for a post.
+    let all = "content=\"discourse-reactions,wiki-posts,bookmark-reminders,discourse-post-voting,discourse-solved,discourse-policy,page-publishing,pin-options,";
+    let name = "name=\"site-modules-on\" ";
+    let mut made_up = forum.made_up.clone();
+    made_up["thread"]["pinnedAt"] = json!("2026-12-01T00:00:00.000Z");
+    made_up["thread"]["viewerBookmarked"] = json!(true);
+    let rich = |me: Option<Value>| Forum {
+        page: forum
+            .page
+            .replace(&format!("{name}content=\""), &format!("{name}{all}")),
+        made_up: made_up.clone(),
+        window: forum.window,
+        me,
+    };
+    let (guest, helped) = (rich(None), rich(member.me.clone()));
+    let on = |act: &'static str, with: Value| [open.clone(), (act, with)];
+    for (name, acts, window) in [
+        ("answers", &on("sortByVotes", json!([]))[..], phone),
+        ("bigAnswers", &on("openMenu", json!([2]))[..], big),
+        (
+            "reminding",
+            &on("openMore", json!(["remind", 2]))[..],
+            phone,
+        ),
+        ("publishing", &on("openMore", json!(["slug", 2]))[..], desk),
+        ("linking", &on("openMore", json!(["link", 2]))[..], phone),
+        ("tagging", &on("openMore", json!(["tags", 2]))[..], big),
+    ] {
+        states.insert(name.into(), helped.after("en", acts, window)?);
+    }
+    states.insert(
+        "guestAnswers".into(),
+        guest.after("en", std::slice::from_ref(&open), desk)?,
+    );
+
     let own = ("openMenu", json!([3]));
     states.insert("own".into(), member.after("en", &[own], phone)?);
     let edit = [

@@ -325,6 +325,10 @@ impl Words {
     }
 
     /// The whole date and time.
+    pub fn zone(&self) -> &TimeZone {
+        &self.zone
+    }
+
     pub fn full(&self, then: Timestamp) -> String {
         self.date(&self.language.times.full, then)
     }
