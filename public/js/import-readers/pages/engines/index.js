@@ -23,7 +23,8 @@ import * as invision from "./invision.js";
 import * as mybb from "./mybb.js";
 import * as phpbb from "./phpbb.js";
 import * as smf from "./smf.js";
+import * as vanilla from "./vanilla.js";
 import * as vbulletin from "./vbulletin.js";
 import * as xenforo from "./xenforo.js";
 
-export const ENGINES = [phpbb, mybb, smf, vbulletin, invision, xenforo];
+export const ENGINES = [phpbb, mybb, smf, vbulletin, invision, xenforo, vanilla];
