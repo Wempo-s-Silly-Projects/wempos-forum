@@ -38,25 +38,25 @@ const QUEUES = Object.freeze({
 const hrefOf = ({ slug }) => (slug === DASHBOARD.slug ? "/admin" : `/admin/${slug}`);
 
 function guestDoor(main) {
-  main.append(heading(t("admin.staffOnlyTitle")), muted(t("admin.staffOnly")));
+  main.append(heading({ icon: "lock", text: t("admin.staffOnlyTitle") }), muted(t("admin.staffOnly")));
   // Signing in happens on the forum's own address; it sends staff back here.
-  if (onAdminHost()) main.append(el("a", { class: "button", href: handoffHref(), text: t("common.signIn") }));
+  if (onAdminHost()) main.append(el("a", { class: "button button-primary", icon: "log-in", href: handoffHref(), text: t("common.signIn") }));
 }
 
 // The server keeps staff tools shut until then, for a brand-new owner too.
-const twoStepDoor = (main) => main.append(heading(t("admin.staffOnlyTitle")),
-  el("a", { class: "button desk-two-step", href: "/?settings=twofactor", text: t("ownership.setUpTwoStep") }));
+const twoStepDoor = (main) => main.append(heading({ icon: "lock", text: t("admin.staffOnlyTitle") }),
+  el("a", { class: "button button-primary desk-two-step", icon: "shield-check", href: "/?settings=twofactor", text: t("ownership.setUpTwoStep") }));
 
 const deskMenu = (user, open, pages) => el("nav", { class: "desk-nav", "aria-label": t("admin.navLabel") },
   el("p", { class: "desk-signin", text: t("admin.signedInAs", { username: user.username }) }),
   el("ul", { class: "desk-nav-list" }, pages.map((page) => el("li", {}, el("a", {
-    class: page === open ? "desk-nav-link desk-nav-active" : "desk-nav-link", href: hrefOf(page), "aria-current": page === open ? "page" : null, text: t(page.label),
+    class: page === open ? "desk-nav-link desk-nav-active" : "desk-nav-link", href: hrefOf(page), "aria-current": page === open ? "page" : null, icon: page.icon, text: t(page.label),
   })))));
 
 const waitingIn = (rows) => rows.filter(({ status }) => status === undefined || status === "pending").length;
 
 const tile = (page, waiting) => el("a", { class: waiting > 0 ? "desk-tile desk-tile-waiting" : "desk-tile", href: hrefOf(page) },
-  el("span", { class: "desk-tile-count", text: count(waiting) }), el("span", { class: "desk-tile-label", text: t(page.label) }));
+  el("span", { class: "desk-tile-count", text: count(waiting) }), el("span", { class: "desk-tile-label", icon: page.icon, text: t(page.label) }));
 
 async function overview(pages, signal) {
   const asked = Object.entries(QUEUES).flatMap(([slug, queues]) => queues.map(([path, field]) => ({ slug, path, field })));
@@ -90,7 +90,7 @@ export const PAGES = {
     main.append(el("div", { class: "desk-shell" }, deskMenu(user, open, pages), content));
     const parts = open === DASHBOARD ? await overview(pages, signal) : await sectionBody(open, route.view, user, signal);
     if (signal.aborted) return undefined;
-    content.append(heading(t(open.label)), ...parts.flat().filter(Boolean));
+    content.append(heading({ icon: open.icon, text: t(open.label) }), ...parts.flat().filter(Boolean));
     return undefined;
   },
 };

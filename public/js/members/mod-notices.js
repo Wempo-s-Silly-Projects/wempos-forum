@@ -73,7 +73,7 @@ async function sendAppeal(sent, text) {
 
 function notice(one) {
   const warning = one.outcome === "warning";
-  const done = el("button", { type: "button", class: "button button-primary", text: t(warning ? "modnotice.understand" : "modnotice.gotIt") });
+  const done = el("button", { type: "button", class: "button button-primary", icon: "check", text: t(warning ? "modnotice.understand" : "modnotice.gotIt") });
   done.addEventListener("click", async () => {
     done.disabled = true;
     try {
@@ -120,7 +120,7 @@ const historyItem = (one) => el("li", { class: "mod-history-item" },
 
 export function historyPanel() {
   const loading = line(t("common.loading"), "muted");
-  const box = panel(t("modnotice.historyTitle"), "", loading);
+  const box = panel({ icon: "gavel", text: t("modnotice.historyTitle") }, "", loading);
   box.classList.add("mod-history");
   api(CASES).then((answer) => {
     const cases = answer?.cases ?? [];

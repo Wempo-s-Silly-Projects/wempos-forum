@@ -59,7 +59,7 @@ export async function fillSharedDrafts(box) {
     const where = el("input", {
       type: "text", class: "shared-draft-board", maxlength: LONGEST_BOARD, value: board ?? "", "aria-label": t("sharedDrafts.board"), placeholder: t("sharedDrafts.board"),
     });
-    const save = el("button", { type: "submit", class: "button", text: t("common.save") });
+    const save = el("button", { type: "submit", class: "button button-primary", icon: "save", text: t("common.save") });
     const send = () => api(id ? `${PATH}/${id}` : PATH, { method: id ? "PUT" : "POST", body: { body: text.value, board: where.value.trim() } });
     return el("form", {
       class: "shared-draft-form",
@@ -70,8 +70,8 @@ export async function fillSharedDrafts(box) {
   const item = (draft) => el("li", { class: "shared-draft" },
     el("p", { class: "muted", text: [draft.author, draft.board].filter(Boolean).join(" · ") }),
     editor(draft),
-    el("button", { type: "button", class: "button", text: t("sharedDrafts.publish"), on: { click: (event) => run(event.currentTarget, () => publish(draft), t("sharedDrafts.published")) } }),
-    el("button", { type: "button", class: "button button-quiet", text: t("common.delete"), on: { click: (event) => run(event.currentTarget, () => api(`${PATH}/${draft.id}`, { method: "DELETE" })) } }));
+    el("button", { type: "button", class: "button button-secondary", icon: "send", text: t("sharedDrafts.publish"), on: { click: (event) => run(event.currentTarget, () => publish(draft), t("sharedDrafts.published")) } }),
+    el("button", { type: "button", class: "button button-quiet", icon: "trash", text: t("common.delete"), on: { click: (event) => run(event.currentTarget, () => api(`${PATH}/${draft.id}`, { method: "DELETE" })) } }));
 
   async function draw() {
     const { drafts, max } = await api(PATH);

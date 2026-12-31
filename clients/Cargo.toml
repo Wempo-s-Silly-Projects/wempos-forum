@@ -3,7 +3,7 @@
 # it. Deliberately separate from the root pnpm workspace: this is Rust with
 # its own toolchain and lockfile.
 [workspace]
-members = ["core", "desktop", "desktop/const-random"]
+members = ["core", "desktop", "desktop/const-random", "admin", "uniffi"]
 # Wempiler, the translator, is a project of its own that only happens to live here.
 exclude = ["wempiler"]
 resolver = "2"

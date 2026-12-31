@@ -25,6 +25,7 @@ import { after, test } from "node:test";
 import { closeBrowser, Person } from "./browser.js";
 import { card, cardControl, expectStatus, freshMember, postAs, postInBrowser, refused, replyInThread, saves, unique } from "./kit.js";
 import { callAs } from "./people.js";
+import { changeRows } from "./rows.js";
 
 after(closeBrowser);
 
@@ -132,6 +133,9 @@ test("going invisible takes a member off the who's online list, going visible pu
         await saves(me, `presence ${value}`, "POST", /^\/api\/presence$/, () => button.click());
         await me.page.locator(`[data-action="presence-invisible"][data-invisible="${value}"][aria-pressed="true"]`).waitFor();
       };
+      // Visitors share one list for two minutes, and another spec may have asked
+      // for it before this admin came. Start a new one.
+      await changeRows(["UPDATE guest_cache_gen SET gen = gen + 1 WHERE id = 1"]);
       assert.equal(await listed(), true, "a member who's here is on the list");
       await pick("1");
       assert.equal(await listed(), false, "an invisible member is not on the list");

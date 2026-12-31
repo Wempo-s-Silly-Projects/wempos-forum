@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Made from clients/screens/posts.js by build.js there. Change that file, not this one.
+// Made from clients/screens/posts.js by clients/screens/build.js. Change that file, not this one.
 #![allow(non_snake_case, unused_variables, unused_parens, unreachable_code, dead_code, clippy::all)]
 use wempiler::{js, Rule, Style, Value};
 

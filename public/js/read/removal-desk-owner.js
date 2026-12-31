@@ -49,7 +49,7 @@ function personItem(desk, person) {
   ];
   item.append(node(desk.doc, "span", words.join(" · ")));
   if (desk.owner && !person.owner) {
-    const remove = confirmButton(desk, t("common.remove"), "responder:" + person.userId, "quiet", async () => {
+    const remove = confirmButton(desk, "trash", t("common.remove"), "responder:" + person.userId, "quiet", async () => {
       await desk.tools.send(RESPONDERS + "/" + person.userId, { method: "DELETE" });
       await desk.reload();
     });
@@ -62,7 +62,7 @@ function responderForm(desk) {
   const form = node(desk.doc, "div", undefined, "removal-row removal-form");
   const name = textField(desk, t("auth.username"), "responder:name", { autocomplete: "off", autocapitalize: "none", maxlength: "64" });
   const email = textField(desk, t("takeItDown.alertEmail"), "responder:email", { autocomplete: "off", inputmode: "email", maxlength: "254" });
-  form.append(name.field, email.field, actionButton(desk, t("takeItDown.responderSave"), "responder:save", "secondary", async () => {
+  form.append(name.field, email.field, actionButton(desk, "save", t("takeItDown.responderSave"), "responder:save", "secondary", async () => {
     await desk.tools.send(RESPONDERS, { method: "POST", body: { username: name.input.value.trim(), email: email.input.value.trim() } });
     for (const input of [name.input, email.input]) {
       input.value = "";
@@ -78,7 +78,7 @@ export function alertsBox(desk, alerts, search) {
   const { doc } = desk;
   const people = node(doc, "ul", undefined, "removal-people");
   people.append(...alerts.people.map((person) => personItem(desk, person)));
-  const test = actionButton(desk, t("takeItDown.testAlert"), "responder:test", "secondary", async () => {
+  const test = actionButton(desk, "send", t("takeItDown.testAlert"), "responder:test", "secondary", async () => {
     const results = fieldOf(await desk.tools.send(RESPONDERS + "/test", { method: "POST" }), "results");
     desk.say(Array.isArray(results) && results.length ? results.map(testLine).join(" ") : t("takeItDown.testNone"));
   });
@@ -119,13 +119,13 @@ function packetBox(desk, requestId, text) {
   area.setAttribute("aria-label", t("takeItDown.packet"));
   const row = node(doc, "div", undefined, "removal-row");
   row.append(
-    actionButton(desk, t("takeItDown.packetCopy"), requestId + ":packet-copy", "quiet", async () => {
+    actionButton(desk, "copy", t("takeItDown.packetCopy"), requestId + ":packet-copy", "quiet", async () => {
       const copied = await desk.tools.copy(text);
       // No clipboard here: select it, so ctrl+c works.
       if (!copied) area.select();
       desk.say(copied ? t("takeItDown.packetCopied") : t("permalinks.failed"));
     }),
-    actionButton(desk, t("takeItDown.packetSave"), requestId + ":packet-save", "quiet", async () => {
+    actionButton(desk, "download", t("takeItDown.packetSave"), requestId + ":packet-save", "quiet", async () => {
       saveText(desk, text, `removal-request-${requestId}.txt`);
       await Promise.resolve();
     }),
@@ -136,7 +136,7 @@ function packetBox(desk, requestId, text) {
 
 export function packetTool(desk, requestId) {
   const holder = node(desk.doc, "div", undefined, "removal-packet-tool");
-  const button = actionButton(desk, t("takeItDown.packet"), requestId + ":packet", "quiet", async () => {
+  const button = actionButton(desk, "file-text", t("takeItDown.packet"), requestId + ":packet", "quiet", async () => {
     const open = holder.querySelector(".removal-packet");
     if (open) open.remove();
     else {
@@ -158,7 +158,7 @@ export function holdItem(desk, hold) {
     ? t("takeItDown.holdUser", { name: hold.username ?? "#" + hold.targetId })
     : t("takeItDown.holdPost", { post: hold.targetId, name: hold.username ?? "?" });
   item.append(node(desk.doc, "span", what + " · " + when(hold.createdAt)));
-  item.append(confirmButton(desk, t("takeItDown.release"), "hold:" + hold.id, "quiet", async () => {
+  item.append(confirmButton(desk, "lock-open", t("takeItDown.release"), "hold:" + hold.id, "quiet", async () => {
     await desk.tools.send("/api/admin/legal-holds/" + hold.id, { method: "DELETE" });
     await desk.reload();
   }));
@@ -178,7 +178,7 @@ export function holdForm(desk) {
   }
   field.append(node(doc, "span", t("takeItDown.holdKind")), kind);
   const target = textField(desk, t("takeItDown.holdTarget"), "hold:target", { autocomplete: "off", autocapitalize: "none" });
-  row.append(field, target.field, actionButton(desk, t("takeItDown.holdAdd"), "hold:add", "secondary", async () => {
+  row.append(field, target.field, actionButton(desk, "plus", t("takeItDown.holdAdd"), "hold:add", "secondary", async () => {
     await desk.tools.send("/api/admin/legal-holds", { method: "POST", body: { kind: kind.value, target: target.input.value.trim() } });
     target.input.value = "";
     await desk.reload();

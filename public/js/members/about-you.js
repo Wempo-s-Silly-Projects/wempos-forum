@@ -115,7 +115,7 @@ const heldNote = () => el("p", { text: t("errors.ageHold") });
 
 function factsForm(missing, done) {
   const message = el("p", { class: "form-error", role: "alert" });
-  const save = el("button", { type: "submit", class: "button button-primary", text: t("common.save") });
+  const save = el("button", { type: "submit", class: "button button-primary", icon: "save", text: t("common.save") });
   const form = el("form", {});
   if (missing.includes("country")) askWhere(form, { id: "facts-country", name: "country", regionId: "facts-region" });
   // Only the state is missing: the forum knows it's the U.S.
@@ -145,7 +145,7 @@ function factsForm(missing, done) {
 export function factsBar(status) {
   const missing = FACTS.filter((fact) => status?.missing?.includes(fact));
   if (!status || (!status.held && missing.length === 0)) return null;
-  const title = heading(t("facts.title"), 2);
+  const title = heading({ icon: "user-round", text: t("facts.title") }, 2);
   title.id = "facts-title";
   const bar = el("section", { class: "member-facts-prompt", "aria-labelledby": title.id }, title);
   if (status.held) {

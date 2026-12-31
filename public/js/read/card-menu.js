@@ -28,8 +28,6 @@ const EVERYDAY = ".copy-link-wrap, .quote-card-action, .bookmark-toggle, .subscr
 // These come last, under a line.
 const RISKY = "[data-action='report'], [data-action='edit-post'], [data-action='delete-post']";
 const SWITCHES = ".bookmark-toggle, .subscribe-toggle, .thread-mute-toggle";
-// Buttons with words get a picture too, so every row reads the same way.
-const EXTRA_ICONS = [[".quote-card-action", "message-square-quote"], [".thread-mute-toggle", "bell-off"]];
 const ITEMS = "button[role^='menuitem']:not(:disabled)";
 
 let made = 0;
@@ -48,8 +46,6 @@ function toMenuItem(node, wrap) {
     button.removeAttribute("aria-pressed");
   } else button.setAttribute("role", "menuitem");
   button.tabIndex = -1;
-  const extra = EXTRA_ICONS.find(([selector]) => node.matches(selector));
-  if (extra) button.prepend(menuIcon(extra[1]));
   return node;
 }
 

@@ -53,7 +53,7 @@ const requestForm = () => el("form", { class: "take-it-down-form", data: { form:
   field("takeItDown.details", "takeItDown.detailsHint", longText("details", false)),
   field("takeItDown.signature", "takeItDown.signatureHint", shortText("signature", 200, "name")),
   field("takeItDown.contact", "takeItDown.contactHint", shortText("contact", 320, "email")),
-  el("button", { type: "submit", text: t("takeItDown.send") }));
+  el("button", { type: "submit", class: "button button-primary", icon: "send", text: t("takeItDown.send") }));
 
 async function send(form, text) {
   const words = Object.fromEntries(["locations", "actingFor", "details", "signature", "contact"].map((name) => [name, text(name)]));
@@ -75,9 +75,9 @@ export const postsNamed = (text) => [...new Set([...String(text).matchAll(/\/pos
 export const postNumbers = (text) => [...new Set(String(text).split(/[\s,]+/).filter(Boolean).map(Number))].filter((id) => Number.isSafeInteger(id) && id > 0);
 
 /** A button that asks "sure?" on itself: the second click does it. */
-function sureButton(label, act) {
+function sureButton(picture, label, act) {
   let sure = false;
-  return el("button", { type: "button", text: t(label), on: { async click({ currentTarget }) {
+  return el("button", { type: "button", class: "button button-secondary", icon: picture, text: t(label), on: { async click({ currentTarget }) {
     if (!sure) {
       sure = true;
       currentTarget.textContent = t("takeItDown.confirm");
@@ -122,15 +122,15 @@ function ownerPanel(signal) {
       (request.signature || request.contact) && el("p", { text: t("takeItDown.signedBy", { name: request.signature ?? "", contact: request.contact ?? "" }) }),
       open && [
         el("p", { class: "take-it-down-actions" }, numbers, " ",
-          sureButton("takeItDown.remove", () => decide(`${path}/remove`, { method: "POST", body: { postIds: postNumbers(numbers.value) } },
+          sureButton("trash", "takeItDown.remove", () => decide(`${path}/remove`, { method: "POST", body: { postIds: postNumbers(numbers.value) } },
             (reply) => t("takeItDown.removedDone", { posts: reply.posts ?? 0, copies: reply.copies ?? 0 }))), " ",
-          sureButton("takeItDown.decline", () => decide(`${path}/decline`, { method: "POST" }))),
+          sureButton("x", "takeItDown.decline", () => decide(`${path}/decline`, { method: "POST" }))),
         muted(t("takeItDown.removeHint")),
       ]);
   }
   const holdRow = ({ id, kind, targetId, username, createdAt }) => el("li", {},
     el("span", { text: `${kind === "user" ? t("takeItDown.holdUser", { name: username ?? `#${targetId}` }) : t("takeItDown.holdPost", { post: targetId, name: username ?? "?" })} \u00b7 ${when(createdAt)} ` }),
-    sureButton("takeItDown.release", () => decide(`/api/admin/legal-holds/${id}`, { method: "DELETE" })));
+    sureButton("lock-open", "takeItDown.release", () => decide(`/api/admin/legal-holds/${id}`, { method: "DELETE" })));
 
   function holdForm() {
     const kind = el("select", { "aria-label": t("takeItDown.holdKind") },
@@ -141,7 +141,7 @@ function ownerPanel(signal) {
       target.value = "";
       await load();
     });
-    return el("p", { class: "take-it-down-actions" }, kind, " ", target, " ", el("button", { type: "button", on: { click: add }, text: t("takeItDown.holdAdd") }));
+    return el("p", { class: "take-it-down-actions" }, kind, " ", target, " ", el("button", { type: "button", class: "button button-secondary", icon: "plus", on: { click: add }, text: t("takeItDown.holdAdd") }));
   }
 
   const rows = (list, row, empty) => (list.length ? list.map(row) : [el("li", { class: "muted", text: t(empty) })]);

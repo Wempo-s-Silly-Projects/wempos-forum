@@ -46,17 +46,17 @@ export function betterBoard(text) {
 export function boardHint(select, area) {
   const blurb = el("p", { class: "muted board-picker-blurb" });
   const text = el("span", { class: "board-hint-text" });
-  const button = (name, click) => el("button", { type: "button", class: `button button-quiet board-hint-${name}`, on: { click }, text: t(`boardHint.${name}`) });
+  const button = (name, picture, click) => el("button", { type: "button", class: `button button-quiet board-hint-${name}`, icon: picture, on: { click }, text: t(`boardHint.${name}`) });
   let better = null;
   let movedTo = null;
   let ignored = false;
-  const move = button("move", () => {
+  const move = button("move", "arrow-right", () => {
     movedTo = better;
     select.value = better;
     select.dispatchEvent(new Event("change", { bubbles: true }));
     area.focus();
   });
-  const keep = button("keep", () => {
+  const keep = button("keep", "check", () => {
     ignored = true;
     paint();
     area.focus();

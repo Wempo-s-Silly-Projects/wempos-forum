@@ -85,7 +85,7 @@ function readReason(box) {
 
 function openCase(viewer, show) {
   const status = statusLine("desk-cases-status");
-  const more = button(t("desk.cases.addReason"), () => {
+  const more = button(t("desk.cases.addReason"), "plus", () => {
     if (made.querySelectorAll(".case-infraction").length < MOST_REASONS) more.before(reasonFields());
   });
   const made = ownForm("case-open", [
@@ -103,7 +103,7 @@ function openCase(viewer, show) {
     show(opened);
     return t("desk.cases.opened", { id: opened.id });
   });
-  return el("section", { class: "desk-cases-open" }, el("h2", { text: t("desk.cases.openTitle") }), made, status);
+  return el("section", { class: "desk-cases-open" }, el("h2", { icon: "plus", text: t("desk.cases.openTitle") }), made, status);
 }
 
 const caseHead = (item) => t("desk.cases.caseHead", {
@@ -213,7 +213,7 @@ function findMember() {
 
 function waitingCase(item) {
   const row = el("div", { class: "case-row" }, line(caseHead(item)), suggested(item),
-    button(t("desk.cases.findButton"), async ({ currentTarget }) => {
+    button(t("desk.cases.findButton"), "magnifier", async ({ currentTarget }) => {
       try {
         const { case: found } = await whileBusy(currentTarget, () => api(`/api/admin/cases/${item.id}`));
         row.replaceChildren(caseCard(found));
@@ -227,10 +227,10 @@ function waitingCase(item) {
   return row;
 }
 
-const waitingCases = (pending) => el("section", { class: "desk-cases-pending" }, el("h2", { text: t("desk.cases.pendingTitle") }),
+const waitingCases = (pending) => el("section", { class: "desk-cases-pending" }, el("h2", { icon: "hourglass", text: t("desk.cases.pendingTitle") }),
   pending.length ? el("div", {}, pending.map(waitingCase)) : empty("desk.cases.pendingEmpty"));
 
-const caseLog = (events) => el("section", { class: "desk-cases-log" }, el("h2", { text: t("desk.cases.logTitle") }),
+const caseLog = (events) => el("section", { class: "desk-cases-log" }, el("h2", { icon: "history", text: t("desk.cases.logTitle") }),
   events.length ? el("ol", {}, events.map((event) => el("li", { text: t("desk.cases.logLine", {
     when: dateTime(event.createdAt), actor: event.actor || "?", action: event.action, id: event.caseId || "-", target: event.target || "-", reason: event.reason || "",
   }) }))) : empty("desk.cases.logEmpty"));

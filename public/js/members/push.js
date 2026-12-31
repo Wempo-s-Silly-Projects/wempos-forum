@@ -61,9 +61,9 @@ function deviceList(say) {
   };
   function show(devices) {
     list.replaceChildren(...(devices.length ? [
-      el("h3", { text: t("push.devicesTitle") }),
+      el("h3", { icon: "smartphone", text: t("push.devicesTitle") }),
       el("ul", {}, devices.map(({ id, label }) => el("li", {}, el("span", { text: label || t("push.deviceUnknown") }), " ",
-        el("button", { type: "button", class: "button-secondary", text: t("common.remove"), on: { click: () => remove(id) } })))),
+        el("button", { type: "button", class: "button button-secondary", icon: "trash", text: t("common.remove"), on: { click: () => remove(id) } })))),
     ] : []));
   }
   return { list, show };
@@ -114,11 +114,11 @@ async function fill(box, { configured, publicKey, prefs, devices }) {
   power.checked = !problem && await isOn().catch(() => false);
   show(devices);
   box.append(...(problem ? [note(problem)] : []), label, kindSwitches(prefs, say), list,
-    el("button", { type: "button", class: "button-secondary", text: t("push.test"), on: { click: sendTest } }), status);
+    el("button", { type: "button", class: "button button-secondary", icon: "send", text: t("push.test"), on: { click: sendTest } }), status);
 }
 
 export function pushPanel() {
-  const box = panel(t("push.title"), "", note("push.help"));
+  const box = panel({ icon: "bell", text: t("push.title") }, "", note("push.help"));
   box.classList.add("push-panel");
   api(PUSH_PATH).then((answer) => fill(box, answer)).catch(() => box.append(note("notifPrefs.loadError")));
   return box;

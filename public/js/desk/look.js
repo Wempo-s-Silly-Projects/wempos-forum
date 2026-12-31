@@ -42,7 +42,7 @@ const brandingForm = ({ saved, defaults, limits }) => form("branding-save", ["na
   placeholder: defaults?.[name], description: name === "tagline" ? t("desk.branding.taglineHelp") : null,
 })), t("desk.branding.saveButton"));
 
-const foolsSwitch = (forcedOff) => el("section", { class: "panel fools-owner-switch" }, el("h2", { text: t("desk.fools.title") }),
+const foolsSwitch = (forcedOff) => el("section", { class: "panel fools-owner-switch" }, el("h2", { icon: "party-popper", text: t("desk.fools.title") }),
   form("saturday-fools-save", [
     el("label", { for: "fools-forced-off" }, el("input", { type: "checkbox", id: "fools-forced-off", name: "forcedOff", checked: forcedOff }), ` ${t("desk.fools.offLabel")}`),
   ], t("desk.fools.save")));
@@ -60,7 +60,7 @@ export const rules = {
   build: (answer) => el("div", { class: "rules-editor" },
     el("p", { class: "accent-picker-label", id: "rules-label", text: t("admin.rulesLabel") }),
     el("textarea", { class: "css-editor-input", id: "rules-input", rows: 10, maxlength: LONGEST_RULES, "aria-labelledby": "rules-label", value: answer.rules ?? "" }),
-    actionButton("save-forum-rules", t("admin.saveRules"))),
+    actionButton("save-forum-rules", t("admin.saveRules"), { icon: "save" })),
 };
 
 const FILTER_SOURCES = Object.freeze({ database: "desk.filter.sourceDatabase", secret: "desk.filter.sourceSecret" });
@@ -89,12 +89,12 @@ const tagField = (name, label, attributes = {}) => [
 export const tags = {
   load: (ask) => ask("/api/tags"),
   build: ({ tags: all }) => el("div", { class: "tag-manager" },
-    el("form", { class: "tag-manager-form", data: { form: "tag-create" } },
+    el("form", { class: "tag-manager-form quick-form", data: { form: "tag-create" } },
       tagField("slug", "tags.slugLabel", { pattern: "[a-z0-9\\-]{2,24}" }), tagField("label", "tags.labelField"),
-      el("button", { type: "submit", class: "button", text: t("tags.create") })),
+      el("button", { type: "submit", class: "button button-primary", icon: "plus", text: t("tags.create") })),
     list(all).length ? el("ul", { class: "tag-manager-list" }, all.map(({ id, slug, label }) => el("li", { class: "tag-manager-item" },
       el("a", { class: "tag-manager-label", href: `/tag/${slug}`, text: label }),
-      actionButton("tag-delete", t("common.delete"), { tagId: id }, "button button-quiet")))) : empty("tags.none")),
+      actionButton("tag-delete", t("common.delete"), { icon: "trash", tagId: id }, "button button-quiet")))) : empty("tags.none")),
 };
 
 const LINKS = "/api/sidebar-links";
@@ -126,7 +126,7 @@ export const sidebarLinks = {
         const links = readMenuLinks(community);
         total.textContent = t("sidebarLinks.count", { count: links.length, max: max?.community || MOST_LINKS });
         return links.map((link) => {
-          const remove = button(t("sidebarLinks.remove"), change(async () => {
+          const remove = button(t("sidebarLinks.remove"), "trash", change(async () => {
             await api(`${LINKS}/${link.id}`, { method: "DELETE" });
             forgetMenuLinks();
             editor.status.textContent = t("sidebarLinks.saved");

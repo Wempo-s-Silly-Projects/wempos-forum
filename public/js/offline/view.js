@@ -36,7 +36,7 @@ export const plainCard = ({ author, body, createdAt }) => el("article", { class:
 
 /** A saved post with its replies; card(post) draws one. */
 export const savedPost = ({ post, savedAt }, card) => [
-  heading(t("post.conversationTitle")), note(t("offline.savedCopyNote", { time: timeAgo(savedAt) })), card(post), heading(t("post.repliesTitle"), 2),
+  heading({ icon: "messages-square", text: t("post.conversationTitle") }), note(t("offline.savedCopyNote", { time: timeAgo(savedAt) })), card(post), heading({ icon: "messages-square", text: t("post.repliesTitle") }, 2),
   post.replies.length ? el("div", { class: "post-list replies-list" }, post.replies.map(card)) : empty(t("post.noReplies")),
 ];
 
@@ -48,7 +48,7 @@ export function titleOf({ body }) {
 
 /** Everything saved here. isMissing: the post they asked for isn't among it. */
 export const savedList = (threads, { isMissing }) => [
-  heading(t("offline.savedListTitle")), ...(isMissing ? [note(t("offline.notSaved"))] : []),
+  heading({ icon: "newspaper", text: t("offline.savedListTitle") }), ...(isMissing ? [note(t("offline.notSaved"))] : []),
   ...(threads.length ? [
     note(t("offline.savedListIntro")),
     el("ul", { class: "saved-threads" }, threads.map(({ id, post, savedAt }) =>
@@ -68,6 +68,6 @@ export function waitingCards(items, onDiscard) {
         class: `pending-reply-status${isRefused ? " is-failed" : ""}`, role: "status",
         text: isRefused ? t("offline.sendFailed", { reason: item.error }) : t("offline.waitingToSend"),
       }),
-      isRefused && el("button", { type: "button", class: "button button-secondary", text: t("offline.discard"), on: { click: () => onDiscard(item) } }));
+      isRefused && el("button", { type: "button", class: "button button-secondary", icon: "trash", text: t("offline.discard"), on: { click: () => onDiscard(item) } }));
   }))];
 }

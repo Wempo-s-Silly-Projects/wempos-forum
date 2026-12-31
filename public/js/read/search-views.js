@@ -48,7 +48,7 @@ function filters({ query, since = SEARCH_SINCE[0], sort = SEARCH_SORTS[0] }) {
 const foundReply = (reply, query) => el("article", { class: "reply-search-card" },
   el("p", { class: "reply-search-thread", text: t(reply.parent ? "feed.replyThreadByParent" : "feed.replyThreadBySomeone") }),
   el("p", { class: "reply-search-body" }, marked(highlightParts(maskSpoilers(reply.body), query))),
-  el("a", { class: "button button-quiet", href: `/posts/${reply.threadId}`, text: t("feed.openThread") }));
+  el("a", { class: "button button-quiet", icon: "open", href: `/posts/${reply.threadId}`, text: t("feed.openThread") }));
 
 const foundPerson = ({ username, bio }, query) => el("li", {},
   el("a", { href: profileHref(username) }, marked(highlightParts(username, query))), bio && el("p", { class: "muted", text: bio }));
@@ -56,11 +56,11 @@ const foundPerson = ({ username, bio }, query) => el("li", {},
 export const searchPath = (route) => `/api/search?${apiQuery({ q: route.query, in: "replies", ...searchFilters(route) })}`;
 /** posts: the found posts as cards, or the line that there are none. */
 export const searchPage = (route, { replies, users }, posts) => [
-  heading(t("feed.searchResults"), 2), el("p", { class: "muted", text: t("feed.searchResultsFor", { query: route.query }) }), filters(route),
-  ...(replies ? [heading(t("feed.repliesTitle"), 2), replies.length
+  heading({ icon: "magnifier", text: t("feed.searchResults") }, 2), el("p", { class: "muted", text: t("feed.searchResultsFor", { query: route.query }) }), filters(route),
+  ...(replies ? [heading({ icon: "messages-square", text: t("feed.repliesTitle") }, 2), replies.length
     ? el("div", { class: "reply-search-results" }, replies.map((reply) => foundReply(reply, route.query))) : empty(t("feed.noReplyMatches"))] : []),
-  panel(t("feed.peopleTitle"), "", users.length ? el("ul", { class: "result-list" }, users.map((user) => foundPerson(user, route.query))) : empty(t("feed.noUserMatches"))),
-  heading(t("feed.postsTitle"), 2),
+  panel({ icon: "users", text: t("feed.peopleTitle") }, "", users.length ? el("ul", { class: "result-list" }, users.map((user) => foundPerson(user, route.query))) : empty(t("feed.noUserMatches"))),
+  heading({ icon: "newspaper", text: t("feed.postsTitle") }, 2),
   posts,
 ];
 
@@ -79,9 +79,9 @@ function fullSearchForm({ query }, onSearch) {
     event.preventDefault();
     onSearch(field.querySelector("input").value.trim());
   };
-  return el("form", { class: "full-search-form", role: "search", on: { submit: go } }, field, el("button", { type: "submit", class: "button", text: t("shell.search") }));
+  return el("form", { class: "full-search-form", role: "search", on: { submit: go } }, field, el("button", { type: "submit", class: "button button-secondary", icon: "magnifier", text: t("shell.search") }));
 }
-export const fullSearchTop = (route, onSearch) => [heading(t("modules.label.search"), 2), fullSearchForm(route, onSearch)];
+export const fullSearchTop = (route, onSearch) => [heading({ icon: "magnifier", text: t("modules.label.search") }, 2), fullSearchForm(route, onSearch)];
 /** What's between the box and the results, or the hint when nothing was asked yet. */
 export const fullSearchChoices = ({ query, sort = SEARCH_SORTS[0] }) => (query
   ? [choices(t("search.sortLabel"), SORT, sort, (value) => fullSearchAddress(query, value)), el("p", {}, el("a", { href: searchAddress(query), text: t("search.fullClassic") }))]

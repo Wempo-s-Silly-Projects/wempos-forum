@@ -41,7 +41,7 @@ function yearCard({ year, years = [], stats, busiestMonth, topBoard, topPost }, 
   // Likes stay away where they may not be shown.
   const shown = STATS.filter(([name]) => stats[name] !== undefined);
   const didSomething = shown.some(([name]) => name !== "activeDays" && stats[name] > 0);
-  return el("section", { class: "user-summary rewind" }, el("h2", { class: "user-summary-title", text: t("rewind.title", { year }) }),
+  return el("section", { class: "user-summary rewind" }, el("h2", { class: "user-summary-title", icon: "calendar", text: t("rewind.title", { year }) }),
     years.length > 1 && el("div", { class: "leaderboard-periods", role: "group", "aria-label": t("rewind.yearsLabel") }, years.map((other) => el("button", {
       type: "button", class: "button button-quiet leaderboard-period", "aria-pressed": String(other === year), on: { click: () => pick(other) }, text: other,
     }))),

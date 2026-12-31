@@ -59,12 +59,39 @@ impl From<reqwest::Error> for ForumError {
         if let Some(status) = error.status() {
             return ForumError::Http(status.as_u16(), error.to_string());
         }
-        ForumError::Network(error.to_string())
+        ForumError::Network(plain_reason(&error))
     }
+}
+
+/// What a person can do something with; reqwest's own words are for programmers.
+fn plain_reason(error: &reqwest::Error) -> String {
+    if error.is_timeout() {
+        return "it took too long. try again in a moment.".into();
+    }
+    if error.is_connect() {
+        return "couldn't connect. check your internet, then try again.".into();
+    }
+    "the connection broke off. try again.".into()
 }
 
 impl From<serde_json::Error> for ForumError {
     fn from(error: serde_json::Error) -> Self {
         ForumError::Json(error.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::session::ForumClient;
+
+    #[tokio::test]
+    async fn no_connection_is_said_in_plain_words() {
+        // Nobody listens on port 1.
+        let client = ForumClient::new("http://localhost:1").expect("an origin");
+        let error = client.look("/api/session").await.expect_err("no answer");
+        assert_eq!(
+            error.message(),
+            "the forum didn't answer: couldn't connect. check your internet, then try again."
+        );
     }
 }

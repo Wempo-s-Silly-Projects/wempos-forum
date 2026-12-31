@@ -34,19 +34,22 @@ const STATES = Object.freeze(["pending", "visible", "hidden"]);
 const NEXT = Object.freeze({ pending: ["approve", "hide"], visible: ["hide"], hidden: ["restore"] });
 const text = (name, vars) => t(`outside.desk.${name}`, vars);
 
-const names = (part) => ({ panel: `outside-desk-${part}`, form: "outside-desk-form", status: "muted", list: "outside-desk-list" });
-const section = (title, ...parts) => el("section", { class: "outside-desk-section" }, heading(text(title), 2), ...parts);
+const PICTURES = Object.freeze({ approve: "check", hide: "eye-off", restore: "undo-2" });
+const TITLES = Object.freeze({ posts: "message-circle", blocks: "ban", followers: "users", stopTitle: "octagon-alert" });
 
-const original = (href) => el("a", { href, target: "_blank", rel: "noopener noreferrer nofollow ugc", text: t("outside.original") });
+const names = (part) => ({ panel: `outside-desk-${part}`, form: "outside-desk-form", status: "muted", list: "outside-desk-list" });
+const section = (title, ...parts) => el("section", { class: "outside-desk-section" }, heading({ icon: TITLES[title], text: text(title) }, 2), ...parts);
+
+const original = (href) => el("a", { href, target: "_blank", rel: "noopener noreferrer nofollow ugc", icon: "open", text: t("outside.original") });
 
 function postRow(post, change) {
-  const decide = (action) => button(text(action), change(() => api(`${PATH}/remote-posts/${post.id}/${action}`, { method: "POST" })), "button button-secondary");
+  const decide = (action) => button(text(action), PICTURES[action], change(() => api(`${PATH}/remote-posts/${post.id}/${action}`, { method: "POST" })), "button button-secondary");
   return el("li", { class: "outside-desk-post" },
     el("p", { class: "outside-by" }, el("strong", { text: `@${post.actor.handle}` }), ` \u00b7 ${dateTime(post.createdAt)}`),
     post.title && el("p", { class: "outside-title", text: post.title }),
     el("p", { class: "outside-text", text: post.text }),
     el("div", { class: "form-actions" }, list(NEXT[post.status]).map(decide),
-      post.rootPostId && el("a", { href: `/posts/${post.rootPostId}`, text: text("openPost") }), original(post.apId)));
+      post.rootPostId && el("a", { icon: "arrow-right", href: `/posts/${post.rootPostId}`, text: text("openPost") }), original(post.apId)));
 }
 
 function postsPart(first) {
@@ -68,14 +71,14 @@ function blocksPart(first) {
   return section("blocks", listEditor({
     asForm: true, name: names("blocks"), intro: [muted(text("blockNote"))],
     fields: [labelled("outside-desk-field", text("what"), kind), value],
-    addLabel: text("block"),
+    addLabel: text("block"), addIcon: "ban",
     add: async () => {
       await api(`${PATH}/blocks`, { method: "POST", body: { kind: kind.value, value: value.value } });
       value.value = "";
     },
     load: () => api(`${PATH}/blocks`),
     rows: ({ items }, { change }) => list(items).map((block) => el("li", { class: "outside-desk-row" }, el("span", { text: block.value }),
-      button(text("unblock"), change(() => api(`${PATH}/blocks/${block.id}`, { method: "DELETE" })), "button button-quiet"))),
+      button(text("unblock"), "undo-2", change(() => api(`${PATH}/blocks/${block.id}`, { method: "DELETE" })), "button button-quiet"))),
     none: text("noBlocks"), failed: FAILED, first,
   }).node);
 }
@@ -86,7 +89,7 @@ function followersPart(first) {
     load: () => api(`${PATH}/followers`),
     rows: ({ items }, { change }) => list(items).map((follower) => el("li", { class: "outside-desk-row" },
       el("span", { text: `${follower.actor} \u00b7 ${follower.board}` }),
-      button(text("remove"), change(() => api(`${PATH}/followers/${follower.id}`, { method: "DELETE" })), "button button-quiet"))),
+      button(text("remove"), "trash", change(() => api(`${PATH}/followers/${follower.id}`, { method: "DELETE" })), "button button-quiet"))),
     none: text("noFollowers"), failed: FAILED, first,
   }).node);
 }
@@ -96,7 +99,7 @@ function stopPart(recalling) {
   const said = statusLine("muted");
   const done = () => { said.textContent = text("stopping"); };
   let asked = false;
-  const stop = button(text("stop"), () => {
+  const stop = button(text("stop"), "octagon-alert", () => {
     if (!asked) {
       asked = true;
       stop.textContent = text("stopSure");

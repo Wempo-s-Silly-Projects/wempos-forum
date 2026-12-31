@@ -35,7 +35,7 @@ function manager(first, max) {
   const status = el("p", { class: "menu-links-status", role: "status" });
 
   const row = ({ id, label, href }) => {
-    const remove = el("button", { type: "button", class: "button button-quiet", "aria-label": t("sidebarLinks.removeNamed", { label }), text: t("sidebarLinks.remove") });
+    const remove = el("button", { type: "button", class: "button button-quiet", icon: "trash", "aria-label": t("sidebarLinks.removeNamed", { label }), text: t("sidebarLinks.remove") });
     remove.addEventListener("click", async () => {
       remove.disabled = true;
       try {
@@ -61,7 +61,7 @@ function manager(first, max) {
 
   const name = el("input", { type: "text", maxlength: 40, required: true, "aria-label": t("sidebarLinks.label"), placeholder: t("sidebarLinks.label") });
   const where = el("input", { type: "text", maxlength: 300, required: true, "aria-label": t("sidebarLinks.href"), placeholder: "/c/general" });
-  const add = el("button", { type: "submit", class: "button", text: t("sidebarLinks.add") });
+  const add = el("button", { type: "submit", class: "button button-primary", icon: "plus", text: t("sidebarLinks.add") });
   const form = el("form", { class: "menu-links-form" }, name, where, add);
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -90,7 +90,7 @@ export async function linksPanel() {
   if (!moduleOptedIn("custom-sidebar-sections")) return null;
   const answer = await api(LINKS).catch(() => null);
   if (!Array.isArray(answer?.mine)) return null;
-  const node = panel(t("sidebarLinks.mine"), t("sidebarLinks.mineIntro"), manager(readMenuLinks(answer.mine), Number(answer.max?.mine) || DEFAULT_MAX));
+  const node = panel({ icon: "link", text: t("sidebarLinks.mine") }, t("sidebarLinks.mineIntro"), manager(readMenuLinks(answer.mine), Number(answer.max?.mine) || DEFAULT_MAX));
   node.classList.add("menu-links-panel");
   return node;
 }

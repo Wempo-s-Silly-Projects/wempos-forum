@@ -24,8 +24,10 @@
 //! the session response and every non-GET request echoes it back as a header,
 //! the same contract the web client follows.
 
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use reqwest::cookie::Jar;
 use reqwest::header::{HeaderValue, ACCEPT};
 use reqwest::{Client, StatusCode, Url};
 use serde_json::{json, Value};
@@ -39,6 +41,10 @@ use crate::server::{wants_human, Server};
 use crate::site::Site;
 use crate::CLIENT_HEADER;
 
+mod account;
+
+pub use account::SignIn;
+
 const TIMEOUT: Duration = Duration::from_secs(15);
 const PAGE_MAX: usize = 4 << 20;
 /// Uploads stop at 10 MiB.
@@ -47,6 +53,9 @@ const PICTURE_MAX: usize = 16 << 20;
 pub struct ForumClient {
     origin: Url,
     http: Client,
+    jar: Arc<Jar>,
+    /// The token of the session in the jar, once somebody asked for it.
+    token: Mutex<Option<String>>,
 }
 
 impl ForumClient {
@@ -55,6 +64,7 @@ impl ForumClient {
         let origin: Url = origin.parse().map_err(|error| {
             ForumError::Network(format!("{origin} isn't a forum origin: {error}"))
         })?;
+        let jar = Arc::new(Jar::default());
         let http = Client::builder()
             .user_agent(concat!(
                 env!("CARGO_PKG_NAME"),
@@ -64,13 +74,18 @@ impl ForumClient {
                 env!("CARGO_CRATE_NAME"),
                 ")"
             ))
-            .cookie_store(true)
+            .cookie_provider(jar.clone())
             // A forum may only answer for itself: following it elsewhere could
             // take a password along.
             .redirect(reqwest::redirect::Policy::none())
             .build()
             .map_err(|error| ForumError::Network(error.to_string()))?;
-        Ok(Self { origin, http })
+        Ok(Self {
+            origin,
+            http,
+            jar,
+            token: Mutex::new(None),
+        })
     }
 
     pub fn origin(&self) -> &Url {
@@ -138,10 +153,7 @@ impl ForumClient {
         }
         let response = request.send().await.map_err(ForumError::from)?;
         let status = response.status();
-        let text = response
-            .text()
-            .await
-            .map_err(|error| ForumError::Network(error.to_string()))?;
+        let text = response.text().await.map_err(ForumError::from)?;
         let parsed: Value = if text.is_empty() {
             Value::Null
         } else {

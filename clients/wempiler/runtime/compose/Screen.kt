@@ -314,9 +314,14 @@ class Screen(
     // What's typed stays while the screen is drawn again; the screen only changes it by giving another value.
     var typed by remember(props.field("name").asText()) { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
     var given by remember(props.field("name").asText()) { mutableStateOf(value) }
+    // What was typed and hasn't come back yet. Someone who types on is ahead of the screen, and its late answers
+    // to the letters before must not take the newer ones away.
+    val underway = remember(props.field("name").asText()) { ArrayDeque<String>() }
     if (value != given) {
       given = value
-      if (value != typed.text) typed = TextFieldValue(value, TextRange(value.length))
+      val answers = underway.indexOf(value)
+      if (answers >= 0) repeat(answers + 1) { underway.removeFirst() }
+      else if (value != typed.text) typed = TextFieldValue(value, TextRange(value.length))
     }
     val say = { name: String -> run(piece.field("on").field(name).items(), Value.Text(typed.text)) }
     val most = props.field("maxlength").asText()?.toIntOrNull() ?: (props.field("maxlength") as? Value.Number)?.number?.toInt() ?: Int.MAX_VALUE
@@ -329,7 +334,10 @@ class Screen(
         val changed = next.text != typed.text
         if (next.text.length <= most || next.text.length < typed.text.length) {
           typed = next
-          if (changed) say("input")
+          if (changed) {
+            underway.addLast(next.text)
+            say("input")
+          }
         }
       },
       look, enabled = !props.field("disabled").truthy(), textStyle = words.style, singleLine = one,
@@ -383,6 +391,8 @@ class Screen(
           val grows = own.grow != null && room.tall && style.scroll != true
           var place: Modifier = Modifier
           if (grows) place = place.weight(own.grow ?: 1f)
+          // What scrolls makes room for what stands under it, like in CSS.
+          else if (own.scroll == true && style.scroll != true) place = place.weight(1f, fill = false)
           if (own.centered == true) place = place.align(Alignment.CenterHorizontally)
           own.maxWidth?.let { place = place.widthIn(max = it.dp) }
           if (stretch && !sized) place = place.fillMaxWidth()

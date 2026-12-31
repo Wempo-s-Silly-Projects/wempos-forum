@@ -32,7 +32,7 @@ const time = (when) => el("time", { datetime: when, text: new Date(when).toLocal
 export function outsideCard(post, user) {
   const said = el("span", { class: "muted", role: "status" });
   const card = el("article", { class: "outside-post" });
-  const hide = isStaff(user) && el("button", { type: "button", class: "button button-quiet outside-hide", text: t("outside.hide"), on: { click: async ({ currentTarget }) => {
+  const hide = isStaff(user) && el("button", { type: "button", class: "button button-quiet outside-hide", icon: "eye-off", text: t("outside.hide"), on: { click: async ({ currentTarget }) => {
     currentTarget.disabled = true;
     try {
       await api(`/api/admin/fediverse/remote-posts/${post.id}/hide`, { method: "POST" });
@@ -46,12 +46,12 @@ export function outsideCard(post, user) {
     el("p", { class: "outside-by" }, el("strong", { text: post.actor.name }), ` @${post.actor.handle} \u00b7 `, time(post.createdAt)),
     post.title && el("p", { class: "outside-title", text: post.title }),
     el("p", { class: "outside-text", text: post.text }),
-    el("p", { class: "outside-links" }, el("a", { href: post.apId, target: "_blank", rel: REL, text: t("outside.original") }), hide, said),
+    el("p", { class: "outside-links" }, el("a", { href: post.apId, target: "_blank", rel: REL, icon: "open", text: t("outside.original") }), hide, said),
   ].filter(Boolean));
   return card;
 }
 
-const section = (...parts) => el("section", { class: "outside-posts" }, heading(t("outside.title"), 2), ...parts);
+const section = (...parts) => el("section", { class: "outside-posts" }, heading({ icon: "globe", text: t("outside.title") }, 2), ...parts);
 
 /** The outside replies under a post, or nothing when there are none. */
 export async function outsideReplies(postId, user, signal) {
@@ -62,7 +62,7 @@ export async function outsideReplies(postId, user, signal) {
 
 // The answers come when somebody opens them.
 function answers(post, user) {
-  const box = el("details", { class: "outside-answers" }, el("summary", { text: tn("outside.replies", post.replies) }));
+  const box = el("details", { class: "outside-answers" }, el("summary", { icon: "message-circle", text: tn("outside.replies", post.replies) }));
   let asked = false;
   box.addEventListener("toggle", async () => {
     if (!box.open || asked) return;

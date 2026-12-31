@@ -153,9 +153,9 @@ function views(post) {
   return chip;
 }
 
-/** An on/off button. key: the data attribute that remembers which it is now. */
-function toggle(post, { action, key, on, name, label, picture }) {
-  const data = { action, postId: post.id, [key]: on ? "1" : "0" };
+/** An on/off button. key: the data attribute that remembers which it is now. picture: only that icon; words: the icon in front of the label. */
+function toggle(post, { action, key, on, name, label, picture, words }) {
+  const data = { action, postId: post.id, [key]: on ? "1" : "0", icon: words };
   const button = picture ? iconAction(icon(picture), label, data, name) : wordAction(label, data, name);
   button.setAttribute("aria-pressed", String(Boolean(on)));
   return button;
@@ -172,11 +172,11 @@ const subscribe = (post) => post.subscribed !== undefined && toggle(post, {
 // Only a post's own page knows whether it's muted.
 const mute = (post) => post.viewerMuted !== undefined && toggle(post, {
   action: "toggle-thread-mute", key: "muted", on: post.viewerMuted, name: "thread-mute-toggle",
-  label: t(post.viewerMuted ? "render.unmuteThread" : "render.muteThread"),
+  label: t(post.viewerMuted ? "render.unmuteThread" : "render.muteThread"), words: post.viewerMuted ? "volume" : "volume-x",
 });
 
 const noticeButton = (post) => moduleOptedIn("post-notices") && wordAction(t("postNotices.edit"),
-  { action: "post-notice-edit", postId: post.id, noticeText: post.notice?.type === "custom" ? String(post.notice.text ?? "") : "" });
+  { icon: "info", action: "post-notice-edit", postId: post.id, noticeText: post.notice?.type === "custom" ? String(post.notice.text ?? "") : "" });
 
 function ownButtons(post) {
   const edit = iconAction(icon("pen"), t("render.editPost"), { action: "edit-post", postId: post.id });
@@ -197,20 +197,20 @@ function quote(post, viewer) {
 }
 
 const showReplies = (post) => post.subReplyCount > 0 && el("button", {
-  type: "button", class: "button button-quiet", "aria-expanded": "false",
+  type: "button", class: "button button-quiet", icon: "messages-square", "aria-expanded": "false",
   data: { action: "expand-sub-replies", postId: post.id }, text: tn("render.showReplies", post.subReplyCount),
 });
 
 function featuredLinkButton(post, viewer) {
   if (!moduleOptedIn("featured-link") || !(isStaff(viewer) || isOwn(post, viewer))) return null;
   return wordAction(t(post.featuredLink ? "featuredLink.change" : "featuredLink.add"),
-    { action: "featured-link-edit", postId: post.id, featuredLink: post.featuredLink || null });
+    { icon: "link", action: "featured-link-edit", postId: post.id, featuredLink: post.featuredLink || null });
 }
 
 function suggestionButtons(post) {
   if (post.board !== "suggestions") return null;
-  const choices = post.suggestionStatus ? [["open", "render.reopen"]] : [["resolved", "render.resolve"], ["declined", "render.decline"]];
-  return choices.map(([status, key]) => wordAction(t(key), { action: "suggestion-status", postId: post.id, status }));
+  const choices = post.suggestionStatus ? [["open", "render.reopen", "undo-2"]] : [["resolved", "render.resolve", "circle-check"], ["declined", "render.decline", "circle-x"]];
+  return choices.map(([status, key, picture]) => wordAction(t(key), { icon: picture, action: "suggestion-status", postId: post.id, status }));
 }
 
 function staffButtons(post) {
@@ -221,9 +221,9 @@ function staffButtons(post) {
       : iconAction(menuIcon("pin"), t("render.pin"), { action: "thread-pin", postId }),
     post.locked === true ? iconAction(menuIcon("lock-open"), t("threadLock.unlock"), { action: "thread-unlock", postId })
       : iconAction(menuIcon("lock"), t("threadLock.lock"), { action: "thread-lock", postId }),
-    moduleOptedIn("banner") && wordAction(t(isBanner ? "banner.remove" : "banner.make"), { action: isBanner ? "banner-clear" : "banner-set", postId }),
+    moduleOptedIn("banner") && wordAction(t(isBanner ? "banner.remove" : "banner.make"), { icon: "megaphone", action: isBanner ? "banner-clear" : "banner-set", postId }),
     moduleOptedIn("unlist") && wordAction(t(post.unlisted === true ? "unlist.relist" : "unlist.unlist"),
-      { action: post.unlisted === true ? "thread-relist" : "thread-unlist", postId }),
+      { icon: post.unlisted === true ? "eye" : "eye-off", action: post.unlisted === true ? "thread-relist" : "thread-unlist", postId }),
     suggestionButtons(post),
   ];
 }
@@ -255,7 +255,7 @@ function buttons(post, viewer, threadId) {
     viewer && post.parent && post.publicLevel === 1 && iconAction(menuIcon("reply"), t("common.reply"), { action: "reply-to", postId: post.id }),
     quote(post, viewer),
     showReplies(post),
-    viewer && root && post.pinnedAt && moduleOptedIn("pin-options") && wordAction(t("pinOptions.clear"), { action: "pin-clear", postId: post.id }),
+    viewer && root && post.pinnedAt && moduleOptedIn("pin-options") && wordAction(t("pinOptions.clear"), { icon: "pin-off", action: "pin-clear", postId: post.id }),
     root && featuredLinkButton(post, viewer),
     root && isStaff(viewer) && staffButtons(post));
 }

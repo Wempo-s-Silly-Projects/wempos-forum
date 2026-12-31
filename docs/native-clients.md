@@ -93,6 +93,33 @@ wempos-forum-desktop` next to `pnpm dev`. Linux needs `libxkbcommon-dev`,
 `libxkbcommon-x11-dev` and Vulkan. The pictures of the Android version:
 `cd clients/mobile/android && gradle :screens:recordPaparazziDebug`.
 
+## The moderation desk
+
+The desk (`/admin`) is an app of its own for phones, built from the same parts:
+
+- `clients/admin/` is the desk without a window: `src/pages.rs` has every page,
+  `src/forms.rs` every sheet that asks something first, `src/lib.rs` the flow.
+  It keeps no rules of its own: the forum decides who may do what. It opens for
+  staff with two-step sign-in only, like the website.
+- `clients/admin/desk.js` + `desk.css` is the screen. The CSS starts with the
+  member apps' own (`@import`), so both look the same.
+- `clients/uniffi/` is the way from Kotlin and Swift into Rust. One `Desk` takes
+  taps and hands back whole screens as JSON.
+- `clients/mobile/android/shell/` is what every Android app of ours needs around
+  its screens: it builds the Rust side, has the fonts, and `Vault` keeps the
+  session encrypted with a key from the Android Keystore, out of every backup.
+- `clients/mobile/android/admin/` is the app: `gradle :admin:assembleDebug`, with
+  the Rust targets `aarch64-linux-android` and `x86_64-linux-android`.
+- Media, shared drafts, site texts, user fields, experiments, the import and the
+  settings open on the website. Signing in needs a forum whose captcha an app can
+  solve: Anubis only lets browsers through, so today that's `CAPTCHA=altcha`.
+
+Try it on a local forum (`pnpm dev`): `node scripts/desk-test-forum.js` makes the
+people, then `DESK_FORUM=http://localhost:8787 DESK_CODE=<the code it says> cargo
+test -p wempos-forum-admin --test forum` goes through every page and sheet, and
+`DESK_FORUM=http://localhost:8787 gradle :admin:testDebugUnitTest` uses the real
+app, with pictures in `/tmp/desk`.
+
 ## The Altcha flow (desktop instead of Anubis)
 
 Anubis's browser flow assumes a page can reload and run JavaScript. A native

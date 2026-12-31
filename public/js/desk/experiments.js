@@ -64,11 +64,11 @@ function controls(experiment, repaint) {
       status.textContent = errorText(error);
     }
   };
-  const restart = button(t("experiments.restart"), send(() => ({ restart: true })), "button-link");
+  const restart = button(t("experiments.restart"), "refresh-cw", send(() => ({ restart: true })), "button-link");
   restart.disabled = !experiment.on;
   return [el("div", { class: "experiment-controls" }, label,
     el("label", { class: "experiment-share" }, el("span", { text: t("experiments.share") }), share),
-    button(t("common.save"), send(() => ({ on: box.checked, share: Number(share.value) }))), restart), status];
+    button(t("common.save"), "save", send(() => ({ on: box.checked, share: Number(share.value) }))), restart), status];
 }
 
 function experimentCard(first, least) {

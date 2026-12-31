@@ -49,7 +49,7 @@ export function quoteCardButton(post, viewer) {
     }
   };
   return el("button", {
-    type: "button", class: "button button-quiet quote-card-action", "aria-label": t("quotecard.actionLabel", { name: username }),
+    type: "button", class: "button button-quiet quote-card-action", icon: "message-square-quote", "aria-label": t("quotecard.actionLabel", { name: username }),
     on: { click: open }, text: t("quotecard.action"),
   });
 }

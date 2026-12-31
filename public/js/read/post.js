@@ -73,27 +73,27 @@ function repliesPart(post, card, { user, signal, main, locked, starterId }) {
   const { replies } = post;
   if (!replies.length) {
     const emptyNote = el("p", { class: "empty-state", text: t("post.noReplies") });
-    return { parts: [heading(t("post.repliesTitle"), 2), emptyNote], list: null, emptyNote };
+    return { parts: [heading({ icon: "messages-square", text: t("post.repliesTitle") }, 2), emptyNote], list: null, emptyNote };
   }
   const list = replyList({ postId: post.id, locked, starterId });
   list.append(...replyCards(replies, post.id));
   if (locked) dropReplyButtons(list);
   markStarter(list, replies, starterId);
   return { list, emptyNote: null, parts: [
-    glance(post, replies, main), heading(t("post.repliesTitle"), 2), el("p", { class: "post-keys-hint", text: t("post.keysHint") }), shortcutSheet(),
+    glance(post, replies, main), heading({ icon: "messages-square", text: t("post.repliesTitle") }, 2), el("p", { class: "post-keys-hint", text: t("post.keysHint") }), shortcutSheet(),
     threadTools(list, replies, card, { userId: user?.id, starterId, signal, hasOlder: Boolean(post.repliesNextBefore) }), list,
   ] };
 }
 
 const olderReplies = (postId, before) => el("button", {
-  type: "button", class: "button button-secondary", data: { action: "load-older-replies", postId, before }, text: t("post.loadOlderReplies"),
+  type: "button", class: "button button-secondary", icon: "history", data: { action: "load-older-replies", postId, before }, text: t("post.loadOlderReplies"),
 });
 
 /** The box for an answer to postId, on the page of threadId. */
 function replyBox(postId, threadId, label) {
   const form = composer({ name: "reply", id: `reply-${postId}-body`, label, submitLabel: t("common.reply") });
   Object.assign(form.dataset, { postId, threadId });
-  return panel(t("common.reply"), "", form);
+  return panel({ icon: "reply", text: t("common.reply") }, "", form);
 }
 
 async function suggested(postId, signal) {
@@ -116,7 +116,7 @@ async function post({ main, route, user, signal }) {
   const waiting = user && el("div", { class: "waiting-replies" });
   const canReply = user && opened.visibility !== "hidden" && !parent && !locked;
   main.append(...[
-    heading(t("post.conversationTitle")), card, whispers, slowNote(opened.slowModeSeconds), lockNotes(opened, tools),
+    heading({ icon: "messages-square", text: t("post.conversationTitle") }), card, whispers, slowNote(opened.slowModeSeconds), lockNotes(opened, tools),
     !parent && moduleOptedIn("topic-timers") && later(staffTools().then(({ timerParts }) => timerParts(opened, user, signal))), parts,
     opened.repliesNextBefore && olderReplies(id, opened.repliesNextBefore),
     moduleOptedIn("fediverse") && later(outside().then(({ outsideReplies }) => outsideReplies(id, user, signal))),

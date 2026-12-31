@@ -64,13 +64,13 @@ export function addOlder(button, posts) {
 
 /** "load older posts". data says what comes next. */
 export const olderButton = (label, data, action = "load-more") =>
-  el("button", { type: "button", class: "button button-secondary", data: { action, ...data }, text: label });
+  el("button", { type: "button", class: "button button-secondary", icon: "history", data: { action, ...data }, text: label });
 
 /** The line under the last post. */
 export const feedEnd = (root) => el("div", { class: "feed-end" },
   el("p", { class: "feed-end-text", role: "status", text: t("feed.endOfFeed") }),
-  el("button", { type: "button", class: "button button-quiet feed-end-top", on: { click: () => jumpTo(root.querySelector("h1, h2")) }, text: t("feed.backToTop") }));
+  el("button", { type: "button", class: "button button-quiet feed-end-top", icon: "arrow-up", on: { click: () => jumpTo(root.querySelector("h1, h2")) }, text: t("feed.backToTop") }));
 
 /** For a guest on a page that's about them: a heading, why, and the way in. */
 export const signInPrompt = (title, text) => [heading(title, 2), el("p", { class: "muted", text }),
-  el("a", { class: "button button-secondary", href: SIGN_IN_PATH, text: t("common.signIn") })];
+  el("a", { class: "button button-secondary", icon: "log-in", href: SIGN_IN_PATH, text: t("common.signIn") })];

@@ -22,15 +22,12 @@
 // else sorted into groups in "more".
 import { disclosure, el } from "../core/dom.js";
 import { t } from "../core/i18n.js";
-import { icon, menuIcon } from "../core/icons.js";
 
 const GROUPS = { following: "threadActions.following", sharing: "threadActions.sharing", post: "threadActions.thisPost" };
 const STAFF_ACTIONS = ["thread-pin", "thread-unpin", "thread-lock", "thread-unlock", "suggestion-status", "banner-set", "banner-clear", "thread-unlist", "thread-relist", "post-notice-edit"];
 // Clicking one of these turns it into its opposite.
 const OPPOSITE = Object.fromEntries([["thread-pin", "thread-unpin"], ["thread-lock", "thread-unlock"], ["banner-set", "banner-clear"], ["thread-unlist", "thread-relist"]]
   .flatMap(([one, other]) => [[one, other], [other, one]]));
-// Buttons with only words get a picture in here.
-const EXTRA_ICONS = [[".thread-mute-toggle", "bell-off"], [".quote-card-action", "message-square-quote"]];
 
 function slotOf(node) {
   if (node.matches(".view-count, .reply-count")) return "chips";
@@ -41,12 +38,11 @@ function slotOf(node) {
 }
 
 const box = (kind, postId, label, picture, ...content) => disclosure({
-  id: `thread-${kind}-${postId}`, label: [picture && icon(picture), label].filter(Boolean),
+  id: `thread-${kind}-${postId}`, label, icon: picture,
   wrapClass: `thread-${kind}`, toggleClass: `button button-quiet thread-${kind}-toggle`, panelClass: `thread-${kind}-panel`,
 }, ...content).wrap;
 
 function group(name, postId, items) {
-  for (const [selector, picture] of EXTRA_ICONS) items.find((item) => item.matches(selector))?.prepend(menuIcon(picture));
   const id = `thread-more-${postId}-${name}`;
   return el("div", { class: "thread-more-group", role: "group", "aria-labelledby": id, data: { group: name } },
     el("span", { class: "thread-more-group-label", id, text: t(GROUPS[name]) }), items);
@@ -65,7 +61,7 @@ export function sortRootCard(card, { share = null, shareCopiesLink = false, staf
   const staff = [...slots.staff, ...staffForms];
   const groups = Object.keys(GROUPS).filter((name) => slots[name].length).map((name) => group(name, postId, slots[name]));
   if (staff.length) groups.push(box("staff", postId, t("threadActions.staff"), "shield", staff));
-  row.replaceChildren(...[slots.reactions, slots.chips, share, groups.length > 0 && box("more", postId, t("threadActions.more"), null, groups)].flat().filter(Boolean));
+  row.replaceChildren(...[slots.reactions, slots.chips, share, groups.length > 0 && box("more", postId, t("threadActions.more"), "ellipsis", groups)].flat().filter(Boolean));
 }
 
 /** Tags arrive later: their form goes in with the post's own buttons. */

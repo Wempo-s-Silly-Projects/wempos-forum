@@ -23,6 +23,7 @@
 // it goes back. Alone, because the whole forum changes while it runs.
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
+import { devices } from "playwright";
 import { BASE_URL, closeBrowser, Person } from "./browser.js";
 import { postAs, unique } from "./kit.js";
 import { cleanUp, clearSettings, openDesk, ownerAtDesk, pressAndSee, resetSetting, saveSetting, switchPanel, trySignUp } from "./owner-kit.js";
@@ -30,6 +31,10 @@ import { callAs } from "./people.js";
 
 after(closeBrowser);
 
+const phone = (name) => {
+  const { userAgent, viewport, screen, deviceScaleFactor, isMobile, hasTouch } = devices[name];
+  return { userAgent, viewport, screen, deviceScaleFactor, isMobile, hasTouch };
+};
 const REGISTER = /^\/api\/auth\/register$/;
 
 test("a notice for everybody, a bigger default text size and a longer shortest name all reach a visitor", async () => {
@@ -67,6 +72,37 @@ test("a notice for everybody, a bigger default text size and a longer shortest n
     await visitor.close();
     await owner.close();
     await clearSettings("global_notice", "default_text_size", "min_username_length");
+  }
+});
+
+test("a phone hears about the app once there's a link for it, until it closes the banner", async () => {
+  const owner = await ownerAtDesk("owner-app-banner");
+  const [computer, android, iphone] = [
+    await Person.open("computer-app-banner"),
+    await Person.open("android-app-banner", undefined, phone("Pixel 7")),
+    await Person.open("iphone-app-banner", undefined, phone("iPhone 15")),
+  ];
+  const banner = ({ page }) => page.locator(".app-banner");
+  try {
+    await owner.run("owner-settings-app-banner", async () => {
+      await android.goto("/rules");
+      assert.equal(await banner(android).count(), 0, "no link, no banner");
+      await saveSetting(owner, "android_app_url", "https://example.com/forum.apk");
+      await android.goto("/rules");
+      assert.equal(await banner(android).getByRole("link", { name: "get the app" }).getAttribute("href"), "https://example.com/forum.apk");
+      for (const other of [computer, iphone]) {
+        await other.goto("/rules");
+        assert.equal(await banner(other).count(), 0, "there's no app for this one");
+      }
+      await banner(android).getByRole("button", { name: "dismiss" }).click();
+      await banner(android).waitFor({ state: "detached" });
+      await android.goto("/rules");
+      assert.equal(await banner(android).count(), 0, "closed is closed");
+      for (const person of [computer, android, iphone]) await person.expectClean("a visitor and the app banner");
+    });
+  } finally {
+    for (const person of [computer, android, iphone, owner]) await person.close();
+    await clearSettings("android_app_url");
   }
 });
 

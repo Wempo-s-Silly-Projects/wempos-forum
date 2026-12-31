@@ -65,7 +65,7 @@ export function offerRecentSearches(input) {
   };
   const box = el("div", { class: "recent-searches", role: "group", "aria-label": t("search.recentTitle"), hidden: true },
     el("span", { class: "recent-searches-title", text: t("search.recentTitle") }), list,
-    el("button", { type: "button", class: "button button-quiet recent-searches-clear", on: { click: clear }, text: t("search.recentClear") }));
+    el("button", { type: "button", class: "button button-quiet recent-searches-clear", icon: "trash", on: { click: clear }, text: t("search.recentClear") }));
   const search = (query) => {
     input.value = query;
     rememberSearch(query);

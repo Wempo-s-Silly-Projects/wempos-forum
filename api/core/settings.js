@@ -133,6 +133,9 @@ export const SETTINGS = Object.freeze([
   setting("tos_url", "basic", STRING, "/terms", "tosUrl", { format: "url", maxLength: 500, public: true }),
   setting("privacy_policy_url", "basic", STRING, "/privacy", "privacyPolicyUrl", { format: "url", maxLength: 500, public: true }),
   setting("faq_url", "basic", STRING, "", "faqUrl", { format: "url", maxLength: 500, public: true }),
+  // Where phones get the app. Each one filled in shows those phones a banner.
+  setting("android_app_url", "basic", STRING, "", "androidAppUrl", { desc: "appUrl", format: "url", maxLength: 500, public: true }),
+  setting("ios_app_url", "basic", STRING, "", "iosAppUrl", { desc: "appUrl", format: "url", maxLength: 500, public: true }),
   // Automatic post notices (post-notices module).
   setting("old_post_notice_days", "posting", INT, 14, "oldPostNoticeDays", { min: 0, max: 36500 }),
   setting("returning_users_days", "posting", INT, 120, "returningUsersDays", { min: 0, max: 36500 }),
