@@ -40,9 +40,8 @@ export const MEMBER_MAX_CHARS = 4750;
  * the watched words staff want to hear about. `name` is what an error calls
  * it. Watched words see what was typed, before the word filter masks it.
  */
-export async function readPostText(env, request, user, fields, { name = "post", canHold = false } = {}) {
+export async function readPostText(env, request, user, fields, { name = "post", canHold = false, maximum = bodyCapFor(user.role, MEMBER_MAX_CHARS) } = {}) {
   await assertKidText(env, user.id, fields.body, fields.title);
-  const maximum = bodyCapFor(user.role, MEMBER_MAX_CHARS);
   const typed = requiredText(normalizeBodyText(fields.body), name, maximum);
   const watched = await applyWatchedWords(env, request, user, typed, { canHold, maximum });
   return { ...watched, body: applyWordFilter(watched.body, filterWords(env)) };

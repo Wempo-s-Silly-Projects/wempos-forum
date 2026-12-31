@@ -207,6 +207,60 @@ test("a post with a pasted picture and a poll goes out once, however often it's 
   await close();
 });
 
+test("a picture's description goes with the post, stays yours to change, and is what a screen reader hears", async () => {
+  const { page, get, troubles, close } = await member("e2edescriber");
+  await compose(page);
+  await page.fill(FIELD, "my cat");
+  const pick = (name) => page.setInputFiles('[data-composer-input="images"]', { name, mimeType: "image/png", buffer: PNG });
+  await pick("one.png");
+  const boxes = page.getByRole("textbox", { name: "what's in this picture?" });
+  await boxes.first().fill("not for long");
+  await pick("two.png");
+  assert.equal(await boxes.first().inputValue(), "not for long", "another picture leaves the first one's words alone");
+  await boxes.nth(1).fill("a grey cat asleep on a keyboard");
+  await page.locator(".composer-file-remove").first().click();
+  assert.equal(await boxes.count(), 1);
+  assert.equal(await boxes.first().inputValue(), "a grey cat asleep on a keyboard", "the words went with their own picture");
+  await page.waitForFunction(() => document.querySelector(".composer-file-preview img").naturalWidth > 0);
+
+  // A computer's words only go in an empty box.
+  const offer = (text) => page.evaluate(async (words) => {
+    const [{ offerDraft }, { attachedTo }] = [await import("/js/write/describe.js"), await import("/js/write/pictures.js")];
+    const form = document.querySelector('[data-form="post-create"]');
+    return offerDraft(form, attachedTo(form).files[0], words);
+  }, text);
+  assert.equal(await offer("a dog"), false);
+  await boxes.first().fill("");
+  assert.equal(await offer("a dog"), true);
+  const note = page.locator(".picture-words-draft");
+  assert.ok(await note.isVisible());
+  await note.getByRole("button").click();
+  assert.equal(await note.isVisible(), false);
+  await boxes.first().fill("a grey cat asleep on a keyboard");
+
+  await page.locator(FIELD).press("Control+Enter");
+  await page.waitForURL(/\/posts\/\d+$/);
+  const id = Number(/\d+$/.exec(page.url())[0]);
+  const [saved] = (await get(`/api/posts/${id}`)).attachments;
+  assert.deepEqual([saved.description, saved.descriptionIsDraft, saved.canDescribe], ["a grey cat asleep on a keyboard", false, true]);
+
+  const picture = page.getByRole("button", { name: "a grey cat asleep on a keyboard. view full image" });
+  await picture.click();
+  const viewer = page.getByRole("dialog", { name: "full image view" });
+  assert.equal(await viewer.locator(".lightbox-description").textContent(), "a grey cat asleep on a keyboard");
+  await viewer.getByRole("button", { name: "change the description" }).click();
+  const box = viewer.getByRole("textbox");
+  assert.equal(await box.inputValue(), "a grey cat asleep on a keyboard");
+  await box.fill("a tabby cat asleep on a keyboard");
+  await viewer.getByRole("button", { name: "save" }).click();
+  await viewer.locator(".lightbox-description", { hasText: "tabby" }).waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "a tabby cat asleep on a keyboard. view full image" }).waitFor();
+  assert.equal((await get(`/api/posts/${id}`)).attachments[0].description, "a tabby cat asleep on a keyboard");
+  assert.deepEqual(troubles, []);
+  await close();
+});
+
 test("answering, quoting a part and editing", async () => {
   const { page, expectStatus, get, troubles, close } = await member("e2eanswerer");
   const { id } = await expectStatus(201, "POST", "/api/posts", { body: "first line\r\nand more" });

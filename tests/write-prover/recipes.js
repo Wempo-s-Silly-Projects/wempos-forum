@@ -57,9 +57,9 @@ const poll = (postId, options = {}) => {
   return first;
 };
 const picture = { mime: "image/png", data: png() };
-const attachment = async (author, status = "pending") => {
+const attachment = async (author, status = "pending", more = {}) => {
   const postId = post(author);
-  add("attachments", { id: UUID, post_id: postId, created_by: author, created_at: now(), mime: "image/png", version: "v1", status, hash: await sha256Hex(picture.data), source_kind: "upload" });
+  add("attachments", { id: UUID, post_id: postId, created_by: author, created_at: now(), mime: "image/png", version: "v1", status, hash: await sha256Hex(picture.data), source_kind: "upload", ...more });
   add("attachment_chunks", { attachment_id: UUID, kind: status, seq: 0, data: picture.data });
 };
 const kase = (user, more = {}) => {
@@ -117,6 +117,7 @@ function form(fields) {
 const REASON = { reason: "checked" };
 const onPost = (body, more) => ({ make: ({ whose }) => ({ id: post(whose, more) }), body });
 const onQueryPost = (body) => ({ make: ({ whose }) => { const id = post(whose); return { query: { post: id }, body: body?.(id) }; } });
+const describe = (more) => plain({ description: "a bag of chips on a desk" }, async ({ whose }) => { await attachment(whose, "approved", more); return { id: UUID }; });
 const toMember = (body) => ({ make: ({ whose }) => ({ id: whose, name: "other" }), body });
 /** A desk action on a plain member. */
 const onBystander = (body) => ({ make: () => ({ id: BYSTANDER }), body });
@@ -300,6 +301,9 @@ export const RECIPES = {
   "PUT /api/posts/:id/mute": onPost(),
   "DELETE /api/posts/:id/mute": { make: ({ whose, me }) => { const id = post(whose); if (me) add("thread_mutes", { user_id: me, post_id: id, created_at: now() }); return { id }; } },
   "POST /api/posts/:id/reports": onPost({ reason: "rude" }),
+  "PUT /api/attachments/:id/description": describe(),
+  "PUT /api/attachments/:id/description | a computer's draft": describe({ description: "a bag, maybe", description_is_draft: 1 }),
+  "PUT /api/attachments/:id/description | somebody described it": describe({ description: "my bag of chips" }),
   "PUT /api/posts/:id/tags": plain({ tagIds: [1] }, ({ whose }) => { add("forum_tags", { id: 1, slug: "snacks", label: "Snacks", created_by: 1, created_at: now() }); return { id: post(whose) }; }),
   "PUT /api/posts/:id/featured-link": onPost({ url: "https://example.com/" }),
   "DELETE /api/posts/:id/featured-link": plain(undefined, ({ whose }) => { const id = post(whose); setting(`featured_link.${id}`, "https://example.com/"); return { id }; }),

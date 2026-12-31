@@ -26,8 +26,9 @@ import { MAX_PICTURES, addPictures, takesWorlds } from "../core/composer-files.j
 import { el, reducedMotion, setMessage } from "../core/dom.js";
 import { t, tn } from "../core/i18n.js";
 import { menuIcon } from "../core/icons.js";
-import { freeze } from "../core/still-gif.js";
-import { IMAGE_TYPES, WORLD_ENDING } from "../core/upload-prep.js";
+import { GIF, freeze } from "../core/still-gif.js";
+import { IMAGE_TYPES, WORLD_ENDING, isPolyWorld } from "../core/upload-prep.js";
+import { descriptionBox, forgetOthers } from "./describe.js";
 
 const DROP_CLASS = "composer-drop-target";
 
@@ -64,22 +65,44 @@ export function holdStill(image) {
   return image;
 }
 
-const fileChip = ({ name }, index) => el("span", { class: "composer-file" }, name,
-  el("button", { type: "button", class: "button button-quiet composer-file-remove", icon: "trash", data: { action: "remove-composer-file", fileIndex: index }, text: t("common.remove") }));
+// One small copy per file, for as long as it's on the post.
+const previews = new WeakMap();
+function previewOf(file) {
+  if (!previews.has(file)) {
+    // The name is right next to it.
+    const image = el("img", { alt: "", on: { load: () => URL.revokeObjectURL(image.src) } });
+    image.src = URL.createObjectURL(file);
+    previews.set(file, el("span", { class: "composer-file-preview" }, image));
+    if (file.type === GIF) holdStill(image);
+  }
+  return previews.get(file);
+}
 
-const gifChip = (id) => el("div", { class: "gif-chip" },
+const fileChip = (form) => (file, index) => {
+  const { name } = file;
+  const remove = removeFile(index);
+  // A world isn't a picture: nothing to look at, nothing to describe.
+  if (isPolyWorld(name)) return el("span", { class: "composer-file" }, name, remove);
+  return el("div", { class: "composer-file composer-described", role: "group", "aria-label": name },
+    previewOf(file), el("span", { class: "composer-file-name", text: name }), remove, descriptionBox(form, file));
+};
+const removeFile = (index) => el("button", { type: "button", class: "button button-quiet composer-file-remove", icon: "trash", data: { action: "remove-composer-file", fileIndex: index }, text: t("common.remove") });
+
+const gifChip = (form) => (id) => el("div", { class: "gif-chip composer-described", role: "group", "aria-label": t("gifs.selectedImage") },
   el("img", { src: `/api/gifs/${encodeURIComponent(id)}`, loading: "lazy", alt: t("gifs.selectedImage") }),
-  el("button", { type: "button", class: "gif-remove", data: { action: "remove-gif", gifId: id }, "aria-label": t("gifs.removeImage"), text: "×" }));
+  el("button", { type: "button", class: "gif-remove", data: { action: "remove-gif", gifId: id }, "aria-label": t("gifs.removeImage"), text: "×" }),
+  descriptionBox(form, id));
 
 function paint(form) {
   const { files, gifs, waiting } = attachedTo(form);
+  forgetOthers(form, [...files, ...gifs]);
   const fill = (selector, nodes) => {
     const box = form.querySelector(selector);
     box.replaceChildren(...nodes);
     box.hidden = nodes.length === 0;
   };
-  fill('[data-composer-strip="images"]', files.map(fileChip));
-  fill('[data-composer-strip="gifs"]', gifs.map(gifChip));
+  fill('[data-composer-strip="images"]', files.map(fileChip(form)));
+  fill('[data-composer-strip="gifs"]', gifs.map(gifChip(form)));
   for (const image of form.querySelectorAll(".gif-chip img")) holdStill(image);
   form.querySelector(".composer-pending").hidden = waiting.length === 0;
   form.querySelector(".composer-pending-note").textContent = waiting.length

@@ -1585,10 +1585,10 @@ dialog h2 {
 }
 .lightbox-counter {
   position: absolute;
-  inset-block-end: 0.5rem;
-  inset-inline: 0;
+  inset-block-start: 0.5rem;
+  inset-inline-start: 0.5rem;
   width: fit-content;
-  margin: 0 auto;
+  margin: 0;
   padding: 0.2rem 0.6rem;
   border-radius: 999px;
   background: rgb(0 0 0 / 0.6);
@@ -1611,6 +1611,54 @@ dialog h2 {
   max-height: none;
   cursor: zoom-out;
 }
+/* The description under the picture. It takes its room from the picture, so
+   both fit on the screen, and a long one scrolls. */
+.attachment-lightbox[open] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.attachment-lightbox:has(> :is(.lightbox-description:not(.visually-hidden, [hidden]), .lightbox-describe:not([hidden]))):not([data-size="actual"]) :is(img, canvas) {
+  max-height: calc(100dvh - 13rem);
+}
+.lightbox-description:not(.visually-hidden) {
+  max-width: min(60ch, 100%);
+  max-height: 6rem;
+  margin: 0.4rem 0 0;
+  padding: 0.4rem 0.8rem;
+  overflow: auto;
+  border-radius: 0.5rem;
+  background: rgb(0 0 0 / 0.75);
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+.lightbox-describe-button {
+  min-height: 2.75rem;
+  margin-top: 0.4rem;
+  padding: 0 0.9rem;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.75);
+  color: #fff;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.lightbox-describe-button:focus-visible {
+  outline: 3px solid var(--yellow);
+  outline-offset: 2px;
+}
+.lightbox-describe {
+  width: min(32rem, calc(100vw - 2rem));
+  max-height: 11rem;
+  margin-top: 0.4rem;
+  padding: 0.6rem 0.8rem;
+  overflow: auto;
+  border-radius: 0.5rem;
+  background: var(--paper);
+  color: var(--ink);
+}
+.lightbox-problem { margin: 0.3rem 0; color: var(--error-ink); }
+.lightbox-problem:empty { display: none; }
 .lightbox-size,
 .lightbox-fullscreen {
   position: absolute;
@@ -1724,6 +1772,44 @@ dialog h2 {
   max-width: 100%;
   overflow-wrap: anywhere;
 }
+
+/* A picture with the box for its description: a small copy, its name and the
+   way out on top, the box under them. */
+.composer-described {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  flex: 1 1 100%;
+  max-width: 100%;
+}
+.composer-file-name { flex: 1; min-width: 0; }
+.composer-described > :is(.composer-file-remove, .gif-remove) { margin-inline-start: auto; }
+.composer-file-preview :is(img, canvas) {
+  display: block;
+  width: auto;
+  max-width: 6rem;
+  height: 2.6rem;
+  object-fit: contain;
+}
+.composer-file-preview img[hidden] { display: none; }
+.picture-words {
+  flex-basis: 100%;
+  min-width: 0;
+  margin: 0;
+}
+/* Only worth the room when it's nearly full. */
+.picture-words .char-counter:not(.char-counter-near) { display: none; }
+.picture-words-draft {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.3rem 0 0;
+  font-size: 0.85rem;
+}
+.picture-words-draft[hidden] { display: none; }
+.attachment-described { overflow-wrap: anywhere; }
 
 .composer-file-remove {
   padding: 0.15rem 0.5rem;

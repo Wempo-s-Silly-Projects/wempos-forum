@@ -28,6 +28,26 @@ import { POLY_WORLD, worldCard } from "./poly-world-card.js";
 
 const pictureUrl = ({ id, version }) => `/api/attachments/${id}?v=${encodeURIComponent(version)}`;
 
+const shown = new WeakMap();
+/** The attachment behind a picture's button. */
+export const pictureBehind = (button) => shown.get(button) ?? null;
+
+const SENTENCE_END = /[.!?…。！？]$/u;
+
+/** What a picture shows, in words. A computer's guess says so; "" when nobody described it. */
+export function describedBy({ description, descriptionIsDraft }) {
+  if (!description) return "";
+  return descriptionIsDraft ? t("render.pictureGuess", { description }) : description;
+}
+
+/** A button is read by its label alone, so the description goes in there, first. */
+export function nameButton(button, attachment, index, total) {
+  const action = total > 1 ? t("render.viewFullImageOf", { index: index + 1, total }) : t("render.viewFullImage");
+  const words = describedBy(attachment);
+  button.setAttribute("aria-label", words ? `${words}${SENTENCE_END.test(words) ? "" : "."} ${action}` : action);
+  button.querySelector("img").alt = words;
+}
+
 function picture(attachment, index, total) {
   const { width, height, mime, awaiting } = attachment;
   // Older pictures have no size. Without one a lazy picture is 0 by 0 and may
@@ -41,8 +61,9 @@ function picture(attachment, index, total) {
   img.src = pictureUrl(attachment);
   const button = el("button", {
     type: "button", class: "attachment-expand attachment-loading", data: { action: "expand-attachment" },
-    "aria-label": total > 1 ? t("render.viewFullImageOf", { index: index + 1, total }) : t("render.viewFullImage"),
   }, img);
+  shown.set(button, attachment);
+  nameButton(button, attachment, index, total);
   const play = mime === GIF && reducedMotion()
     ? playButton(img, { label: t("chat.gifAlt"), buttonClass: "still-gif-toggle", stillClass: "post-attachment", host: button }) : null;
   return [button, play, awaiting && el("p", { class: "attachment-pending icon-inline" }, icon("image"), t("render.imageAwaitingReview"))];

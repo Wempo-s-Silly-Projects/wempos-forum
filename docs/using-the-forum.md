@@ -93,6 +93,12 @@ page always shows the whole thing.
 - **images**: attach up to three images (JPEG, PNG, WebP or GIF, 10 MiB or
   less each), paste or drag them into the box, or pick from the community
   **GIF gallery**. images are checked by the admins before they show publicly.
+- **what's in the picture**: every picture you add has a box for a few words
+  about it, for members who can't see it. screen readers read them in the post
+  and in the image viewer, and everybody can read them under the big image.
+  forgot it? open your image and press "describe this picture". words other
+  people wrote about their own picture stay theirs; the admins can only fill in
+  ones that are missing.
 - **polls**: attach a poll to a new post. a live preview shows it as you
   type, and you'll get a warning if two options say the same thing. voters
   can change their vote while the poll is open. you can also pick a closing

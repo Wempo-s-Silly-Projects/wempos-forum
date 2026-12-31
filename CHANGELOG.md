@@ -10,6 +10,12 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ## [Unreleased]
 
+### Added
+
+- Pictures can say what's in them now. There's a box for it next to every
+  picture you add, and members who can't see the picture hear it in the post
+  and in the big viewer. You can still add or change it there later.
+
 ### Fixed
 
 - The search box in the header isn't squeezed to almost nothing anymore in

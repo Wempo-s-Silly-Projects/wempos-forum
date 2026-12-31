@@ -121,6 +121,9 @@ export const EFFECTS = Object.freeze({
   "PUT /api/posts/:id/mute": ["added thread_mutes"],
   "DELETE /api/posts/:id/mute": ["removed thread_mutes"],
   "POST /api/posts/:id/reports": ["added reports"],
+  "PUT /api/attachments/:id/description": ["added lookout_queue", "added staff_actions", "changed attachments description"],
+  "PUT /api/attachments/:id/description | a computer's draft": ["added lookout_queue", "added staff_actions", "changed attachments description, description_is_draft"],
+  "PUT /api/attachments/:id/description | somebody described it": ["added lookout_queue", "changed attachments description"],
   "PUT /api/posts/:id/tags": ["added staff_actions", "added thread_tags"],
   "PUT /api/posts/:id/featured-link": ["added site_settings", "added staff_actions"],
   "DELETE /api/posts/:id/featured-link": ["added staff_actions", "removed site_settings"],
@@ -405,6 +408,6 @@ export const EFFECTS = Object.freeze({
   "PUT /api/drafts/:key | others have other drafts": ["added user_drafts"],
   "DELETE /api/emoji/:id | approved already": ["added staff_actions", "removed community_emoji"],
   "POST /api/posts | newcomers' posts wait": ["added post_approvals", "added posts", "added site_settings"],
-  "POST /api/posts | with a picture, and newcomers' posts wait": ["added attachment_chunks", "added attachments", "added image_dimensions", "added post_approvals", "added posts", "added print_queue", "added site_settings"],
+  "POST /api/posts | with a picture, and newcomers' posts wait": ["added attachment_chunks", "added attachments", "added image_dimensions", "added post_approvals", "added posts", "added print_queue", "added site_settings", "changed picture_description_totals pictures"],
   "POST /api/posts/:id/replies | newcomers' posts wait": ["added notifications", "added post_approvals", "added posts", "added site_settings", "added thread_reply_tally", "added thread_reply_totals", "changed posts last_activity_at"],
 });

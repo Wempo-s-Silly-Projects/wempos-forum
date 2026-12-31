@@ -59,12 +59,15 @@ export function addPictures(current, picked, taken = 0) {
 }
 
 /** What api() sends for a post or reply: plain JSON, or a form as soon as there's a picture or a library GIF. */
-export function uploadBody({ body, board, files = [], gifs = [] }) {
+export function uploadBody({ body, board, files = [], gifs = [], descriptions, descriptionDrafts }) {
   if (!files.length && !gifs.length) return board ? { body, board } : { body };
   const form = new FormData();
   form.append("body", body);
   if (board) form.append("board", board);
   for (const file of files) form.append("images", file, file.name);
   for (const id of gifs) form.append("gifIds", id);
+  // A form only carries text, so the lists go as JSON.
+  if (descriptions) form.append("descriptions", JSON.stringify(descriptions));
+  if (descriptionDrafts) form.append("descriptionDrafts", JSON.stringify(descriptionDrafts));
   return form;
 }

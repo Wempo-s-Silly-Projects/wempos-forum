@@ -32,6 +32,8 @@ export const list = (value) => (Array.isArray(value) ? value : []);
 export const errorText = (error, key = "api.requestFailed") => error?.message || t(key, { status: 0 });
 export const empty = (key) => el("p", { class: "empty-state", text: t(key) });
 export const muted = (text) => el("p", { class: "muted", text });
+/** What a post's pictures show, in the words that came with them. */
+export const pictureWords = (all) => list(all).map((description) => el("p", { class: "attachment-described", text: t("desk.pictureWords", { description }) }));
 export const statusLine = (name) => el("p", { class: name, role: "status" });
 
 /** A label with its words in front of the control. */

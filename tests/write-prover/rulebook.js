@@ -183,6 +183,10 @@ export const RULES = Object.freeze({
   "PUT /api/posts/:id/mute": split(MEMBERS, NOT_BLOCKED, "write"),
   "DELETE /api/posts/:id/mute": split(MEMBERS, NOT_BLOCKED, "write"),
   "POST /api/posts/:id/reports": split(NOBODY, NOT_BLOCKED, "report"),
+  // Staff only fill in what's missing or what a computer guessed. A person's words stay theirs.
+  "PUT /api/attachments/:id/description": split(PUBLISHERS, DESK, "write post-write"),
+  "PUT /api/attachments/:id/description | a computer's draft": split(PUBLISHERS, DESK, "write post-write"),
+  "PUT /api/attachments/:id/description | somebody described it": own(PUBLISHERS, "write post-write"),
   "PUT /api/posts/:id/tags": split(PUBLISHERS, DESK, "write"),
   "PUT /api/posts/:id/featured-link": split(ADULT_PUBLISHERS, DESK, "write"),
   "DELETE /api/posts/:id/featured-link": split(ADULT_PUBLISHERS, DESK, "write"),

@@ -36,6 +36,7 @@ import { r2Only } from "./core/media-store.js";
 import { isModuleOn } from "./core/modules.js";
 import { MAX_POLY_WORLD_BYTES, POLY_WORLD_MIME, isPolyWorldName, sniffPolyWorld } from "./core/poly-world.js";
 import { isAdminOrOwner, jsonBytesFor } from "./core/roles.js";
+import { countStatement, descriptionBinds } from "./picture-descriptions.js";
 
 const MAX_PICTURES = 3;
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
@@ -103,7 +104,7 @@ async function pickedGifs(env, ids, earlierPostId) {
 }
 
 /**
- * What was sent: { fields, files, gifs, pictures, hasUpload }. `pictures` is
+ * What was sent: { fields, files, gifs, gifIds, pictures, hasUpload }. `pictures` is
  * how many were attached; `earlierPostId` is the post an earlier try made.
  */
 export async function readComposed(request, env, user, earlierPostId = null) {
@@ -111,7 +112,7 @@ export async function readComposed(request, env, user, earlierPostId = null) {
     const fields = await readJson(request, jsonBytesFor(user.role));
     const gifIds = Array.isArray(fields.gifIds) ? fields.gifIds.map(String) : [];
     assertRoomFor(gifIds.length);
-    return { fields, files: [], gifs: await pickedGifs(env, gifIds, earlierPostId), pictures: gifIds.length, hasUpload: gifIds.length > 0 };
+    return { fields, files: [], gifs: await pickedGifs(env, gifIds, earlierPostId), gifIds, pictures: gifIds.length, hasUpload: gifIds.length > 0 };
   }
   // No prototype: a form may name a field "__proto__".
   const fields = Object.create(null);
@@ -131,7 +132,7 @@ export async function readComposed(request, env, user, earlierPostId = null) {
       fields[name] = withoutZerosFirst(value);
     }
   }
-  return { fields, files, gifs: await pickedGifs(env, gifIds, earlierPostId), pictures: files.length + gifIds.length, hasUpload: true };
+  return { fields, files, gifs: await pickedGifs(env, gifIds, earlierPostId), gifIds, pictures: files.length + gifIds.length, hasUpload: true };
 }
 
 async function fileStatements(env, { postId, authorId, now }, file) {
@@ -143,11 +144,11 @@ async function fileStatements(env, { postId, authorId, now }, file) {
   return [
     // Staff may have taken the picture down since it was looked up.
     database.prepare(
-      "INSERT INTO attachments (id, post_id, created_by, created_at, status, version, mime, hash, source_kind) " +
+      "INSERT INTO attachments (id, post_id, created_by, created_at, status, version, mime, hash, source_kind, description, description_is_draft) " +
         "SELECT ?, ?, ?, ?, CASE WHEN ? = 1 AND NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes WHERE hash = ?) " +
-        "THEN 'approved' ELSE 'pending' END, ?, ?, ?, 'upload'",
+        "THEN 'approved' ELSE 'pending' END, ?, ?, ?, 'upload', ?, ?",
     ).bind(id, postId, authorId, now, file.approved ? 1 : 0, file.hash, createAvatarVersion(),
-      isWorld ? "image/png" : file.mime, file.hash),
+      isWorld ? "image/png" : file.mime, file.hash, ...descriptionBinds(file)),
     isWorld && database.prepare("UPDATE attachments SET world = 1 WHERE id = ?").bind(id),
     imageDimensionsStatement(database, file.hash, file),
     // Its own bytes, even when they were approved before: the other copy can go.
@@ -164,10 +165,10 @@ async function fileStatements(env, { postId, authorId, now }, file) {
 // A GIF that just left the library gets a status the table refuses, which
 // undoes the whole batch.
 const gifStatement = (database, { postId, authorId, now }, gif) => database.prepare(
-  "INSERT INTO attachments (id, post_id, created_by, created_at, status, version, mime, hash, source_kind, source_gif_id) " +
+  "INSERT INTO attachments (id, post_id, created_by, created_at, status, version, mime, hash, source_kind, source_gif_id, description, description_is_draft) " +
     "SELECT ?, ?, ?, ?, CASE WHEN EXISTS (SELECT 1 FROM gifs g WHERE g.id = ? AND g.hash = ? AND g.mime = ? AND g.status = 'approved' " +
-    "AND NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = g.hash)) THEN 'approved' ELSE 'gone' END, ?, ?, ?, 'gif', ?",
-).bind(crypto.randomUUID(), postId, authorId, now, gif.id, gif.hash, gif.mime, createAvatarVersion(), gif.mime, gif.hash, gif.id);
+    "AND NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = g.hash)) THEN 'approved' ELSE 'gone' END, ?, ?, ?, 'gif', ?, ?, ?",
+).bind(crypto.randomUUID(), postId, authorId, now, gif.id, gif.hash, gif.mime, createAvatarVersion(), gif.mime, gif.hash, gif.id, ...descriptionBinds(gif));
 
 /** Stores all of a post's pictures, or none of them. */
 export async function storePictures(env, postId, authorId, { files, gifs }) {
@@ -180,7 +181,8 @@ export async function storePictures(env, postId, authorId, { files, gifs }) {
     await database.batch([
       ...uploads,
       ...gifs.map((gif) => gifStatement(database, owner, gif)),
-    ]);
+      countStatement(database, [...files, ...gifs]),
+    ].filter(Boolean));
   } catch (error) {
     if (/CHECK constraint failed: status IN/i.test(String(error?.message))) fail(409, "gif_no_longer_available");
     throw error;

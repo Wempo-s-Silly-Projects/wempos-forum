@@ -21,6 +21,7 @@
 // Pictures on posts: showing them, and the staff queue for new ones.
 //   GET  /api/attachments/:id?v=               the picture itself, for whoever can read its post
 //   GET  /api/admin/attachments                waiting pictures, oldest first
+//   PUT  /api/attachments/:id/description    what it shows, in words (picture-descriptions.js)
 //   POST /api/admin/attachments/:id/approve
 //   POST /api/admin/attachments/:id/reject     also takes an approved one down
 //
@@ -45,6 +46,7 @@ import { POLY_WORLD_MIME, mimeSql, polyWorldResponse } from "./core/poly-world.j
 import { isStaffViewer } from "./core/roles.js";
 import { canViewPost, publicChainSql } from "./core/visibility.js";
 import { gifBytes } from "./gif-media.js";
+import { descriptionTotals, mayDescribe, saveDescription } from "./picture-descriptions.js";
 import { hasClockTables } from "./removal-clock.js";
 
 const QUEUE_LIMIT = 100;
@@ -144,7 +146,7 @@ const HAS_BYTES_SQL =
 
 const sizeSql = (side) => `(SELECT d.${side} FROM image_dimensions d WHERE d.hash = attachments.hash) AS ${side}`;
 
-const publicPicture = (row) => ({
+const publicPicture = (row, viewer) => ({
   id: row.id,
   status: row.status,
   mime: row.mime,
@@ -152,6 +154,9 @@ const publicPicture = (row) => ({
   awaiting: row.status === "pending",
   width: row.width ?? null,
   height: row.height ?? null,
+  description: row.description ?? null,
+  descriptionIsDraft: Number(row.description_is_draft) === 1,
+  ...(mayDescribe(viewer, row) && { canDescribe: true }),
 });
 
 /**
@@ -162,7 +167,7 @@ const publicPicture = (row) => ({
 export async function visibleAttachments(env, viewer, postIds) {
   if (!postIds.length) return new Map();
   const found = await rows(db(env).prepare(
-    `SELECT id, post_id, status, created_by, version, ${mimeSql("attachments")} AS mime, ${sizeSql("width")}, ${sizeSql("height")} FROM attachments ` +
+    `SELECT id, post_id, status, created_by, version, description, description_is_draft, ${mimeSql("attachments")} AS mime, ${sizeSql("width")}, ${sizeSql("height")} FROM attachments ` +
       `WHERE post_id IN (SELECT value FROM json_each(?)) AND (status <> 'approved' OR ${NOT_REVOKED_SQL}) AND ${HAS_BYTES_SQL} ` +
       // Pictures of one post share a second, so the id keeps their order still.
       "ORDER BY created_at ASC, id ASC",
@@ -171,7 +176,7 @@ export async function visibleAttachments(env, viewer, postIds) {
   for (const row of found) {
     if (row.status !== "approved" && !(row.status === "pending" && seesPending(viewer, row))) continue;
     const postId = Number(row.post_id);
-    byPost.set(postId, [...(byPost.get(postId) ?? []), publicPicture(row)]);
+    byPost.set(postId, [...(byPost.get(postId) ?? []), publicPicture(row, viewer)]);
   }
   return byPost;
 }
@@ -191,16 +196,18 @@ async function queue(request, env) {
   await requireStaff(request, env, false);
   // An inner join on the chunks: a row that lost its bytes can't be judged.
   const waiting = await rows(db(env).prepare(
-    `SELECT a.id, a.post_id, ${mimeSql("a")} AS mime, a.created_at, u.username, SUM(length(c.data)) AS size_bytes, COUNT(c.seq) AS chunk_count${sizeInR2(env)} ` +
+    `SELECT a.id, a.post_id, ${mimeSql("a")} AS mime, a.created_at, a.description, u.username, SUM(length(c.data)) AS size_bytes, COUNT(c.seq) AS chunk_count${sizeInR2(env)} ` +
       "FROM attachments a JOIN users u ON u.id = a.created_by JOIN attachment_chunks c ON c.attachment_id = a.id AND c.kind = 'pending' " +
       `WHERE a.status = 'pending' GROUP BY a.id ORDER BY a.created_at ASC LIMIT ${QUEUE_LIMIT}`,
   ));
   return json({
+    descriptions: await descriptionTotals(env),
     attachments: waiting.map((row) => ({
       id: row.id,
       postId: Number(row.post_id),
       uploader: row.username,
       mime: row.mime,
+      description: row.description ?? null,
       sizeBytes: Number(row.size_bytes) || Number(row.r2_size ?? 0),
       // As many as D1 would have needed, also when the bytes are in R2.
       chunkCount: Number(row.size_bytes) ? Number(row.chunk_count) : Math.ceil(Number(row.r2_size ?? 0) / CHUNK_BYTES),
@@ -258,12 +265,14 @@ async function judge(request, env, id, verdict) {
   return verdict === "approve" ? approve(env, id) : reject(env, id, user.id);
 }
 
-export function handleAttachmentRoutes(request, env, url, path, method) {
+export function handleAttachmentRoutes(request, env, url, path, method, ctx) {
   const picture = /^\/api\/attachments\/([0-9a-f-]{36})$/.exec(path);
   if (picture) {
     if (method !== "GET") fail(405, "method_not_supported");
     return servePicture(request, env, picture[1]);
   }
+  const described = /^\/api\/attachments\/([0-9a-f-]{36})\/description$/.exec(path);
+  if (described) return method === "PUT" ? saveDescription(request, env, ctx, described[1]) : fail(405, "method_not_supported");
   if (path === "/api/admin/attachments" && method === "GET") return queue(request, env);
   const verdict = /^\/api\/admin\/attachments\/([0-9a-f-]{36})\/(approve|reject)$/.exec(path);
   return verdict && method === "POST" ? judge(request, env, verdict[1], verdict[2]) : null;

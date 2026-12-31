@@ -36,12 +36,13 @@ const approveForms = (kind, data) => decisions(
   oneButtonForm(`admin-${kind}-approve`, t("desk.media.approve"), data, "button button-primary", "check"),
   oneButtonForm(`admin-${kind}-reject`, t("desk.media.reject"), data, "button button-danger", "x"));
 
-const attachmentCard = ({ id, postId, uploader, createdAt, chunkCount, mime, sizeBytes }) => el("article", { class: "attachment-card" },
+const attachmentCard = ({ id, postId, uploader, createdAt, chunkCount, mime, sizeBytes, description }) => el("article", { class: "attachment-card" },
   el("h3", { text: uploader }),
   el("p", { text: t("desk.media.attachmentPost", { postId, when: dateTime(createdAt) }) }),
   el("p", { class: "muted", text: tn("desk.media.attachmentMeta", chunkCount, { mime, kb: Math.max(1, Math.ceil(sizeBytes / 1024)) }) }),
   mime === POLY_WORLD ? worldCard({ url: `/api/attachments/${id}` })
     : picture({ class: "attachment-preview", src: `/api/attachments/${id}`, alt: t("desk.media.attachmentAlt", { uploader }), loading: "lazy" }),
+  mime !== POLY_WORLD && el("p", { class: "attachment-described", text: description ? t("desk.media.described", { description }) : t("desk.media.notDescribed") }),
   approveForms("attachment", { attachmentId: id }));
 
 // The version goes along: a picture swapped after you looked isn't approved.
@@ -95,10 +96,17 @@ const PARTS = Object.freeze([
   { field: "emoji", label: "communityEmoji.title", lede: "admin.lede.emoji", look: "emoji-review-queue", none: "desk.media.emojiEmpty", card: emojiCard },
 ]);
 
+// Totals for everybody together, never who.
+const described = ({ pictures, described: count, draftsKept, draftsChanged }) =>
+  t("desk.media.descriptionTotals", { count, pictures, drafts: draftsKept + draftsChanged, changed: draftsChanged });
+
 export const media = {
-  load: (ask) => Promise.all(PARTS.map(async ({ field }) => (await ask(`/api/admin/${field}`))[field])),
-  build: (lists) => PARTS.map(({ label, lede, look, none, card }, index) => deskPart(label, lede,
-    el("div", { class: look }, lists[index].length ? lists[index].map(card) : empty(none)))),
+  load: (ask) => Promise.all(PARTS.map(({ field }) => ask(`/api/admin/${field}`))),
+  build: (answers) => PARTS.map(({ field, label, lede, look, none, card }, index) => {
+    const { [field]: list, descriptions } = answers[index];
+    return deskPart(label, lede, descriptions && el("p", { class: "muted", text: described(descriptions) }),
+      el("div", { class: look }, list.length ? list.map(card) : empty(none)));
+  }),
 };
 
 const cssCard = ({ username, bytes, css, userId, version }) => el("div", { class: "css-queue-item" },
