@@ -32,37 +32,28 @@ use reqwest::header::HeaderMap;
 use reqwest::{redirect, Method, Url};
 use serde_json::{json, Map, Value};
 use wempos_forum_core::altcha::Challenge;
+use wempos_forum_core::server::{
+    is_stale, version_said, version_without_a_name, wants_human, COOKIES, NO_ADDRESS,
+};
+use wempos_forum_core::ForumError;
 
 use crate::commands::{oops, Fine, Oops};
 use crate::values::{Body, Request};
 
-const COOKIE: &str = "__Host-wempo_session";
 const CLIENT: &str = concat!("cli-rust/", env!("CARGO_PKG_VERSION"));
-const MOST_TRIES: u64 = 20_000_000;
 const NEEDS_BROWSER: &str = "the forum has its browser captcha on, and this app can't do that one. until the forum lets apps in, you can read without signing in: feed, board and post work.";
+const OLD_CAPTCHA: &str = "this forum has a captcha there that needs a browser, and this app can't do that one. reading works without it: feed, board and post.";
+/// The files things are kept in.
+const SESSIONS: &str = "sessions.json";
+pub const FORUMS: &str = "forums.json";
 
-/// "wempos-forum.com" or a whole address, as an origin. Plain http only on this computer.
-pub fn site_origin(text: &str) -> Fine<String> {
-    let address = if text.contains("://") {
-        text.to_string()
-    } else {
-        format!("https://{text}")
-    };
-    let url = Url::parse(&address)
-        .ok()
-        .filter(|url| ["https", "http"].contains(&url.scheme()))
-        .ok_or_else(|| Oops::new(format!("\"{text}\" isn't a website.")))?;
-    if url.scheme() == "http"
-        && !["localhost", "127.0.0.1", "[::1]"].contains(&url.host_str().unwrap_or_default())
-    {
-        return oops(
-            "that address has no https, so your password would travel in the open. use https.",
-        );
+impl From<ForumError> for Oops {
+    fn from(error: ForumError) -> Self {
+        Self::new(error.to_string())
     }
-    Ok(url.origin().ascii_serialization())
 }
 
-fn kept_file() -> PathBuf {
+fn kept_file(name: &str) -> PathBuf {
     let set = |name: &str| {
         std::env::var_os(name)
             .filter(|value| !value.is_empty())
@@ -72,11 +63,11 @@ fn kept_file() -> PathBuf {
         .or_else(|| if cfg!(windows) { set("APPDATA") } else { None })
         .or_else(|| set("HOME").map(|home| home.join(".config")))
         .unwrap_or_default();
-    base.join("wempos-forum").join("sessions.json")
+    base.join("wempos-forum").join(name)
 }
 
-fn read_kept() -> Fine<Map<String, Value>> {
-    let file = kept_file();
+pub fn read_kept(name: &str) -> Fine<Map<String, Value>> {
+    let file = kept_file(name);
     let trouble = |why: String| {
         Oops::new(format!(
             "couldn't read {} ({why}). delete it and sign in again.",
@@ -93,8 +84,7 @@ fn read_kept() -> Fine<Map<String, Value>> {
 /// Saves what changed. `cookie` is the one this program knew: when another one
 /// signed in or out since then, that newer sign-in stays as it is.
 fn keep(site: &str, cookie: Option<&str>, changes: &[(&str, Option<&str>)]) -> Fine<()> {
-    let file = kept_file();
-    let mut all = read_kept()?;
+    let mut all = read_kept(SESSIONS)?;
     let before = all
         .get(site)
         .and_then(Value::as_object)
@@ -105,6 +95,26 @@ fn keep(site: &str, cookie: Option<&str>, changes: &[(&str, Option<&str>)]) -> F
         return Ok(());
     }
     all.insert(site.into(), Value::Object(changed(before.clone(), changes)));
+    save(SESSIONS, &all)
+}
+
+/// Forgets the sign-in there.
+pub fn drop_session(site: &str) -> Fine<()> {
+    let mut all = read_kept(SESSIONS)?;
+    if all.shift_remove(site).is_none() {
+        return Ok(());
+    }
+    save(SESSIONS, &all)
+}
+
+pub fn is_signed_in(site: &str) -> Fine<bool> {
+    Ok(read_kept(SESSIONS)?
+        .get(site)
+        .is_some_and(|kept| kept["me"].is_string()))
+}
+
+pub fn save(name: &str, all: &Map<String, Value>) -> Fine<()> {
+    let file = kept_file(name);
     let write = || -> std::io::Result<()> {
         let mut making = fs::DirBuilder::new();
         making.recursive(true);
@@ -120,15 +130,10 @@ fn keep(site: &str, cookie: Option<&str>, changes: &[(&str, Option<&str>)]) -> F
         std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
         options
             .open(&fresh)?
-            .write_all(format!("{}\n", serde_json::to_string_pretty(&all)?).as_bytes())?;
+            .write_all(format!("{}\n", serde_json::to_string_pretty(all)?).as_bytes())?;
         fs::rename(&fresh, &file)
     };
-    write().map_err(|error| {
-        Oops::new(format!(
-            "couldn't keep your sign-in in {}: {error}.",
-            file.display()
-        ))
-    })
+    write().map_err(|error| Oops::new(format!("couldn't write {}: {error}.", file.display())))
 }
 
 fn changed(
@@ -162,6 +167,9 @@ impl Reply {
     /// What it says went wrong, in words.
     fn trouble(&self) -> String {
         let said = |key: &str| self.body[key].as_str().unwrap_or_default().to_string();
+        if wants_human(self.status, &self.body) {
+            return OLD_CAPTCHA.into();
+        }
         if self.status == 401 && said("error") == "captcha required" {
             return NEEDS_BROWSER.into();
         }
@@ -197,7 +205,7 @@ pub struct Forum {
 
 impl Forum {
     pub fn new(site: String) -> Fine<Self> {
-        let kept = read_kept()?
+        let kept = read_kept(SESSIONS)?
             .get(&site)
             .and_then(Value::as_object)
             .cloned()
@@ -236,14 +244,16 @@ impl Forum {
     }
 
     fn take_cookie(&self, reply: &Response) -> Fine<()> {
-        let start = format!("{COOKIE}=");
         for line in reply
             .headers()
             .get_all("Set-Cookie")
             .iter()
             .filter_map(|line| line.to_str().ok())
         {
-            let Some(rest) = line.strip_prefix(&start) else {
+            let Some((name, rest)) = line
+                .split_once('=')
+                .filter(|(name, _)| COOKIES.contains(name))
+            else {
                 continue;
             };
             let value = rest.split(';').next().unwrap_or_default();
@@ -252,9 +262,10 @@ impl Forum {
                     .split(';')
                     .any(|part| part.trim().eq_ignore_ascii_case("max-age=0"));
             return if is_gone {
-                self.remember(&[("cookie", None), ("csrf", None), ("me", None)])
+                self.forget()
             } else {
-                self.remember(&[("cookie", Some(value))])
+                let name = Some(name).filter(|name| *name != COOKIES[0]);
+                self.remember(&[("cookie", Some(value)), ("name", name)])
             };
         }
         Ok(())
@@ -273,7 +284,8 @@ impl Forum {
             .header("Accept", accept)
             .header("X-Wempo-Client", CLIENT);
         if let Some(cookie) = self.kept("cookie") {
-            asking = asking.header("Cookie", format!("{COOKIE}={cookie}"));
+            let name = self.kept("name").unwrap_or_else(|| COOKIES[0].into());
+            asking = asking.header("Cookie", format!("{name}={cookie}"));
         }
         if let Some(altcha) = self.kept("altcha") {
             asking = asking.header("X-Altcha-Solution", altcha);
@@ -377,13 +389,25 @@ impl Forum {
                     "the forum sent a captcha this version can't solve. update it and try again.",
                 )
             };
-            let mut challenge = Challenge::parse(&reply.body).map_err(trouble)?;
-            challenge.max_number = challenge.max_number.min(MOST_TRIES);
+            let challenge = Challenge::parse(&reply.body).map_err(trouble)?;
             let number = challenge.solve().map_err(trouble)?;
             self.remember(&[("altcha", Some(&challenge.solution(number)))])?;
             reply = self.once(request, accept, &key)?;
         }
-        if reply.status == 403 && reply.body["code"] == "csrf_stale" {
+        if wants_human(reply.status, &reply.body) {
+            // Some older ones have a captcha an app can do. The answer goes in with the rest.
+            let asked = self.once(
+                &Request::get("/api/altcha/challenge"),
+                "application/json",
+                &key,
+            )?;
+            if asked.status == 200 {
+                let challenge = Challenge::parse(&asked.body)?;
+                let altcha = challenge.solution(challenge.solve()?);
+                reply = self.once(&request.with("altcha", &altcha), accept, &key)?;
+            }
+        }
+        if is_stale(reply.status, &reply.body) {
             self.session()?;
             reply = self.once(request, accept, &key)?;
         }
@@ -394,17 +418,14 @@ impl Forum {
                 message: reply.trouble(),
                 status,
                 code: reply.body["code"].as_str().unwrap_or_default().into(),
+                is_no_address: reply.body["error"] == NO_ADDRESS,
             }),
         }
     }
 
     /// Who's signed in here. Also gets the token that writes need.
     pub fn session(&self) -> Fine<Value> {
-        let request = Request {
-            method: "GET".into(),
-            path: "/api/session".into(),
-            body: Body::None,
-        };
+        let request = Request::get("/api/session");
         let mut session = self.answered(&request, "application/json")?.body;
         if let Some(token) = session
             .as_object_mut()
@@ -424,12 +445,7 @@ impl Forum {
     }
 
     pub fn get(&self, path: &str) -> Fine<Value> {
-        let request = Request {
-            method: "GET".into(),
-            path: path.into(),
-            body: Body::None,
-        };
-        Ok(self.ask(&request, "application/json")?.body)
+        Ok(self.ask(&Request::get(path), "application/json")?.body)
     }
 
     pub fn post(&self, path: &str, body: Value) -> Fine<Value> {
@@ -441,26 +457,29 @@ impl Forum {
         Ok(self.ask(&request, "application/json")?.body)
     }
 
-    pub fn forget(&self) -> Fine<()> {
-        self.remember(&[("cookie", None), ("csrf", None), ("me", None)])
+    /// Only looks: the status and the answer, whatever it is.
+    pub fn look(&self, path: &str) -> Fine<(u16, Value)> {
+        let reply = self.once(&Request::get(path), "application/json", "")?;
+        Ok((reply.status, reply.body))
     }
-}
 
-#[cfg(test)]
-mod tests {
-    use super::site_origin;
+    /// Its version, like "5.97.14" or "3.1.0classic". Empty when it won't say.
+    pub fn version(&self) -> Fine<String> {
+        let (status, body) = self.look("/api/version")?;
+        match version_said(status, &body) {
+            Some(version) => Ok(version),
+            None => Ok(version_without_a_name(
+                self.look("/api/me/notifications")?.0,
+            )),
+        }
+    }
 
-    #[test]
-    fn only_this_computer_may_go_without_https() {
-        assert_eq!(
-            site_origin("wempos-forum.com/c/help").expect("fine"),
-            "https://wempos-forum.com"
-        );
-        assert_eq!(
-            site_origin("http://localhost:8787").expect("fine"),
-            "http://localhost:8787"
-        );
-        assert!(site_origin("http://wempos-forum.com").is_err());
-        assert!(site_origin("file:///etc/passwd").is_err());
+    pub fn forget(&self) -> Fine<()> {
+        self.remember(&[
+            ("cookie", None),
+            ("name", None),
+            ("csrf", None),
+            ("me", None),
+        ])
     }
 }

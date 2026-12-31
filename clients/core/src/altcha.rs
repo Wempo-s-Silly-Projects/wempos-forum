@@ -36,6 +36,9 @@ use sha2::{Digest, Sha256};
 
 use crate::error::ForumError;
 
+/// More than this and it's not a captcha, it's a bitcoin mine.
+const MOST_TRIES: u64 = 20_000_000;
+
 /// The fields the server HMACs and the answer must echo back, in the wire
 /// format Altcha established.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -104,7 +107,7 @@ impl Challenge {
     /// the difficulty levels a forum needs.
     pub fn solve(&self) -> Result<u64, ForumError> {
         let salt = self.salt.as_bytes();
-        for number in 0..=self.max_number {
+        for number in 0..=self.max_number.min(MOST_TRIES) {
             let mut hasher = Sha256::new();
             hasher.update(salt);
             hasher.update(number.to_string().as_bytes());

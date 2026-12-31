@@ -315,7 +315,7 @@ test("an older forum: its cookie name, its token without a code, its captcha, an
   assert.match(said, /this forum runs 5\.96\.0\. that came with 5\.1XTENDED/);
   // Only asked whether it's still that old, never for what it lacks.
   assert.deepEqual(old.seen.slice(asked).map(({ path }) => path), ["/api/version"]);
-  assert.match((await run(["help", "solve"])).said, /doesn't have it/);
+  assert.match((await run(["help", "wiki"])).said, /doesn't have it/);
   assert.match((await run(["leaderboard", "week"])).said, /doesn't have|too|more than|came with/);
   assert.match((await run(["help"])).said, /newer commands aren't here/);
 });

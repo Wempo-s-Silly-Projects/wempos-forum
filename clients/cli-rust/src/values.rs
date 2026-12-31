@@ -45,7 +45,7 @@ pub enum Typed {
     Bytes(Vec<u8>),
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Body {
     None,
     Json(Value),
@@ -61,6 +61,29 @@ pub struct Request {
     pub method: String,
     pub path: String,
     pub body: Body,
+}
+
+impl Request {
+    pub fn get(path: &str) -> Self {
+        Self {
+            method: "GET".into(),
+            path: path.into(),
+            body: Body::None,
+        }
+    }
+
+    /// The same one, with something more in the body.
+    pub fn with(&self, name: &str, value: &str) -> Self {
+        let mut body = self.body.clone();
+        if let Body::Json(all) | Body::Form { fields: all, .. } = &mut body {
+            all[name] = value.into();
+        }
+        Self {
+            method: self.method.clone(),
+            path: self.path.clone(),
+            body,
+        }
+    }
 }
 
 fn whole(text: &str, name: &str) -> Fine<i64> {

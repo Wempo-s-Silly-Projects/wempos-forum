@@ -34,6 +34,7 @@ pub mod altcha;
 pub mod error;
 pub mod live;
 pub mod models;
+pub mod server;
 pub mod session;
 
 pub use error::ForumError;

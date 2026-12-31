@@ -28,27 +28,29 @@ mod pass_on;
 mod show;
 mod values;
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::io::{stderr, stdin, stdout, BufRead, IsTerminal, Read, Write};
 use std::path::PathBuf;
 use std::process::{Command as Program, ExitCode, Stdio};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
+use wempos_forum_core::server::{came_with, clean_origin, is_forum, missing_since, one_line, HOME};
 
 use commands::{
     find_command, oops, plain_usage, read_catalogue, sort_inputs, Command, Fine, Fixed, Kind, Oops,
     Raw,
 };
-use forum::{site_origin, Forum};
+use forum::{drop_session, is_signed_in, read_kept, save, Forum, FORUMS};
 use pass_on::{quote_line, share_page};
 use show::{clean_text, safe_json, Show};
 use values::{build_request, fill, read_all, read_post, Body, Help, Request, Typed};
 
-const HOME: &str = "https://wempos-forum.com";
 /// Two minutes: everyone shares the forum's requests for the day.
 const WATCH: Duration = Duration::from_secs(120);
+/// How long a forum's version is remembered, in milliseconds like the Node version writes it.
+const DAY_MS: i64 = 86_400_000;
 
 fn now() -> i64 {
     SystemTime::now()
@@ -197,6 +199,8 @@ struct Cli {
     forum: Forum,
     options: Options,
     user: RefCell<Option<Value>>,
+    version: RefCell<String>,
+    is_version_fresh: Cell<bool>,
 }
 
 impl Help for Cli {
@@ -267,7 +271,174 @@ fn open_link(href: &str) {
     }
 }
 
+/// The forums this computer knows: { at, forums: { address: { version, name, seen } } }.
+fn known_forums() -> Fine<(String, Map<String, Value>)> {
+    let mut all = read_kept(FORUMS)?;
+    let at = all
+        .get("at")
+        .and_then(Value::as_str)
+        .unwrap_or(HOME)
+        .to_string();
+    let forums = all.get_mut("forums").map(Value::take);
+    Ok((
+        at,
+        forums
+            .and_then(|all| all.as_object().cloned())
+            .unwrap_or_default(),
+    ))
+}
+
+fn keep_forums(at: &str, forums: Map<String, Value>) -> Fine<()> {
+    let all = json!({ "at": at, "forums": forums });
+    save(FORUMS, all.as_object().expect("an object"))
+}
+
 impl Cli {
+    fn new(site: String, options: Options) -> Fine<Self> {
+        let about = known_forums()?.1.get(&site).cloned().unwrap_or_default();
+        Ok(Self {
+            commands: read_catalogue(),
+            version: RefCell::new(about["version"].as_str().unwrap_or_default().into()),
+            is_version_fresh: Cell::new(
+                about["seen"]
+                    .as_i64()
+                    .is_some_and(|seen| now() * 1000 - seen < DAY_MS),
+            ),
+            forum: Forum::new(site)?,
+            options,
+            user: RefCell::new(None),
+        })
+    }
+
+    /// Asks which version this forum runs. Once a day is enough.
+    fn ask_version(&self) -> Fine<()> {
+        let version = one_line(&self.forum.version()?, 40);
+        let (at, mut forums) = known_forums()?;
+        let about = forums
+            .entry(self.forum.site.clone())
+            .or_insert_with(|| json!({}));
+        about["version"] = json!(version);
+        about["seen"] = json!(now() * 1000);
+        self.version.replace(version);
+        self.is_version_fresh.set(true);
+        keep_forums(&at, forums)
+    }
+
+    /// Which version something came with, when this forum is too old for it.
+    fn lacks(&self, command: &Command, input: Option<&str>) -> Option<&'static str> {
+        if !command.path.starts_with("/api/") {
+            return None;
+        }
+        let method = if command.method == "SAVE" {
+            "GET"
+        } else {
+            &command.method
+        };
+        let address = format!("{method} {}", command.path);
+        missing_since(&self.version.borrow(), &address, input)
+    }
+
+    /// Stops with plain words when this forum is too old for something.
+    fn check(&self, command: &Command, input: Option<&str>, what: &str) -> Fine<()> {
+        if !self.is_version_fresh.get() {
+            self.ask_version()?;
+        } else if self.lacks(command, input).is_some() {
+            // It may have moved on since it last said so.
+            self.ask_version()?;
+        }
+        let Some(came) = self.lacks(command, input) else {
+            return Ok(());
+        };
+        let version = self.version.borrow();
+        oops(if version.ends_with("classic") {
+            format!("this forum is Forum Classic, and that one doesn't have {what}.")
+        } else {
+            format!("this forum runs {version}. {what} {}.", came_with(came))
+        })
+    }
+
+    /// A command without the inputs this forum is too old for.
+    fn fitting(&self, command: &Command) -> Command {
+        let mut fits = command.clone();
+        fits.args.retain(|arg| {
+            command.path.contains(&format!("{{{}}}", arg.name))
+                || self.lacks(command, arg.field.split('.').next()).is_none()
+        });
+        fits
+    }
+
+    fn forums(&self, what: Option<&str>, typed: &str) -> Fine<()> {
+        let (at, mut forums) = known_forums()?;
+        let Some(what) = what else {
+            let mut all = vec![HOME.to_string()];
+            all.extend(forums.keys().filter(|address| *address != HOME).cloned());
+            if !all.contains(&at) {
+                all.push(at.clone());
+            }
+            for address in all {
+                let about = forums.get(&address).cloned().unwrap_or_default();
+                let said = |key: &str| clean_text(about[key].as_str().unwrap_or_default());
+                let mut parts = vec![said("name")];
+                if !said("version").is_empty() {
+                    parts.push(format!("version {}", said("version")));
+                }
+                if is_signed_in(&address)? {
+                    parts.push("signed in".into());
+                }
+                parts.retain(|part| !part.is_empty());
+                let mark = if address == at { "*" } else { " " };
+                say(format!("{mark} {address}  {}", parts.join(" · ")).trim_end());
+            }
+            return Ok(());
+        };
+        let site = clean_origin(typed)?;
+        if what != "add" && site != HOME && !forums.contains_key(&site) {
+            return oops(format!(
+                "you don't know {site} yet. add it with: forums add {typed}"
+            ));
+        }
+        let there = Forum::new(site.clone())?;
+        if what == "remove" {
+            if is_signed_in(&site)? {
+                // Signed out there too, when it answers.
+                let _ = there.post("/api/auth/logout", json!({}));
+            }
+            forums.shift_remove(&site);
+            keep_forums(if at == site { HOME } else { &at }, forums)?;
+            drop_session(&site)?;
+            say(&format!("forgot {site}."));
+            return Ok(());
+        }
+        if what == "add" {
+            let (status, body) = there.look("/api/session")?;
+            if !is_forum(status, &body) {
+                return oops(format!("{site} doesn't look like a Wempo's Forum."));
+            }
+            let version = one_line(&there.version()?, 40);
+            let mut name = String::new();
+            if status == 200 && missing_since(&version, "GET /api/branding", None).is_none() {
+                let (_, branding) = there.look("/api/branding")?;
+                name = one_line(branding["name"].as_str().unwrap_or_default(), 60);
+            }
+            let about = json!({ "version": version, "name": name, "seen": now() * 1000 });
+            forums.insert(site.clone(), about);
+        }
+        let version = forums
+            .get(&site)
+            .and_then(|about| about["version"].as_str());
+        let runs = version
+            .filter(|version| !version.is_empty())
+            .map(|version| format!(" (version {})", clean_text(version)))
+            .unwrap_or_default();
+        let next = if is_signed_in(&site)? {
+            ""
+        } else {
+            " sign in with: signin"
+        };
+        say(&format!("you're on {site} now{runs}.{next}"));
+        keep_forums(&site, forums)
+    }
+
     fn show(&self, value: &Value) {
         if self.options.json {
             return say(&safe_json(value));
@@ -480,12 +651,24 @@ impl Cli {
                 typed.join(" ")
             ));
         };
-        let raw = sort_inputs(command, &typed[command.words.len()..])?;
+        let inputs = &typed[command.words.len()..];
         match command.method.as_str() {
-            "SELF" => return self.itself(command, &raw),
+            "SELF" => return self.itself(command, &sort_inputs(command, inputs)?),
             "WEB" => return self.open_page(&command.path),
             _ => {}
         }
+        self.check(command, None, "that")?;
+        for arg in command.args.iter().filter(|arg| arg.is_option) {
+            let option = format!("--{}", arg.name);
+            if inputs
+                .iter()
+                .any(|word| word.split('=').next() == Some(&option))
+            {
+                self.check(command, arg.field.split('.').next(), &option)?;
+            }
+        }
+        let command = &self.fitting(command);
+        let raw = sort_inputs(command, inputs)?;
         let mut values = read_all(command, &raw, self)?;
         let has_picture = command
             .args
@@ -518,6 +701,7 @@ impl Cli {
         let request = build_request(command, &values, &self.fixed(command)?);
         match self.forum.ask(&request, "application/json") {
             Ok(reply) => self.show(&without_token(reply.body)),
+            Err(error) if error.is_no_address => return oops("this forum doesn't have that."),
             Err(error) if error.code == "not_found" && !command.path.contains('{') => {
                 return oops("this forum has that switched off.")
             }
@@ -529,6 +713,10 @@ impl Cli {
     fn itself(&self, command: &Command, raw: &Raw) -> Fine<()> {
         let typed = |name: &str| raw.get(name).and_then(|values| values.first()).cloned();
         match command.words[0].as_str() {
+            "forums" => self.forums(
+                command.words.get(1).map(String::as_str),
+                &typed("address").unwrap_or_default(),
+            ),
             "signin" => self.sign_in(typed("username")),
             "signout" => {
                 let told = self.forum.post("/api/auth/logout", json!({}));
@@ -629,14 +817,26 @@ impl Cli {
             .split_whitespace()
             .map(String::from)
             .collect();
-        let found: Vec<&Command> = self
+        let here: Vec<Command> = self
             .commands
+            .iter()
+            .filter(|one| self.lacks(one, None).is_none())
+            .map(|one| self.fitting(one))
+            .collect();
+        let found: Vec<&Command> = here
             .iter()
             .filter(|one| {
                 let all = format!("{} {} {}", one.usage, one.help, one.section).to_lowercase();
                 wanted.iter().all(|word| all.contains(word))
             })
             .collect();
+        let version = self.version.borrow();
+        let is_command = |one: &Command| Some(&one.words[0]) == wanted.first();
+        if found.is_empty() && self.commands.iter().any(is_command) {
+            return oops(format!(
+                "this forum runs {version}, and that one doesn't have it."
+            ));
+        }
         if found.is_empty() {
             return oops(format!(
                 "nothing about \"{words}\". try one word, or just: help"
@@ -652,6 +852,12 @@ impl Cli {
                 "  {}\n      {}",
                 plain_usage(command),
                 command.help
+            ));
+        }
+        let hidden = self.commands.len() - here.len();
+        if hidden > 0 {
+            say(&format!(
+                "\nthis forum runs {version}, so {hidden} newer commands aren't here."
             ));
         }
         say("\nwith every command: --json (the raw answer), --yes (don't ask if I'm sure), --spoilers (show them), --site <address>");
@@ -753,6 +959,7 @@ impl Cli {
                 message: "sign in first: signin".into(),
                 status: 401,
                 code: String::new(),
+                is_no_address: false,
             });
         }
         let unread = session["unreadNotifications"].as_i64().unwrap_or(0);
@@ -788,17 +995,14 @@ fn start() -> Fine<()> {
     let set = std::env::var("WEMPOS_FORUM_SITE")
         .ok()
         .filter(|site| !site.is_empty());
-    let site = site_origin(&options.site.clone().or(set).unwrap_or(HOME.into()))?;
+    let site = match options.site.clone().or(set) {
+        Some(site) => clean_origin(&site)?,
+        None => clean_origin(&known_forums()?.0)?,
+    };
     if options.help || rest.is_empty() {
         rest.insert(0, "help".into());
     }
-    Cli {
-        commands: read_catalogue(),
-        forum: Forum::new(site)?,
-        options,
-        user: RefCell::new(None),
-    }
-    .run(&rest)
+    Cli::new(site, options)?.run(&rest)
 }
 
 fn main() -> ExitCode {

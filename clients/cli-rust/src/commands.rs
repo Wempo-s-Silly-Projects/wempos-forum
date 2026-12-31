@@ -33,6 +33,8 @@ pub struct Oops {
     pub message: String,
     pub status: u16,
     pub code: String,
+    /// An older forum said that address isn't there at all.
+    pub is_no_address: bool,
 }
 
 impl Oops {
@@ -41,6 +43,7 @@ impl Oops {
             message: message.into(),
             status: 0,
             code: String::new(),
+            is_no_address: false,
         }
     }
 }
