@@ -81,3 +81,7 @@ test("a link whose label nearly matches its address stays cheap", () => {
   text(html);
   assert.ok(performance.now() - at < 30);
 });
+
+test("only real entities are decoded", () => {
+  assert.equal(htmlToText("a &amp; b &#39;c&#x27; &constructor; &nope;", 100), "a & b 'c' &constructor; &nope;");
+});

@@ -131,7 +131,7 @@ export function textToHtml(text) {
   }).join("");
 }
 
-const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", "#39": "'" };
+const ENTITIES = new Map(Object.entries({ amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " }));
 
 const TAG_NAME = /^<(\/?)([a-z][a-z0-9]*)/i;
 const HREF = /\shref\s*=\s*"([^"]*)"/i;
@@ -180,7 +180,7 @@ export function htmlToText(html, cap) {
       const n = code[1] === "x" || code[1] === "X" ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
       return Number.isFinite(n) && n > 0 && n < 0x110000 ? String.fromCodePoint(n) : "";
     }
-    return ENTITIES[code.toLowerCase()] ?? all;
+    return ENTITIES.get(code.toLowerCase()) ?? all;
   });
   // eslint-disable-next-line no-control-regex -- strip control characters from remote text
   return decoded.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").replace(/\n{3,}/g, "\n\n").trim().slice(0, cap);
