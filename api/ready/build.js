@@ -26,6 +26,8 @@
 import { ANCHOR } from "../boot-island.js";
 import { configuredOrigin } from "../core/site.js";
 import { escapeAttribute } from "../core/escape.js";
+import { AP_CONTENT_TYPE, federationLive } from "../fediverse/core.js";
+import { boardActorId, memberActorId, postObjectId } from "../fediverse/objects.js";
 import { markReady } from "./mark.js";
 import { mentionsOf } from "./mentions.js";
 
@@ -96,6 +98,19 @@ function attachmentsIn(value) {
 
 const picturesIn = (data) => [...new Set([...(JSON.stringify(data).match(PICTURE) ?? []), ...data.flatMap(attachmentsIn)])];
 
+// Fediverse servers ask for a page's address and say they want ActivityPub. A
+// file can't tell them apart from a browser, so it points them on, like
+// Mastodon's own pages do. An address that isn't shared there says 404.
+async function fediverseLink(address, env, entries) {
+  const origin = originOf(env);
+  const [, kind, id] = /^\/(posts|c|users)\/([^/]+)$/.exec(address) ?? [];
+  if (!kind || !(await federationLive(env))) return "";
+  const member = kind === "users" && Object.entries(entries).find(([path]) => path.startsWith("/api/users/"));
+  const memberId = member && JSON.parse(member[1].b).id;
+  const target = { posts: () => postObjectId(origin, id), c: () => boardActorId(origin, id), users: () => memberId && memberActorId(origin, memberId) }[kind]();
+  return target ? `<link rel="alternate" type="${AP_CONTENT_TYPE}" href="${escapeAttribute(target)}">` : "";
+}
+
 async function page(address, env, answer, now) {
   const reply = await ask(address, env, answer);
   if (reply.status !== 200 || !(reply.headers.get("Content-Type") ?? "").startsWith("text/html")) {
@@ -124,7 +139,7 @@ async function page(address, env, answer, now) {
   const hasMore = Object.keys(more).length > 0;
   const moreAddress = `/ready/more/${id}.json`;
   const metas = [["ready", String(now)], ["ready-path", address], ...(hasMore ? [["ready-more", moreAddress]] : [])]
-    .map(([name, content]) => `<meta name="${name}" content="${escapeAttribute(content)}">`).join("");
+    .map(([name, content]) => `<meta name="${name}" content="${escapeAttribute(content)}">`).join("") + await fediverseLink(address, env, entries);
   const body = html
     .replace(ISLAND, () => `<script type="application/json" id="boot-data">${escapeIsland(JSON.stringify(entries))}</script>`)
     .replace("</head>", () => metas + "</head>");

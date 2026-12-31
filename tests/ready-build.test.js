@@ -96,3 +96,20 @@ test("home, boards, profiles, feeds and the sitemap have files", async () => {
     if (address !== "/rules") assert.ok(made.mentions.includes(address.startsWith("/users") ? ANN : 10), address);
   }
 });
+
+test("fediverse servers find their version of a page through a link", async () => {
+  const f = await readyForum();
+  f.post(10, ANN);
+  assert.doesNotMatch((await f.build("/posts/10")).files[0].body, /activity\+json/);
+  f.env.SITE_ORIGIN = "https://forum.example";
+  f.switchOn("fediverse");
+  f.run("INSERT INTO fedi_member_prefs (user_id, opt_out, updated_at) VALUES (?, 0, 1)", ANN);
+  const linkOf = async (address) => /<link rel="alternate" type="application\/activity\+json" href="([^"]+)">/.exec((await f.build(address)).files[0].body)?.[1];
+  assert.equal(await linkOf("/posts/10"), "https://forum.example/ap/p/10");
+  assert.equal(await linkOf("/c/general"), "https://forum.example/ap/c/general");
+  assert.equal(await linkOf("/users/Ann"), `https://forum.example/ap/u/${ANN}`);
+  assert.equal(await linkOf("/"), undefined);
+  const theirs = await worker.fetch(new Request("https://forum.example/ap/p/10", { headers: { Accept: "application/activity+json" } }), f.env, { waitUntil() {} });
+  assert.equal(theirs.status, 200);
+  assert.equal((await theirs.json()).id, "https://forum.example/ap/p/10");
+});
