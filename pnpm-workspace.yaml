@@ -39,7 +39,7 @@ minimumReleaseAgeIgnoreMissingTime: false
 minimumReleaseAgeExclude:
   - eslint@10.17.0
   - eslint-scope@9.1.3 # comes with eslint 10.17.0
-  - tar@8.2.1 || 8.2.2
+  - tar@8.2.2
   - minimatch@11.0.25
   - "@isaacs/nonrecursive-glob-match@1.1.13"
 # Drop exclusions above once the lockfile no longer uses that version.
