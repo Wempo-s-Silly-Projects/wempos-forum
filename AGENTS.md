@@ -68,6 +68,11 @@ goal, files changed and test results.
   `public/js/core/api.js` and a blank line; `.css` has the same in `/* */`. Files
   that can't hold comments go in `REUSE.toml`; `reuse lint` must exit 0.
 - **Parity claims carry a source URL and a date.**
+- **Keep a pull request under 100 files and 2,500 changed lines**, translations
+  (`public/locales/`, `i18n/sources/`) not counted: the free review tools skip
+  bigger ones. Split a big job into steps that each work alone. If a step needs
+  another open PR, use that PR's branch as its base, so only the new part
+  shows, and switch the base to `development` once the lower one is merged.
 - **Commits and PRs always carry an attribution trailer** (owner, 2026-11-24).
 
 **Done means `bash scripts/check.sh` passes** (the Stop hook and CI run it too).

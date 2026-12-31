@@ -17,6 +17,8 @@ The live version is shown at <https://wempos-forum.com/api/version>.
   (security) lists the apps you signed in to, and you can sign each one out.
   It's a module (`app-sign-in`), off until the owner switches it on, and needs
   migration 0300 ([docs/native-clients.md](docs/native-clients.md#auth)).
+- Saturday Fools is back: on Saturday, January 2 every profile picture stands on
+  its head. Point at one and it gets back up. Gone at midnight.
 
 ### Fixed
 
