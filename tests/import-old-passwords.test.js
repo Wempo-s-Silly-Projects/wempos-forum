@@ -27,6 +27,7 @@ import { readFileSync } from "node:fs";
 import { mock, test } from "node:test";
 import { finishBcrypt, keyWords, readState, runBcrypt, startBcrypt, writeState } from "../api/import/bcrypt-steps.js";
 import { checkOldPassword, schemeFrom } from "../api/import/old-passwords.js";
+import { PASSWORD_OBJECT } from "./helpers/import.js";
 
 const env = { PASSWORD_PEPPER: "test-pepper-".repeat(4) };
 const hex = (name, data) => createHash(name).update(data).digest("hex");
@@ -347,7 +348,28 @@ test("and the slow ones among them", needsPhp, async () => {
 
 // ---- What we can't or won't do ----
 
-test("argon2 asks for a link", async () => {
+test("argon2 is checked in the Durable Object", async () => {
+  const withObject = { ...env, ANUBIS: PASSWORD_OBJECT };
+  const says = async (scheme, hash, password) => (await checkOldPassword({ scheme, hash }, password, undefined, withObject));
+  // Made with PHP 8.3's password_hash. The first has phpBB 3.3's own settings.
+  const phpbb = "$argon2id$v=19$m=65536,t=4,p=2$Q0wyNjlsRG4vNFphRkxuQg$K/dtJi+XlhxoF4HTyfwiMhdqGiuaTZZU8fUt2d+TfD8";
+  assert.deepEqual(await says("argon2", phpbb, "made-up & <words>"), { done: true, ok: true });
+  assert.deepEqual(await says("argon2", phpbb, "made-up & words"), { done: true, ok: false });
+  const umlaut = "$argon2i$v=19$m=1024,t=2,p=1$b2ZKQWhHbHFFOVBiZ2tSZw$TXinD6w3AcVcgu0Zpnq99o25W3VAZ/xpz4SgZmXlOO4";
+  assert.deepEqual(await says("argon2", umlaut, "pässword"), { done: true, ok: true });
+  // vBulletin's is over the md5.
+  const vbulletin = "$argon2id$v=19$m=1024,t=2,p=1$SUxScXFuLmFIYmVnNUxqNA$QC4Hkg/ze1LoTBgtCmz0dkvP13PoBbDgphCv0eikgZ4";
+  assert.deepEqual(await says("vbulletin-argon2", vbulletin, "old words"), { done: true, ok: true });
+  assert.deepEqual(await says("argon2", vbulletin, "old words"), { done: true, ok: false });
+  // Work nobody should be able to order, and the object breaking down.
+  for (const settings of ["m=1048576,t=4,p=2", "m=65536,t=99,p=2", "m=8,t=1,p=8"]) {
+    assert.deepEqual(await says("argon2", phpbb.replace("m=65536,t=4,p=2", settings), "x"), { done: true, ok: false, needsLink: true }, settings);
+  }
+  const broken = { ...env, ANUBIS: { getByName: () => ({ fetch: async () => { throw new Error("made-up & <words>"); } }) } };
+  await assert.rejects(checkOldPassword({ scheme: "argon2", hash: phpbb }, "made-up & <words>", undefined, broken), { status: 503 });
+});
+
+test("a forum without the object asks for a link for argon2", async () => {
   for (const kind of ["argon2id", "argon2i"]) {
     const hash = hasPhp ? php(`return password_hash("pony", PASSWORD_${kind.toUpperCase()}, ["memory_cost" => 64, "time_cost" => 1]);`)
       : ["", kind, "v=19", "m=64,t=1,p=1", "c2FsdHNhbHQ", "aGFzaA"].join("$");

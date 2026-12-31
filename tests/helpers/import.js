@@ -22,7 +22,9 @@
 // whole Worker, and the timer. scripts/import-score.js uses it too.
 import worker from "../../worker.js";
 import { randomToken, sha256Hex } from "../../api/core/crypto.js";
+import { AnubisRuntime } from "../../api/core/anubis.js";
 import { forgetOwnerConfig } from "../../api/core/owner-config.js";
+import { ARGON2_NAME } from "../../api/import/argon2.js";
 import { runImportTick } from "../../api/import/tick.js";
 import { testEnv } from "./d1.js";
 
@@ -88,9 +90,12 @@ export async function answer(response) {
   return body;
 }
 
+/** The Durable Object binding, with only the object that checks old argon2 passwords. */
+export const PASSWORD_OBJECT = { getByName: (name) => (name === ARGON2_NAME ? new AnubisRuntime(null, {}) : undefined) };
+
 /** A forum with an owner. `io` is what the import page hands to runUpload. */
 export async function importWorld() {
-  const env = makeEnv();
+  const env = makeEnv({ ANUBIS: PASSWORD_OBJECT });
   const owner = await session(env, seedUser(env, { username: "owner", role: "admin" }));
   const io = {
     json: async (path, body) => answer(await call(env, path, { method: "POST", as: owner, body })),

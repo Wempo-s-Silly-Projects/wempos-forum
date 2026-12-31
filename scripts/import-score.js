@@ -122,9 +122,10 @@ async function score(folder, keyFile) {
   }
   const missingRows = await missingOf(env);
   const listedIds = new Set(missingRows.map(({ sourceId }) => sourceId));
-  // Private messages are one line with their number, not a line each.
+  // Private messages are one line with their number, not a line each. The old
+  // program sends some itself (Discourse's welcome), which no key knows.
   const messages = key.posts.filter((post) => post.id.startsWith("pm:"));
-  if (missingRows.some((row) => row.sourceId === "pm:*" && row.detail === `private messages: ${messages.length}`)) {
+  if (missingRows.some((row) => row.sourceId === "pm:*" && Number(/^private messages: (\d+)$/.exec(row.detail)?.[1]) >= messages.length)) {
     for (const post of messages) listedIds.add(post.id);
   }
   const garbled = [], lost = [], listed = [], twice = [], leaked = [], unlisted = [], wrongTime = [], wrongTopic = [];
