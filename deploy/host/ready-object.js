@@ -23,6 +23,10 @@
 // and objects made when they're first asked for.
 import { DatabaseSync } from "node:sqlite";
 
+// Cloudflare gives and takes a blob as an ArrayBuffer, Node as a Uint8Array.
+const toNode = (value) => (value instanceof ArrayBuffer ? new Uint8Array(value) : value);
+const fromNode = (row) => Object.fromEntries(Object.entries(row).map(([name, value]) => [name, value instanceof Uint8Array ? value.slice().buffer : value]));
+
 function memoryStorage(ring) {
   const database = new DatabaseSync(":memory:");
   const kept = new Map();
@@ -32,8 +36,8 @@ function memoryStorage(ring) {
     sql: {
       exec(text, ...values) {
         const statement = database.prepare(text);
-        if (/^\s*SELECT/i.test(text)) return statement.all(...values);
-        statement.run(...values);
+        if (/^\s*SELECT/i.test(text)) return statement.all(...values.map(toNode)).map(fromNode);
+        statement.run(...values.map(toNode));
         return [];
       },
     },

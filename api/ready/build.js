@@ -26,6 +26,7 @@
 import { ANCHOR } from "../boot-island.js";
 import { configuredOrigin } from "../core/site.js";
 import { escapeAttribute } from "../core/escape.js";
+import { postTitle } from "../core/spoilers.js";
 import { AP_CONTENT_TYPE, federationLive } from "../fediverse/core.js";
 import { boardActorId, memberActorId, postObjectId } from "../fediverse/objects.js";
 import { markReady } from "./mark.js";
@@ -73,6 +74,20 @@ const under = (replies) => (replies ?? []).filter(({ subReplyCount }) => subRepl
 const furtherOf = (id, first) => [...(first.repliesNextBefore ? [`/api/posts/${id}/replies?before=${first.repliesNextBefore}`] : []), ...under(first.replies)];
 
 const isHidden = (value) => Boolean(value) && typeof value === "object" && (value.visibility === "hidden" || Object.values(value).some(isHidden));
+
+const postIn = ({ id, author, createdAt, body }) => ({ id, author: author.username, at: Math.floor(Date.parse(createdAt) / 1000), body });
+
+/** What search may know of a thread: what its own page shows a guest. An unlisted one keeps its page and nothing else. */
+function threadIn(root, tags) {
+  if (root.unlisted) return null;
+  return { id: root.id, board: root.board, tags: tags.map(({ label }) => label), title: postTitle(root), posts: [root, ...root.replies].map(postIn) };
+}
+
+const withReplies = (thread, found) => thread && ({
+  ...thread,
+  posts: [...new Map([...thread.posts, ...Object.values(found).flatMap(({ b }) => JSON.parse(b).replies.map(postIn))].map((post) => [post.id, post])).values()]
+    .sort((one, other) => (one.id === thread.id ? -1 : other.id === thread.id ? 1 : one.id - other.id)),
+});
 
 /** Only the emoji this page uses, so taking one away touches those pages only. */
 function emojiFor(entry, text) {
@@ -138,7 +153,8 @@ async function page(address, env, answer, now) {
     .replace("</head>", () => metas + "</head>");
   if (!body.includes(metas) || !body.includes(ANCHOR)) return null;
   const mentions = mentionsOf(data, body.replace(ISLAND, ""));
-  return { files: [{ path: filePath(address), type: HTML, body }], mentions, pictures: picturesIn(data), further };
+  const thread = first && threadIn(first, JSON.parse(entries[`/api/posts/${id}/tags`]?.b ?? '{"tags":[]}').tags);
+  return { files: [{ path: filePath(address), type: HTML, body }], mentions, pictures: picturesIn(data), further, thread };
 }
 
 /** Some of a thread's further pages: { found: { address: answer }, further: the ones these lead to, mentions, pictures }. */
@@ -172,7 +188,8 @@ async function feed(address, env, answer) {
  * A page with everything that belongs to it, put together from several runs of
  * the Worker, because one run may only ask the database 50 things. `run.page`
  * is buildReady and `run.further` buildFurther, each in a run of its own.
- * Answers { files: [{ path, type, body }], mentions, pictures: [address with ?v=] } or null.
+ * Answers { files: [{ path, type, body }], mentions, pictures: [address with ?v=], thread } or null.
+ * `thread` is what search gets, or nothing.
  */
 export async function buildWhole(address, run) {
   const first = await run.page(address);
@@ -190,7 +207,7 @@ export async function buildWhole(address, run) {
     waiting = [...waiting.slice(FURTHER_PER_RUN), ...made.further];
   }
   const id = address.split("/").at(-1);
-  return { files: [...first.files, { path: moreAddress(id), type: JSON_FILE, body: JSON.stringify(found) }], mentions: [...mentions], pictures: [...pictures] };
+  return { files: [...first.files, { path: moreAddress(id), type: JSON_FILE, body: JSON.stringify(found) }], mentions: [...mentions], pictures: [...pictures], thread: withReplies(first.thread, found) };
 }
 
 /** The page itself; `further` are the addresses its thread still needs (buildWhole). */

@@ -29,15 +29,24 @@
 // can't leave a file up that this doesn't know about:
 //   1. save what's about to be up   2. publish   3. save that it is up
 //
-// `store`   load() -> { state, files } or null; save(state, files, changedPaths)
+// Search is made from the same pages (search-files.js): a thread is in it only
+// while its page has a file, and leaves it in the same publish. So whatever
+// takes a page away takes it out of search too.
+//
+// `store`   load() -> { state, files } or null; readSearch(key) -> bytes or null;
+//           save(state, files, changedPaths, { clear, changes }), all of it or
+//           nothing: `clear` forgets the search files, `changes` are new ones
 // `target`  publish(files, readBody) -> { missing: [hash] } (api/ready/cloudflare-target.js)
 // `build`   build(address) and picture(address), like build.js
 // `source`  what it asks the forum's database (source.js)
 import { filePath } from "./build.js";
 import { sha256Hex } from "../core/crypto.js";
 import { ANY_MEMBER, wordMention } from "./mentions.js";
+import { updateSearch } from "./search-files.js";
+import { SEARCH_DIR } from "../../public/js/shared/search-index.js";
 
-export const MOST_FILES = 19_000; // Cloudflare's free plan takes 20,000 in one version
+// Cloudflare's free plan takes 20,000 in one version. Some room stays for search, which can grow by a thousand at once.
+export const MOST_FILES = 18_500;
 export const MOST_THREADS = 12_000;
 const MOST_PICTURES = 4_000;
 const FRESH_WAIT_MS = 30_000; // new posts are published together
@@ -48,10 +57,18 @@ const SETTLE_MS = 35_000;
 const RETRY_PAGE_MS = 10 * 60_000;
 const HASH_CHARS = 32;
 const PICTURE = "picture";
+const SEARCH = "search";
+const THREAD_PAGE = /^\/posts\/(\d+)(?:\.html)?$/;
+const threadOf = (path) => Number(THREAD_PAGE.exec(path)?.[1]);
+const JSON_TYPE = "application/json; charset=utf-8";
+// Word files aren't really this, but Cloudflare only compresses what's on its
+// list: https://developers.cloudflare.com/speed/optimization/content/compression/
+const WORDS_TYPE = "application/x-protobuf";
+const AGAIN_MS = 1_000;
 
 const encoder = new TextEncoder();
 const bytesOf = (body) => (typeof body === "string" ? encoder.encode(body) : body);
-const newState = () => ({ seen: null, gen: null, stamp: "", wanted: [], isUp: true, upAt: 0, filledAt: 0, restUntil: 0, failed: [], retryAt: 0 });
+const newState = () => ({ seen: null, gen: null, stamp: "", wanted: [], isUp: true, upAt: 0, filledAt: 0, restUntil: 0, failed: [], retryAt: 0, hasSearch: false, noSearch: false });
 
 function has(sorted, wanted) {
   let [low, high] = [0, sorted.length - 1];
@@ -80,13 +97,23 @@ function pagesOf({ kind, ref, root, word }) {
   return ["/", ...board, `/posts/${root ?? ref}`, "/feed.xml", "/sitemap.xml"];
 }
 
+async function hashOf(type, bytes) {
+  const head = encoder.encode(type + "\n");
+  const both = new Uint8Array(head.length + bytes.length);
+  both.set(head);
+  both.set(bytes, head.length);
+  return (await sha256Hex(both)).slice(0, HASH_CHARS);
+}
+
 export class Publisher {
   #files = new Map(); // path -> { hash, size, type, page, mentions, uses }
   #state = null;
   #bodies = new Map(); // hash -> bytes, only until they're published
+  #threads = new Map(); // id -> what search has to hold of it, or null, until that's saved
+  #clearSearch = false;
 
-  constructor({ store, target, build, source, now = Date.now, pagesPerLook = 24, atOnce = 1, report = () => {} }) {
-    Object.assign(this, { store, target, build, source, now, pagesPerLook, atOnce, report });
+  constructor({ store, target, build, source, now = Date.now, pagesPerLook = 24, atOnce = 1, report = () => {}, search = updateSearch }) {
+    Object.assign(this, { store, target, build, source, now, pagesPerLook, atOnce, report, search });
   }
 
   async #load() {
@@ -106,6 +133,19 @@ export class Publisher {
   }
 
   // ---- taking away
+
+  #remove(path) {
+    this.#files.delete(path);
+    const thread = threadOf(path);
+    if (thread) this.#threads.set(thread, null);
+  }
+
+  #dropSearch() {
+    for (const [path, { page }] of this.#files) if (page === SEARCH) this.#files.delete(path);
+    this.#threads.clear();
+    this.#clearSearch = true;
+    this.#state.hasSearch = false;
+  }
 
   #drop(isGone) {
     const paths = new Set();
@@ -140,11 +180,14 @@ export class Publisher {
     const groups = rows.map(mentionsIn);
     const all = !isOpen || isUnclear || groups.includes(null);
     const lookedFor = all ? [] : [...new Set(groups.flat())];
-    const gone = all ? new Set(this.#files.keys()) : this.#drop(({ mentions }) => lookedFor.some((mention) => has(mentions, mention)));
-    const again = new Set([...gone].map((path) => this.#files.get(path).page).filter((page) => page !== PICTURE));
-    for (const path of gone) this.#files.delete(path);
+    const gone = all ? new Set(this.#files.keys()) : this.#drop(({ mentions }) => lookedFor.some((mention) => has(mentions ?? [], mention)));
+    const again = new Set([...gone].map((path) => this.#files.get(path).page).filter((page) => page !== PICTURE && page !== SEARCH));
+    for (const path of gone) this.#remove(path);
     Object.assign(state, { seen: head?.id ?? null, gen: head?.gen ?? null, stamp });
-    if (all) Object.assign(state, { wanted: [], failed: [], filledAt: 0, restUntil: isFirst ? 0 : this.now() + SETTLE_MS });
+    if (all) {
+      this.#dropSearch();
+      Object.assign(state, { wanted: [], failed: [], filledAt: 0, restUntil: isFirst ? 0 : this.now() + SETTLE_MS, noSearch: false });
+    }
     else {
       const behind = rows.flatMap(pagesOf);
       if (gone.size || behind.length) this.#want([...new Set([...behind, ...again])], true);
@@ -154,26 +197,69 @@ export class Publisher {
 
   // ---- publishing
 
+  async #save(changed) {
+    await this.store.save(this.#state, this.#files, changed, { clear: this.#clearSearch, changes: await this.#updateSearch(changed) });
+    this.#clearSearch = false;
+    this.#threads.clear();
+  }
+
+  /** Brings the search files in step with the threads that changed. Adds their paths to `changed`. */
+  async #updateSearch(changed) {
+    if (!this.#threads.size || this.#state.noSearch) return new Map();
+    let changes;
+    try {
+      const all = [...this.#threads];
+      changes = await this.search(async (key) => (this.#clearSearch ? null : this.store.readSearch(key)), { put: all.map(([, thread]) => thread).filter(Boolean), remove: all.filter(([, thread]) => !thread).map(([id]) => id) });
+    } catch (error) {
+      // Better no search than one that still has what was hidden. It starts
+      // again with the next complete set, after a release at the latest.
+      this.report("making the search files failed", error);
+      for (const [path, { page }] of this.#files) if (page === SEARCH) changed.add(path);
+      this.#dropSearch();
+      this.#state.noSearch = true;
+      return new Map();
+    }
+    for (const [key, bytes] of changes) {
+      if (!key.startsWith(SEARCH_DIR)) continue;
+      const path = `/${key}`;
+      changed.add(path);
+      const type = key.endsWith(".json") ? JSON_TYPE : WORDS_TYPE;
+      if (bytes) this.#files.set(path, { hash: await hashOf(type, bytes), size: bytes.length, type, page: SEARCH });
+      else this.#files.delete(path);
+    }
+    return changes;
+  }
+
+  /** What visitors get: half an index would only hide what it doesn't know yet. */
+  #ready() {
+    return this.#state.hasSearch ? this.#files : new Map([...this.#files].filter(([, { page }]) => page !== SEARCH));
+  }
+
   async #publish(changed) {
     const state = this.#state;
     state.isUp = false;
-    await this.store.save(state, this.#files, changed);
-    const { missing } = await this.target.publish(this.#files, async (hash) => this.#bodies.get(hash) ?? null, { check: () => this.source.isStillOurs(state.seen) });
+    await this.#save(changed);
+    const searchKeys = new Map([...this.#files].filter(([, { page }]) => page === SEARCH).map(([path, { hash }]) => [hash, path.slice(1)]));
+    const readBody = async (hash) => this.#bodies.get(hash) ?? (searchKeys.has(hash) ? this.store.readSearch(searchKeys.get(hash)) : null);
+    const { missing, later = [] } = await this.target.publish(this.#ready(), readBody, { check: () => this.source.isStillOurs(state.seen) });
+    const madeAgain = new Set();
     if (missing.length) {
       // Nobody has these any more. They weren't published; make them again.
       const lost = new Set(missing);
       const again = new Set();
       for (const [path, file] of this.#files) {
-        if (!lost.has(file.hash)) continue;
-        this.#files.delete(path);
-        changed.add(path);
+        // A search file isn't lost, its bytes are in the store.
+        if (!lost.has(file.hash) || file.page === SEARCH) continue;
+        this.#remove(path);
+        madeAgain.add(path);
         for (const page of file.page === PICTURE ? this.#pagesUsing(path) : [file.page]) again.add(page);
       }
       this.#want(again, true);
     }
     this.#bodies.clear();
-    Object.assign(state, { isUp: true, upAt: this.now() });
-    await this.store.save(state, this.#files, changed);
+    // Search has to go up again when a page it was made from went, or when some of it didn't fit.
+    Object.assign(state, { isUp: !this.#threads.size && !later.some((hash) => searchKeys.has(hash)), upAt: this.now() });
+    await this.#save(madeAgain);
   }
 
   #pagesUsing(picture) {
@@ -184,11 +270,7 @@ export class Publisher {
 
   async #add({ path, type, body }, extra, changed) {
     const bytes = bytesOf(body);
-    const head = encoder.encode(type + "\n");
-    const both = new Uint8Array(head.length + bytes.length);
-    both.set(head);
-    both.set(bytes, head.length);
-    const hash = (await sha256Hex(both)).slice(0, HASH_CHARS);
+    const hash = await hashOf(type, bytes);
     if (this.#files.get(path)?.hash !== hash) this.#bodies.set(hash, bytes);
     this.#files.set(path, { hash, size: bytes.length, type, ...extra });
     changed.add(path);
@@ -226,7 +308,7 @@ export class Publisher {
   async #make(address, made, changed) {
     for (const path of [filePath(address), address.replace(/^\/posts\/(\d+)$/, "/ready/more/$1.json")]) {
       if (this.#files.get(path)?.page === address && !made?.files.some((file) => file.path === path)) {
-        this.#files.delete(path);
+        this.#remove(path);
         changed.add(path);
       }
     }
@@ -235,6 +317,8 @@ export class Publisher {
     // In order, because has() looks them up that way.
     const mentions = [...made.mentions].sort((one, other) => one - other);
     for (const file of made.files) await this.#add(file, { page: address, mentions, uses }, changed);
+    const thread = threadOf(address);
+    if (thread) this.#threads.set(thread, made.thread ?? null);
   }
 
   /** Every address there should be a file for, once after a fresh start. */
@@ -258,20 +342,21 @@ export class Publisher {
       state.failed = [];
     }
     const result = await this.#look(state);
+    if (!state.isUp) return { ...result, again: Math.min(result.again ?? AGAIN_MS, AGAIN_MS) };
     return result.again === null && state.failed.length ? { ...result, again: Math.max(0, state.retryAt - this.now()) } : result;
   }
 
   async #look(state) {
     const first = await this.#catchUp();
     if (first.gone.size || !state.isUp) await this.#publish(first.gone);
-    else await this.store.save(state, this.#files, new Set());
+    else await this.#save(new Set());
     if (!first.isOpen) return { again: null, removed: first.gone.size, made: 0 };
     if (state.restUntil > this.now()) return { again: state.restUntil - this.now(), removed: first.gone.size, made: 0 };
     await this.#fill();
     const wait = state.upAt + FRESH_WAIT_MS - this.now();
     // The first pages after a removal come back right away, the rest together.
     if (!first.gone.size && wait > 0 && state.wanted.length < this.pagesPerLook) {
-      await this.store.save(state, this.#files, new Set());
+      await this.#save(new Set());
       return { again: state.wanted.length ? wait : null, removed: first.gone.size, made: 0 };
     }
     const changed = new Set();
@@ -303,8 +388,10 @@ export class Publisher {
       this.#files.delete(path);
       changed.add(path);
     }
-    if (changed.size) await this.#publish(changed);
-    else await this.store.save(state, this.#files, changed);
+    const isFull = !state.hasSearch && !state.noSearch && !state.wanted.length && second.isOpen && Boolean(state.filledAt);
+    if (isFull) state.hasSearch = true;
+    if (changed.size || isFull) await this.#publish(changed);
+    else await this.#save(changed);
     return { again: state.wanted.length ? 0 : null, removed: first.gone.size + second.gone.size, made: done };
   }
 }

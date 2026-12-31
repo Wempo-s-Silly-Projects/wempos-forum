@@ -39,18 +39,67 @@ const MOST_RETRY_MS = 60_000;
 // list of files is read at every start and written a little at a time, so it's
 // in this many parts.
 const PARTS = 256;
+const SEARCH_PARTS = 64;
 const STATE = -1;
 const ROW_CHARS = 1_000_000; // a row takes 2 MB
+const ROW_BYTES = 1_000_000;
 const ORIGIN = "https://ready.internal";
+
+// Many small search files share a row, or making search for a whole forum would
+// write a good part of a day's rows. First how long the list is, then the list
+// ([key, size]), then the bytes.
+const COUNT_BYTES = 4;
+function packFiles(files) {
+  const list = new TextEncoder().encode(JSON.stringify([...files].map(([key, bytes]) => [key, bytes.length])));
+  const packed = new Uint8Array(COUNT_BYTES + list.length + [...files.values()].reduce((sum, bytes) => sum + bytes.length, 0));
+  new DataView(packed.buffer).setUint32(0, list.length);
+  packed.set(list, COUNT_BYTES);
+  let at = COUNT_BYTES + list.length;
+  for (const bytes of files.values()) {
+    packed.set(bytes, at);
+    at += bytes.length;
+  }
+  return packed;
+}
+
+function unpackFiles(packed) {
+  if (!packed.length) return new Map();
+  let at = COUNT_BYTES + new DataView(packed.buffer).getUint32(0);
+  return new Map(JSON.parse(new TextDecoder().decode(packed.subarray(COUNT_BYTES, at))).map(([key, size]) => [key, packed.subarray(at, at += size)]));
+}
 
 /** The publisher's memory, in the Durable Object's own database. */
 export function objectStore(storage) {
   const { sql } = storage;
   sql.exec("CREATE TABLE IF NOT EXISTS kept (part INTEGER NOT NULL, row INTEGER NOT NULL, text TEXT NOT NULL, PRIMARY KEY (part, row)) WITHOUT ROWID");
+  sql.exec("CREATE TABLE IF NOT EXISTS searched (part INTEGER NOT NULL, row INTEGER NOT NULL, bytes BLOB NOT NULL, PRIMARY KEY (part, row)) WITHOUT ROWID");
   const partOf = (path) => wordMention(path) % PARTS;
+  const searchPartOf = (key) => wordMention(key) % SEARCH_PARTS;
+  function searchFiles(part) {
+    const rows = [...sql.exec("SELECT bytes FROM searched WHERE part = ? ORDER BY row", part)].map(({ bytes }) => new Uint8Array(bytes));
+    const packed = new Uint8Array(rows.reduce((sum, bytes) => sum + bytes.length, 0));
+    let at = 0;
+    for (const bytes of rows) {
+      packed.set(bytes, at);
+      at += bytes.length;
+    }
+    return unpackFiles(packed);
+  }
+  function writeSearch(part, changes) {
+    const files = searchFiles(part);
+    for (const [key, bytes] of changes) {
+      if (bytes) files.set(key, bytes);
+      else files.delete(key);
+    }
+    const packed = files.size ? packFiles(files) : new Uint8Array();
+    const rows = Math.ceil(packed.length / ROW_BYTES);
+    for (let row = 0; row < rows; row += 1) sql.exec("INSERT OR REPLACE INTO searched (part, row, bytes) VALUES (?, ?, ?)", part, row, packed.slice(row * ROW_BYTES, (row + 1) * ROW_BYTES).buffer);
+    sql.exec("DELETE FROM searched WHERE part = ? AND row >= ?", part, rows);
+  }
   function write(part, text) {
-    sql.exec("DELETE FROM kept WHERE part = ?", part);
-    for (let row = 0; row * ROW_CHARS < text.length; row += 1) sql.exec("INSERT INTO kept (part, row, text) VALUES (?, ?, ?)", part, row, text.slice(row * ROW_CHARS, (row + 1) * ROW_CHARS));
+    const rows = Math.ceil(text.length / ROW_CHARS);
+    for (let row = 0; row < rows; row += 1) sql.exec("INSERT OR REPLACE INTO kept (part, row, text) VALUES (?, ?, ?)", part, row, text.slice(row * ROW_CHARS, (row + 1) * ROW_CHARS));
+    sql.exec("DELETE FROM kept WHERE part = ? AND row >= ?", part, rows);
   }
   return {
     async load() {
@@ -60,12 +109,18 @@ export function objectStore(storage) {
       const files = new Map([...texts].filter(([part]) => part !== STATE).flatMap(([, text]) => JSON.parse(text)));
       return { state: JSON.parse(texts.get(STATE)), files };
     },
-    async save(state, files, changed) {
+    /** One search file, or null. */
+    async readSearch(key) {
+      return searchFiles(searchPartOf(key)).get(key)?.slice() ?? null;
+    },
+    async save(state, files, changed, { clear, changes }) {
       const parts = new Map([...changed].map((path) => [partOf(path), []]));
       if (parts.size) for (const entry of files) parts.get(partOf(entry[0]))?.push(entry);
       storage.transactionSync(() => {
         for (const [part, entries] of parts) write(part, JSON.stringify(entries));
         write(STATE, JSON.stringify(state));
+        if (clear) sql.exec("DELETE FROM searched");
+        for (const [part, some] of Map.groupBy(changes, ([key]) => searchPartOf(key))) writeSearch(part, some);
       });
     },
   };

@@ -23,6 +23,7 @@ import { readFileSync } from "node:fs";
 import worker from "../../worker.js";
 import { buildFurther, buildPicture, buildReady, buildWhole } from "../../api/ready/build.js";
 import { Publisher } from "../../api/ready/publisher.js";
+import { updateSearch } from "../../api/ready/search-files.js";
 import { forumSource } from "../../api/ready/source.js";
 import { forum } from "./forum.js";
 
@@ -62,9 +63,14 @@ export function madeUpPlace() {
 
 export function memoryStore() {
   let saved = null;
+  let search = new Map();
   return {
     load: async () => (saved ? structuredClone(saved) : null),
-    save: async (state, files) => { saved = structuredClone({ state, files }); },
+    readSearch: async (key) => search.get(key) ?? null,
+    save: async (state, files, changed, { clear, changes }) => {
+      saved = structuredClone({ state, files });
+      search = new Map([...new Map([...(clear ? [] : search), ...changes])].filter(([, bytes]) => bytes));
+    },
   };
 }
 
@@ -85,7 +91,13 @@ export async function readyForum({ pagesPerLook = 500 } = {}) {
     }),
     picture: (address) => buildPicture(address, f.env, answer),
   };
+  let isBroken = false;
+  const search = async (read, changes) => {
+    if (isBroken) throw new Error("the search files are broken");
+    return updateSearch(read, changes);
+  };
   const open = () => new Publisher({
+    search,
     store, target: place, build: make, now: () => clock.now, pagesPerLook, report: (what, error) => problems.push(`${what}: ${error.message}`),
     source: { ...forumSource(f.env, ""), news: (seen) => forumSource(f.env, stamp.value).news(seen) },
   });
@@ -99,5 +111,5 @@ export async function readyForum({ pagesPerLook = 500 } = {}) {
     }
     throw new Error("never settles");
   };
-  return { ...f, answer, make, place, clock, stamp, problems, settle, look: () => publisher.look(), restart: () => { publisher = open(); }, finish: () => Promise.all(later) };
+  return { ...f, answer, make, place, clock, stamp, problems, settle, look: () => publisher.look(), breakSearch: () => { isBroken = true; }, restart: () => { publisher = open(); }, finish: () => Promise.all(later) };
 }
