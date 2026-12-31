@@ -26,8 +26,9 @@ import { setting } from "../core/site.js";
 
 export const MAX_PASSWORD = 128;
 
-export const newPassword = (id, label, minlength, description) => inputField({
-  id, name: "password", label, type: "password", autocomplete: "new-password", required: true, minlength, maxlength: MAX_PASSWORD, description,
+export const newPassword = (id, label, minlength, name = "password") => inputField({
+  id, name, label, type: "password", autocomplete: "new-password", required: true, minlength, maxlength: MAX_PASSWORD,
+  description: t("auth.passwordRule", { min: minlength }),
 });
 
 export function signUpFields() {
@@ -39,6 +40,6 @@ export function signUpFields() {
       id: "signup-username", name: "username", label: t("auth.username"), autocomplete: "username", required: true, minlength: least, maxlength: most,
       pattern: "[A-Za-z0-9_]+", autocapitalize: "none", spellcheck: "false", description: t("auth.usernameRule", { min: least, max: most }),
     }),
-    newPassword("signup-password", t("auth.password"), shortest, t("auth.passwordRule", { min: shortest })),
+    newPassword("signup-password", t("auth.password"), shortest),
   ];
 }

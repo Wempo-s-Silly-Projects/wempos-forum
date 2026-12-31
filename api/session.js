@@ -28,7 +28,7 @@ import { deskFilterWords, filterWords } from "./filterstore.js";
 import {
   assertNetworkNotBanned, createSession, isUsedGuest, MEMBER_APPROVAL_MODULE, PASSWORD_JUST_CHANGED, PENDING_APPROVAL_MESSAGE, readSession, requireCsrf, requireGuestCsrf, requireUser, SESSION_COOKIE,
 } from "./core/auth.js";
-import { isModuleOn } from "./core/modules.js";
+import { isModuleOn, OFF_AT_FIRST } from "./core/modules.js";
 import { assertMaintenanceLoginAllowed } from "./core/maintenance-state.js";
 import { sessionCookie } from "./core/cookies.js";
 import { equalConstantTime, sha256Hex } from "./core/crypto.js";
@@ -200,11 +200,13 @@ const setupStatus = async (env) => json({
   selfHosted: env.SELF_HOSTED === "true",
 });
 
-/** The forum's name and language from the first-run form. Both can be left out, and changed later. */
+/** The small start, and the forum's name and language from the first-run form. Both can be left out, and all of it changed later. */
 function firstRunChoices(env, body) {
   const name = body.siteName === undefined ? "" : cleanSiteName(env, body.siteName);
   const locale = body.locale === undefined ? "" : cleanValue(settingByKey("default_locale"), body.locale);
   return [
+    ...OFF_AT_FIRST.map((id) => db(env).prepare("INSERT INTO instance_modules (id, enabled, updated_at) SELECT ?, 0, ? WHERE NOT EXISTS (SELECT 1 FROM users) " +
+      "ON CONFLICT(id) DO NOTHING").bind(id, nowSeconds())),
     ...(name ? [saveSiteName(env, name)] : []),
     ...(locale ? [saveSettingRow(db(env), storedKey("default_locale"), locale)] : []),
   ];
@@ -225,10 +227,8 @@ async function firstOwnerSetup(request, env) {
   if (!equalConstantTime(await sha256Hex(supplied), await sha256Hex(env.SETUP_SECRET))) throw new HttpError(403, "the setup secret is not correct.");
   // Saved before the owner exists: if this fails, the form can be sent again.
   const choices = firstRunChoices(env, body);
-  if (choices.length) {
-    await db(env).batch(choices);
-    forgetSettingStates(request);
-  }
+  await db(env).batch(choices);
+  forgetSettingStates(request);
   let user;
   try {
     user = await storeUser(env, credentials, "owner");

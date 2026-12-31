@@ -27,6 +27,7 @@ import { form, inputField } from "../core/forms.js";
 import { currentLocale, t } from "../core/i18n.js";
 import { navigate, rerender } from "../core/router.js";
 import { setting } from "../core/site.js";
+import { newPassword } from "./sign-up-fields.js";
 
 // ---- Accounts v2 ----------------------------------------------------------------------
 
@@ -71,9 +72,7 @@ export function upgradePanel(status) {
   const password = { type: "password", required: true, maxlength: 128 };
   const box = panel({ icon: "sparkles", text: t("accountsV2.panelTitle") }, note, whatsNew(status), old && form("accounts-v2-upgrade", [
     inputField({ id: "accounts-v2-current", name: "currentPassword", label: t("feed.currentPassword"), autocomplete: "current-password", ...password }),
-    inputField({
-      id: "accounts-v2-new", name: "newPassword", label: t("feed.newPassword"), autocomplete: "new-password", minlength: setting("min_password_length"), ...password,
-    }),
+    newPassword("accounts-v2-new", t("feed.newPassword"), setting("min_password_length"), "newPassword"),
   ], t("accountsV2.upgradeButton")));
   box.classList.add("accounts-v2-panel");
   return box;

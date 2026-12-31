@@ -22,6 +22,7 @@
 // from years ago. They go in through the forum's own Worker
 // (worker-with-door.js), so nothing else ever writes to its database file.
 import assert from "node:assert/strict";
+import { OFF_AT_FIRST } from "../../api/core/modules.js";
 
 /** Runs statements like ["UPDATE ... WHERE id = ?", 7] together; answers [{ rows, changes }]. */
 export async function changeRows(...statements) {
@@ -36,3 +37,6 @@ export async function changeRows(...statements) {
   assert.equal(answer.status, 200, `changing rows: ${await answer.clone().text()}`);
   return await answer.json();
 }
+
+/** A new forum starts with a few features off. The checks want them all, so this goes before the first-time setup. */
+export const everythingOn = () => changeRows(["INSERT INTO instance_modules (id, enabled, updated_at) SELECT value, 1, 1 FROM json_each(?)", JSON.stringify(OFF_AT_FIRST)]);

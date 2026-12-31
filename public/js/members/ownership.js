@@ -27,9 +27,9 @@ import { t } from "../core/i18n.js";
 import { SIGN_IN_PATH } from "../core/nav.js";
 import { rerender } from "../core/router.js";
 import { actionButton, longDate } from "./bits.js";
+import { MAX_PASSWORD, newPassword } from "./sign-up-fields.js";
 
 const OWNERSHIP = "/api/ownership";
-const MAX_PASSWORD = 128;
 
 const note = (text) => el("p", { class: "muted", text });
 const twoStepLink = () => el("p", { class: "ownership-two-step" },
@@ -110,7 +110,7 @@ function recoverPage({ main }) {
     form("owner-recovery", [
       inputField({ id: "recovery-key", name: "key", label: t("ownership.recoveryKey"), type: "password", autocomplete: "off", required: true, maxlength: 512 }),
       inputField({ id: "recovery-username", name: "username", label: t("ownership.recoverUsername"), autocomplete: "username", required: true, maxlength: 24 }),
-      inputField({ id: "recovery-password", name: "password", label: t("feed.newPassword"), type: "password", autocomplete: "new-password", required: true, minlength: 12, maxlength: MAX_PASSWORD }),
+      newPassword("recovery-password", t("feed.newPassword"), 12),
     ], t("ownership.recover"))));
 }
 

@@ -26,8 +26,8 @@ import { checkboxField, form, inputField, submitButton } from "../core/forms.js"
 import { t } from "../core/i18n.js";
 import { navigate } from "../core/router.js";
 import { moduleOptedIn, setting } from "../core/site.js";
+import { MAX_PASSWORD, newPassword } from "./sign-up-fields.js";
 
-const MAX_PASSWORD = 128;
 
 const currentPassword = (id, more = {}) => inputField({
   id, name: "currentPassword", label: t("feed.currentPassword"), type: "password", autocomplete: "current-password", required: true, maxlength: MAX_PASSWORD, ...more,
@@ -37,10 +37,7 @@ const currentPassword = (id, more = {}) => inputField({
 
 export const passwordPanel = () => panel({ icon: "key-round", text: t("feed.changePasswordTitle") }, t("feed.changePasswordNote"), form("password", [
   currentPassword("current-password", { minlength: 12 }),
-  inputField({
-    id: "new-password", name: "newPassword", label: t("feed.newPassword"), type: "password", autocomplete: "new-password", required: true,
-    minlength: setting("min_password_length"), maxlength: MAX_PASSWORD,
-  }),
+  newPassword("new-password", t("feed.newPassword"), setting("min_password_length"), "newPassword"),
 ], t("feed.updatePassword")));
 
 async function changePassword(_sent, text) {

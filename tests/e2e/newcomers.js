@@ -30,7 +30,7 @@
 //   typing 0.33 s a letter on glass (36 words a minute): Palin et al. 2019
 //   typing 0.23 s a letter on keys: Dhakal et al. 2018 (52 words a minute)
 //   reading 0.25 s a word (238 a minute): Brysbaert 2019
-/* global document, window, innerHeight, innerWidth, location, scrollBy -- what runs in the page */
+/* global MutationObserver, document, window, innerHeight, innerWidth, location, scrollBy -- what runs in the page */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Person } from "./browser.js";
@@ -125,6 +125,13 @@ function lookAround() {
   const textOf = (node) => (node.textContent ?? "").replace(/\s+/g, " ").trim();
   const wanted = "a[href], button, input, select, textarea, h1, h2, h3, [role=alert], [role=status], .form-error, .signup-held, [data-newcomer-note]";
   const forms = [...document.forms];
+  // The same line said twice in a row is a new answer, too.
+  window.labListens ??= new MutationObserver((changes) => {
+    for (const { target } of changes) {
+      const line = (target.nodeType === 1 ? target : target.parentElement)?.closest("[role=alert], .form-error");
+      if (line) line.dataset.labSaid = String(Number(line.dataset.labSaid ?? 0) + 1);
+    }
+  }).observe(document, { subtree: true, childList: true, characterData: true }) ?? true;
   const things = [];
   for (const node of document.querySelectorAll(wanted)) {
     const place = seen(node);
@@ -137,7 +144,7 @@ function lookAround() {
       isChecked: node.checked === true, options: node.tagName === "SELECT" ? [...node.options].map((one) => one.value) : [],
       text: node.matches("input, select, textarea") ? [...node.labels ?? []].map(textOf).join(" ") || node.getAttribute("aria-label") || "" : textOf(node),
       spoken: node.getAttribute("aria-label") ?? "", href: node.tagName === "A" ? node.getAttribute("href") : "",
-      isMessage: node.matches("[role=alert], .form-error, .signup-held"), isInvalid: node.getAttribute("aria-invalid") === "true",
+      said: `${node.dataset.lab} ${node.dataset.labSaid ?? 0} ${textOf(node)}`, isMessage: node.matches("[role=alert], .form-error, .signup-held"), isInvalid: node.getAttribute("aria-invalid") === "true",
       notes: notes.map(textOf).filter(Boolean), fillable: node.matches("input:not([type=hidden], [type=file], [type=search]), select, textarea") && !node.disabled && !node.readOnly,
       kind: node.form?.dataset.form ?? "", focusable: node.matches("a[href], button, input, select, textarea") && !node.disabled,
     });
@@ -368,7 +375,7 @@ class Walk {
 
   /** The line that tells them what's wrong, if they notice it. */
   async notice(before) {
-    const isNew = (thing) => thing.isMessage && thing.text && !before.has(`${thing.lab} ${thing.text}`);
+    const isNew = (thing) => thing.isMessage && thing.text && !before.has(thing.said);
     const any = await this.until((view) => (view.isMember ? "in" : view.things.find((thing) => isNew(thing) && this.can(thing)) ?? view.things.find(isNew)), LOAD_MS);
     if (!any || any === "in") return any;
     // A moment later it may have moved into view.
@@ -407,7 +414,7 @@ class Walk {
       const view = await this.look();
       const form = this.chooseForm(view) ?? await this.toOtherForm(view);
       if (form === null) return false;
-      const before = new Set(view.things.filter(({ isMessage }) => isMessage).map(({ lab, text }) => `${lab} ${text}`));
+      const before = new Set(view.things.filter(({ isMessage }) => isMessage).map(({ said }) => said));
       const top = view.things.find((thing) => thing.form === form);
       if (top && !this.can(top)) {
         this.wall("the form starts off the screen");
@@ -475,9 +482,9 @@ class Walk {
     }
     await this.type(box, text);
     const button = (await this.look()).things.find((thing) => thing.form === box.form && thing.tag === "button" && thing.type === "submit");
-    const before = new Set((await this.look()).things.filter(({ isMessage }) => isMessage).map(({ lab, text: said }) => `${lab} ${said}`));
+    const before = new Set((await this.look()).things.filter(({ isMessage }) => isMessage).map(({ said }) => said));
     await this.press(button);
-    const answer = await this.until(({ things }) => things.find((thing) => thing.isMessage && thing.text && !before.has(`${thing.lab} ${thing.text}`)) ??
+    const answer = await this.until(({ things }) => things.find((thing) => thing.isMessage && thing.text && !before.has(thing.said)) ??
       (things.some((thing) => thing.lab === box.lab && thing.value === text) ? null : "sent"));
     if (answer !== "sent") this.giveUp(`the post didn't go out: ${answer?.text ?? "no answer"}`);
     this.spend(THINK);
@@ -514,12 +521,15 @@ async function connect(person, who) {
   });
 }
 
+// Too long stays too long, and a space at the end stays there.
+const tagged = (name, tag) => (name.length > 24 ? name : name.slice(0, 24 - tag.length)).replace(/\s*$/, (end) => tag + end);
+
 /**
  * One newcomer's visit. forum: { postId } to arrive at; tag: makes their name
  * theirs alone. Answers what became of them; nothing about them stays anywhere.
  */
 export async function visit(who, { postId, tag = "", pictures = "" } = {}) {
-  const own = { ...who, names: who.names.map((name) => (tag && name.length > 2 && !who.exact ? `${name.slice(0, 18)}${tag}` : name)) };
+  const own = { ...who, names: who.names.map((name) => (tag && name.length > 2 && !who.exact ? tagged(name, tag) : name)) };
   const person = await Person.open(who.id, undefined, { locale: who.language, ...DEVICES[who.device] });
   const walk = new Walk(own, person);
   const text = `${who.post} ${tag}`.trim();

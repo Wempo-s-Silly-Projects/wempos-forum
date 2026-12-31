@@ -97,6 +97,14 @@ test("a guest cookie that already signed somebody in is replaced, so that browse
   assert.notEqual(renewed, Cookie);
 });
 
+test("first-time setup leaves the features alone on a forum that has members", async () => {
+  const { env, one, run } = forum({ SETUP_SECRET });
+  run("INSERT INTO users (id, username, username_key, password_hash, password_salt, role, created_at, account_version) VALUES (7, 'ann', 'ann', 'x', 'x', 'member', 1, 2)");
+  const made = await call(env, null, "POST", "/api/setup", { username: "wempo", password: PASSWORD, setupKey: SETUP_SECRET });
+  assert.equal(made.status, 201);
+  assert.equal((await one("SELECT COUNT(*) AS n FROM instance_modules")).n, 0);
+});
+
 test("first-time setup: locked without a secret, checks the key, makes one owner", async () => {
   const locked = forum();
   assert.equal((await call(locked.env, undefined, "GET", "/api/setup/status")).body.required, true);
@@ -108,6 +116,7 @@ test("first-time setup: locked without a secret, checks the key, makes one owner
   assert.equal(made.status, 201);
   assert.ok(made.cookie);
   assert.deepEqual({ ...(await one("SELECT role, account_version FROM users WHERE username_key = 'wempo'")) }, { role: "admin", account_version: 2 });
+  assert.deepEqual((await one("SELECT group_concat(id || enabled) AS off FROM (SELECT * FROM instance_modules ORDER BY id)")).off, "fun0,wall0", "a new forum starts small");
   await rejects(call(env, null, "POST", "/api/setup", { username: "other", password: PASSWORD, setupKey: SETUP_SECRET }), 409);
   assert.equal((await call(env, undefined, "GET", "/api/setup/status")).body.required, false);
 });

@@ -22,6 +22,7 @@
 import assert from "node:assert/strict";
 import * as playwright from "playwright";
 import { saveTouched, watchTouches } from "./coverage.js";
+import { everythingOn } from "./rows.js";
 
 export let BASE_URL = process.env.E2E_BASE_URL;
 let setupSecret = process.env.E2E_SETUP_SECRET;
@@ -99,6 +100,7 @@ export async function signUp(member, username) {
 export async function ownerIsSetUp() {
   const owner = await visitor();
   if ((await owner.get("/api/setup/status")).required) {
+    await everythingOn();
     await owner.expectStatus(201, "POST", "/api/setup", { username: "e2eowner", password: PASSWORD, setupKey: setupSecret });
   }
   await owner.close();

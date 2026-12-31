@@ -33,7 +33,7 @@ export const EFFECTS = Object.freeze({
   "POST /api/auth/password/reset": ["changed users password_salt, password_hash", "removed email_tokens", "removed sessions"],
   "POST /api/auth/email/verify": ["added account_emails", "removed email_tokens"],
   "POST /api/auth/owner-recovery": ["added staff_actions", "added used_recovery_keys", "changed users password_salt, password_hash, role, totp_secret, totp_enabled", "changed users role", "removed sessions"],
-  "POST /api/setup": ["added sessions", "added users", "removed sessions"],
+  "POST /api/setup": ["added instance_modules", "added sessions", "added users", "removed sessions"],
   "POST /api/appeals": ["added appeals"],
   "POST /api/me/invite": ["added invites", "added notifications"],
   "POST /api/auth/kid-request": ["added kid_requests", "added kid_tokens"],

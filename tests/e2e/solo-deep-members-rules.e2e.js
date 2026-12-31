@@ -41,7 +41,7 @@ test("a password needs enough different characters, and a hidden profile is in n
     await withSettings({ password_unique_characters: 6, allow_users_to_hide_profile: true, reserved_usernames: `${reserved}*` }, async () => {
       const visitor = await Person.open("visitor-same-letters");
       await visitor.run("same-letters", async () => {
-        await visitor.goto("/signin");
+        await visitor.goto("/register");
         const join = (name) => ({ username: name, password: PASSWORD, region: "", age: { birthYear: 1990, birthMonth: 5 }, consent: { country: "CA", agree: true } });
         // The * stands for nothing, too.
         for (const name of [reserved, `${reserved}_2`]) await turnedDown(visitor, name, "POST", "/api/auth/register", join(name), 400, "isn't allowed");

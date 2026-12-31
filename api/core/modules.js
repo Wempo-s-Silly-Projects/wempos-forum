@@ -200,6 +200,10 @@ export const MODULES = Object.freeze([
 
 const BY_ID = new Map(MODULES.map((entry) => [entry.id, entry]));
 
+// A new forum starts without these, so there's less to take in on day one. The
+// owner switches them on from the desk. A forum that already has members keeps
+// what it has (POST /api/setup).
+export const OFF_AT_FIRST = Object.freeze(["fun", "wall"]);
 export const moduleById = (id) => BY_ID.get(id) ?? null;
 export const moduleEnvName = (id) => MODULE_ENV_PREFIX + id.toUpperCase().replace(/-/g, "_");
 

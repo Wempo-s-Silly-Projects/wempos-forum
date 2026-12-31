@@ -158,7 +158,7 @@ async function recover(request, env) {
   const { key, username, password } = await readJson(request);
   const keyHash = await sha256Hex(wanted);
   if (typeof key !== "string" || !equalConstantTime(await sha256Hex(key.trim()), keyHash)) throw new HttpError(403, "that recovery key isn't right.");
-  if (!isValidPassword(password)) throw new HttpError(400, "password must be 12–128 characters long.");
+  if (!isValidPassword(password)) fail(400, "password_length");
   await assertPasswordPolicy(env, request, password);
   const member = await db(env).prepare("SELECT id, username FROM users WHERE username_key = ?").bind(usernameKey(username)).first();
   if (!member) fail(404, "member_not_found");
