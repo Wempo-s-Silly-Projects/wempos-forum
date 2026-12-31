@@ -19,10 +19,12 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // The /mcp tools everybody may use. They read what a guest can read; an agent
-// token reads as its member, so blocks count for it too. Spoilers are masked.
+// token reads as its member, so blocks count for it too, and a staff member's
+// reads as a guest: what was taken down stays here. Spoilers are masked.
 // Each tool is (env, args, { viewer, origin }) and refuses with an HttpError.
 import { BOARDS, boardNamed } from "../core/boards.js";
 import { HttpError, rateLimit } from "../core/http.js";
+import { isStaffViewer } from "../core/roles.js";
 import { siteOrigin } from "../core/site.js";
 import { maskSpoilers, maskedExcerpt } from "../core/spoilers.js";
 import { canViewPost } from "../core/visibility.js";
@@ -80,9 +82,10 @@ function listBoard(env, args, caller) {
 
 async function getPost(env, { id }, { viewer, origin }) {
   if (!Number.isInteger(id) || id < 1) throw new HttpError(400, "id must be an integer >= 1.");
+  const reader = isStaffViewer(viewer) ? null : viewer;
   const row = await postRow(env, id);
-  if (!(await canViewPost(env, row, viewer))) throw new HttpError(404, "couldn't find that post.");
-  const replies = await openReplies(env, viewer, id, MOST_REPLIES);
+  if (!(await canViewPost(env, row, reader))) throw new HttpError(404, "couldn't find that post.");
+  const replies = await openReplies(env, reader, id, MOST_REPLIES);
   return { ...shapePost(row, origin), replies: replies.map((reply) => ({ ...shapePost(reply, origin), parent_id: Number(reply.parent_id) })) };
 }
 

@@ -30,9 +30,8 @@
 // too. Links to discord.com can't be caught, only the ones in imported posts.
 //
 // Somebody who can't see the post gets the plain 404.
-import { readSession } from "../core/auth.js";
 import { db } from "../core/db.js";
-import { canViewPost } from "../core/visibility.js";
+import { viewableBySql } from "../core/visibility.js";
 
 const MAX_FOLDERS = 3;
 const MAX_ALIAS = 190;
@@ -147,7 +146,8 @@ export const isXenforoPostPath = (pathname) => /^\/posts\/\d{1,15}\/$/.test(path
 
 // Best guess first, newest import first. Every step goes by a primary key.
 // CROSS JOIN keeps SQLite in that order. Left alone it reads every post, for
-// every page that isn't found.
+// every page that isn't found. Who may see the post is asked in the same go, so
+// one they can't see takes no more work than an address that leads nowhere.
 const LOOKUP = `WITH guess AS (
   SELECT CAST(key AS INTEGER) AS n, json_extract(value, '$.source') AS source, json_extract(value, '$.kind') AS kind, json_extract(value, '$.id') AS id FROM json_each(?)
 ), hit AS (
@@ -156,16 +156,15 @@ const LOOKUP = `WITH guess AS (
   UNION ALL
   SELECT g.n, j.id AS job, it.root_post_id, it.root_post_id FROM guess g CROSS JOIN import_jobs j ON j.source = g.source AND j.status = 'done'
     CROSS JOIN import_topics it ON it.job_id = j.id AND it.source_topic_id = g.id WHERE g.kind = 'topic'
-) SELECT p.id, hit.root_post_id, p.author_id, p.parent_id, p.visibility FROM hit CROSS JOIN posts p ON p.id = hit.post_id ORDER BY hit.n, hit.job DESC LIMIT 1`;
+) SELECT p.id, hit.root_post_id FROM hit CROSS JOIN posts p ON p.id = hit.post_id WHERE`;
 
-/** Where an old address leads now: "/posts/<topic>", with "#reply-<id>" for a reply. Or null. */
-export async function oldLinkLocation(request, env, url) {
+/** Where an old address leads this viewer now: "/posts/<topic>", with "#reply-<id>" for a reply. Or null. */
+export async function oldLinkLocation(env, url, viewer) {
   const guesses = [...parseOldPath(url.pathname, url.search), ...(isXenforoPostPath(url.pathname) ? [] : wholePaths(url.pathname, url.search))];
   if (!guesses.length) return null;
-  const post = await db(env).prepare(LOOKUP).bind(JSON.stringify(guesses)).first();
+  const viewable = viewableBySql("p", viewer);
+  const post = await db(env).prepare(`${LOOKUP} ${viewable.sql} ORDER BY hit.n, hit.job DESC LIMIT 1`).bind(JSON.stringify(guesses), ...viewable.binds).first();
   if (!post) return null;
-  const session = await readSession(request, env).catch(() => null);
-  if (!(await canViewPost(env, post, session?.user ?? null))) return null;
   const topic = `/posts/${Number(post.root_post_id)}`;
   return Number(post.id) === Number(post.root_post_id) ? topic : `${topic}#reply-${Number(post.id)}`;
 }

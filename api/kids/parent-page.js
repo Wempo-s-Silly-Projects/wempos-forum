@@ -29,7 +29,7 @@
 // exist still have parents.
 import { accountDeletionStatements } from "../core/account-deletion.js";
 import { requireCsrf } from "../core/auth.js";
-import { db, isoTime, nowSeconds, rows, scalar, wroteRow } from "../core/db.js";
+import { db, isoTime, nowSeconds, rows, wroteRow } from "../core/db.js";
 import { HttpError, json, rateLimit, readJson } from "../core/http.js";
 import { sendMail } from "../core/mailer.js";
 import { siteName } from "../branding.js";
@@ -41,13 +41,22 @@ import { openEmail, userRow } from "./sealed-email.js";
 const LINK_SECONDS = 30 * 60;
 const LIVE_LINKS = 5;
 
-async function mailLink(request, env, usernameKey) {
-  const kid = await db(env).prepare("SELECT u.id, u.username, k.parent_email FROM users u JOIN kid_accounts k ON k.user_id = u.id WHERE u.username_key = ?")
-    .bind(usernameKey).first();
-  if (!kid) return;
+// One lookup, run for every username. It asks the same question whether or not
+// the name is a kid account, and whether or not a kid has live links left, so
+// the foreground does the same work for every username.
+async function findKid(env, usernameKey) {
+  return db(env).prepare(
+    "SELECT u.id, u.username, k.parent_email, " +
+    "(SELECT COUNT(*) FROM kid_tokens t WHERE t.user_id = u.id AND t.purpose = 'parent' AND t.expires_at > ?) AS live " +
+    "FROM users u JOIN kid_accounts k ON k.user_id = u.id WHERE u.username_key = ?"
+  ).bind(nowSeconds(), usernameKey).first();
+}
+
+// The token write and the mail. Only a real kid under the link limit reaches
+// here, and this runs after the reply (ctx.waitUntil).
+async function sendParentLink(request, env, kid) {
+  if (!kid || Number(kid.live) >= LIVE_LINKS) return;
   const userId = Number(kid.id);
-  const live = await scalar(db(env).prepare("SELECT COUNT(*) FROM kid_tokens WHERE user_id = ? AND purpose = 'parent' AND expires_at > ?").bind(userId, nowSeconds()));
-  if (Number(live) >= LIVE_LINKS) return;
   const to = await openEmail(env, userRow(userId), kid.parent_email);
   if (!to) return;
   const token = await makeToken(env, "parent", { userId }, LINK_SECONDS);
@@ -59,12 +68,13 @@ async function mailLink(request, env, usernameKey) {
 }
 
 /** Always the same answer, so it never says which accounts are kid accounts. */
-export async function askForLink(request, env) {
+export async function askForLink(request, env, ctx) {
   await requireCsrf(request, env);
   await rateLimit(request, env, "register");
   const { username } = await readJson(request);
   const key = typeof username === "string" ? username.trim().toLowerCase() : "";
-  if (key) await mailLink(request, env, key);
+  const kid = key ? await findKid(env, key) : null;
+  if (kid) ctx?.waitUntil?.(sendParentLink(request, env, kid).catch(() => {}));
   return json({ ok: true });
 }
 

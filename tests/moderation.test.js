@@ -414,9 +414,10 @@ test("a waiting post that a case holds can't be approved until that lets go", as
   run("UPDATE posts SET visibility = 'hidden' WHERE id = 10");
   run("INSERT INTO post_approvals (post_id, status, created_at) VALUES (10, 'pending', 1)");
   const { id } = await opened(admin, caseAgainst("bob", "removal", [spam("post", 10)]));
-  assert.equal(await statusOf(admin("admin/post-approvals/10/approve", "POST")), 409);
+  const { version } = (await admin("admin/post-approvals")).body.pending[0];
+  assert.equal(await statusOf(admin("admin/post-approvals/10/approve", "POST", { version })), 409);
   await owner(`admin/cases/${id}/overturn`, "POST", { reason: "sorry" });
   assert.equal(visibility(10), "hidden", "it still waits");
-  assert.equal(await statusOf(admin("admin/post-approvals/10/approve", "POST")), 200);
+  assert.equal(await statusOf(admin("admin/post-approvals/10/approve", "POST", { version })), 200);
   assert.equal(visibility(10), "public");
 });
