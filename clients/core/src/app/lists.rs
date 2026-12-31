@@ -236,7 +236,7 @@ impl App {
     }
 
     /// The rules and the other pages with something to read.
-    fn show_text(&self, page: &List) -> Value {
+    fn show_text(&self, page: &List, window: &Window) -> Value {
         let words = &self.words;
         let board_name = |slug: &str| crate::card::board_label(slug, words);
         page.text_page(words, |body| {
@@ -248,6 +248,7 @@ impl App {
                 words: Some(words),
                 pressed: self.pressed.get(&text_id(page)),
                 copied: self.copied_code.as_deref(),
+                paper: Some(self.paper(window)),
                 ..Reading::default()
             };
             read(body, reading)
@@ -482,7 +483,7 @@ impl App {
             Some(Page::List(page)) => {
                 let mut reader = page.view(&self.words, false);
                 if page.status == Status::Ready {
-                    reader["text"] = self.show_text(page);
+                    reader["text"] = self.show_text(page, window);
                     reader["text"]["id"] = text_id(page).into();
                 }
                 reader

@@ -131,13 +131,19 @@ private struct PieceView: View {
     // `style: { ... }` is for what only the data knows: one color of its own.
     let own = props.field("style")
     let known = styleOf(props.field("class").asText ?? "", kit.styles, now: now)
-    return known.with(Style(background: hex(own.field("background").asText), color: hex(own.field("color").asText), borderColor: hex(own.field("borderColor").asText)))
+    return known.with(Style(width: rem(own.field("width").asText), height: rem(own.field("height").asText), background: hex(own.field("background").asText), color: hex(own.field("color").asText), borderColor: hex(own.field("borderColor").asText)))
   }
 
   /// "#7fd0a2" as one color for light and dark.
   private func hex(_ text: String?) -> Style.Shades? {
     guard let text, text.hasPrefix("#"), text.count == 7, let digits = UInt32(text.dropFirst(), radix: 16) else { return nil }
     return (light: digits << 8 | 0xff, dark: digits << 8 | 0xff)
+  }
+
+  /// "1.5rem" in points.
+  private func rem(_ text: String?) -> Double? {
+    guard let text, text.hasSuffix("rem"), let size = Double(text.dropLast(3)), size.isFinite, size >= 0 else { return nil }
+    return size * 16
   }
 
   /// `style: { width: "40%" }`

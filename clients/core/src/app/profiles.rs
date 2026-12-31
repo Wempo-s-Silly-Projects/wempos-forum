@@ -589,6 +589,7 @@ impl App {
                 words: Some(words),
                 pressed: self.pressed.get(&-id),
                 copied: self.copied_code.as_deref(),
+                paper: Some(self.paper(window)),
             };
             let role = json!({ "role": author["role"] });
             let (ago, full) = moment(&note["createdAt"], words, window.now);

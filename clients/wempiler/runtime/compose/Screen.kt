@@ -211,10 +211,13 @@ class Screen(
   private fun styleOf(piece: Value, now: Set<String> = emptySet()): Style {
     val props = piece.field("props")
     val style = props.field("class").asText()?.let { styleOf(it, styles, now) } ?: Style()
-    // `style: { ... }` is for what only the data knows: one color of its own.
+    // `style: { ... }` is for what only the data knows: a color or a size of its own.
     val own = props.field("style")
-    return style.with(Style(background = hex(own.field("background").asText()), color = hex(own.field("color").asText()), borderColor = hex(own.field("borderColor").asText())))
+    return style.with(Style(width = rem(own.field("width").asText()), height = rem(own.field("height").asText()), background = hex(own.field("background").asText()), color = hex(own.field("color").asText()), borderColor = hex(own.field("borderColor").asText())))
   }
+
+  /** "1.5rem" in dp. */
+  private fun rem(text: String?) = text?.takeIf { it.endsWith("rem") }?.dropLast(3)?.toFloatOrNull()?.takeIf { it.isFinite() && it >= 0 }?.let { it * 16 }
 
   /** `style: { width: "40%" }` */
   private fun share(piece: Value) = piece.field("props").field("style").field("width").asText()?.removeSuffix("%")?.toFloatOrNull()?.let { (it / 100).coerceIn(0f, 1f) }

@@ -30,6 +30,7 @@ use serde_json::{json, Value};
 
 use crate::drawing::drawing;
 use crate::markup::{checklist_marks, Markup};
+use crate::math::Paper;
 use crate::more::safe_link;
 use crate::site::Site;
 use crate::text::{is_long, mask_spoilers, one_line, read_with_boxes, Reading};
@@ -56,6 +57,8 @@ const GIST: usize = 240;
 
 /// Everything around a post that decides how it looks.
 pub struct Look<'a> {
+    /// What math is drawn on.
+    pub paper: Option<Paper>,
     pub words: &'a Words,
     pub site: &'a Site,
     pub now: Timestamp,
@@ -372,6 +375,7 @@ pub fn card(post: &Value, look: &Look) -> Value {
         words: Some(look.words),
         pressed: look.pressed,
         copied: look.copied,
+        paper: look.paper,
     };
     let [likes, dislikes, views] =
         ["likeCount", "dislikeCount", "viewCount"].map(|name| post[name].as_u64());
@@ -456,6 +460,7 @@ mod tests {
 
     fn draw(post: Value, page: &str) -> Value {
         let look = Look {
+            paper: None,
             words: &Words::new(["en"]),
             site: &Site::read(page),
             now: "2026-12-30T12:00:00Z".parse().expect("a time"),

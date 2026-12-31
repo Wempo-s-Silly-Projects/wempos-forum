@@ -30,6 +30,14 @@ whatlang = "0.18"
 jiff = { version = "0.2", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo", "tzdb-bundle-platform"] }
 zip = { version = "9.10.1", default-features = false }
 tempfile = "3"
+# Draws the words on a quote card (src/quote.rs).
+cosmic-text = "0.19"
+# Draws math the way KaTeX does, with KaTeX's fonts in it (src/math.rs).
+ratex-layout = "0.1.16"
+ratex-parser = "0.1.16"
+ratex-render = { version = "0.1.16", features = ["embed-fonts"] }
+ratex-types = "0.1.16"
+unicode-segmentation = "1"
 
 [dev-dependencies]
 hmac = "0.12"

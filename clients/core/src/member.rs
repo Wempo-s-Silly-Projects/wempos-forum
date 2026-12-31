@@ -196,6 +196,11 @@ pub enum Change {
         name: String,
     },
     DropFolder(i64),
+    /// What to hear about from a board; "normal" is nothing of its own.
+    WatchBoard {
+        board: String,
+        level: &'static str,
+    },
     /// Put a saved post in a folder, or take it out.
     Shelve {
         folder: i64,
@@ -225,6 +230,7 @@ pub struct Files<'a> {
 }
 
 /// Where a member's own folders for saved posts are.
+pub const BOARD_WATCH: &str = "/api/board-watch";
 pub const FOLDERS: &str = "/api/me/bookmark-folders";
 
 impl Change {
@@ -330,6 +336,11 @@ impl Change {
                 }
             }
             Self::DropFolder(folder) => (Method::DELETE, format!("{FOLDERS}/{folder}"), None),
+            Self::WatchBoard { board, level } => (
+                Method::PUT,
+                BOARD_WATCH.into(),
+                Some(json!({ "board": board, "level": level })),
+            ),
             Self::Shelve { folder, post, on } => {
                 let method = if *on { Method::PUT } else { Method::DELETE };
                 (method, format!("{FOLDERS}/{folder}/items/{post}"), None)

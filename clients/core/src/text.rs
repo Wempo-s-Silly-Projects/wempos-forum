@@ -30,6 +30,7 @@ use serde_json::{json, Value};
 
 use crate::code::code_block;
 use crate::markup::{extras, nicer, read_date, split_details, take_footnotes, Extra, Markup, Part};
+use crate::math::{self, Paper, Piece};
 use crate::words::Words;
 
 pub const SPOILER_MASK: &str = "\u{2592}\u{2592}\u{2592}";
@@ -615,6 +616,8 @@ pub struct Reading<'a> {
     pub pressed: Option<&'a HashSet<String>>,
     /// The code that was just copied.
     pub copied: Option<&'a str>,
+    /// What math is drawn on. None leaves it as it was typed.
+    pub paper: Option<Paper>,
 }
 
 /// The text as data for a screen: `[{ kind, level, info, lines }]`, each line a
@@ -646,14 +649,20 @@ pub fn read_with_boxes(body: &str, reading: Reading) -> (Value, usize) {
     };
     let mut blocks = reader.parts(&parts);
     if !reader.notes.is_empty() {
-        // Inside a footnote there's no other footnote, box or date.
+        // Inside a footnote there's no other footnote, box, date or math.
         reader.reading.markup = Markup::default();
+        reader.reading.paper = None;
         let notes = std::mem::take(&mut reader.notes);
         let lines: Vec<Value> = notes.iter().map(|note| reader.line(note)).collect();
         let label = reader.say("markup.footnotes", &[]);
         blocks.push(json!({ "kind": "notes", "label": label, "lines": lines }));
     }
     (blocks.into(), reader.boxes)
+}
+
+fn has_math(line: &Value) -> bool {
+    let mut parts = line.as_array().into_iter().flatten();
+    parts.any(|part| part["type"] == "math")
 }
 
 #[derive(Default)]
@@ -733,18 +742,46 @@ impl Reader<'_> {
             .into_iter()
             .map(|run| self.line(&joined(run)))
             .collect();
-        json!({ "kind": kind, "level": block.level, "lines": lines })
+        let mut made = json!({ "kind": kind, "level": block.level, "lines": lines });
+        if lines.iter().any(has_math) {
+            // Next to `lines`: null for each one that has none.
+            let rows = lines.iter().map(|line| {
+                let parts = line.as_array().filter(|_| has_math(line));
+                parts.map(|parts| math::rows(parts))
+            });
+            made["rows"] = json!(rows.collect::<Vec<_>>());
+        }
+        made
     }
 
     fn line(&mut self, text: &str) -> Value {
         let mut parts = Vec::new();
-        for token in tokenize(text, self.reading.hashtags) {
-            match token.kind {
-                Kind::Text | Kind::Strong | Kind::Em | Kind::Del => self.words(&token, &mut parts),
-                _ => parts.push(self.token(token)),
+        let Some(paper) = self.reading.paper.filter(|_| text.contains('$')) else {
+            self.tokens(text, &mut parts);
+            return parts.into();
+        };
+        for piece in math::split(text) {
+            match piece {
+                Piece::Words(words) => self.tokens(words, &mut parts),
+                Piece::Math { tex, own } => {
+                    let drawn = math::part(tex, own, paper);
+                    let marks = if own { "$$" } else { "$" };
+                    parts.push(drawn.unwrap_or_else(
+                        || json!({ "type": "text", "text": format!("{marks}{tex}{marks}") }),
+                    ));
+                }
             }
         }
         parts.into()
+    }
+
+    fn tokens(&mut self, text: &str, parts: &mut Vec<Value>) {
+        for token in tokenize(text, self.reading.hashtags) {
+            match token.kind {
+                Kind::Text | Kind::Strong | Kind::Em | Kind::Del => self.words(&token, parts),
+                _ => parts.push(self.token(token)),
+            }
+        }
     }
 
     /// Ordinary words, and the extra markup between them.

@@ -1,5 +1,5 @@
 {
-  "marked": "packing for the trip^[nobody else will] on [date=2027-01-09 time=18:00 timezone=\"Europe/Paris\"]. bring soup[^soup]!\n\n- [x] the hat\n- [ ] snacks\n- [X] the duck\n\n[details=\"the script\" open]\n```js\n// how many snacks\nconst snacks = 3;\nif (snacks < 2) {\n  throw new Error(\"soup?\");\n}\n```\n[/details]\n[details=a surprise]\nnothing here\n[/details]\n```console\n$ ls snacks\nsoup.txt\n```\n```json\n{\n  \"snacks\": [\"soup\", \"more soup\"],\n  \"enough\": false\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n}\n```\n[^soup]: **not** in a bag",
+  "marked": "packing for the trip^[nobody else will] on [date=2027-01-09 time=18:00 timezone=\"Europe/Paris\"]. bring soup[^soup]!\n\n- [x] the hat\n- [ ] snacks\n- [X] the duck\n\n[details=\"the script\" open]\n```js\n// how many snacks\nconst snacks = 3;\nif (snacks < 2) {\n  throw new Error(\"soup?\");\n}\n```\n[/details]\n[details=a surprise]\nnothing here\n[/details]\n```console\n$ ls snacks\nsoup.txt\n```\n```json\n{\n  \"snacks\": [\"soup\", \"more soup\"],\n  \"enough\": false\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n}\n```\nthe pond is $x^2 + y^2 = r^2$, $5 to swim\n$$\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}$$\n- $\\nope$ stays\n\n[^soup]: **not** in a bag",
   "abroad": "Este pato tiene un sombrero pequeño y vive en mi mochila. No le gusta nada la lluvia, pero le encanta la sopa de tomate.",
   "translation": { "body": "This duck has a small hat and lives in my backpack. It doesn't like the rain at all, but it loves tomato soup." },
   "about": "Made-up posts that use everything a card can show. clients/core/examples/show_posts.rs turns them into posts.example.json.",
@@ -39,6 +39,10 @@
     "fields": { "available": true, "fields": [{ "label": "favorite soup", "kind": "text", "value": "tomato, obviously" }, { "label": "has a frog", "kind": "checkbox", "value": "1" }] },
     "card": { "username": "mossgoblin42", "avatarUrl": null, "role": "member", "minimal": false, "bio": "i collect moss and strong opinions about soup.", "joinedAt": "2025-12-30T09:00:00.000Z", "postCount": 31 }
   },
+  "showcase": [
+    { "id": 2, "body": "a tiny house for my duck\n(it has a slide)", "authorName": "mossgoblin42", "image": { "id": "12-ab", "version": "1", "mime": "image/png" } },
+    { "id": 3, "body": "soup, but ||it's a drawing||", "authorName": "snaccoon", "image": { "id": "13-ab", "version": "1", "mime": "image/png" } }
+  ],
   "online": [
     {
       "username": "Wempo",

@@ -66,7 +66,7 @@ impl Forum {
                     let before = Timestamp::now().as_millisecond() - 3 * 60_000;
                     Answer::Draft(json!({ "body": "it had lettuce", "savedAt": before }))
                 }
-                Ask::Export => continue,
+                Ask::Export | Ask::Quote(_) => continue,
                 Ask::StillVisible(_) => Answer::StillVisible(Value::Null),
                 Ask::Draft(_) => Answer::Draft(Value::Null),
                 Ask::Translation(_) => Answer::Translation(self.made_up["translation"].clone()),
@@ -85,6 +85,8 @@ impl Forum {
                     Answer::Replies(self.made_up[name].clone())
                 }
                 Ask::Folders => Answer::Folders(list("folders")),
+                Ask::Watching => Answer::Board(json!({ "levels": { "help": "first" } })),
+                Ask::Showcase => Answer::Board(json!({ "items": list("showcase") })),
                 Ask::List(_) => {
                     let view = app.view(&self.window);
                     let kind = view["reader"]["kind"].as_str();
@@ -267,6 +269,8 @@ fn main() -> Outcome<()> {
             desk,
         )?,
     );
+    let showcase = [("openBoard", json!(["showcase"]))];
+    states.insert("showcase".into(), forum.after("en", &showcase, big)?);
     states.insert(
         "picture".into(),
         forum.after(
@@ -503,6 +507,8 @@ fn main() -> Outcome<()> {
     }
     let share = [open.clone(), ("share", json!([2]))];
     states.insert("sharing".into(), forum.after("en", &share, desk)?);
+    let card = [open.clone(), ("openQuoteCard", json!([2]))];
+    states.insert("quoting".into(), forum.after("en", &card, desk)?);
     let answers = [
         ("openLink", json!(["/posts/2"])),
         ("answer", json!([12])),
@@ -634,7 +640,7 @@ fn main() -> Outcome<()> {
     }
 
     // A forum whose owner switched on everything there is for a post.
-    let all = "content=\"discourse-reactions,wiki-posts,bookmark-reminders,discourse-post-voting,discourse-solved,discourse-policy,page-publishing,pin-options,banner,discourse-details,footnote,discourse-local-dates,checklist,";
+    let all = "content=\"discourse-reactions,wiki-posts,bookmark-reminders,discourse-post-voting,discourse-solved,discourse-policy,category-notification-levels,page-publishing,pin-options,banner,discourse-details,footnote,discourse-local-dates,checklist,";
     let name = "name=\"site-modules-on\" ";
     let mut made_up = forum.made_up.clone();
     made_up["thread"]["pinnedAt"] = json!("2026-12-01T00:00:00.000Z");
@@ -650,7 +656,9 @@ fn main() -> Outcome<()> {
     };
     let (guest, helped) = (rich(None), rich(member.me.clone()));
     let on = |act: &'static str, with: Value| [open.clone(), (act, with)];
+    let watched = [("openBoard", json!(["help"])), ("openWatching", json!([]))];
     for (name, acts, window) in [
+        ("watching", &watched[..], phone),
         ("answers", &on("sortByVotes", json!([]))[..], phone),
         ("bigAnswers", &on("openMenu", json!([2]))[..], big),
         (

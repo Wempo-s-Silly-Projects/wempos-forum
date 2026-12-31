@@ -61,6 +61,8 @@ pub(super) enum Over {
     Shelf(i64),
     /// A reminder, a link, an address or tags for a post.
     More(Box<super::more::Form>),
+    /// A picture of what somebody wrote.
+    Quote(Box<super::quote_card::QuoteCard>),
 }
 
 impl App {
@@ -204,11 +206,18 @@ impl App {
     /// The bytes behind the address of a picture that's on a text here;
     /// everything else is on the forum.
     pub fn own_picture(&self, address: &str) -> Option<Picture> {
+        if let Some(drawn) = crate::math::draw(address) {
+            return Some(drawn);
+        }
         let mut all = self
             .attached
             .values()
             .flat_map(|attached| &attached.pictures)
-            .chain(&self.settings.code);
+            .chain(&self.settings.code)
+            .chain(match &self.over {
+                Some(Over::Quote(card)) => &card.picture,
+                _ => &None,
+            });
         all.find(|picture| picture.address == address).cloned()
     }
 

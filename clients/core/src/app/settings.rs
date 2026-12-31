@@ -930,6 +930,9 @@ impl App {
 
     /// The file couldn't be put where the member wanted it.
     pub fn not_saved(&mut self, why: String) {
+        if self.quote_card_not_saved(&why) {
+            return;
+        }
         self.tell("data", false, why);
     }
 

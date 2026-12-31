@@ -30,27 +30,40 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use serde_json::{json, Value};
-use tempfile::TempPath;
+use tempfile::{NamedTempFile, TempPath};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipWriter};
 
 use crate::error::ForumError;
-use crate::picture;
+use crate::picture::{self, Picture};
 
-pub const FILE_NAME: &str = "wempos-forum-data.zip";
-/// What the file is called until somebody says where it goes.
+const FILE_NAME: &str = "wempos-forum-data.zip";
+/// What a file is called until somebody says where it goes.
 pub const PREFIX: &str = "wempos-forum-data-";
 
 const LEFT_BEHIND: Duration = Duration::from_secs(24 * 60 * 60);
 
 #[derive(Debug, Clone)]
 pub struct Export {
+    /// What to call it.
+    pub name: String,
     /// So many pictures couldn't be loaded.
     pub missing: u64,
     file: Arc<TempPath>,
 }
 
 impl Export {
+    /// A picture the app made.
+    pub(crate) fn of(picture: &Picture) -> Result<Self, ForumError> {
+        let mut file = temporary()?;
+        file.write_all(&picture.bytes).map_err(not_written)?;
+        Ok(Self {
+            name: picture.name.clone(),
+            missing: 0,
+            file: Arc::new(file.into_temp_path()),
+        })
+    }
+
     /// Copy it from here. It's gone when this `Export` is.
     pub fn path(&self) -> &Path {
         &self.file
@@ -164,13 +177,19 @@ fn not_written(error: impl std::fmt::Display) -> ForumError {
     ForumError::Server(format!("couldn't write the file: {error}"))
 }
 
+/// `clean_up` knows it by its name.
+fn temporary() -> Result<NamedTempFile, ForumError> {
+    let mut named = tempfile::Builder::new();
+    named
+        .prefix(PREFIX)
+        .suffix(".zip")
+        .tempfile()
+        .map_err(not_written)
+}
+
 impl Writer {
     pub(crate) fn new(data: &Value) -> Result<Self, ForumError> {
-        let file = tempfile::Builder::new()
-            .prefix(PREFIX)
-            .suffix(".zip")
-            .tempfile();
-        let (open, file) = file.map_err(not_written)?.into_parts();
+        let (open, file) = temporary()?.into_parts();
         let zip = ZipWriter::new(open);
         let mut writer = Self { zip, file };
         for (name, content) in texts(data) {
@@ -196,7 +215,12 @@ impl Writer {
     pub(crate) fn finish(self, missing: u64) -> Result<Export, ForumError> {
         self.zip.finish().map_err(not_written)?;
         let file = Arc::new(self.file);
-        Ok(Export { missing, file })
+        let name = FILE_NAME.to_owned();
+        Ok(Export {
+            name,
+            missing,
+            file,
+        })
     }
 }
 

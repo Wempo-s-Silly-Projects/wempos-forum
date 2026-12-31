@@ -72,6 +72,7 @@ class ForumActivity : ComponentActivity() {
 
   // The same for a new file: the phone asks where it goes.
   private val place = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { model.saveTo(it) }
+  private val picturePlace = registerForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { model.saveTo(it) }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -130,7 +131,7 @@ class ForumActivity : ComponentActivity() {
 
   private fun save(name: String) {
     // A phone without files: there is no place for it.
-    try { place.launch(name) } catch (_: ActivityNotFoundException) { model.saveTo(null) }
+    try { (if (name.endsWith(".png")) picturePlace else place).launch(name) } catch (_: ActivityNotFoundException) { model.saveTo(null) }
   }
 
   private fun share(title: String, address: String) {

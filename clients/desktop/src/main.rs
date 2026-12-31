@@ -360,6 +360,10 @@ impl Forum {
                 Step::Copy(text) | Step::CopySecret(text) => {
                     cx.write_to_clipboard(ClipboardItem::new_string(text))
                 }
+                Step::CopyPicture(picture) => {
+                    let png = Image::from_bytes(ImageFormat::Png, picture.bytes.to_vec());
+                    cx.write_to_clipboard(ClipboardItem::new_image(&png));
+                }
                 Step::Top(place) => {
                     self.scroll.borrow_mut().remove(&place);
                 }
@@ -406,7 +410,7 @@ impl Forum {
     /// The computer's own window for where a new file goes.
     fn save_export(&self, export: Export, window: &Window, cx: &mut Context<Self>) {
         let folder = dirs::download_dir().or_else(dirs::home_dir);
-        let picked = cx.prompt_for_new_path(&folder.unwrap_or_default(), Some(export::FILE_NAME));
+        let picked = cx.prompt_for_new_path(&folder.unwrap_or_default(), Some(&export.name));
         cx.spawn_in(window, async move |this, cx| {
             let done = match picked.await {
                 Ok(Ok(Some(path))) => {

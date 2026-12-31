@@ -212,8 +212,11 @@ impl Screen {
         let mut style = classes.as_text().map_or(Style::NONE, |classes| {
             style_while(classes, &self.styles, &self.now(place))
         });
-        // `style: { ... }` is for what only the data knows: one color of its own.
+        // `style: { ... }` is for what only the data knows: a color or a size of its own.
         let own = props.field("style");
+        let size = |name: &str| own.field(name).as_text().and_then(rem);
+        style.width = size("width").or(style.width);
+        style.height = size("height").or(style.height);
         let color = |name: &str| own.field(name).as_text().and_then(hex);
         style.background = color("background").or(style.background);
         style.color = color("color").or(style.color);
@@ -1044,6 +1047,12 @@ fn hex(text: &str) -> Option<(u32, u32)> {
     let digits = text.strip_prefix('#').filter(|digits| digits.len() == 6)?;
     let color = u32::from_str_radix(digits, 16).ok()? << 8 | 0xff;
     Some((color, color))
+}
+
+/// "1.5rem" in pixels.
+fn rem(text: &str) -> Option<f32> {
+    let size: f32 = text.strip_suffix("rem")?.parse().ok()?;
+    (size.is_finite() && size >= 0.).then_some(size * 16.)
 }
 
 fn percent(text: &str) -> Option<f32> {

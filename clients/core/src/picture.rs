@@ -173,7 +173,7 @@ impl Raw {
     }
 }
 
-fn open(bytes: &[u8]) -> Option<ImageReader<Cursor<&[u8]>>> {
+pub(crate) fn open(bytes: &[u8]) -> Option<ImageReader<Cursor<&[u8]>>> {
     let mut reader = ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()
         .ok()?;

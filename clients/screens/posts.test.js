@@ -141,6 +141,13 @@ it("every icon is in the icon font", () => {
   assert.deepEqual(used.filter((letter) => !letters.has(letter)), []);
 });
 
+it("what stands on top of a board", () => {
+  assert.match(said.showcase, /gallery.*a tiny house for my duck \(it has a slide\).*mossgoblin42.*soup, but \u2592+/s);
+  assert.equal(find(drawn.showcase, ({ props }) => props.class === "tile-picture").length, 2);
+  assert.doesNotMatch(said.showcase, /notify me/, "a guest hears nothing");
+  assert.match(said.watching, /notify me about this board: new posts.*normal.*new posts.*everything.*muted/s);
+});
+
 it("what goes along with a post", () => {
   const does = (tree, name) => find(tree, ({ on }) => on.click?.some((call) => call.do === name)).length;
   const picked = (tree) => find(tree, ({ props }) => props.class === "gif gif-picked").length;
@@ -149,6 +156,7 @@ it("what goes along with a post", () => {
   assert.match(said.polling, /poll question.*closing time.*preview.*which snack\?.*soup.*bread.*add poll/s);
   assert.match(said.attached, /mossgoblin42.*which snack\?.*attach images.*gallery/s);
   assert.deepEqual(["dropGif", "dropPoll", "openPoll", "mention"].map((name) => does(drawn.attached, name)), [1, 1, 0, 1]);
+  assert.match(said.quoting, /quote card.*light card.*download PNG.*close/s);
   assert.match(said.sharing, /share on Bluesky.*your Mastodon server/s);
   assert.equal(does(drawn.thread, "openGallery"), 0, "a guest has no box to put one in");
   assert.ok(does(drawn.answering, "openGallery") === 1 && does(drawn.answering, "openPoll") === 0, "a poll is for a new post");
@@ -241,6 +249,9 @@ it("what somebody can write in a post", () => {
   assert.equal(find(marked, ({ props }) => props.class === "tick-fixed").length, 1);
   assert.match(said.marked, /the script.*how many snacks.*a surprise.*soup\.txt.*1\..*nobody.*2\..*not .*in a bag/s);
   assert.doesNotMatch(said.marked, /nothing here/, "still closed");
+  const math = (tree) => find(tree, ({ props }) => props.src?.startsWith("math:")).map(({ props }) => props.alt);
+  assert.deepEqual(math(drawn.marked), ["$x^2 + y^2 = r^2$", "$$\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}$$"]);
+  assert.match(said.marked, /the.*pond.*is.*\$5.*to.*swim.*\$\\nope\$ +stays/s);
   assert.deepEqual(find(marked, ({ props }) => props.class === "line-number").map(words).slice(0, 5), ["1", "2", "3", "4", "5"]);
   const looks = (tree, look) => find(tree, ({ props }) => props.class === `code-${look}`).map(words);
   assert.deepEqual([looks(marked, "keyword").slice(0, 2), looks(marked, "comment")], [["const", "if"], ["// how many snacks"]]);

@@ -43,10 +43,12 @@ use crate::keys::Keys;
 use crate::lists::{is_tag, List, ListRequest};
 use crate::live::Tune;
 use crate::markup::tick;
+use crate::math::Paper;
 use crate::member::{is_staff, length, mark, react, vote, Change, Mark, Secret, Seen, To};
 use crate::more::ExtraRequest;
 use crate::picture::{Picture, Raw};
 use crate::profile::Profile;
+use crate::quote::Quote;
 use crate::search::{Search, SearchRequest};
 use crate::server::{clean_origin, one_line, version_in_page, Server, HOME};
 use crate::settings::{Looks, Settings};
@@ -54,6 +56,7 @@ use crate::site::Site;
 use crate::thread::{id_of, Thread, ENOUGH_TO_LIST, FEW};
 use crate::words::Words;
 
+mod board;
 mod drafts;
 mod extras;
 mod fun;
@@ -64,6 +67,7 @@ mod more;
 mod outbox;
 mod panels;
 mod profiles;
+mod quote_card;
 mod saved;
 mod settings;
 mod tools;
@@ -169,6 +173,10 @@ pub enum Ask {
     List(ListRequest),
     /// The member's folders for saved posts.
     Folders,
+    /// What the member hears about from each board.
+    Watching,
+    /// The newest pictures on show & tell.
+    Showcase,
     /// Is there a forum at this address, and which version? Any forum's
     /// client can ask this.
     Check(String),
@@ -210,6 +218,8 @@ pub enum Ask {
     StillVisible(Vec<KeptPost>),
     /// Everything this member wrote and set here, in one file.
     Export,
+    /// Drawn on this device; only the face comes from the forum.
+    Quote(Quote),
     /// Did they stop typing in this box?
     Settle {
         name: String,
@@ -252,6 +262,8 @@ pub enum Answer {
     Search(Value),
     List(Value),
     Folders(Vec<Value>),
+    /// To `Ask::Watching` and `Ask::Showcase`.
+    Board(Value),
     Server(Server),
     /// The member who is signed in.
     Member(Option<Value>),
@@ -271,6 +283,7 @@ pub enum Answer {
     Draft(Value),
     StillVisible(Value),
     Export(Export),
+    Quote(Picture),
     Paused,
     Names(Vec<Value>),
     About(Value),
@@ -332,8 +345,10 @@ pub enum Step {
     /// `App::read_saved`, away from backups. Empty: there are none, so nothing
     /// may stay behind.
     KeepSaved(String),
-    /// Ask where this file goes, with `export::FILE_NAME` as a start, and copy it there.
+    /// Ask where this file goes, with its name as a start, and copy it there.
     Save(Export),
+    /// Only for a window that doesn't share (`Window::shares`).
+    CopyPicture(Picture),
     /// The sound of `chime`: something new came in.
     Chime,
 }
@@ -681,6 +696,7 @@ pub struct App {
     tools: Toolbox,
     /// The member's folders for saved posts.
     folders: Vec<Value>,
+    board: board::Boards,
     extras: more::Extras,
     settings: Settings,
     outbox: Outbox,
@@ -757,6 +773,7 @@ impl App {
             mastodon_wrong: false,
             tools: Toolbox::default(),
             folders: vec![],
+            board: board::Boards::default(),
             extras: more::Extras::default(),
             settings: Settings::default(),
             outbox: Outbox::default(),
@@ -1001,6 +1018,32 @@ impl App {
             .map_or(computer, |theme| theme == "dark")
     }
 
+    /// The color of the words and the room there is, for math.
+    pub(crate) fn paper(&self, window: &Window) -> Paper {
+        let strong = self.kept.looks.contrast.as_deref() == Some("on");
+        let ink = match (self.dark(window.dark), strong) {
+            (false, false) => "24364a",
+            (true, false) => "e8e4d8",
+            (false, true) => "000000",
+            (true, true) => "ffffff",
+        };
+        let room = if window.room == Room::Phone {
+            17.0
+        } else {
+            30.0
+        };
+        let owner = self.site.text("default_text_size");
+        let scale = self.kept.looks.scale(owner);
+        // Twice what a computer's screen has comes out smooth.
+        let dots = if window.shares { 48 } else { 32 };
+        Paper {
+            ink,
+            room,
+            scale,
+            dots,
+        }
+    }
+
     /// What the screen's `act.something(...)` calls do.
     pub fn act(&mut self, name: &str, with: &[Value], window: &Window) -> Vec<Step> {
         self.end_party();
@@ -1062,6 +1105,9 @@ impl App {
         if let Some(steps) = self.act_on_drafts(name, first) {
             return steps;
         }
+        if let Some(steps) = self.act_on_quote_card(name, first) {
+            return steps;
+        }
         if let Some(steps) = self.act_on_extras(name, with, window) {
             return steps;
         }
@@ -1069,6 +1115,9 @@ impl App {
             return steps;
         }
         if let Some(steps) = self.act_on_profiles(name, with) {
+            return steps;
+        }
+        if let Some(steps) = self.act_on_board(name, first) {
             return steps;
         }
         if let Some(steps) = self.act_on_lists(name, with) {
@@ -1549,6 +1598,7 @@ impl App {
         }
         let mut steps = vec![Step::Ask(Ask::Posts(self.feed.reload()))];
         steps.extend(self.ask_for_folders());
+        steps.extend(self.ask_about_board());
         steps
     }
 
@@ -1812,7 +1862,11 @@ impl App {
         let there_is_a_line = answer.is_ok()
             && !matches!(
                 ask,
-                Ask::Pause(_) | Ask::Settle { .. } | Ask::Tune(_) | Ask::Prepare { .. }
+                Ask::Pause(_)
+                    | Ask::Settle { .. }
+                    | Ask::Tune(_)
+                    | Ask::Prepare { .. }
+                    | Ask::Quote(_)
             );
         if matches!((ask, &answer), (Ask::Site, Err(ForumError::Network(_)))) {
             self.about_site = AboutSite::Failed;
@@ -1902,6 +1956,8 @@ impl App {
             (Ask::TagChoices(post), answer) => self.receive_tag_choices(*post, answer),
             (Ask::List(request), answer) => return self.receive_list(request, answer),
             (Ask::Folders, Ok(Answer::Folders(folders))) => self.folders = folders,
+            (Ask::Watching, answer) => self.receive_watching(answer),
+            (Ask::Showcase, answer) => self.receive_showcase(answer),
             (Ask::Posts(request), answer) => {
                 let page = answer.and_then(|answer| match answer {
                     Answer::Posts(page) => Ok(page),
@@ -1975,6 +2031,7 @@ impl App {
             (Ask::Preview(address), answer) => self.receive_preview(address, answer),
             (Ask::Translation(wanted), answer) => self.receive_translation(wanted, answer),
             (Ask::Export, answer) => return self.receive_export(answer),
+            (Ask::Quote(asked), answer) => self.receive_quote_card(asked, answer),
             (Ask::StillVisible(asked), answer) => {
                 return self.receive_visible(asked, answer);
             }
@@ -2005,10 +2062,12 @@ impl App {
 
     fn open(&mut self, board: Option<String>, newest: bool) -> Vec<Step> {
         self.close_all();
-        vec![
+        let mut steps = vec![
             Step::Top(FEED.into()),
             Step::Ask(Ask::Posts(self.feed.open(board, newest))),
-        ]
+        ];
+        steps.extend(self.ask_about_board());
+        steps
     }
 
     fn close_all(&mut self) {
@@ -2119,6 +2178,7 @@ impl App {
         self.tools = Toolbox::default();
         self.wanted.clear();
         self.folders.clear();
+        self.board = board::Boards::default();
         self.extras.forget();
         self.settings.forget();
         self.drafts = Drafts::default();
@@ -2171,6 +2231,7 @@ impl App {
     /// screen until the new one is here.
     fn everything(&mut self) -> Vec<Step> {
         let mut steps = vec![Step::Ask(Ask::Posts(self.feed.reload()))];
+        steps.extend(self.ask_about_board());
         steps.extend(self.pages.iter_mut().filter_map(|page| {
             let ask = match page {
                 Page::Post(page) => Some(Ask::Thread(page.id)),
@@ -2718,6 +2779,7 @@ impl App {
             Change::NameFolder { .. } | Change::DropFolder(_) | Change::Shelve { .. } => {
                 self.folder_changed(change, answer)
             }
+            Change::WatchBoard { board, level } => self.board_watched(board, level, answer.is_ok()),
             Change::More { post, deed } => self.more_changed(*post, deed, answer),
             Change::Poll { post, held, .. } => self.poll_sent(*post, *held, answer.is_ok()),
             Change::RunPoll { post, .. } => self.poll_ran(*post, answer),
@@ -2924,6 +2986,7 @@ impl App {
     ) -> Value {
         let id = id_of(post);
         let look = Look {
+            paper: Some(self.paper(window)),
             words: &self.words,
             site: &self.site,
             now: window.now,
@@ -3315,11 +3378,13 @@ impl App {
             .membership()
             .into_iter()
             .chain(self.show_over())
+            .chain([("quoteCard", self.show_quote_card(window))])
             .chain(self.show_tool_windows())
             .chain(self.show_people(window))
             .chain(self.show_lists(window))
             .chain(self.show_settings(window))
             .chain(self.show_home(window))
+            .chain([self.show_board(window)])
             .chain([self.show_fun()])
         {
             view[name] = part;
@@ -3445,6 +3510,7 @@ impl App {
             "deletes": own && server.has("DELETE /api/posts/{post}"),
             "reports": me.is_some() && !own && post["visibility"] != "hidden" && server.has("POST /api/posts/{post}/reports"),
             "share": self.can_share(post),
+            "card": self.can_quote_card(post),
             "shelf": self.shelf_of(id),
             "quotes": open.is_some_and(|page| self.may_answer(page)) && post["body"].is_string(),
             "words": post["body"].as_str().is_some_and(|body| !body.trim().is_empty()),

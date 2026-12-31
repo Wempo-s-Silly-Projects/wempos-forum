@@ -257,13 +257,16 @@ impl Looks {
         }
     }
 
-    /// For the window: `wempiler::fitted` reads it.
-    pub fn view(&self, owner: &str) -> Value {
-        let scale = match self.size_on(owner) {
+    pub fn scale(&self, owner: &str) -> f64 {
+        match self.size_on(owner) {
             "large" => 1.125,
             "larger" => 1.25,
             _ => 1.,
-        };
+        }
+    }
+
+    /// For the window: `wempiler::fitted` reads it.
+    pub fn view(&self, owner: &str) -> Value {
         // Lines you picked win over the ones of easy reading.
         let lines = match self.spacing.as_deref() {
             Some("relaxed") => Some(2.),
@@ -277,7 +280,7 @@ impl Looks {
             .map(|(class, letters)| json!({ "class": class, "lineHeight": lines, "letterSpacing": letters }))
             .collect();
         json!({
-            "scale": scale,
+            "scale": self.scale(owner),
             "square": self.square,
             "plain": self.plain,
             "contrast": self.contrast.as_deref().unwrap_or("auto"),

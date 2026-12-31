@@ -100,7 +100,19 @@ function piece(post, part) {
   return el("span", { class: `text-${part.type}`, text: part.text, title: part.title });
 }
 
-const line = (post, parts, look) => el("p", { class: `words ${look}` }, parts.map((part) => piece(post, part)));
+const drawnMath = ({ text, picture, width, height }) => el("img", { style: { width, height }, src: picture, alt: text, "data-fit": "whole" });
+
+/** Words that stay together, with math between them. */
+const word = (post, parts, look) => el("div", { class: "math-word" },
+  parts.map((part) => (part.picture ? drawnMath(part) : el("p", { class: `words ${look}` }, piece(post, part)))));
+
+/** A line with math in it: the words wrap around the pictures, one by one. */
+const mathRow = (post, { own, words }, look) => el("div", { class: own ? "math-own" : "math-row" }, words.map((parts) => word(post, parts, look)));
+
+function line(post, parts, look, rows) {
+  if (rows) return el("div", { class: "math-lines" }, rows.map((row) => mathRow(post, row, look)));
+  return el("p", { class: `words ${look}` }, parts.map((part) => piece(post, part)));
+}
 
 /** What's behind a link on a line of its own: the forum looks, once you ask for it. */
 function behind(preview, words) {
@@ -149,19 +161,24 @@ function details(post, { name, text, open, blocks }, words) {
 
 function block(post, one, words) {
   const { kind, level, lines } = one;
+  const rows = one.rows || [];
   if (kind === "code") return codeBlock(post, one, words);
   if (kind === "details") return details(post, one, words);
-  if (kind === "heading") return el("h3", { class: `words heading-${level > 2 ? 3 : level}` }, lines[0].map((part) => piece(post, part)));
+  if (kind === "heading") {
+    const look = `heading-${level > 2 ? 3 : level}`;
+    if (rows.length) return line(post, lines[0], look, rows[0]);
+    return el("h3", { class: `words ${look}` }, lines[0].map((part) => piece(post, part)));
+  }
   if (kind === "list") {
-    return el("div", { class: "list" }, lines.map((parts) => el("div", { class: "list-item" }, el("span", { text: "•" }), line(post, parts, "grow"))));
+    return el("div", { class: "list" }, lines.map((parts, index) => el("div", { class: "list-item" }, el("span", { text: "•" }), line(post, parts, "grow", rows[index]))));
   }
   if (kind === "notes") {
-    return el("div", { class: "notes", "aria-label": one.label }, lines.map((parts, index) => el("div", { class: "list-item" }, el("span", { class: "small", text: `${index + 1}.` }), line(post, parts, "small grow"))));
+    return el("div", { class: "notes", "aria-label": one.label }, lines.map((parts, index) => el("div", { class: "list-item" }, el("span", { class: "small", text: `${index + 1}.` }), line(post, parts, "small grow", null))));
   }
   if (kind === "quote") {
-    return el("div", { class: "quote" }, el("div", { class: "quote-strip" }), el("div", { class: "quote-text" }, lines.map((parts) => line(post, parts, ""))));
+    return el("div", { class: "quote" }, el("div", { class: "quote-strip" }), el("div", { class: "quote-text" }, lines.map((parts, index) => line(post, parts, "", rows[index]))));
   }
-  return line(post, lines[0], "body");
+  return line(post, lines[0], "body", rows[0]);
 }
 
 /** The line under a text that's in another language. */
@@ -1118,6 +1135,40 @@ function listName(state) {
   return state.mine ? { letter: ICONS.list, label: state.words["feed.myPosts"] } : { letter: ICONS.activity, label: state.words["feed.recentActivity"] };
 }
 
+// ---- What stands on top of a board
+
+const LEVEL_ICONS = { normal: ICONS.bell, first: ICONS.newspaper, watch: ICONS.chats, mute: ICONS.quietBell };
+/** What you hear about from this board, and the levels to pick from. */
+function watching({ onBoard, words, wide }) {
+  const watch = onBoard && onBoard.watching;
+  if (!watch) return null;
+  return el("div", { class: "watching" },
+    watch.level && el("button", { class: "button quiet small-button", "aria-expanded": watch.open ? "true" : "false", disabled: watch.busy, on: { click: () => act.openWatching() } },
+      countIcon(watch.busy ? ICONS.loader : LEVEL_ICONS[watch.level]), el("span", { text: `${words["boardWatch.label"]} ${watch.name}` }), countIcon(watch.open ? ICONS.up : ICONS.down)),
+    watch.open && el("div", { class: "views" }, watch.choices.map(({ id, label, picked }) => el("button", { class: `view ${picked ? "picked" : ""} ${wide ? "" : "view-narrow"}`, "aria-pressed": picked ? "true" : "false", disabled: watch.busy, on: { click: () => act.watchBoard(id) } }, countIcon(LEVEL_ICONS[id]), label))),
+    watch.said && el("p", { class: "muted small", role: "status", text: watch.said }));
+}
+
+const tile = ({ href, src, title, about, author }) => el("button", { class: "tile", on: { click: () => act.openLink(href) } },
+  el("img", { class: "tile-picture", src, alt: about }),
+  title && el("span", { class: "tile-title", text: title }), author && el("span", { class: "tile-author", text: author }));
+
+/** The newest pictures on show & tell. */
+function showcase({ onBoard, words }) {
+  const gallery = onBoard && onBoard.gallery;
+  if (!gallery) return null;
+  const { status, items } = gallery;
+  return el("section", { class: "panel panel-wide" },
+    heading(ICONS.images, words["traditions.galleryTitle"], "panel-title"),
+    items.length ? el("div", { class: "tiles" }, items.map((item) => tile(item)))
+      : el("p", { class: "muted", text: words[status === "loading" ? "common.loading" : status === "failed" ? "traditions.galleryLoadFailed" : "traditions.galleryEmpty"] }));
+}
+
+/** Two things to post about on a board with few posts. */
+const quietIdeas = ({ onBoard, words }) => onBoard && onBoard.ideas && el("section", { class: "panel panel-wide" },
+  heading(ICONS.lightbulb, words["quietBoard.title"], "bold"),
+  onBoard.ideas.map((idea) => el("div", { class: "list-item" }, el("span", { text: "•" }), el("p", { class: "grow", text: idea }))));
+
 /** One thing at a time: a post, a search, or a list with its cards. */
 function content(state) {
   const { board, wide } = state;
@@ -1134,11 +1185,14 @@ function content(state) {
   return el("div", { class: "column" },
     happened(state),
     here && note(boardIcon(here.id), here.blurb, ""),
+    watching(state),
     !here && !own && el("div", { class: "opening" }, hello(state), introduction(state), wide && door(state), greeting(state)),
     !wide && newPost(state, ""),
     el("div", { class: "list-top" }, inRow(heading(letter, label, wide ? "heading" : "pile-title")), !own && board !== "suggestions" && views(state)),
+    showcase(state),
     savedTools(state),
     posts_(state),
+    quietIdeas(state),
     footer(state));
 }
 
@@ -1196,8 +1250,9 @@ function pile(state) {
   return el("div", { class: "pile" },
     el("div", { class: "pile-top" },
       el("div", { class: "list-top" }, inRow(heading(letter, label, "pile-title")), !state.mine && !state.saved && board !== "suggestions" && views(state)),
-      here && el("p", { class: "muted small", text: here.blurb })),
-    el("div", { class: "pile-list", "data-place": state.listPlace }, savedTools(state), posts_(state)));
+      here && el("p", { class: "muted small", text: here.blurb }),
+      watching(state)),
+    el("div", { class: "pile-list", "data-place": state.listPlace }, savedTools(state), posts_(state), quietIdeas(state)));
 }
 
 function desk(state) {
@@ -1206,7 +1261,7 @@ function desk(state) {
   if (room === "two") return el("div", { class: "desk" }, sidebar(state), el("main", { class: "page", "data-place": thread ? state.pagePlace : state.listPlace }, content(state)));
   return el("div", { class: "desk" }, sidebar(state), pile(state),
     el("main", { class: "page", "data-place": thread ? state.pagePlace : "welcome" }, el("div", { class: "column" }, happened(state),
-      reader ? readerPage(state) : state.group ? settingsPage(state) : profile ? memberPage(state) : thread ? page(state) : el("div", { class: "opening" }, hello(state), introduction(state), door(state), greeting(state)), footer(state))));
+      reader ? readerPage(state) : state.group ? settingsPage(state) : profile ? memberPage(state) : thread ? page(state) : el("div", { class: "opening" }, showcase(state), hello(state), introduction(state), door(state), greeting(state)), footer(state))));
 }
 
 // ---- The phone: a bar at both ends, and sheets from below
@@ -1263,6 +1318,7 @@ const heldItems = ({ words, held, room }) => [
     : menuLink(ICONS.open, words["render.openPost"], held.href)),
   el("button", { class: "menu-item", on: { click: () => act.copyLink(held.id) } }, icon(ICONS.link), words[held.reply ? "render.copyReplyLink" : "render.copyLink"]),
   held.share && el("button", { class: "menu-item", on: { click: () => act.share(held.id) } }, icon(ICONS.share), words["share.button"]),
+  held.card && el("button", { class: "menu-item", on: { click: () => act.openQuoteCard(held.id) } }, icon(ICONS.images), words["quotecard.action"]),
   held.quotes && el("button", { class: "menu-item", on: { click: () => act.quote(held.id) } }, icon(ICONS.quoting), words["render.quote"]),
   held.words && el("button", { class: "menu-item", on: { click: () => act.openPart(held.id) } }, icon(ICONS.marker), words["part.title"]),
   held.saved !== null && heldMark(held, held.saved ? ICONS.bookmarks : ICONS.bookmark, words[held.saved ? "render.unsavePost" : "render.savePost"], "save", held.saved),
@@ -1526,6 +1582,17 @@ const shareWindow = ({ words, sharing, copied, wide }) => el("div", { class: wid
     sharing.wrong && note(ICONS.warning, words["share.mastodonInvalid"], "note-red")),
   el("div", { class: "buttons" }, closeButton(words["common.close"])));
 
+/** A post as a picture. A phone has no place to copy one to. */
+const quoteWindow = ({ words, quoteCard: card, wide }) => el("div", { class: wide ? "forums forums-wide" : "forums" },
+  card.picture && el("img", { class: wide ? "quote-picture" : "quote-picture quote-picture-small", src: card.picture, alt: card.text, "data-fit": "whole" }),
+  card.said && el("p", { class: "muted", role: "status", text: card.said }),
+  card.trouble && note(ICONS.warning, card.trouble, "note-red"),
+  el("div", { class: "buttons" },
+    el("button", { class: "button quiet", "aria-pressed": card.light, on: { click: () => act.turnQuoteCard() } }, countIcon(card.light ? ICONS.check : ICONS.sun), words["quotecard.lightTheme"]),
+    el("button", { class: "button primary", disabled: !card.ready, on: { click: () => act.saveQuoteCard() } }, countIcon(ICONS.download), words["quotecard.download"]),
+    card.copies && el("button", { class: "button secondary", disabled: !card.ready, on: { click: () => act.copyQuoteCard() } }, countIcon(ICONS.copy), words["quotecard.copy"]),
+    closeButton(words["common.close"])));
+
 const TOUR_ICONS = { account: ICONS.person, search: ICONS.magnifier, theme: ICONS.sun };
 /** One stop of the tour. */
 const tourWindow = ({ words, tour, wide }) => el("div", { class: wide ? "forums card-window" : "forums" },
@@ -1591,6 +1658,7 @@ export function posts(state) {
     state.pollForm && onTop(ICONS.poll, state.words["shell.pollTitle"], pollWindow(state), state),
     state.gallery && onTop(ICONS.images, state.words["shell.galleryTitle"], galleryWindow(state), state),
     state.sharing && onTop(ICONS.share, state.words["share.menuLabel"], shareWindow(state), state),
+    state.quoteCard && onTop(ICONS.images, state.words["quotecard.title"], quoteWindow(state), state),
     state.picker && onTop(ICONS.smile, state.words["emojiPicker.title"], emojiWindow(state), state),
     state.savedReplies && onTop(ICONS.clipboard, state.words["modules.label.cannedReplies"], savedWindow(state), state),
     state.pollTime && onTop(ICONS.clock, state.words["polls.deadlineLabel"], pollTimes(state), state),

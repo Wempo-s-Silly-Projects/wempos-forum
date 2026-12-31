@@ -40,8 +40,10 @@ use crate::error::ForumError;
 use crate::export::{self, Export, Writer};
 use crate::feed::{FeedPage, FeedRequest};
 use crate::live::{Line, Tune};
-use crate::member::{Change, Secret, FOLDERS};
+use crate::member::{Change, Secret, BOARD_WATCH, FOLDERS};
 use crate::models::{Notification, Session};
+use crate::picture::Picture;
+use crate::quote::{self, Quote};
 use crate::server::{wants_human, Server};
 use crate::settings::{Setting, FACE, PRESENCE};
 use crate::site::Site;
@@ -311,6 +313,8 @@ impl ForumClient {
             }
             Ask::Search(asked) => Answer::Search(self.get(self.url(asked.address())?).await?),
             Ask::List(asked) => Answer::List(self.get(self.url(asked.address())?).await?),
+            Ask::Watching => Answer::Board(self.get(self.url(BOARD_WATCH)?).await?),
+            Ask::Showcase => Answer::Board(self.get(self.url("/api/traditions/showcase")?).await?),
             Ask::Folders => {
                 let mut body = self.get(self.url(FOLDERS)?).await?;
                 Answer::Folders(list(body["folders"].take()))
@@ -393,6 +397,7 @@ impl ForumClient {
             Ask::Draft(draft) => Answer::Draft(self.draft(draft).await?),
             Ask::StillVisible(kept) => Answer::StillVisible(self.still_visible(kept).await?),
             Ask::Export => Answer::Export(self.export().await?),
+            Ask::Quote(quote) => Answer::Quote(self.quote_card(quote).await?),
             Ask::Settle { .. } => {
                 tokio::time::sleep(SETTLED).await;
                 Answer::Paused
@@ -435,6 +440,19 @@ impl ForumClient {
             return Err(ForumError::Network(format!("{url} isn't on the forum")));
         }
         self.fetch(url, PICTURE_MAX, TIMEOUT).await
+    }
+
+    /// Without a line, or a face, there's a letter in its place.
+    async fn quote_card(&self, quote: &Quote) -> Result<Picture, ForumError> {
+        let face = match &quote.face {
+            Some(address) => self.picture(address).await.ok(),
+            None => None,
+        };
+        let quote = quote.clone();
+        // It takes too long for the thread the answers come in on.
+        let drawn = tokio::task::spawn_blocking(move || quote::draw(&quote, face.as_deref()));
+        let drawn = drawn.await.ok().flatten();
+        drawn.ok_or_else(|| ForumError::Server("couldn't draw the picture".into()))
     }
 
     /// Everything the member has here. A picture that's gone by now is left out;

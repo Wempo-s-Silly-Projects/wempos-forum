@@ -28,7 +28,7 @@ use serde_json::Value;
 use tokio::runtime::{Handle, Runtime};
 use wempos_forum_core::app::{self, App, Kept, Room, Step, Window};
 use wempos_forum_core::compose::MOST_PICTURES;
-use wempos_forum_core::export::{Export, FILE_NAME};
+use wempos_forum_core::export::Export;
 use wempos_forum_core::format;
 use wempos_forum_core::picture::MOST_BYTES;
 use wempos_forum_core::session::ForumClient;
@@ -399,6 +399,8 @@ fn run(
             Step::Browse(url) => phone.browse(url.into()),
             Step::Copy(text) => phone.copy(text, false),
             Step::CopySecret(text) => phone.copy(text, true),
+            // Nothing on a phone offers it: `Window::shares`.
+            Step::CopyPicture(_) => {}
             Step::Pick(name) => phone.pick(name),
             Step::Share { title, address } => phone.share(title, address.into()),
             Step::Top(place) => phone.top(place),
@@ -429,8 +431,9 @@ fn run(
             }
             Step::Save(export) => {
                 let path = export.path().to_string_lossy().into_owned();
+                let name = export.name.clone();
                 inside.export = Some(export);
-                phone.save(FILE_NAME.into(), path);
+                phone.save(name, path);
             }
             Step::Keep => phone.keep(inside.saved()),
             Step::KeepSaved(text) => phone.keep_saved(text),
