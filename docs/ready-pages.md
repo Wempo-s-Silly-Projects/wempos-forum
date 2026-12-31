@@ -63,5 +63,6 @@ Put `READY_PAGES=on` in `data/forum.env` and restart. The files are in `data/rea
 
 ## Limits (Cloudflare's free plan, read 2026-12-31)
 
+- The service worker (`/sw.js`), which every new visitor's browser asks for, is a free file too.
 - 20,000 files of at most 25 MiB: the publisher stops at 18,500 files, so search has room, the 12,000 threads with the newest activity first. Older ones are answered by the forum, like before.
 - A run of a Worker may ask the database 50 questions, so every page is made in a run of its own.
