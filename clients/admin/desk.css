@@ -1,0 +1,53 @@
+/*
+ * Copyright 2026 ItsWempo
+ *
+ * This file is part of Wempo's Forum.
+ *
+ * Wempo's Forum is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the
+ * GNU Affero General Public License along with this program.  If not,
+ * see <https://www.gnu.org/licenses/>.
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ * SPDX-FileCopyrightText: 2026 ItsWempo
+ */
+@import "../screens/posts.css";
+
+.desk-group { display: flex; flex-direction: column; gap: 0.8rem; }
+.desk-buttons { display: flex; flex-direction: column; gap: 0.55rem; }
+.desk-button-row { display: flex; align-items: center; gap: 0.55rem; }
+.desk-card { gap: 0.7rem; }
+.desk-card-top { display: flex; align-items: center; gap: 0.6rem; }
+.desk-card-icon { font-size: 1.3rem; color: var(--green-title); }
+.desk-pair { display: flex; gap: 0.7rem; }
+.desk-tile { display: flex; flex-direction: column; justify-content: space-between; gap: 0.5rem; min-height: 6.2rem; padding: 0.8rem 0.9rem; background: var(--paper); border: 2px solid var(--line); border-radius: 0.65rem 1rem 0.6rem 0.9rem; box-shadow: 3px 4px 0 var(--shadow); line-height: 1.3; }
+.desk-tile:active { background: var(--quiet-hover); }
+.desk-tile-hot { background: var(--soft-green); border: 2px solid var(--ink); }
+.desk-tile-top { display: flex; align-items: center; gap: 0.4rem; }
+.desk-tile-icon { font-size: 1.5rem; color: var(--green-title); }
+.desk-tile-count { font-size: 2rem; font-weight: 700; line-height: 1.1; }
+.desk-panel { display: flex; flex-direction: column; padding: 0.4rem; background: var(--paper); border: 2px solid var(--line); border-radius: 0.65rem 1rem 0.6rem 0.9rem; box-shadow: 3px 4px 0 var(--shadow); }
+.desk-bars { gap: 0.4rem; padding: 0.8rem 0.9rem; }
+.desk-bar-name { width: 6.5rem; line-clamp: 1; }
+.desk-bar-icon { display: flex; align-items: center; gap: 0.2rem; }
+.desk-empty { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; padding: 1.4rem 1rem; color: var(--muted); border: 2px dashed var(--dash); border-radius: 0.65rem 1rem 0.6rem 0.9rem; }
+.desk-empty-icon { font-size: 1.7rem; }
+.desk-notice { display: flex; align-items: center; gap: 0.6rem; padding: 0.65rem 0.9rem; background: var(--soft-green); color: var(--green-ink); border: 2px solid var(--green); border-radius: 0.55rem; font-weight: 700; line-height: 1.4; }
+.desk-notice-bad { background: var(--error-soft); color: var(--error-ink); border: 2px solid var(--coral); }
+.desk-sheet-title { display: flex; align-items: center; gap: 0.6rem; padding: 0 0.5rem 0.7rem 0.5rem; }
+.desk-sheet-list { display: flex; flex-direction: column; gap: 0.9rem; overflow-y: auto; padding: 0 0.5rem 0.4rem 0.5rem; }
+.desk-sheet-end { padding: 0.8rem 0.5rem 0.4rem 0.5rem; }
+.desk-area { min-height: 6.5rem; justify-content: flex-start; }
+.desk-door { gap: 1.3rem; }
+.desk-door-top { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; padding: 2.5rem 0 0.5rem 0; }
+.desk-door-mark { width: 4.2rem; height: 4.2rem; }
+.desk-door-letter { font-size: 2.4rem; }
+.desk-door-card { align-items: stretch; }

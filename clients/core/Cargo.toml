@@ -10,17 +10,39 @@ edition.workspace = true
 # licence (CDLA-Permissive-2.0) isn't OSI approved. Android isn't looked at by
 # itself: the app has to set SSL_CERT_DIR first (/apex/com.android.conscrypt/cacerts,
 # before Android 14 /system/etc/security/cacerts). iOS still needs its own way.
-reqwest = { version = "0.12", default-features = false, features = ["json", "cookies", "rustls-tls-native-roots"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "cookies", "multipart", "rustls-tls-native-roots"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = "0.10"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 base64 = "0.22"
+getrandom = "0.3"
+# What a pasted web page is read with. gpui-component has the same two.
+html5ever = "0.27"
+markup5ever_rcdom = "0.3"
 thiserror = "2"
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "net", "io-util"] }
 tokio-tungstenite = { version = "0.26", default-features = false, features = ["rustls-tls-native-roots", "connect"] }
 tungstenite = { version = "0.26", default-features = false }
 futures-util = "0.3"
+# Reads JavaScript patterns, so the website's Prism languages work as they are (src/prism.rs).
+regress = "0.12"
+# The code to scan for two-step sign-in, drawn on the device.
+qrcodegen = "1.8"
+# Which language a post is written in, worked out here.
+whatlang = "0.18"
 jiff = { version = "0.2", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo", "tzdb-bundle-platform"] }
+zip = { version = "9.10.1", default-features = false }
+tempfile = "3"
+# Draws the words on a quote card (src/quote.rs).
+cosmic-text = "0.19"
+# Draws math the way KaTeX does, with KaTeX's fonts in it (src/math.rs).
+ratex-layout = "0.1.16"
+ratex-parser = "0.1.16"
+ratex-render = { version = "0.1.16", features = ["embed-fonts"] }
+ratex-types = "0.1.16"
+unicode-segmentation = "1"
+percent-encoding = "2"
 
 [dev-dependencies]
 hmac = "0.12"

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright 2026 ItsWempo
+
+  This file is part of Wempo's Forum.
+
+  Wempo's Forum is free software: you can redistribute it and/or modify it
+  under the terms of the GNU Affero General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful, but
+  WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU Affero General Public License for more details.
+
+  You should have received a copy of the
+  GNU Affero General Public License along with this program.  If not,
+  see <https://www.gnu.org/licenses/>.
+  SPDX-License-Identifier: AGPL-3.0-or-later
+  SPDX-FileCopyrightText: 2026 ItsWempo
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.INTERNET" />
+  <!-- The session never leaves the phone: no backup, no moving to another one. -->
+  <application
+    android:allowBackup="false"
+    android:dataExtractionRules="@xml/no_backup"
+    android:enableOnBackInvokedCallback="true"
+    android:icon="@mipmap/desk"
+    android:label="@string/name"
+    android:supportsRtl="true"
+    android:theme="@style/Desk">
+    <activity android:name=".DeskActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+      <!-- Back from signing in with the browser. Any app could claim this address too, so a real
+           release needs a checked https one instead (docs/native-clients.md). -->
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="wempos-forum-admin" android:host="app-signin" />
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>

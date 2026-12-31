@@ -4,306 +4,658 @@
     "forums.add": "add a forum",
     "forums.address": "its address, like wempos-forum.com",
     "forums.about": "works with every Wempo's Forum since 1.0, and with Forum Classic.",
-    "forums.remove": "remove"
+    "account.notKept": "this device couldn't keep your sign-in, so you'll have to sign in again next time.",
+    "forums.remove": "remove",
+    "account.answerThere": "answer it in your browser",
+    "part.title": "select text",
+    "part.note": "select the words you want.",
+    "settings.onDevice": "saved on this device only.",
+    "settings.elsewhere": "you on other sites",
+    "tour.account": "your account, notifications and settings live here.",
+    "door.inBrowser": "sign in with your browser",
+    "door.browserNote": "your browser opens. sign in there and you come right back.",
+    "door.startOver": "that sign-in didn't finish. press the button again.",
+    "door.ended": "you got signed out. sign in again."
   },
   "es": {
     "forums.title": "foros",
     "forums.add": "añadir un foro",
     "forums.address": "su dirección, como wempos-forum.com",
     "forums.about": "funciona con todos los Wempo's Forum desde la 1.0, y con Forum Classic.",
-    "forums.remove": "quitar"
+    "forums.remove": "quitar",
+    "account.notKept": "este dispositivo no pudo guardar tu sesión, así que tendrás que iniciarla de nuevo la próxima vez.",
+    "account.answerThere": "respóndelo en tu navegador",
+    "part.title": "seleccionar texto",
+    "part.note": "selecciona las palabras que quieras.",
+    "settings.onDevice": "Se guarda solo en este dispositivo.",
+    "settings.elsewhere": "tú en otros sitios",
+    "tour.account": "aquí están tu cuenta, tus notificaciones y los ajustes.",
+    "door.inBrowser": "iniciar sesión en tu navegador",
+    "door.browserNote": "se abre tu navegador. inicia sesión ahí y vuelves aquí enseguida.",
+    "door.startOver": "ese inicio de sesión no terminó. pulsa el botón otra vez.",
+    "door.ended": "se cerró tu sesión. inicia sesión de nuevo."
   },
   "pt": {
     "forums.title": "fóruns",
     "forums.add": "adicionar um fórum",
     "forums.address": "o endereço, como wempos-forum.com",
     "forums.about": "funciona com todos os Wempo's Forum desde a 1.0, e com o Forum Classic.",
-    "forums.remove": "remover"
+    "forums.remove": "remover",
+    "account.notKept": "este dispositivo não conseguiu guardar a sua sessão, por isso terá de entrar de novo da próxima vez.",
+    "account.answerThere": "responder no navegador",
+    "part.title": "selecionar texto",
+    "part.note": "seleciona as palavras que quiseres.",
+    "settings.onDevice": "salvo só neste dispositivo.",
+    "settings.elsewhere": "você em outros sites",
+    "tour.account": "aqui ficam a sua conta, as notificações e as definições.",
+    "door.inBrowser": "entrar pelo navegador",
+    "door.browserNote": "seu navegador abre. entre por lá e você volta direto pra cá.",
+    "door.startOver": "essa entrada não terminou. toque no botão de novo.",
+    "door.ended": "sua sessão terminou. entre de novo."
   },
   "fr": {
     "forums.title": "forums",
     "forums.add": "ajouter un forum",
     "forums.address": "son adresse, comme wempos-forum.com",
     "forums.about": "marche avec tous les Wempo's Forum depuis la 1.0, et avec Forum Classic.",
-    "forums.remove": "retirer"
+    "forums.remove": "retirer",
+    "account.notKept": "cet appareil n'a pas pu garder ta connexion, il faudra te reconnecter la prochaine fois.",
+    "account.answerThere": "y répondre dans ton navigateur",
+    "part.title": "sélectionner du texte",
+    "part.note": "sélectionne les mots que tu veux.",
+    "settings.onDevice": "Enregistré uniquement sur cet appareil.",
+    "settings.elsewhere": "toi sur d’autres sites",
+    "tour.account": "ton compte, tes notifications et les réglages sont ici.",
+    "door.inBrowser": "se connecter dans ton navigateur",
+    "door.browserNote": "ton navigateur s'ouvre. connecte-toi là-bas et tu reviens ici aussitôt.",
+    "door.startOver": "cette connexion n'est pas allée au bout. appuie encore sur le bouton.",
+    "door.ended": "tu as été déconnecté·e. reconnecte-toi."
   },
   "de": {
     "forums.title": "Foren",
     "forums.add": "Forum hinzufügen",
     "forums.address": "die Adresse, zum Beispiel wempos-forum.com",
     "forums.about": "Geht mit jedem Wempo's Forum ab 1.0 und mit Forum Classic.",
-    "forums.remove": "entfernen"
+    "forums.remove": "entfernen",
+    "account.notKept": "dieses Gerät konnte deine Anmeldung nicht speichern, beim nächsten Mal musst du dich neu anmelden.",
+    "account.answerThere": "im Browser beantworten",
+    "part.title": "Text auswählen",
+    "part.note": "Wähle die Wörter aus, die du willst.",
+    "settings.onDevice": "Wird nur auf diesem Gerät gespeichert.",
+    "settings.elsewhere": "du auf anderen Seiten",
+    "tour.account": "hier findest du dein Konto, deine Benachrichtigungen und die Einstellungen.",
+    "door.inBrowser": "im Browser anmelden",
+    "door.browserNote": "dein Browser geht auf. melde dich dort an, dann bist du gleich wieder hier.",
+    "door.startOver": "die Anmeldung wurde nicht fertig. drück noch mal auf den Knopf.",
+    "door.ended": "du wurdest abgemeldet. melde dich wieder an."
   },
   "it": {
     "forums.title": "forum",
     "forums.add": "aggiungi un forum",
     "forums.address": "il suo indirizzo, come wempos-forum.com",
     "forums.about": "funziona con ogni Wempo's Forum dalla 1.0 in poi, e con Forum Classic.",
-    "forums.remove": "togli"
+    "forums.remove": "togli",
+    "account.notKept": "questo dispositivo non è riuscito a salvare l'accesso, la prossima volta dovrai accedere di nuovo.",
+    "account.answerThere": "rispondi nel browser",
+    "part.title": "seleziona testo",
+    "part.note": "seleziona le parole che vuoi.",
+    "settings.onDevice": "Salvato solo su questo dispositivo.",
+    "settings.elsewhere": "tu su altri siti",
+    "tour.account": "qui trovi il tuo account, le notifiche e le impostazioni.",
+    "door.inBrowser": "accedi dal browser",
+    "door.browserNote": "si apre il browser. accedi lì e torni subito qui.",
+    "door.startOver": "quell'accesso non è finito. premi di nuovo il pulsante.",
+    "door.ended": "la tua sessione è finita. accedi di nuovo."
   },
   "ca": {
     "forums.title": "fòrums",
     "forums.add": "afegeix un fòrum",
     "forums.address": "la seva adreça, com wempos-forum.com",
     "forums.about": "funciona amb tots els Wempo's Forum des de la 1.0, i amb Forum Classic.",
-    "forums.remove": "treu"
+    "forums.remove": "treu",
+    "account.notKept": "aquest dispositiu no ha pogut desar la teva sessió, així que l'hauràs d'iniciar de nou la propera vegada.",
+    "account.answerThere": "respon-ho al navegador",
+    "part.title": "selecciona text",
+    "part.note": "selecciona les paraules que vulguis.",
+    "settings.onDevice": "Es desa només en aquest dispositiu.",
+    "settings.elsewhere": "tu en altres llocs",
+    "tour.account": "aquí hi ha el teu compte, les notificacions i la configuració.",
+    "door.inBrowser": "inicia la sessió al navegador",
+    "door.browserNote": "s'obre el navegador. inicia-hi la sessió i tornes aquí de seguida.",
+    "door.startOver": "aquest inici de sessió no ha acabat. torna a prémer el botó.",
+    "door.ended": "s'ha tancat la teva sessió. torna-la a iniciar."
   },
   "eu": {
     "forums.title": "foroak",
     "forums.add": "gehitu foro bat",
     "forums.address": "helbidea, adibidez wempos-forum.com",
-    "forums.remove": "kendu"
+    "forums.remove": "kendu",
+    "settings.onDevice": "Gailu honetan bakarrik gordeta.",
+    "tour.account": "hemen dituzu zure kontua, jakinarazpenak eta ezarpenak."
   },
   "eo": {
     "forums.title": "forumoj",
     "forums.add": "aldoni forumon",
     "forums.address": "ĝia adreso, ekzemple wempos-forum.com",
-    "forums.remove": "forigi"
+    "forums.remove": "forigi",
+    "settings.onDevice": "Konservita nur en ĉi tiu aparato.",
+    "tour.account": "ĉi tie estas via konto, viaj sciigoj kaj la agordoj."
   },
   "ro": {
     "forums.title": "forumuri",
     "forums.add": "adaugă un forum",
     "forums.address": "adresa lui, de exemplu wempos-forum.com",
     "forums.about": "merge cu orice Wempo's Forum de la 1.0 încoace și cu Forum Classic.",
-    "forums.remove": "elimină"
+    "forums.remove": "elimină",
+    "account.notKept": "acest dispozitiv nu a putut păstra autentificarea, așa că data viitoare va trebui să te autentifici din nou.",
+    "account.answerThere": "răspunde în browser",
+    "settings.onDevice": "Salvat doar pe acest dispozitiv.",
+    "settings.elsewhere": "tu pe alte site-uri",
+    "tour.account": "aici sunt contul tău, notificările și setările.",
+    "door.inBrowser": "conectează-te în browser",
+    "door.browserNote": "se deschide browserul. conectează-te acolo și revii imediat aici.",
+    "door.startOver": "conectarea nu s-a terminat. apasă din nou butonul.",
+    "door.ended": "ai fost deconectat. conectează-te din nou."
   },
   "nl": {
     "forums.title": "forums",
     "forums.add": "forum toevoegen",
     "forums.address": "het adres, zoals wempos-forum.com",
     "forums.about": "werkt met elk Wempo's Forum vanaf 1.0, en met Forum Classic.",
-    "forums.remove": "weghalen"
+    "forums.remove": "weghalen",
+    "account.notKept": "dit apparaat kon je aanmelding niet bewaren, dus de volgende keer moet je opnieuw inloggen.",
+    "account.answerThere": "beantwoord het in je browser",
+    "part.title": "tekst selecteren",
+    "part.note": "selecteer de woorden die je wilt.",
+    "settings.onDevice": "Alleen op dit apparaat opgeslagen.",
+    "settings.elsewhere": "jij op andere sites",
+    "tour.account": "hier vind je je account, meldingen en instellingen.",
+    "door.inBrowser": "inloggen in je browser",
+    "door.browserNote": "je browser gaat open. log daar in en je bent zo weer hier.",
+    "door.startOver": "dat inloggen is niet afgemaakt. druk nog een keer op de knop.",
+    "door.ended": "je bent uitgelogd. log opnieuw in."
   },
   "af": {
     "forums.title": "forums",
     "forums.add": "voeg 'n forum by",
     "forums.address": "die adres, soos wempos-forum.com",
-    "forums.remove": "verwyder"
+    "forums.remove": "verwyder",
+    "settings.onDevice": "Slegs op hierdie toestel gestoor.",
+    "tour.account": "jou rekening, kennisgewings en instellings is hier."
   },
   "da": {
     "forums.title": "fora",
     "forums.add": "tilføj et forum",
     "forums.address": "adressen, for eksempel wempos-forum.com",
     "forums.about": "virker med alle Wempo's Forum fra 1.0, og med Forum Classic.",
-    "forums.remove": "fjern"
+    "forums.remove": "fjern",
+    "account.notKept": "enheden kunne ikke gemme dit login, så du skal logge ind igen næste gang.",
+    "account.answerThere": "svar i din browser",
+    "part.title": "markér tekst",
+    "part.note": "markér de ord, du vil have.",
+    "settings.onDevice": "Gemmes kun på denne enhed.",
+    "settings.elsewhere": "dig på andre sider",
+    "tour.account": "her finder du din konto, dine notifikationer og indstillingerne.",
+    "door.inBrowser": "log ind i din browser",
+    "door.browserNote": "din browser åbner. log ind der, så er du straks tilbage her.",
+    "door.startOver": "det login blev ikke færdigt. tryk på knappen igen.",
+    "door.ended": "du er blevet logget ud. log ind igen."
   },
   "nb": {
     "forums.title": "forumer",
     "forums.add": "legg til et forum",
     "forums.address": "adressen, for eksempel wempos-forum.com",
     "forums.about": "virker med alle Wempo's Forum fra 1.0, og med Forum Classic.",
-    "forums.remove": "fjern"
+    "forums.remove": "fjern",
+    "account.notKept": "enheten kunne ikke lagre innloggingen, så du må logge inn igjen neste gang.",
+    "account.answerThere": "svar i nettleseren",
+    "part.title": "merk tekst",
+    "part.note": "merk ordene du vil ha.",
+    "settings.onDevice": "Lagres bare på denne enheten.",
+    "settings.elsewhere": "deg på andre sider",
+    "tour.account": "her finner du kontoen din, varslene og innstillingene.",
+    "door.inBrowser": "logg inn i nettleseren",
+    "door.browserNote": "nettleseren åpnes. logg inn der, så er du straks tilbake her.",
+    "door.startOver": "den innloggingen ble ikke ferdig. trykk på knappen igjen.",
+    "door.ended": "du ble logget ut. logg inn igjen."
   },
   "sv": {
     "forums.title": "forum",
     "forums.add": "lägg till ett forum",
     "forums.address": "adressen, till exempel wempos-forum.com",
     "forums.about": "fungerar med alla Wempo's Forum från 1.0, och med Forum Classic.",
-    "forums.remove": "ta bort"
+    "forums.remove": "ta bort",
+    "account.notKept": "enheten kunde inte spara din inloggning, så du får logga in igen nästa gång.",
+    "account.answerThere": "svara i webbläsaren",
+    "part.title": "markera text",
+    "part.note": "markera orden du vill ha.",
+    "settings.onDevice": "Sparas bara på den här enheten.",
+    "settings.elsewhere": "du på andra sajter",
+    "tour.account": "här finns ditt konto, dina aviseringar och inställningarna.",
+    "door.inBrowser": "logga in i webbläsaren",
+    "door.browserNote": "webbläsaren öppnas. logga in där så är du strax tillbaka här.",
+    "door.startOver": "den inloggningen blev inte klar. tryck på knappen igen.",
+    "door.ended": "du har loggats ut. logga in igen."
   },
   "fi": {
     "forums.title": "foorumit",
     "forums.add": "lisää foorumi",
     "forums.address": "osoite, esimerkiksi wempos-forum.com",
-    "forums.remove": "poista"
+    "forums.remove": "poista",
+    "account.notKept": "tämä laite ei voinut tallentaa kirjautumistasi, joten sinun täytyy kirjautua uudelleen ensi kerralla.",
+    "account.answerThere": "vastaa selaimessa",
+    "settings.onDevice": "Tallennetaan vain tähän laitteeseen.",
+    "settings.elsewhere": "sinä muilla sivustoilla",
+    "tour.account": "täältä löydät tilisi, ilmoituksesi ja asetukset.",
+    "door.inBrowser": "kirjaudu selaimessa",
+    "door.browserNote": "selain avautuu. kirjaudu siellä, niin palaat heti tänne.",
+    "door.startOver": "kirjautuminen jäi kesken. paina nappia uudelleen.",
+    "door.ended": "sinut kirjattiin ulos. kirjaudu uudelleen."
   },
   "et": {
     "forums.title": "foorumid",
     "forums.add": "lisa foorum",
     "forums.address": "aadress, näiteks wempos-forum.com",
-    "forums.remove": "eemalda"
+    "forums.remove": "eemalda",
+    "settings.onDevice": "Salvestatakse ainult selles seadmes.",
+    "tour.account": "siin on sinu konto, teavitused ja seaded."
   },
   "pl": {
     "forums.title": "fora",
     "forums.add": "dodaj forum",
     "forums.address": "adres, na przykład wempos-forum.com",
     "forums.about": "działa z każdym Wempo's Forum od wersji 1.0 i z Forum Classic.",
-    "forums.remove": "usuń"
+    "forums.remove": "usuń",
+    "account.notKept": "to urządzenie nie mogło zapisać logowania, więc następnym razem trzeba będzie zalogować się ponownie.",
+    "account.answerThere": "odpowiedz w przeglądarce",
+    "part.title": "zaznacz tekst",
+    "part.note": "zaznacz słowa, które chcesz.",
+    "settings.onDevice": "Zapisywane tylko na tym urządzeniu.",
+    "settings.elsewhere": "ty na innych stronach",
+    "tour.account": "tutaj znajdziesz swoje konto, powiadomienia i ustawienia.",
+    "door.inBrowser": "zaloguj się w przeglądarce",
+    "door.browserNote": "otworzy się przeglądarka. zaloguj się tam i zaraz tu wrócisz.",
+    "door.startOver": "to logowanie nie zostało dokończone. naciśnij przycisk jeszcze raz.",
+    "door.ended": "twoja sesja się skończyła. zaloguj się ponownie."
   },
   "cs": {
     "forums.title": "fóra",
     "forums.add": "přidat fórum",
     "forums.address": "adresa, například wempos-forum.com",
     "forums.about": "funguje s každým Wempo's Forum od verze 1.0 a s Forum Classic.",
-    "forums.remove": "odebrat"
+    "forums.remove": "odebrat",
+    "account.notKept": "toto zařízení nemohlo uložit přihlášení, příště se budeš muset přihlásit znovu.",
+    "account.answerThere": "odpovědět v prohlížeči",
+    "part.title": "vybrat text",
+    "part.note": "vyber slova, která chceš.",
+    "settings.onDevice": "Uloženo jen v tomhle zařízení.",
+    "settings.elsewhere": "ty na jiných webech",
+    "tour.account": "tady najdeš svůj účet, oznámení a nastavení.",
+    "door.inBrowser": "přihlásit se v prohlížeči",
+    "door.browserNote": "otevře se prohlížeč. přihlas se tam a hned se vrátíš sem.",
+    "door.startOver": "přihlášení se nedokončilo. stiskni tlačítko znovu.",
+    "door.ended": "tvoje přihlášení skončilo. přihlas se znovu."
   },
   "sk": {
     "forums.title": "fóra",
     "forums.add": "pridať fórum",
     "forums.address": "adresa, napríklad wempos-forum.com",
     "forums.about": "funguje s každým Wempo's Forum od verzie 1.0 a s Forum Classic.",
-    "forums.remove": "odobrať"
+    "forums.remove": "odobrať",
+    "account.notKept": "toto zariadenie nemohlo uložiť prihlásenie, nabudúce sa budeš musieť prihlásiť znova.",
+    "account.answerThere": "odpovedať v prehliadači",
+    "settings.onDevice": "Uložené len v tomto zariadení.",
+    "settings.elsewhere": "ty na iných weboch",
+    "tour.account": "tu nájdeš svoj účet, oznámenia a nastavenia.",
+    "door.inBrowser": "prihlásiť sa v prehliadači",
+    "door.browserNote": "otvorí sa prehliadač. prihlás sa tam a hneď sa vrátiš sem.",
+    "door.startOver": "prihlásenie sa nedokončilo. stlač tlačidlo znova.",
+    "door.ended": "tvoje prihlásenie skončilo. prihlás sa znova."
   },
   "hu": {
     "forums.title": "fórumok",
     "forums.add": "fórum hozzáadása",
     "forums.address": "a címe, például wempos-forum.com",
-    "forums.remove": "eltávolítás"
+    "forums.remove": "eltávolítás",
+    "account.notKept": "ez az eszköz nem tudta megőrizni a bejelentkezésedet, így legközelebb újra be kell jelentkezned.",
+    "account.answerThere": "válaszolj a böngészőben",
+    "settings.onDevice": "Csak ezen az eszközön van mentve.",
+    "tour.account": "itt találod a fiókodat, az értesítéseidet és a beállításokat.",
+    "door.inBrowser": "bejelentkezés a böngészőben",
+    "door.browserNote": "megnyílik a böngésződ. jelentkezz be ott, és rögtön visszajutsz ide.",
+    "door.startOver": "a bejelentkezés nem fejeződött be. nyomd meg újra a gombot.",
+    "door.ended": "kijelentkeztettünk. jelentkezz be újra."
   },
   "hr": {
     "forums.title": "forumi",
     "forums.add": "dodaj forum",
     "forums.address": "adresa, na primjer wempos-forum.com",
-    "forums.remove": "ukloni"
+    "forums.remove": "ukloni",
+    "settings.onDevice": "Sprema se samo na ovom uređaju.",
+    "tour.account": "ovdje su tvoj račun, obavijesti i postavke."
   },
   "sr": {
     "forums.title": "форуми",
     "forums.add": "додај форум",
     "forums.address": "адреса, на пример wempos-forum.com",
-    "forums.remove": "уклони"
+    "forums.remove": "уклони",
+    "settings.onDevice": "Чува се само на овом уређају.",
+    "tour.account": "овде су твој налог, обавештења и подешавања."
   },
   "bs": {
     "forums.title": "forumi",
     "forums.add": "dodaj forum",
     "forums.address": "adresa, na primjer wempos-forum.com",
-    "forums.remove": "ukloni"
+    "forums.remove": "ukloni",
+    "settings.onDevice": "Čuva se samo na ovom uređaju.",
+    "tour.account": "ovdje su tvoj račun, obavještenja i postavke."
   },
   "bg": {
     "forums.title": "форуми",
     "forums.add": "добави форум",
     "forums.address": "адресът, например wempos-forum.com",
-    "forums.remove": "премахни"
+    "forums.remove": "премахни",
+    "settings.onDevice": "Запазва се само на това устройство.",
+    "tour.account": "тук са профилът ти, известията и настройките."
   },
   "sq": {
     "forums.title": "forumet",
     "forums.add": "shto një forum",
     "forums.address": "adresa, për shembull wempos-forum.com",
-    "forums.remove": "hiq"
+    "forums.remove": "hiq",
+    "settings.onDevice": "Ruhet vetëm në këtë pajisje.",
+    "tour.account": "këtu janë llogaria jote, njoftimet dhe cilësimet."
   },
   "el": {
     "forums.title": "φόρουμ",
     "forums.add": "προσθήκη φόρουμ",
     "forums.address": "η διεύθυνση, π.χ. wempos-forum.com",
-    "forums.remove": "αφαίρεση"
+    "forums.remove": "αφαίρεση",
+    "account.notKept": "αυτή η συσκευή δεν μπόρεσε να κρατήσει τη σύνδεσή σου, οπότε θα χρειαστεί να συνδεθείς ξανά την επόμενη φορά.",
+    "account.answerThere": "απάντησε στον περιηγητή σου",
+    "settings.onDevice": "Αποθηκεύεται μόνο σε αυτή τη συσκευή.",
+    "tour.account": "εδώ θα βρεις τον λογαριασμό σου, τις ειδοποιήσεις και τις ρυθμίσεις.",
+    "door.inBrowser": "σύνδεση στον περιηγητή σου",
+    "door.browserNote": "ανοίγει ο περιηγητής σου. συνδέσου εκεί και επιστρέφεις αμέσως εδώ.",
+    "door.startOver": "η σύνδεση δεν ολοκληρώθηκε. πάτησε ξανά το κουμπί.",
+    "door.ended": "αποσυνδέθηκες. συνδέσου ξανά."
   },
   "ru": {
     "forums.title": "форумы",
     "forums.add": "добавить форум",
     "forums.address": "адрес, например wempos-forum.com",
     "forums.about": "работает с любым Wempo's Forum начиная с 1.0 и с Forum Classic.",
-    "forums.remove": "убрать"
+    "forums.remove": "убрать",
+    "account.notKept": "это устройство не смогло сохранить вход, поэтому в следующий раз нужно будет войти снова.",
+    "account.answerThere": "ответить в браузере",
+    "part.title": "выделить текст",
+    "part.note": "выдели нужные слова.",
+    "settings.onDevice": "Сохраняется только на этом устройстве.",
+    "settings.elsewhere": "ты на других сайтах",
+    "tour.account": "здесь твой аккаунт, уведомления и настройки.",
+    "door.inBrowser": "войти через браузер",
+    "door.browserNote": "откроется браузер. войди там и сразу вернёшься сюда.",
+    "door.startOver": "вход не завершился. нажми кнопку ещё раз.",
+    "door.ended": "сеанс закончился. войди снова."
   },
   "uk": {
     "forums.title": "форуми",
     "forums.add": "додати форум",
     "forums.address": "адреса, наприклад wempos-forum.com",
     "forums.about": "працює з будь-яким Wempo's Forum від 1.0 і з Forum Classic.",
-    "forums.remove": "прибрати"
+    "forums.remove": "прибрати",
+    "account.notKept": "цей пристрій не зміг зберегти вхід, тому наступного разу потрібно буде увійти знову.",
+    "account.answerThere": "відповісти в браузері",
+    "part.title": "виділити текст",
+    "part.note": "виділи потрібні слова.",
+    "settings.onDevice": "Зберігається лише на цьому пристрої.",
+    "settings.elsewhere": "ти на інших сайтах",
+    "tour.account": "тут твій обліковий запис, сповіщення й налаштування.",
+    "door.inBrowser": "увійти через браузер",
+    "door.browserNote": "відкриється браузер. увійди там і одразу повернешся сюди.",
+    "door.startOver": "вхід не завершився. натисни кнопку ще раз.",
+    "door.ended": "сеанс закінчився. увійди знову."
   },
   "be": {
     "forums.title": "форумы",
     "forums.add": "дадаць форум",
     "forums.address": "адрас, напрыклад wempos-forum.com",
-    "forums.remove": "прыбраць"
+    "forums.remove": "прыбраць",
+    "settings.onDevice": "Захоўваецца толькі на гэтай прыладзе.",
+    "tour.account": "тут твой уліковы запіс, апавяшчэнні і налады."
   },
   "tr": {
     "forums.title": "forumlar",
     "forums.add": "forum ekle",
     "forums.address": "adresi, örneğin wempos-forum.com",
     "forums.about": "1.0'dan beri her Wempo's Forum ile ve Forum Classic ile çalışır.",
-    "forums.remove": "kaldır"
+    "forums.remove": "kaldır",
+    "account.notKept": "bu cihaz oturumunu saklayamadı, bu yüzden bir dahaki sefere yeniden giriş yapman gerekecek.",
+    "account.answerThere": "tarayıcında yanıtla",
+    "part.title": "metin seç",
+    "part.note": "istediğin kelimeleri seç.",
+    "settings.onDevice": "Yalnızca bu cihazda saklanır.",
+    "settings.elsewhere": "diğer sitelerde sen",
+    "tour.account": "hesabın, bildirimlerin ve ayarların burada.",
+    "door.inBrowser": "tarayıcında giriş yap",
+    "door.browserNote": "tarayıcın açılır. orada giriş yap, hemen buraya dönersin.",
+    "door.startOver": "o giriş tamamlanmadı. düğmeye tekrar bas.",
+    "door.ended": "oturumun kapandı. tekrar giriş yap."
   },
   "az": {
     "forums.title": "forumlar",
     "forums.add": "forum əlavə et",
     "forums.address": "ünvanı, məsələn wempos-forum.com",
-    "forums.remove": "sil"
+    "forums.remove": "sil",
+    "settings.onDevice": "Yalnız bu cihazda saxlanılır.",
+    "tour.account": "hesabın, bildirişlərin və ayarların buradadır."
   },
   "ar": {
     "forums.title": "المنتديات",
     "forums.add": "إضافة منتدى",
     "forums.address": "عنوانه، مثل wempos-forum.com",
     "forums.about": "يعمل مع كل Wempo's Forum منذ الإصدار 1.0، ومع Forum Classic.",
-    "forums.remove": "إزالة"
+    "forums.remove": "إزالة",
+    "account.notKept": "لم يتمكن هذا الجهاز من حفظ تسجيل دخولك، لذا عليك تسجيل الدخول مرة أخرى في المرة القادمة.",
+    "account.answerThere": "أجب في المتصفح",
+    "part.title": "تحديد نص",
+    "part.note": "حدّد الكلمات التي تريدها.",
+    "settings.onDevice": "يُحفظ على هذا الجهاز فقط.",
+    "settings.elsewhere": "أنت على مواقع أخرى",
+    "tour.account": "هنا تجد حسابك وإشعاراتك والإعدادات.",
+    "door.inBrowser": "تسجيل الدخول من المتصفح",
+    "door.browserNote": "سيفتح المتصفح. سجّل الدخول هناك وستعود إلى هنا فورًا.",
+    "door.startOver": "لم يكتمل تسجيل الدخول. اضغط الزر مرة أخرى.",
+    "door.ended": "انتهت جلستك. سجّل الدخول من جديد."
   },
   "he": {
     "forums.title": "פורומים",
     "forums.add": "הוספת פורום",
     "forums.address": "הכתובת, למשל wempos-forum.com",
-    "forums.remove": "הסרה"
+    "forums.remove": "הסרה",
+    "account.notKept": "המכשיר לא הצליח לשמור את ההתחברות, ולכן בפעם הבאה צריך יהיה להתחבר שוב.",
+    "account.answerThere": "לענות בדפדפן",
+    "settings.onDevice": "נשמר במכשיר הזה בלבד.",
+    "tour.account": "כאן נמצאים החשבון שלך, ההתראות וההגדרות.",
+    "door.inBrowser": "התחברות בדפדפן",
+    "door.browserNote": "הדפדפן ייפתח. התחברות שם מחזירה ישר לכאן.",
+    "door.startOver": "ההתחברות לא הסתיימה. צריך ללחוץ שוב על הכפתור.",
+    "door.ended": "החיבור הסתיים. צריך להתחבר שוב."
   },
   "fa": {
     "forums.title": "انجمن‌ها",
     "forums.add": "افزودن انجمن",
     "forums.address": "نشانی، مثلاً wempos-forum.com",
-    "forums.remove": "حذف"
+    "forums.remove": "حذف",
+    "account.notKept": "این دستگاه نتوانست ورود شما را نگه دارد، پس دفعهٔ بعد باید دوباره وارد شوید.",
+    "account.answerThere": "در مرورگر پاسخ بده",
+    "settings.onDevice": "فقط در همین دستگاه ذخیره می‌شود.",
+    "tour.account": "حساب، اعلان‌ها و تنظیماتت اینجا هستند.",
+    "door.inBrowser": "ورود از مرورگر",
+    "door.browserNote": "مرورگرت باز می‌شود. آنجا وارد شو و فوری برمی‌گردی اینجا.",
+    "door.startOver": "ورود کامل نشد. دوباره دکمه را بزن.",
+    "door.ended": "نشستت تمام شد. دوباره وارد شو."
   },
   "hi": {
     "forums.title": "फ़ोरम",
     "forums.add": "फ़ोरम जोड़ें",
     "forums.address": "उसका पता, जैसे wempos-forum.com",
-    "forums.remove": "हटाएँ"
+    "forums.remove": "हटाएँ",
+    "settings.onDevice": "सिर्फ़ इसी डिवाइस पर सहेजा जाता है।",
+    "tour.account": "आपका अकाउंट, सूचनाएँ और सेटिंग्स यहाँ हैं।"
   },
   "id": {
     "forums.title": "forum",
     "forums.add": "tambah forum",
     "forums.address": "alamatnya, misalnya wempos-forum.com",
     "forums.about": "bisa dipakai dengan semua Wempo's Forum sejak 1.0, dan dengan Forum Classic.",
-    "forums.remove": "hapus"
+    "forums.remove": "hapus",
+    "account.notKept": "perangkat ini tidak bisa menyimpan sesi masukmu, jadi lain kali kamu harus masuk lagi.",
+    "account.answerThere": "jawab di browser",
+    "part.title": "pilih teks",
+    "part.note": "pilih kata yang kamu mau.",
+    "settings.onDevice": "Hanya disimpan di perangkat ini.",
+    "settings.elsewhere": "kamu di situs lain",
+    "tour.account": "akun, notifikasi, dan pengaturanmu ada di sini.",
+    "door.inBrowser": "masuk lewat browser",
+    "door.browserNote": "browser-mu terbuka. masuk di sana, lalu kamu langsung kembali ke sini.",
+    "door.startOver": "proses masuk itu belum selesai. tekan tombolnya lagi.",
+    "door.ended": "sesimu berakhir. masuk lagi."
   },
   "ms": {
     "forums.title": "forum",
     "forums.add": "tambah forum",
     "forums.address": "alamatnya, contohnya wempos-forum.com",
-    "forums.remove": "buang"
+    "forums.remove": "buang",
+    "account.notKept": "peranti ini tidak dapat menyimpan log masuk anda, jadi anda perlu log masuk semula lain kali.",
+    "account.answerThere": "jawab dalam pelayar",
+    "settings.onDevice": "Disimpan pada peranti ini sahaja.",
+    "tour.account": "akaun, pemberitahuan dan tetapan anda ada di sini.",
+    "door.inBrowser": "log masuk dalam pelayar",
+    "door.browserNote": "pelayar anda dibuka. log masuk di sana dan anda terus kembali ke sini.",
+    "door.startOver": "log masuk itu tidak selesai. tekan butang itu sekali lagi.",
+    "door.ended": "sesi anda tamat. log masuk semula."
   },
   "fil": {
     "forums.title": "mga forum",
     "forums.add": "magdagdag ng forum",
     "forums.address": "ang address nito, gaya ng wempos-forum.com",
-    "forums.remove": "alisin"
+    "forums.remove": "alisin",
+    "settings.onDevice": "Sa device na ito lang naka-save.",
+    "tour.account": "nandito ang account mo, mga notification at settings."
   },
   "vi": {
     "forums.title": "các diễn đàn",
     "forums.add": "thêm diễn đàn",
     "forums.address": "địa chỉ, ví dụ wempos-forum.com",
     "forums.about": "dùng được với mọi Wempo's Forum từ bản 1.0, và với Forum Classic.",
-    "forums.remove": "gỡ bỏ"
+    "forums.remove": "gỡ bỏ",
+    "account.notKept": "thiết bị này không lưu được đăng nhập của bạn, nên lần sau bạn sẽ phải đăng nhập lại.",
+    "account.answerThere": "trả lời trong trình duyệt",
+    "part.title": "chọn văn bản",
+    "part.note": "chọn những từ bạn muốn.",
+    "settings.onDevice": "Chỉ lưu trên thiết bị này.",
+    "settings.elsewhere": "bạn trên các trang khác",
+    "tour.account": "tài khoản, thông báo và cài đặt của bạn ở đây.",
+    "door.inBrowser": "đăng nhập bằng trình duyệt",
+    "door.browserNote": "trình duyệt sẽ mở ra. đăng nhập ở đó rồi bạn quay lại đây ngay.",
+    "door.startOver": "lần đăng nhập đó chưa xong. nhấn nút lần nữa.",
+    "door.ended": "phiên của bạn đã kết thúc. hãy đăng nhập lại."
   },
   "th": {
     "forums.title": "ฟอรัม",
     "forums.add": "เพิ่มฟอรัม",
     "forums.address": "ที่อยู่ เช่น wempos-forum.com",
-    "forums.remove": "นำออก"
+    "forums.remove": "นำออก",
+    "settings.onDevice": "บันทึกไว้ในอุปกรณ์นี้เท่านั้น",
+    "tour.account": "บัญชี การแจ้งเตือน และการตั้งค่าของคุณอยู่ตรงนี้"
   },
   "sw": {
     "forums.title": "majukwaa",
     "forums.add": "ongeza jukwaa",
     "forums.address": "anwani yake, kama wempos-forum.com",
-    "forums.remove": "ondoa"
+    "forums.remove": "ondoa",
+    "settings.onDevice": "Huhifadhiwa kwenye kifaa hiki tu.",
+    "tour.account": "akaunti yako, arifa na mipangilio viko hapa."
   },
   "ja": {
     "forums.title": "フォーラム",
     "forums.add": "フォーラムを追加",
     "forums.address": "アドレス（例: wempos-forum.com）",
     "forums.about": "1.0以降のすべてのWempo's ForumとForum Classicで使えます。",
-    "forums.remove": "削除"
+    "forums.remove": "削除",
+    "account.notKept": "この端末にログイン情報を保存できなかったので、次回はもう一度ログインが必要です。",
+    "account.answerThere": "ブラウザで答える",
+    "part.title": "テキストを選択",
+    "part.note": "使いたい言葉を選んでね。",
+    "settings.onDevice": "この端末にのみ保存されます。",
+    "settings.elsewhere": "ほかのサイトのあなた",
+    "tour.account": "アカウント、通知、設定はここにあります。",
+    "door.inBrowser": "ブラウザでログイン",
+    "door.browserNote": "ブラウザが開きます。そこでログインすると、すぐここに戻ります。",
+    "door.startOver": "ログインが終わりませんでした。もう一度ボタンを押してください。",
+    "door.ended": "ログアウトされました。もう一度ログインしてください。"
   },
   "ko": {
     "forums.title": "포럼",
     "forums.add": "포럼 추가",
     "forums.address": "주소 (예: wempos-forum.com)",
     "forums.about": "1.0 이후의 모든 Wempo's Forum과 Forum Classic에서 쓸 수 있어요.",
-    "forums.remove": "삭제"
+    "forums.remove": "삭제",
+    "account.notKept": "이 기기에 로그인 정보를 저장하지 못해서 다음에는 다시 로그인해야 해요.",
+    "account.answerThere": "브라우저에서 답하기",
+    "part.title": "텍스트 선택",
+    "part.note": "원하는 단어를 선택하세요.",
+    "settings.onDevice": "이 기기에만 저장돼요.",
+    "settings.elsewhere": "다른 사이트의 나",
+    "tour.account": "계정, 알림, 설정은 여기에 있어요.",
+    "door.inBrowser": "브라우저에서 로그인",
+    "door.browserNote": "브라우저가 열려요. 거기서 로그인하면 바로 여기로 돌아와요.",
+    "door.startOver": "로그인이 끝나지 않았어요. 버튼을 다시 눌러 주세요.",
+    "door.ended": "로그아웃됐어요. 다시 로그인해 주세요."
   },
   "zh-Hans": {
     "forums.title": "论坛",
     "forums.add": "添加论坛",
     "forums.address": "论坛地址，例如 wempos-forum.com",
     "forums.about": "支持 1.0 以来的所有 Wempo's Forum 以及 Forum Classic。",
-    "forums.remove": "移除"
+    "forums.remove": "移除",
+    "account.notKept": "这台设备没能保存你的登录状态，下次需要重新登录。",
+    "account.answerThere": "在浏览器中回答",
+    "part.title": "选择文字",
+    "part.note": "选中你想要的文字。",
+    "settings.onDevice": "仅保存在此设备上。",
+    "settings.elsewhere": "你在其他网站",
+    "tour.account": "你的账号、通知和设置都在这里。",
+    "door.inBrowser": "用浏览器登录",
+    "door.browserNote": "浏览器会打开。在那里登录后，你会马上回到这里。",
+    "door.startOver": "那次登录没有完成。请再按一次按钮。",
+    "door.ended": "你已退出登录。请重新登录。"
   },
   "zh-Hant": {
     "forums.title": "論壇",
     "forums.add": "新增論壇",
     "forums.address": "論壇網址，例如 wempos-forum.com",
     "forums.about": "支援 1.0 以來的所有 Wempo's Forum 以及 Forum Classic。",
-    "forums.remove": "移除"
+    "forums.remove": "移除",
+    "account.notKept": "這部裝置無法保存你的登入狀態，下次需要重新登入。",
+    "account.answerThere": "在瀏覽器中回答",
+    "part.title": "選取文字",
+    "part.note": "選取你想要的文字。",
+    "settings.onDevice": "僅儲存在此裝置上。",
+    "settings.elsewhere": "你在其他網站",
+    "tour.account": "你的帳號、通知和設定都在這裡。",
+    "door.inBrowser": "用瀏覽器登入",
+    "door.browserNote": "瀏覽器會開啟。在那裡登入後，你會馬上回到這裡。",
+    "door.startOver": "那次登入沒有完成。請再按一次按鈕。",
+    "door.ended": "你已登出。請重新登入。"
   },
   "sr-Latn": {
     "forums.title": "forumi",
     "forums.add": "dodaj forum",
     "forums.address": "adresa, na primer wempos-forum.com",
-    "forums.remove": "ukloni"
+    "forums.remove": "ukloni",
+    "settings.onDevice": "Čuva se samo na ovom uređaju.",
+    "tour.account": "ovde su tvoj nalog, obaveštenja i podešavanja."
   }
 }
