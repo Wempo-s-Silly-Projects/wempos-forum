@@ -35,7 +35,7 @@ chmod 600 ~/.wempos-forum/trustee.key
 ```
 
 Only have it on paper? Make that file with a text editor and type in the line
-that starts with `AGE-SECRET-KEY-1`, exactly. Then `age-keygen -y
+that starts with `AGE-SECRET-KEY-`, exactly. Then `age-keygen -y
 ~/.wempos-forum/trustee.key` should print the `age1...` line from the paper
 (after step 1, which installs `age`).
 

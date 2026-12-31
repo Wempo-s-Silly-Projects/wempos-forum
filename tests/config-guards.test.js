@@ -65,6 +65,10 @@ test("every package that may run build scripts says why", () => {
   for (const line of block("allowBuilds")) assert.match(line, /^[@\w./-]+:\s*true\s+#\s*\S.{5,}/);
 });
 
+test("the forum itself is listed as a workspace project, or `cf` refuses to run in this folder", () => {
+  assert.ok(block("packages").some((line) => /^- "\."/.test(line)));
+});
+
 function banned(rule) {
   const text = read(`.claude/hookify.${rule}.local.md`);
   assert.match(text, /^action: block$/m, `${rule} must block`);

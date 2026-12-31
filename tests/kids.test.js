@@ -187,6 +187,22 @@ test("the setup link makes a kid account with its limits, once", async () => {
   assert.equal((await kid("me", "PATCH", { bio: "hi" })).body.error, "kid accounts can't change that.");
 });
 
+test("a kid can't add their own recovery email, until they're 13", async () => {
+  const f = await kidForum();
+  const { id, kid } = await f.join();
+  const letters = f.mails.length;
+  // The password isn't theirs, so a 401 means the limit is gone and only the password stands in the way.
+  const add = () => kid("me/email", "POST", { email: "kiddo@example.test", consent: true, currentPassword: madeUpPassword() });
+  const refused = await add();
+  assert.deepEqual([refused.status, refused.body.error], [403, "kid accounts can't change that."]);
+  assert.equal(f.mails.length, letters);
+  assert.equal(f.one("SELECT COUNT(*) AS n FROM email_tokens WHERE user_id = ?", id).n, 0);
+  assert.equal((await kid("me/email")).body.canAdd, false);
+  await f.change("turned_13", { confirm: true });
+  assert.equal((await kid("me/email")).body.canAdd, true);
+  assert.equal((await add()).status, 401);
+});
+
 test("a taken name or a weak password doesn't use the setup link up", async () => {
   const f = await kidForum();
   const { setup } = await f.approved();
@@ -219,7 +235,8 @@ test("the parent's link comes by email and never says whose account it is", asyn
   assert.equal(f.one("SELECT COUNT(*) AS n FROM kid_tokens WHERE user_id = ?", id).n, 5, "five live links at most");
 });
 
-test("asking for a parent link costs the same work for a kid, a non-kid and a stranger", async () => {
+test("asking for a parent link costs the same work for a kid, a non-kid and a stranger", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
   // If a real kid's username made the reply do more database work than an
   // ordinary member's or a made-up name's, a timer could tell apart which
   // accounts belong to children. So the foreground must cost the same for all.
