@@ -143,7 +143,6 @@ Each one is cosmetic, reversible and CSP-safe, and has a reduced-motion
 plan:
 
 - **Comic Sans Saturday:** the whole UI in Comic Sans (static).
-- **Upside-down avatars:** every avatar rotated 180° (static).
 - **Slow-spinning logo:** the header logo turns once a minute (still: tilted 8°).
 - **Quack reactions:** a tiny ZzFX quack, only when *you* click a reaction.
 - **🍝 cursor trail:** spaghetti follows the pointer (vendored cursor-effects; skipped under reduced motion).
@@ -156,3 +155,8 @@ plan:
 - **Serif Saturday:** everything in an overly fancy serif (static).
 
 Never: random dark/light flips or anything else that flashes.
+
+Already used, so not again:
+
+- 2026-11-28: yell Saturday (submit buttons that yell)
+- 2027-01-02: upside-down Saturday (profile pictures on their heads)

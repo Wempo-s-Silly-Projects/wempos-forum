@@ -26,6 +26,7 @@ import { emit } from "../core/bus.js";
 import { el } from "../core/dom.js";
 import { t } from "../core/i18n.js";
 import { deletePanel, exportPanel, upgradePanel } from "./account.js";
+import { appsPanel } from "./app-signin.js";
 import { appearancePanel } from "./appearance.js";
 import { installPanel } from "./install.js";
 import { historyPanel } from "./mod-notices.js";
@@ -71,7 +72,7 @@ function groupsFor(user) {
   return {
     profile: [...profilePanels(user), aboutMePanel, () => place("tutorial")],
     account: [() => upgradePanel(user.accountsV2), hideProfilePanel, fediversePanel, installPanel, pushPanel, exportPanel, deletePanel],
-    security: [passwordPanel, recoveryPanel, () => devices, apiKeysPanel, webhooksPanel, () => ownershipPanel(user)],
+    security: [passwordPanel, recoveryPanel, () => devices, appsPanel, apiKeysPanel, webhooksPanel, () => ownershipPanel(user)],
     twofactor: [() => twoStepPanel(user.totpEnabled), () => backups, passkeyPanel],
     appearance: [appearancePanel, () => place("auto-translate-setting"), linksPanel],
     fun: [() => place("fun-switches"), emojiPanel],

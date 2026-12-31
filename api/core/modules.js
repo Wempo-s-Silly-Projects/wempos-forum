@@ -173,6 +173,7 @@ export const MODULES = Object.freeze([
   parity("featured-link", "posting", "featuredLink", { paths: paths(/^\/api\/posts\/\d+\/featured-link$/) }),
   parity("suggested-topics", "posting", "suggestedTopics", { paths: paths(/^\/api\/posts\/\d+\/suggested$/) }),
   parity("fast-edit", "posting", "fastEdit"),
+  parity("app-sign-in", "users", "appSignIn", { paths: paths("/api/app-signin", "/api/app-signin/", "/api/me/apps", "/api/me/apps/") }),
   parity("pin-options", "basic", "pinOptions", {
     paths: paths(/^\/api\/admin\/threads\/\d+\/pin-options$/, /^\/api\/threads\/\d+\/pin-clear$/),
   }),

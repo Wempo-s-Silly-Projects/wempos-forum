@@ -183,6 +183,7 @@ async function readSessionRoute(request, env) {
         facts: { missing: facts.missing, held: facts.held },
       },
       csrfToken: existing.csrfToken,
+      ...(existing.app ? { app: existing.app } : {}),
       unreadNotifications: await unreadCount(env, user.id, user.role),
     });
   }

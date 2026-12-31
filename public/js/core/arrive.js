@@ -19,7 +19,8 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Where somebody goes once they're signed in: back to the post or board they
-// were reading, else home. A new member there finds the writing box first.
+// were reading, or the question an app asked, else home. A new member there
+// finds the writing box first.
 import { setCsrfToken } from "./api.js";
 import { jumpTo } from "./dom.js";
 import { navigate } from "./router.js";
@@ -27,10 +28,10 @@ import { tab } from "./storage.js";
 
 const LAST_READ = "forum-last-read";
 const JUST_CAME = "forum-just-came";
-// Only a post or a board here, never an address from somewhere else.
-const READABLE = /^\/(?:posts\/\d{1,15}|c\/[a-z0-9-]{1,40})$/;
+// Only a post, a board or an app's question here, never an address from somewhere else.
+const READABLE = /^\/(?:posts\/\d{1,15}|c\/[a-z0-9-]{1,40}|app-signin\?[!-~]{1,2000})$/;
 
-/** Remembers the post or board a guest is on, for this tab. */
+/** Remembers the post, board or app question a guest is on, for this tab. */
 export function rememberPlace(path) {
   if (READABLE.test(path)) tab.set(LAST_READ, path);
   else if (path === "/") tab.remove(LAST_READ);

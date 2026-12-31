@@ -32,6 +32,7 @@ const modules = [
     pages: ["signin", "setup"], forms: ["signin", "signin-totp", "password-forgot", "password-reset", "setup"],
   }],
   [() => import("./sign-up.js"), { pages: ["register"], forms: ["signup"] }],
+  [() => import("./app-signin.js"), { pages: ["app-signin"], actions: ["app-signin-yes", "app-signin-no"], forms: ["app-signin-desk"] }],
   [() => import("./kids.js"), { pages: ["kids-consent", "kids-setup", "kids-parent", "kids-review"] }],
   [() => import("./banned.js"), { pages: ["banned"], forms: ["ban-appeal"] }],
   [() => import("./settings.js"), { pages: ["settings"] }],

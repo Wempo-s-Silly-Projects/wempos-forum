@@ -44,6 +44,7 @@ import { handleVersionRoutes } from "./api/version.js";
 import { handleAuthRoutes } from "./api/session.js";
 import { handleAccountsV2Routes } from "./api/accounts-v2.js";
 import { handleAccountSecurityRoutes } from "./api/account-security.js";
+import { handleAppSignInRoutes } from "./api/app-signin.js";
 import { handleTotpRoutes } from "./api/twofa.js";
 import { handlePasskeyRoutes } from "./api/passkeys.js";
 import { handleBrandingRoutes } from "./api/branding.js";
@@ -173,7 +174,7 @@ export { AnubisRuntime } from "./api/core/anubis.js";
 export { LiveHub } from "./api/live/hub.js";
 
 const API_HANDLERS = [
-  handleVersionRoutes, handleAuthRoutes, handleAccountsV2Routes, handleAccountSecurityRoutes, handleTotpRoutes, handlePasskeyRoutes, handleBrandingRoutes, handleNotificationsRoutes, handlePushRoutes,
+  handleVersionRoutes, handleAuthRoutes, handleAccountsV2Routes, handleAccountSecurityRoutes, handleAppSignInRoutes, handleTotpRoutes, handlePasskeyRoutes, handleBrandingRoutes, handleNotificationsRoutes, handlePushRoutes,
   handleFilterAdminRoutes, handleInviteCodeRoutes, handleInviteRoutes, handleWelcomeRoutes,
   handleAutoTranslateRoutes, handleHideProfileRoutes, handlePronounsRoutes, handleStatusRoutes, handleProfilePinRoutes, handleAvatarRoutes, handleProfileRoutes, handleProfileThemeRoutes, handleProfileReportRoutes, handleApiKeyRoutes, handleWebhookRoutes,
   handleWallRoutes, handleFollowRoutes, handleUserCardRoutes, handleUserSummaryRoutes, handleUserFieldRoutes, handleUserDirectoryRoutes,

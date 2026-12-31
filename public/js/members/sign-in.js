@@ -177,8 +177,11 @@ async function signInPage({ main: root, user }) {
     navigate(SIGN_UP_PATH + location.search, { replace: true });
     return;
   }
-  root.append(newHere(), signInPanel());
+  signInDoor(root);
 }
+
+/** Signing in, with the way to an account over it for somebody who has none. */
+export const signInDoor = (root) => root.append(newHere(), signInPanel());
 
 // ---- the first owner --------------------------------------------------------------------------
 

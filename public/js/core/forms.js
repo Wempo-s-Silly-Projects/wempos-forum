@@ -118,7 +118,7 @@ const SUBMIT_ICONS = Object.freeze({
   "post-create": "send", reply: "reply", signin: "log-in", signup: "user-plus", "password-forgot": "send",
   "recovery-email-remove": "trash", "ownership-offer": "crown", "owner-recovery": "key-round", "accounts-v2-upgrade": "sparkles",
   "ban-appeal": "send", "case-appeal": "send", "totp-setup": "shield-check", "totp-disable": "shield-off", "totp-backups-generate": "refresh-cw",
-  "passkey-add": "fingerprint", avatar: "cloud-upload", "profile-editor": "save", "branding-save": "save", "saturday-fools-save": "save",
+  "passkey-add": "fingerprint", "app-signin-desk": "shield-check", avatar: "cloud-upload", "profile-editor": "save", "branding-save": "save", "saturday-fools-save": "save",
   "filter-save": "save", "filter-bulk-add": "plus", "admin-member-search": "magnifier", "admin-ban": "ban", "admin-unban": "undo-2",
 });
 

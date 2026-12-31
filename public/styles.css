@@ -2790,6 +2790,9 @@ mark.search-hit {
 .api-keys-name { flex: 1 1 100%; }
 .api-keys-scope { display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; }
 .api-keys-scope input { width: 1.1rem; height: 1.1rem; }
+.app-signin-panel { overflow-wrap: anywhere; }
+.app-signin-panel form { margin-bottom: 0.75rem; }
+.app-signin-code { font: 700 clamp(1.6rem, 8vw, 2.4rem) / 1.4 ui-monospace, monospace; letter-spacing: 0.08em; user-select: all; }
 .api-keys-list { display: grid; gap: 0.75rem; padding: 0; list-style: none; overflow-wrap: anywhere; }
 .member-search-row {
   padding: 0.6rem 0.75rem;
@@ -4466,24 +4469,15 @@ form[data-form] .form-field textarea[name="body"] {
   padding: 0.4rem 1rem; border-bottom: 2px solid var(--line); color: var(--ink); background: var(--paper);
 }
 .fools-banner-close { min-height: 2.25rem; }
-/* saturday-fools:2026-11-28 start */
-/* "Yell Saturday": composer submit buttons read "Yell!" (the word comes from
-   the --fools-2026-11-28-yell custom property; the real label stays in the
-   DOM and in the accessible name). Static: no motion.
-   Gated on CSS alt text for generated content, so a browser without it
-   keeps the real visible label instead of an empty button. */
-@supports (content: "x" / "") {
-.fools-2026-11-28 form[data-form="post-create"] button[type="submit"],
-.fools-2026-11-28 form[data-form="reply"] button[type="submit"] { font-size: 0; }
-.fools-2026-11-28 form[data-form="post-create"] button[type="submit"]::after,
-.fools-2026-11-28 form[data-form="reply"] button[type="submit"]::after {
-  content: var(--fools-2026-11-28-yell, "!") / "";
-  font-size: 1rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
+/* saturday-fools:2027-01-02 start */
+/* "Upside-down Saturday": profile pictures stand on their heads, and the one
+   you point at gets back up. The staff's queue of waiting pictures stays as it is. */
+.fools-2027-01-02 .avatar:not(.avatar-preview) { rotate: 180deg; }
+.fools-2027-01-02 .avatar:not(.avatar-preview):hover { rotate: 0deg; }
+@media (prefers-reduced-motion: no-preference) {
+.fools-2027-01-02 .avatar:not(.avatar-preview) { transition: rotate 0.4s ease; }
 }
-}
-/* saturday-fools:2026-11-28 end */
+/* saturday-fools:2027-01-02 end */
 
 /* Icons (v5.95): painted as a mask over currentColor, so they follow every theme and the
    button's hover ink. forced-color-adjust keeps them visible in forced
