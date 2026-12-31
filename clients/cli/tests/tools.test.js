@@ -26,8 +26,9 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wr
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { globalOptions } from "../src/cli.js";
-import { fetchPicture, picturesOf } from "../src/look.js";
+import { fetchPicture, pickPost, picturesOf } from "../src/look.js";
 import { showPicture, coloured, confirmWith, findProgram, icon, jq, mediaIn, pick, pictureArgs, playerArgs, toolFor } from "../src/tools.js";
+import { makeWords } from "../src/words.js";
 import { computer, program, setup } from "./server.js";
 
 // The Rust version doesn't have these.
@@ -116,6 +117,15 @@ test("fzf gets clean rows, and what it says is only a place in the list", async 
   await here(t, {}, () => assert.equal(pick(rows, { title: "post" }), undefined));
 });
 
+test("only a real post number gets to other programs", async (t) => {
+  const posts = [{ id: "--danger", body: "a" }, { id: 4, body: "b" }, { id: "5; rm", body: "c" }];
+  const cli = { options: {}, site: SITE, forum: {}, words: makeWords(), get: async () => ({ posts }), has: () => false, siteFacts: async () => ({}), plain: String, lines: ({ body }) => [body] };
+  await here(t, { fzf: `${CAT} > "$0.input"; printf '0\\tx\\n'` }, async ({ got }) => {
+    assert.equal(await pickPost(cli), 4);
+    assert.match(got("fzf", "input"), /^0\t#4 [^\n]*$/);
+  });
+});
+
 test("gum picks and asks too", async (t) => {
   await here(t, { gum: `[ -s /dev/stdin ] && ${CAT} > "$0.input"; echo '2  two'` }, ({ got }) => {
     assert.equal(pick([{ id: "a", label: "one" }, { id: "b", label: "two" }], { title: "board" }), "b");
@@ -156,7 +166,8 @@ test("bat and jq get the text over stdin, and a post can't give bat options", as
     assert.equal(coloured("a", "--config-file=x"), null);
     assert.equal(coloured("a", undefined), null);
     assert.equal(jq("--from-file x", "{}"), "{}");
-    assert.equal(got("jq"), "-r\n-M\n--\n--from-file x\n");
+    // An older jq doesn't know "--", so a space keeps it from being an option.
+    assert.equal(got("jq"), "-r\n-M\n --from-file x\n");
   });
   await here(t, {}, () => assert.throws(() => jq(".", "{}"), /needs jq/));
 });

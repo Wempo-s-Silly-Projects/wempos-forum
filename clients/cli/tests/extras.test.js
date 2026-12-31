@@ -23,8 +23,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { execFile } from "node:child_process";
+import { existsSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { promisify } from "node:util";
+import { solve } from "../src/altcha.js";
 import { crashReport } from "../src/crash.js";
 import { nextCard } from "../src/newcomer.js";
 import { drawBalls, moveBalls, newBalls } from "../src/toy.js";
@@ -206,6 +209,56 @@ test("the forum speaks your language", async (t) => {
   assert.match((await run(["post", "1"])).out, /1 reply/);
 });
 
+test("the forum's own words and numbers can't give the terminal orders either", async (t) => {
+  const order = "\u001b]0;gotcha\u0007";
+  const { run } = await pretend(t, ({ url }) => {
+    if (url === "/api/version") return { json: { version: "9.0.0" } };
+    if (url === "/locales/es.json") return { json: Object.fromEntries(Object.keys(JSON.parse(read("../../../public/locales/es.json"))).map((key) => [key, `x${order}{count}`])) };
+    if (url === "/api/session") return { json: { user: null } };
+    return { json: { user: { id: 1, username: "Bob", totpEnabled: false, joinedAt: new Date().toISOString() }, unreadNotifications: `3${order}`, steps: [], done: order, total: order } };
+  });
+  for (const typed of [["member", "Bob"], ["me"], ["me", "start"], ["home"]]) {
+    for (const LANG of ["C", "es_MX.UTF-8"]) assert.doesNotMatch((await run(typed, { env: { LANG } })).out, /[\u001b\u0007]/, typed.join(" ")); // eslint-disable-line no-control-regex
+  }
+});
+
+test("you can always sign out, also when another file here is broken", async (t) => {
+  const { ok, run, signIn, home, site } = await setup(t);
+  await signIn("Ann");
+  const file = (name) => join(home, "wempos-forum", name);
+  for (const name of ["offline.json", "memory.json"]) writeFileSync(file(name), "{ not json");
+  const { trouble } = await run(["signout"]);
+  assert.match(trouble, /offline\.json.*offline\.json\.bad/);
+  assert.equal(JSON.parse(readFileSync(file("sessions.json"), "utf8"))[site]?.cookie, undefined);
+  assert.equal(readFileSync(file("offline.json.bad"), "utf8"), "{ not json", "what was in it isn't lost");
+  await ok("feed");
+  writeFileSync(file("sessions.json"), "{ not json");
+  assert.match((await run(["feed"])).trouble, /delete it and sign in again/);
+});
+
+test("programs that save at the same time don't lose each other's", { skip: Boolean(program) && "keep.rs has its own" }, async (t) => {
+  const { home, remove } = computer("http://127.0.0.1:1");
+  t.after(remove);
+  const keep = new URL("../src/keep.js", import.meta.url).href;
+  const env = { ...process.env, XDG_CONFIG_HOME: home };
+  const save = (who) => promisify(execFile)(process.execPath, ["--input-type=module", "-e", `
+    import { keepSession, remember } from ${JSON.stringify(keep)};
+    for (let turn = 0; turn < 40; turn += 1) remember({ ["${who}-" + turn]: turn });
+    keepSession("https://${who}.example", { cookie: undefined, changes: { cookie: "${who}" } });
+  `], { env });
+  await Promise.all(["a", "b", "c", "d"].map(save));
+  const kept = (name) => JSON.parse(readFileSync(join(home, "wempos-forum", name), "utf8"));
+  assert.equal(Object.keys(kept("memory.json").everybody).length, 160);
+  assert.equal(Object.keys(kept("sessions.json")).length, 4);
+  // One that crashed while it was saving doesn't stop the rest for good.
+  const lock = join(home, "wempos-forum", "lock");
+  assert.ok(!existsSync(lock));
+  writeFileSync(lock, "");
+  utimesSync(lock, new Date(0), new Date(0));
+  await save("e");
+  assert.equal(kept("sessions.json")["https://e.example"].cookie, "e");
+});
+
 test("an API key signs you in, and never travels with a cookie or shows up", async (t) => {
   const { ok, run, signIn, forum, seen, home, site: address } = await setup(t);
   const { modules } = (await forum.owner("admin/modules")).body;
@@ -223,6 +276,10 @@ test("an API key signs you in, and never travels with a cookie or shows up", asy
   assert.ok(JSON.parse(readFileSync(join(home, "wempos-forum", "sessions.json"), "utf8"))[address].key === token);
   await ok("signout");
   assert.ok(!readFileSync(join(home, "wempos-forum", "sessions.json"), "utf8").includes(token));
+});
+
+test("a captcha that only wants to keep the computer busy is refused", () => {
+  assert.throws(() => solve({ algorithm: "SHA-256", challenge: "0".repeat(64), salt: "a".repeat(5000), maxnumber: 1 }), /doesn't know/);
 });
 
 test("a crash report says nothing about you", () => {

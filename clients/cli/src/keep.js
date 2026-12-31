@@ -21,12 +21,19 @@
 // The sessions this computer is signed in with, one for each forum, and the
 // forums it knows. Never a password: only the cookie a browser would keep too,
 // in a file only you can read.
-import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { chmodSync, closeSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { Oops } from "./oops.js";
 
-export function keptFile(env = process.env, name = "sessions.json") {
+const SESSIONS = "sessions.json";
+const FORUMS = "forums.json";
+const MEMORY = "memory.json";
+export const OFFLINE = "offline.json";
+const MOST_WAIT_MS = 10_000;
+const OLD_LOCK_MS = 3000;
+
+export function keptFile(env = process.env, name = SESSIONS) {
   const base = env.XDG_CONFIG_HOME || (process.platform === "win32" && env.APPDATA) || join(homedir(), ".config");
   return join(base, "wempos-forum", name);
 }
@@ -37,19 +44,55 @@ export function readKept(file = keptFile()) {
     return kept && typeof kept === "object" ? kept : {};
   } catch (error) {
     if (error.code === "ENOENT") return {};
-    throw new Oops(`couldn't read ${file} (${error.code ?? "it isn't valid JSON"}). delete it and sign in again.`);
+    // Only handy, so a broken one doesn't stop the program. What's in it isn't lost.
+    if (error instanceof SyntaxError && [MEMORY, OFFLINE].includes(basename(file))) {
+      renameSync(file, `${file}.bad`);
+      process.stderr.write(`${file} isn't valid JSON. it's ${file}.bad now, and a new one starts empty.\n`);
+      return {};
+    }
+    throw new Oops(`couldn't read ${file} (${error.code ?? "it isn't valid JSON"}). ${basename(file) === SESSIONS ? "delete it and sign in again." : "fix it, or delete it to start over."}`);
   }
+}
+
+/**
+ * Does `work` while no other one of this program, Node or Rust, changes the
+ * files here. Two that read, change and save at once would lose one's change.
+ */
+function alone(work) {
+  const lock = keptFile(process.env, "lock");
+  mkdirSync(dirname(lock), { recursive: true, mode: 0o700 });
+  for (const start = Date.now(); ;) {
+    try {
+      closeSync(openSync(lock, "wx", 0o600));
+      break;
+    } catch (error) {
+      // Windows says EPERM while another one is taking its lock away.
+      if (!["EEXIST", "EPERM"].includes(error.code) || Date.now() - start > MOST_WAIT_MS) throw new Oops(`couldn't save in ${dirname(lock)}: ${error.code}.`);
+      dropOldLock(lock);
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);
+    }
+  }
+  try {
+    return work();
+  } finally {
+    rmSync(lock, { force: true });
+  }
+}
+
+/** Saving takes milliseconds, so an old lock is from one that crashed. */
+function dropOldLock(lock) {
+  const made = statSync(lock, { throwIfNoEntry: false })?.mtimeMs;
+  if (made !== undefined && Date.now() - made > OLD_LOCK_MS) rmSync(lock, { force: true });
 }
 
 /**
  * Saves what changed. `cookie` is the one this program knew: when another one
  * signed in or out since then, that newer sign-in stays as it is.
  */
-export function keepSession(site, { cookie, changes }, file = keptFile()) {
-  const all = readKept(file);
-  const before = all[site] ?? {};
-  if (before.cookie !== cookie || Object.entries(changes).every(([key, value]) => before[key] === value)) return;
-  save(file, { ...all, [site]: { ...before, ...changes } });
+export function keepSession(site, { cookie, changes }) {
+  const isNews = ({ [site]: before = {} }) => before.cookie === cookie && Object.entries(changes).some(([key, value]) => before[key] !== value);
+  if (!isNews(readKept())) return;
+  writeNamed(SESSIONS, (all) => (isNews(all) ? { ...all, [site]: { ...all[site], ...changes } } : all));
 }
 
 function save(file, value) {
@@ -62,11 +105,8 @@ function save(file, value) {
 
 /** The other files in that folder, like "forums.json". `change` gets what's there now and gives what it becomes. */
 export const readNamed = (name) => readKept(keptFile(process.env, name));
-export const writeNamed = (name, change) => save(keptFile(process.env, name), change(readNamed(name)));
+export const writeNamed = (name, change) => alone(() => save(keptFile(process.env, name), change(readNamed(name))));
 export const without = (all, site) => Object.fromEntries(Object.entries(all).filter(([address]) => address !== site));
-
-const FORUMS = "forums.json";
-const MEMORY = "memory.json";
 
 /**
  * Small things this computer remembers for somebody, like their last searches.
@@ -74,20 +114,22 @@ const MEMORY = "memory.json";
  */
 const placeOf = (site, who) => (site ? `${site} ${who}` : "everybody");
 export const recall = (site, who) => readNamed(MEMORY)[placeOf(site, who)] ?? {};
-export const remember = (changes, site, who) => writeNamed(MEMORY, (all) => ({ ...all, [placeOf(site, who)]: { ...all[placeOf(site, who)], ...changes } }));
+/** `changes` can also be a function that gets what's remembered now. */
+export const remember = (changes, site, who) => writeNamed(MEMORY, (all) => {
+  const mine = all[placeOf(site, who)] ?? {};
+  return { ...all, [placeOf(site, who)]: { ...mine, ...(typeof changes === "function" ? changes(mine) : changes) } };
+});
 
 /** { at, forums: { address: { version, name, seen } } }: `at` is the one you're on, `seen` when it said its version. */
-export function readForums() {
-  const { at, forums } = readNamed(FORUMS);
-  return { at: typeof at === "string" ? at : undefined, forums: forums && typeof forums === "object" ? forums : {} };
-}
+export const readForums = () => forumsIn(readNamed(FORUMS));
+const forumsIn = ({ at, forums }) => ({ at: typeof at === "string" ? at : undefined, forums: forums && typeof forums === "object" ? forums : {} });
 
 /** `change` gets what's there now and gives what it becomes. */
-export const keepForums = (change) => writeNamed(FORUMS, () => change(readForums()));
+export const keepForums = (change) => writeNamed(FORUMS, (all) => change(forumsIn(all)));
 
 /** Forgets a forum and the sign-in there. */
 export function dropForum(site) {
   keepForums(({ at, forums }) => ({ at: at === site ? undefined : at, forums: without(forums, site) }));
-  save(keptFile(), without(readKept(), site));
+  writeNamed(SESSIONS, (all) => without(all, site));
   writeNamed(MEMORY, (all) => Object.fromEntries(Object.entries(all).filter(([place]) => !place.startsWith(`${site} `))));
 }

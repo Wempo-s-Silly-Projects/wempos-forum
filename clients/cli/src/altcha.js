@@ -25,9 +25,11 @@ import { Oops } from "./oops.js";
 
 /** More than this and it's not a captcha, it's a bitcoin mine. */
 const MOST_TRIES = 20_000_000;
+/** The forum's has 24 letters. A huge one makes every try slow. */
+const LONGEST_SALT = 1000;
 
 export function solve({ algorithm, challenge, salt, signature, maxnumber }) {
-  if (algorithm !== "SHA-256" || !/^[0-9a-f]{64}$/i.test(challenge) || typeof salt !== "string") {
+  if (algorithm !== "SHA-256" || !/^[0-9a-f]{64}$/i.test(challenge) || typeof salt !== "string" || salt.length > LONGEST_SALT) {
     throw new Oops("the forum sent a captcha this version doesn't know. update wempos-forum-cli and try again.");
   }
   const target = challenge.toLowerCase();

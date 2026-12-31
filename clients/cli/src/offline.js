@@ -26,21 +26,20 @@
 // - Never a hidden post. Only public ones are kept, and the forum is asked now
 //   and then which of them this member may still see.
 // - The 50 newest, for two weeks at most.
-import { readNamed, without, writeNamed } from "./keep.js";
+import { OFFLINE, readNamed, without, writeNamed } from "./keep.js";
 
 const MOST_POSTS = 50;
 const MOST_REPLIES = 200; // api/offline-visibility.js has the same
 const KEPT_MS = 14 * 86_400_000;
 const CLOCK_SLACK_MS = 60_000;
 export const RECHECK_MS = 3_600_000;
-const FILE = "offline.json";
 
 const isPublic = ({ visibility }) => visibility === undefined || visibility === "public";
 const NOTHING = Object.freeze({ posts: [], waiting: [], checkedAt: 0 });
 
 /** { posts: [{ savedAt, post }], waiting: [{ key, path, json, at, trouble }], checkedAt } of this member here. */
-export function readOffline(site, me, now = Date.now()) {
-  const mine = me ? readNamed(FILE)[site] : null;
+export const readOffline = (site, me, now) => (me ? mineOf(readNamed(OFFLINE)[site], me, now) : NOTHING);
+function mineOf(mine, me, now = Date.now()) {
   if (!mine || mine.me !== me) return NOTHING;
   const isFine = ({ savedAt, post }) => post && now - savedAt <= KEPT_MS && savedAt <= now + CLOCK_SLACK_MS;
   return { ...NOTHING, ...mine, posts: (mine.posts ?? []).filter(isFine) };
@@ -48,12 +47,11 @@ export function readOffline(site, me, now = Date.now()) {
 
 export function changeOffline(site, me, change) {
   if (!me) return;
-  const next = change(readOffline(site, me));
-  writeNamed(FILE, (all) => ({ ...all, [site]: { ...next, me } }));
+  writeNamed(OFFLINE, (all) => ({ ...all, [site]: { ...change(mineOf(all[site], me)), me } }));
 }
 
 export function forgetOffline(site) {
-  if (Object.hasOwn(readNamed(FILE), site)) writeNamed(FILE, (all) => without(all, site));
+  if (Object.hasOwn(readNamed(OFFLINE), site)) writeNamed(OFFLINE, (all) => without(all, site));
 }
 
 /** `posts` with the one just opened on top, or without it when it isn't public any more. */

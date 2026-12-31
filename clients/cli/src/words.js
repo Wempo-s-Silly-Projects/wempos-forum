@@ -22,6 +22,7 @@
 // (/locales/<code>.json), so only what the website says too is translated.
 // Everything else, like the names of the commands, is in English.
 import { LOCALES } from "./locales.js";
+import { cleanText } from "./text.js";
 
 const BY_CODE = new Map(LOCALES.map((locale) => [locale.code.toLowerCase(), locale]));
 // Computers that know a language by another code.
@@ -48,7 +49,8 @@ export const pickLocale = (picked, env = process.env) => picked ?? matchLocale(e
 
 export const usedTexts = (all) => Object.fromEntries(Object.entries(all && typeof all === "object" ? all : {}).filter(([key, text]) => USED.test(key) && typeof text === "string"));
 
-const fill = (text, vars) => text.replace(/\{(\w+)\}/g, (whole, name) => (Object.hasOwn(vars, name) ? String(vars[name]) : whole));
+/** The texts and what goes in them come from the forum, so neither may give the terminal orders. */
+const fill = (text, vars) => cleanText(text.replace(/\{(\w+)\}/g, (whole, name) => (Object.hasOwn(vars, name) ? String(vars[name]) : whole)));
 
 /** say(key, english, vars) and many(key, count, english): the text in this language, or the English one given. */
 export function makeWords(code = "en", texts = {}) {

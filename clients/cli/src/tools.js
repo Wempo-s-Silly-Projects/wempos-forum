@@ -244,7 +244,8 @@ export function coloured(text, language) {
 export function jq(filter, json) {
   const file = whereIs("jq");
   if (!file) throw new Oops("--jq needs jq. get it at https://jqlang.org, or use --json.");
-  const { status, stdout, stderr, error } = start(file, ["-r", "-M", "--", filter], { input: json, encoding: "utf8" });
+  // The space keeps a filter like "-1" from being an option. An older jq doesn't know "--".
+  const { status, stdout, stderr, error } = start(file, ["-r", "-M", ` ${filter}`], { input: json, encoding: "utf8" });
   if (error || status !== 0) throw new Oops(cleanText(stderr || "jq didn't work.").trim());
   return stdout.replace(/\n$/, "");
 }

@@ -24,8 +24,8 @@
 use std::cell::RefCell;
 use std::fs;
 use std::io::Write;
-use std::path::PathBuf;
-use std::time::Duration;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use reqwest::blocking::{multipart, Client, Response};
 use reqwest::header::HeaderMap;
@@ -51,6 +51,9 @@ const WHOAMI: &str = "/api/key/whoami";
 const SESSIONS: &str = "sessions.json";
 pub const FORUMS: &str = "forums.json";
 const MEMORY: &str = "memory.json";
+pub const OFFLINE: &str = "offline.json";
+const MOST_WAIT: Duration = Duration::from_secs(10);
+const OLD_LOCK: Duration = Duration::from_secs(3);
 
 impl From<ForumError> for Oops {
     fn from(error: ForumError) -> Self {
@@ -75,32 +78,124 @@ pub fn read_kept(name: &str) -> Fine<Map<String, Value>> {
     let file = kept_file(name);
     let trouble = |why: String| {
         Oops::new(format!(
-            "couldn't read {} ({why}). delete it and sign in again.",
-            file.display()
+            "couldn't read {} ({why}). {}",
+            file.display(),
+            if name == SESSIONS {
+                "delete it and sign in again."
+            } else {
+                "fix it, or delete it to start over."
+            }
         ))
     };
     match fs::read_to_string(&file) {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Map::new()),
         Err(error) => Err(trouble(error.to_string())),
-        Ok(text) => serde_json::from_str(&text).map_err(|_| trouble("it isn't valid JSON".into())),
+        Ok(text) => match serde_json::from_str(&text) {
+            Ok(all) => Ok(all),
+            // Only handy, so a broken one doesn't stop the program. What's in it isn't lost.
+            Err(_) if [MEMORY, OFFLINE].contains(&name) => {
+                let bad = file.with_extension("json.bad");
+                fs::rename(&file, &bad).map_err(|error| trouble(error.to_string()))?;
+                eprintln!(
+                    "{} isn't valid JSON. it's {} now, and a new one starts empty.",
+                    file.display(),
+                    bad.display()
+                );
+                Ok(Map::new())
+            }
+            Err(_) => Err(trouble("it isn't valid JSON".into())),
+        },
     }
+}
+
+/// Lets go of the files when it's dropped.
+struct Lock(PathBuf);
+
+impl Drop for Lock {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.0);
+    }
+}
+
+/// While this is held no other one of this program, Node or Rust, changes the
+/// files here. Two that read, change and save at once would lose one's change.
+fn lock() -> Fine<Lock> {
+    let file = kept_file("lock");
+    let trouble = |error: std::io::Error| {
+        Oops::new(format!(
+            "couldn't save in {}: {error}.",
+            file.parent().unwrap_or(&file).display()
+        ))
+    };
+    make_folder(&file).map_err(trouble)?;
+    let start = Instant::now();
+    loop {
+        let mut options = fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        match options.open(&file) {
+            Ok(_) => return Ok(Lock(file)),
+            Err(error) => {
+                use std::io::ErrorKind::{AlreadyExists, PermissionDenied};
+                // Windows refuses while another one is taking its lock away.
+                if ![AlreadyExists, PermissionDenied].contains(&error.kind())
+                    || start.elapsed() > MOST_WAIT
+                {
+                    return Err(trouble(error));
+                }
+            }
+        }
+        // Saving takes milliseconds, so an old lock is from one that crashed.
+        let age = fs::metadata(&file)
+            .and_then(|about| about.modified())
+            .ok()
+            .and_then(|made| made.elapsed().ok());
+        if age.is_some_and(|age| age > OLD_LOCK) {
+            let _ = fs::remove_file(&file);
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+fn make_folder(file: &Path) -> std::io::Result<()> {
+    let mut making = fs::DirBuilder::new();
+    making.recursive(true);
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut making, 0o700);
+    making.create(file.parent().expect("a folder"))
+}
+
+/// Changes one of those files. `change` gets what's there now.
+pub fn change_kept(name: &str, change: impl FnOnce(&mut Map<String, Value>)) -> Fine<()> {
+    let _lock = lock()?;
+    let mut all = read_kept(name)?;
+    change(&mut all);
+    save(name, &all)
 }
 
 /// Saves what changed. `cookie` is the one this program knew: when another one
 /// signed in or out since then, that newer sign-in stays as it is.
 fn keep(site: &str, cookie: Option<&str>, changes: &[(&str, Option<&str>)]) -> Fine<()> {
-    let mut all = read_kept(SESSIONS)?;
-    let before = all
-        .get(site)
-        .and_then(Value::as_object)
-        .cloned()
-        .unwrap_or_default();
-    let had = |key: &str| before.get(key).and_then(Value::as_str);
-    if had("cookie") != cookie || changes.iter().all(|(key, value)| had(key) == *value) {
+    let next = |all: &Map<String, Value>| {
+        let before = all
+            .get(site)
+            .and_then(Value::as_object)
+            .cloned()
+            .unwrap_or_default();
+        let had = |key: &str| before.get(key).and_then(Value::as_str);
+        let is_news =
+            had("cookie") == cookie && changes.iter().any(|(key, value)| had(key) != *value);
+        is_news.then(|| Value::Object(changed(before.clone(), changes)))
+    };
+    if next(&read_kept(SESSIONS)?).is_none() {
         return Ok(());
     }
-    all.insert(site.into(), Value::Object(changed(before.clone(), changes)));
-    save(SESSIONS, &all)
+    change_kept(SESSIONS, |all| {
+        if let Some(session) = next(all) {
+            all.insert(site.into(), session);
+        }
+    })
 }
 
 /// Small things this computer remembers for somebody, like their last searches.
@@ -117,25 +212,23 @@ pub fn recall(place: Option<(&str, &str)>) -> Fine<Value> {
 
 /// Saves what changed. Null takes something away.
 pub fn remember(place: Option<(&str, &str)>, changes: Value) -> Fine<()> {
-    let mut all = read_kept(MEMORY)?;
-    let mine = all.entry(place_of(place)).or_insert_with(|| json!({}));
-    if let (Some(mine), Value::Object(changes)) = (mine.as_object_mut(), changes) {
-        mine.extend(changes);
-        mine.retain(|_, value| !value.is_null());
-    }
-    save(MEMORY, &all)
+    change_kept(MEMORY, |all| {
+        let mine = all.entry(place_of(place)).or_insert_with(|| json!({}));
+        if let (Some(mine), Value::Object(changes)) = (mine.as_object_mut(), changes) {
+            mine.extend(changes);
+            mine.retain(|_, value| !value.is_null());
+        }
+    })
 }
 
 /// Forgets the sign-in there, and what was remembered.
 pub fn drop_session(site: &str) -> Fine<()> {
-    let mut memory = read_kept(MEMORY)?;
-    memory.retain(|place, _| !place.starts_with(&format!("{site} ")));
-    save(MEMORY, &memory)?;
-    let mut all = read_kept(SESSIONS)?;
-    if all.shift_remove(site).is_none() {
-        return Ok(());
-    }
-    save(SESSIONS, &all)
+    change_kept(SESSIONS, |all| {
+        all.shift_remove(site);
+    })?;
+    change_kept(MEMORY, |all| {
+        all.retain(|place, _| !place.starts_with(&format!("{site} ")));
+    })
 }
 
 pub fn is_signed_in(site: &str) -> Fine<bool> {
@@ -144,14 +237,9 @@ pub fn is_signed_in(site: &str) -> Fine<bool> {
         .is_some_and(|kept| kept["me"].is_string()))
 }
 
-pub fn save(name: &str, all: &Map<String, Value>) -> Fine<()> {
+fn save(name: &str, all: &Map<String, Value>) -> Fine<()> {
     let file = kept_file(name);
     let write = || -> std::io::Result<()> {
-        let mut making = fs::DirBuilder::new();
-        making.recursive(true);
-        #[cfg(unix)]
-        std::os::unix::fs::DirBuilderExt::mode(&mut making, 0o700);
-        making.create(file.parent().expect("a folder"))?;
         let fresh = file.with_extension(format!("json.{}", std::process::id()));
         // Leftovers would keep their own permissions.
         let _ = fs::remove_file(&fresh);
@@ -627,5 +715,37 @@ pub fn send_crash(site: &str, report: &Value) {
             .header("Content-Type", "application/json")
             .body(report.to_string())
             .send();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn saving_at_the_same_time_loses_nothing() {
+        let home = std::env::temp_dir().join(format!("wf-rs-{}", std::process::id()));
+        std::env::set_var("XDG_CONFIG_HOME", &home);
+        std::thread::scope(|scope| {
+            for who in 0..4 {
+                scope.spawn(move || {
+                    for turn in 0..40 {
+                        remember(None, json!({ (format!("{who}-{turn}")): turn })).unwrap();
+                    }
+                    let site = format!("https://{who}.example");
+                    keep(&site, None, &[("cookie", Some("a"))]).unwrap();
+                });
+            }
+        });
+        assert_eq!(recall(None).unwrap().as_object().unwrap().len(), 160);
+        assert_eq!(read_kept(SESSIONS).unwrap().len(), 4);
+        // One that crashed while it was saving doesn't stop the rest for good.
+        fs::File::create(kept_file("lock"))
+            .unwrap()
+            .set_modified(std::time::UNIX_EPOCH)
+            .unwrap();
+        remember(None, json!({ "after": 1 })).unwrap();
+        assert!(!kept_file("lock").exists());
+        fs::remove_dir_all(home).unwrap();
     }
 }

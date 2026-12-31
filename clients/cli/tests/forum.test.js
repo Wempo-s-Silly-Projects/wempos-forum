@@ -136,6 +136,13 @@ test("pictures go up and come down", async (t) => {
   await ok("picture", id, "--out", "back.png");
   assert.ok(existsSync(join(home, "back.png")));
   assert.match((await run(["picture", id, "--out", "back.png"])).trouble, /already there/);
+  // The forum picks a name, but never which of your files goes.
+  const name = (await run(["picture", id])).trouble.replace(/^saved /, "").trim();
+  writeFileSync(join(home, name), "mine");
+  assert.match((await run(["picture", id, "--yes"])).trouble, /already there/);
+  assert.equal(readFileSync(join(home, name), "utf8"), "mine");
+  await ok("picture", id, "--out", name, "--yes");
+  assert.notEqual(readFileSync(join(home, name), "utf8"), "mine");
   await ok("me", "export", "--out", "mine.json");
   assert.equal(JSON.parse(readFileSync(join(home, "mine.json"), "utf8")).formatVersion, 1);
   assert.equal(statSync(join(home, "mine.json")).mode & 0o777, 0o600, "nobody else here reads your data");

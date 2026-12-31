@@ -414,8 +414,12 @@ export class Cli {
 
   async #save(command, raw, values) {
     const reply = await this.forum.ask({ ...buildRequest(command, values, {}), accept: "*/*" });
-    if (values.out === "-") return void process.stdout.write(reply.bytes);
     const type = (reply.headers.get("Content-Type") ?? "").split(";")[0];
+    if (values.out === "-") {
+      if (!process.stdout.isTTY) return void process.stdout.write(reply.bytes);
+      if (!/^text\/|json$/.test(type)) throw new Oops("that isn't text, so it doesn't go to your terminal. save it with: --out <file>");
+      return say(cleanText(reply.bytes.toString("utf8")).trimEnd());
+    }
     if (!values.out && process.stdout.isTTY && type.startsWith("image/") && await showPicture(reply.bytes)) return whisper("save it with: --out <file>");
     const named = /filename="?([^";]+)"?/.exec(reply.headers.get("Content-Disposition") ?? "")?.[1];
     const plain = `${command.words.join("-")}${Object.entries(raw).map(([name, value]) => (name === "out" ? "" : `-${value}`)).join("")}`;
@@ -424,9 +428,10 @@ export class Cli {
     const file = values.out ?? (extname(suggested) ? suggested : suggested + (ENDINGS[type] ?? ""));
     try {
       // Only for you: a download of your data has more in it than others here should read.
-      writeFileSync(file, reply.bytes, { flag: this.options.yes ? "w" : "wx", mode: 0o600 });
+      // And --yes only writes over a file you named: the forum doesn't get to pick one.
+      writeFileSync(file, reply.bytes, { flag: this.options.yes && values.out ? "w" : "wx", mode: 0o600 });
     } catch (error) {
-      throw new Oops(error.code === "EEXIST" ? `${file} is already there. use --out for another name, or --yes to write over it.` : `couldn't write ${file}: ${error.code}.`);
+      throw new Oops(error.code === "EEXIST" ? `${file} is already there. ${values.out ? "use --out for another name, or --yes to write over it." : "give it a name with: --out <file>"}` : `couldn't write ${file}: ${error.code}.`);
     }
     return whisper(`saved ${file}`);
   }
@@ -462,7 +467,12 @@ export class Cli {
     if (kind === "posts" && name) return ["post", /^#reply-(\d+)$/.exec(hash)?.[1] ?? name];
     const command = { "": "home", c: "board", users: "member", tag: "tag", pub: "page" }[kind];
     if (!command || (kind && !name)) throw new Oops(`that page is only on the website. open it with: open ${pathname}`);
-    return kind ? [command, decodeURIComponent(name)] : [command];
+    if (!kind) return [command];
+    try {
+      return [command, decodeURIComponent(name)];
+    } catch {
+      throw new Oops("that isn't a link that works. is all of it there?");
+    }
   }
 
   async #invite() {
@@ -679,9 +689,10 @@ export class Cli {
       // A key has no session to end. It's deleted on the website.
       if (!wasKey) await this.forum.ask({ method: "POST", path: "/api/auth/logout", json: {} });
     } finally {
+      // First, so trouble with another file can't keep you signed in.
+      this.forum.forget();
       if (me) remember({ searches: undefined }, this.site, me);
       forgetOffline(this.site);
-      this.forum.forget();
     }
     say(wasKey ? "signed out. the key still works elsewhere until you delete it on the website." : "signed out. bye!");
   }

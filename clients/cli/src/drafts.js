@@ -43,8 +43,10 @@ async function there(cli, key, request) {
 /** Keeps `text` under a name like "reply:42", the website's own names. "" throws it away. */
 export async function keepDraft(cli, key, text) {
   if (!cli.forum.me) return;
-  const others = Object.entries(local(cli)).filter(([name]) => name !== key);
-  remember({ drafts: Object.fromEntries(text ? [...others, [key, text]] : others) }, cli.site, cli.forum.me);
+  remember(({ drafts = {} }) => {
+    const others = Object.entries(drafts).filter(([name]) => name !== key);
+    return { drafts: Object.fromEntries(text ? [...others, [key, text]] : others) };
+  }, cli.site, cli.forum.me);
   await there(cli, key, text ? { method: "PUT", json: { body: text } } : { method: "DELETE" });
 }
 

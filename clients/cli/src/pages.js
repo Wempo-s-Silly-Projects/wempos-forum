@@ -142,7 +142,8 @@ async function profile(cli, who) {
 
 const CALLED = { owner: "the owner", admin: "an admin", member: "a member" };
 
-function you(cli, { user, unreadNotifications: unread = 0 }) {
+function you(cli, { user, unreadNotifications }) {
+  const unread = Number(unreadNotifications) || 0;
   if (!user) return ["you're not signed in here.", "have an account? signin", "make one: signup"];
   const missing = user.facts?.missing ?? [];
   return [
@@ -267,7 +268,7 @@ export async function aboveList(cli, command, { board, before }) {
   if (command.path !== "/api/posts" || !Object.hasOwn(BOARDS, board ?? "") || before) return [];
   const [label, blurb] = aboutBoard(board, cli.words).map(cleanText);
   const gallery = board === "showcase" && cli.has("GET", "/api/traditions/showcase") ? await orNull(cli.get("/api/traditions/showcase")) : null;
-  return [cli.bold(label), `  ${blurb}`, ...(gallery?.items?.length ? [`  ${gallery.items.length} in the gallery: showcase`] : []), ""];
+  return [cli.bold(label), `  ${blurb}`, ...(Array.isArray(gallery?.items) && gallery.items.length ? [`  ${gallery.items.length} in the gallery: showcase`] : []), ""];
 }
 
 /** The posts of a list, with their place among the ideas and whether they have an answer. */

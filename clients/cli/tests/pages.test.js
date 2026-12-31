@@ -184,10 +184,11 @@ test("what you wrote in the editor comes back when it didn't go up", async (t) =
 });
 
 test("a link to this forum opens it here", async (t) => {
-  const { ok, site } = await setup(t);
+  const { ok, run, site } = await setup(t);
   assert.match(await ok(`${site}/posts/1`), /movie night/);
   assert.match(await ok(`${site}/c/updates`), /forum news[\s\S]*command line/);
   assert.match(await ok(`${site}/users/Ann`), /^Ann/);
+  assert.match((await run([`${site}/users/%E0`])).trouble, /isn't a link/);
   assert.match(await ok("terms"), /terms/i);
   assert.match(await ok("source"), /^https:\/\/github\.com\/Wempo-s-Silly-Projects\/wempos-forum$/m);
   assert.match(await ok("feeds"), /\/feed\.xml/);

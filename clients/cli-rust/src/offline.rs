@@ -27,14 +27,13 @@ use std::collections::{HashMap, HashSet};
 use serde_json::{json, Map, Value};
 
 use crate::commands::Fine;
-use crate::forum::{read_kept, save};
+use crate::forum::{change_kept, read_kept, OFFLINE};
 
 const MOST_POSTS: usize = 50;
 const MOST_REPLIES: usize = 200; // api/offline-visibility.js has the same
 const KEPT_MS: i64 = 14 * 86_400_000;
 const CLOCK_SLACK_MS: i64 = 60_000;
 pub const RECHECK_MS: i64 = 3_600_000;
-const FILE: &str = "offline.json";
 
 /// posts: { savedAt, post }. waiting: { key, path, json, at, trouble }.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -53,23 +52,26 @@ fn list(value: &Value) -> Vec<Value> {
 }
 
 pub fn read_offline(site: &str, me: Option<i64>, now: i64) -> Fine<Offline> {
-    let all = read_kept(FILE)?;
+    Ok(offline_in(&read_kept(OFFLINE)?, site, me, now))
+}
+
+fn offline_in(all: &Map<String, Value>, site: &str, me: Option<i64>, now: i64) -> Offline {
     let Some(mine) = all
         .get(site)
         .filter(|mine| me.is_some() && mine["me"].as_i64() == me)
     else {
-        return Ok(Offline::default());
+        return Offline::default();
     };
     let mut posts = list(&mine["posts"]);
     posts.retain(|one| {
         let saved = one["savedAt"].as_i64().unwrap_or(0);
         one["post"].is_object() && now - saved <= KEPT_MS && saved <= now + CLOCK_SLACK_MS
     });
-    Ok(Offline {
+    Offline {
         posts,
         waiting: list(&mine["waiting"]),
         checked_at: mine["checkedAt"].as_i64().unwrap_or(0),
-    })
+    }
 }
 
 pub fn change_offline(
@@ -79,19 +81,20 @@ pub fn change_offline(
     change: impl FnOnce(&mut Offline),
 ) -> Fine<()> {
     let Some(id) = me else { return Ok(()) };
-    let mut mine = read_offline(site, me, now)?;
-    change(&mut mine);
-    let mut all = read_kept(FILE)?;
-    all.insert(site.into(), json!({ "posts": mine.posts, "waiting": mine.waiting, "checkedAt": mine.checked_at, "me": id }));
-    save(FILE, &all)
+    change_kept(OFFLINE, |all| {
+        let mut mine = offline_in(all, site, me, now);
+        change(&mut mine);
+        all.insert(site.into(), json!({ "posts": mine.posts, "waiting": mine.waiting, "checkedAt": mine.checked_at, "me": id }));
+    })
 }
 
 pub fn forget_offline(site: &str) -> Fine<()> {
-    let mut all: Map<String, Value> = read_kept(FILE)?;
-    if all.shift_remove(site).is_none() {
+    if !read_kept(OFFLINE)?.contains_key(site) {
         return Ok(());
     }
-    save(FILE, &all)
+    change_kept(OFFLINE, |all| {
+        all.shift_remove(site);
+    })
 }
 
 /// Puts the one just opened on top, or takes it out when it isn't public any more.

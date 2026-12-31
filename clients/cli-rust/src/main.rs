@@ -48,7 +48,7 @@ use commands::{
     find_command, oops, plain_usage, read_catalogue, sort_inputs, Command, Fine, Fixed, Kind, Oops,
     Raw,
 };
-use forum::{drop_session, is_signed_in, read_kept, save, Forum, FORUMS};
+use forum::{change_kept, drop_session, is_signed_in, read_kept, remember, Forum, FORUMS};
 use offline::forget_offline;
 use pass_on::{quote_line, share_page};
 use show::{clean_text, safe_json, Show};
@@ -286,24 +286,32 @@ fn open_link(href: &str) {
 
 /// The forums this computer knows: { at, forums: { address: { version, name, seen } } }.
 fn known_forums() -> Fine<(String, Map<String, Value>)> {
-    let mut all = read_kept(FORUMS)?;
+    Ok(forums_in(read_kept(FORUMS)?))
+}
+
+fn forums_in(mut all: Map<String, Value>) -> (String, Map<String, Value>) {
     let at = all
         .get("at")
         .and_then(Value::as_str)
         .unwrap_or(HOME)
         .to_string();
     let forums = all.get_mut("forums").map(Value::take);
-    Ok((
+    (
         at,
         forums
             .and_then(|all| all.as_object().cloned())
             .unwrap_or_default(),
-    ))
+    )
 }
 
-fn keep_forums(at: &str, forums: Map<String, Value>) -> Fine<()> {
-    let all = json!({ "at": at, "forums": forums });
-    save(FORUMS, all.as_object().expect("an object"))
+/// `change` gets the one you're on and the forums, as they are now.
+fn keep_forums(change: impl FnOnce(&mut String, &mut Map<String, Value>)) -> Fine<()> {
+    change_kept(FORUMS, |all| {
+        let (mut at, mut forums) = forums_in(std::mem::take(all));
+        change(&mut at, &mut forums);
+        all.insert("at".into(), at.into());
+        all.insert("forums".into(), forums.into());
+    })
 }
 
 impl Cli {
@@ -331,15 +339,15 @@ impl Cli {
             Err(error) if error.is_offline => return Ok(()),
             Err(error) => return Err(error),
         };
-        let (at, mut forums) = known_forums()?;
-        let about = forums
-            .entry(self.forum.site.clone())
-            .or_insert_with(|| json!({}));
-        about["version"] = json!(version);
-        about["seen"] = json!(now() * 1000);
-        self.version.replace(version);
+        self.version.replace(version.clone());
         self.is_version_fresh.set(true);
-        keep_forums(&at, forums)
+        keep_forums(|_, forums| {
+            let about = forums
+                .entry(self.forum.site.clone())
+                .or_insert_with(|| json!({}));
+            about["version"] = json!(version);
+            about["seen"] = json!(now() * 1000);
+        })
     }
 
     /// Which version something came with, when this forum is too old for it.
@@ -421,8 +429,12 @@ impl Cli {
                 // Signed out there too, when it answers.
                 let _ = there.post("/api/auth/logout", json!({}));
             }
-            forums.shift_remove(&site);
-            keep_forums(if at == site { HOME } else { &at }, forums)?;
+            keep_forums(|at, forums| {
+                forums.shift_remove(&site);
+                if *at == site {
+                    *at = HOME.into();
+                }
+            })?;
             drop_session(&site)?;
             forget_offline(&site)?;
             say(&format!("forgot {site}."));
@@ -455,7 +467,12 @@ impl Cli {
             " sign in with: signin"
         };
         say(&format!("you're on {site} now{runs}.{next}"));
-        keep_forums(&site, forums)
+        keep_forums(|at, all| {
+            if let Some(about) = forums.shift_remove(&site) {
+                all.insert(site.clone(), about);
+            }
+            *at = site;
+        })
     }
 
     fn show(&self, value: &Value) {
@@ -541,7 +558,15 @@ impl Cli {
             .ask(&build_request(command, values, &[]), "*/*")?;
         let out = raw.get("out").and_then(|out| out.first());
         if out.is_some_and(|out| out == "-") {
-            let _ = stdout().write_all(&reply.bytes);
+            if !stdout().is_terminal() {
+                let _ = stdout().write_all(&reply.bytes);
+                return Ok(());
+            }
+            let kind = reply.header("Content-Type").split(';').next().unwrap_or("");
+            if !kind.starts_with("text/") && !kind.ends_with("json") {
+                return oops("that isn't text, so it doesn't go to your terminal. save it with: --out <file>");
+            }
+            say(clean_text(&String::from_utf8_lossy(&reply.bytes)).trim_end());
             return Ok(());
         }
         let named = reply
@@ -613,7 +638,8 @@ impl Cli {
         // Only for you: a download of your data has more in it than others here should read.
         let mut options = std::fs::OpenOptions::new();
         options.write(true);
-        if self.options.yes {
+        // And --yes only writes over a file you named: the forum doesn't get to pick one.
+        if self.options.yes && out.is_some() {
             options.create(true).truncate(true);
         } else {
             options.create_new(true);
@@ -625,7 +651,12 @@ impl Cli {
             .and_then(|mut opened| opened.write_all(&reply.bytes))
             .map_err(|error| {
                 Oops::new(if error.kind() == std::io::ErrorKind::AlreadyExists {
-                    format!("{file} is already there. use --out for another name, or --yes to write over it.")
+                    let next = if out.is_some() {
+                        "use --out for another name, or --yes to write over it."
+                    } else {
+                        "give it a name with: --out <file>"
+                    };
+                    format!("{file} is already there. {next}")
                 } else {
                     format!("couldn't write {file}: {error}.")
                 })
@@ -801,15 +832,18 @@ impl Cli {
             "signout" => {
                 // A key has no session to end. It's deleted on the website.
                 let has_key = self.forum.has_key();
-                // First: the forum's answer already clears who you are.
-                self.forget_searches()?;
-                forget_offline(&self.forum.site)?;
+                let me = self.forum.kept("me");
                 let told = if has_key {
                     Ok(Value::Null)
                 } else {
                     self.forum.post("/api/auth/logout", json!({}))
                 };
+                // First, so trouble with another file can't keep you signed in.
                 self.forum.forget()?;
+                if let Some(me) = me {
+                    remember(Some((&self.forum.site, &me)), json!({ "searches": null }))?;
+                }
+                forget_offline(&self.forum.site)?;
                 told?;
                 say(if has_key {
                     "signed out. the key still works elsewhere until you delete it on the website."

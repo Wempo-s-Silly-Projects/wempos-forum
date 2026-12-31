@@ -92,7 +92,8 @@ export async function pickPost(cli, { board, title = "post" } = {}) {
   for (;;) {
     const query = new URLSearchParams({ ...values, ...(next && { before: next }) });
     const answer = await fuller(cli, command, values, await cli.get(`/api/posts${query.size ? `?${query}` : ""}`));
-    posts = [...posts, ...answer.posts ?? []];
+    // The number goes to other programs, so it has to be one.
+    posts = [...posts, ...(answer.posts ?? []).filter(({ id }) => Number.isSafeInteger(id))];
     next = answer.nextBefore;
     if (!posts.length) throw new Oops("there are no posts there yet.");
     const rows = [...posts.map((post) => ({ id: post.id, label: rowOf(cli, post) })), ...(next ? [{ id: OLDER, label: "older posts..." }] : [])];
