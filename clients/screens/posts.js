@@ -703,15 +703,15 @@ const phone = (state) => [
 // ---- The menus: beside the mouse on a desktop, a sheet on a phone
 
 const menuLink = (letter, label, href) => el("button", { class: "menu-item", on: { click: () => act.openLink(href) } }, icon(letter), label);
-const heldMark = (held, letter, label, name) => el("button", { class: "menu-item", on: { click: () => act.mark(held.id, name) } }, icon(letter), label);
+const heldMark = (held, letter, label, name, on) => el("button", { class: "menu-item", on: { click: () => act.mark(held.id, name, !on) } }, icon(letter), label);
 const heldItems = ({ words, held, room }) => [
   !held.open && (room === "three" && !held.reply
     ? el("button", { class: "menu-item", on: { click: () => act.pick(held.id) } }, icon(ICONS.open), words["render.openPost"])
     : menuLink(ICONS.open, words["render.openPost"], held.href)),
   el("button", { class: "menu-item", on: { click: () => act.copyLink(held.id) } }, icon(ICONS.link), words[held.reply ? "render.copyReplyLink" : "render.copyLink"]),
-  held.saved !== null && heldMark(held, held.saved ? ICONS.bookmarks : ICONS.bookmark, words[held.saved ? "render.unsavePost" : "render.savePost"], "save"),
-  held.follows !== null && heldMark(held, held.follows ? ICONS.quietBell : ICONS.bell, words[held.follows ? "render.unsubscribe" : "render.subscribe"], "follow"),
-  held.muted !== null && heldMark(held, ICONS.mute, words[held.muted ? "render.unmuteThread" : "render.muteThread"], "mute"),
+  held.saved !== null && heldMark(held, held.saved ? ICONS.bookmarks : ICONS.bookmark, words[held.saved ? "render.unsavePost" : "render.savePost"], "save", held.saved),
+  held.follows !== null && heldMark(held, held.follows ? ICONS.quietBell : ICONS.bell, words[held.follows ? "render.unsubscribe" : "render.subscribe"], "follow", held.follows),
+  held.muted !== null && heldMark(held, ICONS.mute, words[held.muted ? "render.unmuteThread" : "render.muteThread"], "mute", held.muted),
   held.edits && el("button", { class: "menu-item", on: { click: () => act.edit(held.id) } }, icon(ICONS.pen), words["render.editPost"]),
   held.deletes && el("button", { class: "menu-item", on: { click: () => act.delete(held.id) } }, icon(ICONS.trash), words[held.reply ? "render.deleteReply" : "render.deleteThread"]),
   held.reports && el("button", { class: "menu-item", on: { click: () => act.report(held.id) } }, icon(ICONS.flag), words["render.reportPost"]),

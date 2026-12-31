@@ -80,6 +80,12 @@ class ForumOnAForum {
   private fun box(label: String) = screen.onNode(hasSetTextAction() and hasContentDescription(label))
   private fun tap(text: String) = screen.onAllNodesWithText(text).onLast().performClick()
 
+  private fun fromMenu(text: String) {
+    screen.onAllNodes(hasContentDescription("more")).onFirst().performClick()
+    waitFor(text)
+    tap(text)
+  }
+
   private fun picture(name: String) {
     screen.waitForIdle()
     val folder = File(System.getProperty("java.io.tmpdir"), "forum").apply { mkdirs() }
@@ -146,14 +152,19 @@ class ForumOnAForum {
       screen.onAllNodes(hasContentDescription("more")).onFirst().performClick()
       waitFor("edit this post")
       picture("14-menu")
-      tap("edit this post")
+      tap("save this post")
+      waitFor("saved!")
+      fromMenu("subscribe to this post")
+      fromMenu("unsubscribe from this post")
+      fromMenu("mute post")
+      waitFor("post muted")
+      fromMenu("edit this post")
       box("edit post").assertIsFocused().performTextInput(" and more")
       tap("save")
       waitFor("edit saved!")
       waitFor("and more")
       picture("15-edited")
-      screen.onAllNodes(hasContentDescription("more")).onFirst().performClick()
-      tap("delete this post")
+      fromMenu("delete this post")
       waitFor("you can't undo this")
       picture("16-question")
       tap("delete")
@@ -162,6 +173,9 @@ class ForumOnAForum {
       tap("alerts")
       waitFor("mark all read")
       picture("17-alerts")
+      tap("mark all read")
+      screen.waitUntil(PATIENCE_MS) { screen.onAllNodesWithText("mark all read").fetchSemanticsNodes().isEmpty() }
+      picture("18-all-read")
     }
   }
 

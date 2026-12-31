@@ -54,7 +54,8 @@ struct Row {
     label: Option<String>,
     preview: String,
     when: Option<Timestamp>,
-    read: bool,
+    /// How many of them are still unread.
+    unread: u64,
     count: u64,
 }
 
@@ -125,12 +126,12 @@ fn grouped(items: &[Value]) -> Vec<Row> {
         let above_zero = |name: &str| item[name].as_i64().filter(|id| *id > 0);
         let post = above_zero("targetPostId");
         let label = item["label"].as_str().filter(|label| !label.is_empty());
-        let read = item["read"] == true;
+        let unread = u64::from(item["read"] != true);
         if let (Some(post), None) = (post, label) {
             let same = |row: &&mut Row| row.label.is_none() && row.post == Some(post);
             if let Some(row) = rows.iter_mut().find(same) {
                 row.count += 1;
-                row.read &= read;
+                row.unread += unread;
                 continue;
             }
         }
@@ -143,7 +144,7 @@ fn grouped(items: &[Value]) -> Vec<Row> {
             when: item["createdAt"]
                 .as_str()
                 .and_then(|time| time.parse().ok()),
-            read,
+            unread,
             count: 1,
         });
     }
@@ -154,7 +155,7 @@ fn grouped(items: &[Value]) -> Vec<Row> {
 pub struct Opened {
     pub seen: Option<Seen>,
     /// How many of them were still unread.
-    pub count: u64,
+    pub unread: u64,
     pub post: Option<(i64, Option<i64>)>,
 }
 
@@ -177,22 +178,22 @@ impl Bell {
 
     pub fn open(&mut self, id: i64) -> Option<Opened> {
         let row = self.rows.iter_mut().find(|row| row.id == id)?;
-        let was_read = std::mem::replace(&mut row.read, true);
+        let unread = std::mem::take(&mut row.unread);
         let many = row.count > 1;
         let seen = match row.post {
             Some(post) if many => Seen::Thread(post),
             _ => Seen::One(row.id),
         };
         Some(Opened {
-            seen: (!was_read).then_some(seen),
-            count: if was_read { 0 } else { row.count },
+            seen: (unread > 0).then_some(seen),
+            unread,
             post: row.post.map(|post| (post, row.reply)),
         })
     }
 
     pub fn read_all(&mut self) {
         for row in &mut self.rows {
-            row.read = true;
+            row.unread = 0;
         }
     }
 
@@ -202,7 +203,7 @@ impl Bell {
         let shown = self
             .rows
             .iter()
-            .filter(|row| !self.unread_only || !row.read);
+            .filter(|row| !self.unread_only || row.unread > 0);
         let rows: Vec<Value> = shown
             .map(|row| {
                 let day = row.when.map(|when| words.day(when, now));
@@ -225,7 +226,7 @@ impl Bell {
                     "day": heading.map(|key| words.fill(key, &[])),
                     "text": text,
                     "kind": if row.label.is_some() { "news" } else { "reply" },
-                    "unread": !row.read,
+                    "unread": row.unread > 0,
                     "post": row.post,
                     "ago": row.when.map(|when| words.ago(when, now)),
                     "full": row.when.map(|when| words.full(when)),
@@ -280,7 +281,7 @@ mod tests {
 
         let opened = bell.open(9).expect("a row");
         assert_eq!(opened.seen, Some(Seen::Thread(5)));
-        assert_eq!((opened.count, opened.post), (2, Some((5, Some(59)))));
+        assert_eq!((opened.unread, opened.post), (1, Some((5, Some(59)))));
         assert_eq!(bell.open(9).expect("a row").seen, None, "told once");
         bell.unread_only = true;
         assert_eq!(bell.view(&words, now())["rows"][0]["id"], 6);

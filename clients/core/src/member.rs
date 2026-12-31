@@ -52,7 +52,7 @@ pub enum To {
 }
 
 /// A member's own mark on a post. Only they see it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Mark {
     Save,
     Follow,

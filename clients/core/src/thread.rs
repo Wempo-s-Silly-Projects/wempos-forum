@@ -169,6 +169,7 @@ impl Thread {
 
     /// A reply that was deleted.
     pub fn remove(&mut self, id: i64) {
+        self.answering = self.answering.filter(|to| *to != id);
         self.replies.retain(|reply| id_of(reply) != id);
         for under in self.under.values_mut() {
             if let Some(replies) = &mut under.replies {

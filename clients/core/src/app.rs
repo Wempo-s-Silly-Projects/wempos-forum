@@ -393,12 +393,14 @@ pub struct App {
     door: Option<Door>,
     /// A new post is being written, for this board.
     writing: Option<String>,
+    /// What the post says that's being changed.
+    body: String,
     /// The text box for changing or reporting a post, while it's open.
     about: Option<String>,
     asking: Option<Asking>,
     minutes: u32,
     sending: HashMap<String, Sending>,
-    changing: HashMap<i64, Before>,
+    changing: HashMap<(i64, Option<Mark>), Before>,
 }
 
 impl App {
@@ -447,6 +449,7 @@ impl App {
             asking: None,
             minutes: 0,
             sending: HashMap::new(),
+            body: String::new(),
             changing: HashMap::new(),
         }
     }
@@ -750,7 +753,9 @@ impl App {
             }
             ("mark", _, Some(id)) => {
                 let mark = with.get(1).and_then(Value::as_str).and_then(Mark::named);
-                mark.map_or_else(Vec::new, |mark| self.mark(id, mark))
+                let on = with.get(2).and_then(Value::as_bool);
+                let mark = mark.zip(on);
+                mark.map_or_else(Vec::new, |(mark, on)| self.mark(id, mark, on))
             }
             ("edit", _, Some(id)) => self.edit(id),
             ("report", _, Some(id)) => self.write_about(REPORT, id),
@@ -775,6 +780,7 @@ impl App {
             }
             ("send", Some(draft), _) => self.send(draft),
             ("goOn", ..) => self.leaving.take().into_iter().map(Step::Browse).collect(),
+            ("back", ..) if self.is_covered() => vec![],
             ("back", ..) => {
                 self.pages.pop();
                 vec![]
@@ -1106,7 +1112,7 @@ impl App {
             {
                 let draft = draft.to_owned();
                 if let Some(place) = self.place_mut() {
-                    if text.is_empty() {
+                    if text.is_empty() && !draft.starts_with(EDIT) {
                         place.drafts.remove(&draft);
                     } else {
                         place.drafts.insert(draft, text);
@@ -1545,7 +1551,9 @@ impl App {
     fn draft(&self, name: &str) -> &str {
         let place = self.kept.place(&self.origin.origin().ascii_serialization());
         let draft = place.and_then(|place| place.drafts.get(name));
-        draft.map_or("", String::as_str)
+        // Nothing typed yet: what the post says now.
+        let is_open = name.starts_with(EDIT) && self.about.as_deref() == Some(name);
+        draft.map_or(if is_open { &self.body } else { "" }, String::as_str)
     }
 
     /// Every copy of this post that's here: in the list, in a search, on a page.
@@ -1584,15 +1592,20 @@ impl App {
         self.change(id, Before::Vote(option))
     }
 
-    /// Shows it right away and tells the forum. One at a time for each post.
+    /// Shows it right away and tells the forum. Likes and votes go one at a time
+    /// for each post, and so does each mark.
     fn change(&mut self, id: i64, wanted: Before) -> Vec<Step> {
-        if self.changing.contains_key(&id) {
+        let mark = match wanted {
+            Before::Mark(mark, _) => Some(mark),
+            _ => None,
+        };
+        if self.changing.contains_key(&(id, mark)) {
             return vec![];
         }
         let Some(before) = self.put(id, wanted) else {
             return vec![];
         };
-        self.changing.insert(id, before);
+        self.changing.insert((id, mark), before);
         let change = match wanted {
             Before::Reaction(value) => Change::React { post: id, value },
             Before::Vote(option) => Change::Vote { post: id, option },
@@ -1611,13 +1624,13 @@ impl App {
         copies.last()
     }
 
-    /// Saves, follows or mutes a post; the same again takes it back.
-    fn mark(&mut self, id: i64, which: Mark) -> Vec<Step> {
+    /// Saves, follows or mutes a post, or takes it back: what the menu said.
+    /// Not every copy knows (a search result doesn't say if it's saved).
+    fn mark(&mut self, id: i64, which: Mark, on: bool) -> Vec<Step> {
         if self.me.is_none() {
             return self.knock();
         }
-        let is_on = self.copies(id).any(|post| post[which.field()] == true);
-        self.change(id, Before::Mark(which, !is_on))
+        self.change(id, Before::Mark(which, on))
     }
 
     /// Opens the box to change one of the member's own posts.
@@ -1625,10 +1638,7 @@ impl App {
         let Some(body) = self.body_of(id) else {
             return vec![];
         };
-        let name = format!("{EDIT}{id}");
-        if let Some(place) = self.place_mut() {
-            place.drafts.entry(name).or_insert(body);
-        }
+        self.body = body;
         self.write_about(EDIT, id)
     }
 
@@ -1642,8 +1652,13 @@ impl App {
     }
 
     fn body_of(&mut self, id: i64) -> Option<String> {
-        let mut bodies = self.copies(id).filter_map(|post| post["body"].as_str());
-        bodies.next().map(str::to_owned)
+        // The list can be older than the page, or the other way around.
+        let newest = self.copies(id).filter(|post| post["body"].is_string());
+        let newest = newest.max_by_key(|post| {
+            let edited = post["editedAt"].as_str();
+            edited.and_then(|time| time.parse::<Timestamp>().ok())
+        });
+        newest.and_then(|post| post["body"].as_str().map(str::to_owned))
     }
 
     /// Closes the box for changing or reporting, or asks first when that would
@@ -1717,7 +1732,7 @@ impl App {
         let Some(opened) = self.bell_mut().and_then(|bell| bell.open(id)) else {
             return vec![];
         };
-        self.set_unread(self.unread().saturating_sub(opened.count));
+        self.set_unread(self.unread().saturating_sub(opened.unread));
         let seen = opened
             .seen
             .map(|seen| Step::Ask(Ask::Change(Change::Seen(seen))));
@@ -1845,9 +1860,14 @@ impl App {
     }
 
     fn not_sent(&mut self, name: String, error: &ForumError) -> Vec<Step> {
+        let is_about = name.starts_with(EDIT) || name.starts_with(REPORT);
+        let is_closed = is_about && self.about.as_deref() != Some(&name);
         let sending = self.sending.entry(name).or_default();
         sending.busy = false;
         sending.trouble = Some(error.message());
+        if is_closed {
+            self.trouble = Some(error.message());
+        }
         vec![Step::Keep]
     }
 
@@ -1873,7 +1893,11 @@ impl App {
         }
         match change {
             Change::React { post, .. } | Change::Vote { post, .. } | Change::Mark { post, .. } => {
-                let before = self.changing.remove(post);
+                let mark = match change {
+                    Change::Mark { mark, .. } => Some(*mark),
+                    _ => None,
+                };
+                let before = self.changing.remove(&(*post, mark));
                 match (answer, before, change) {
                     (Err(error), Some(before), _) => {
                         self.put(*post, before);
@@ -2500,7 +2524,7 @@ impl App {
             "muted": mark(Mark::Mute, "PUT /api/posts/{post}/mute"),
             "edits": own && server.has("PATCH /api/posts/{post}"),
             "deletes": own && server.has("DELETE /api/posts/{post}"),
-            "reports": me.is_some() && post["visibility"] != "hidden" && server.has("POST /api/posts/{post}/reports"),
+            "reports": me.is_some() && !own && post["visibility"] != "hidden" && server.has("POST /api/posts/{post}/reports"),
             "id": id,
             "href": format!("/posts/{id}"),
             "reply": !post["parent"].is_null(),
@@ -3597,6 +3621,55 @@ mod tests {
     }
 
     #[test]
+    fn a_change_starts_with_the_newest_text() {
+        let mut app = with_own_post();
+        let mut newer = post(5, &[]);
+        newer["body"] = json!("so many newts");
+        newer["editedAt"] = json!("2026-12-30T12:00:00Z");
+        open(&mut app, "/posts/5", newer);
+        act(&mut app, "edit", json!([5]));
+        let text = |app: &App| app.view(&WINDOW)["about"]["text"].clone();
+        assert_eq!(text(&app), "so many newts", "the list is older");
+        let place = app.kept().places.first().expect("a place");
+        assert!(place.drafts.is_empty(), "nothing typed, nothing to keep");
+        act(&mut app, "typed", json!(["edit-5", ""]));
+        assert_eq!(text(&app), "", "it stays empty");
+        // Behind a dialog a mouse's back button waits too.
+        act(&mut app, "back", json!([]));
+        assert!(app.view(&WINDOW)["thread"].is_object());
+    }
+
+    #[test]
+    fn a_change_that_fails_behind_your_back_is_said() {
+        let mut app = with_own_post();
+        act(&mut app, "edit", json!([5]));
+        act(&mut app, "typed", json!(["edit-5", "toads"]));
+        let steps = act(&mut app, "send", json!(["edit-5"]));
+        let Step::Ask(ask) = &steps[1] else {
+            panic!("{steps:?}");
+        };
+        act(&mut app, "goBack", json!([]));
+        app.receive(ask, Err(ForumError::Http(403, "too old".into())));
+        assert_eq!(app.view(&WINDOW)["trouble"], "too old");
+    }
+
+    #[test]
+    fn a_mark_does_what_its_button_said() {
+        let mut app = with_own_post();
+        app.feed.posts[0]["viewerBookmarked"] = json!(true);
+        let like = act(&mut app, "react", json!([4, "like"]));
+        assert_eq!(like.len(), 1);
+        let steps = act(&mut app, "mark", json!([4, "save", true]));
+        let change = Change::Mark {
+            post: 4,
+            mark: Mark::Save,
+            on: true,
+        };
+        assert_eq!(steps, [Step::Ask(Ask::Change(change))]);
+        assert_eq!(act(&mut app, "mark", json!([4, "save", false])), []);
+    }
+
+    #[test]
     fn deleting_asks_first_and_closes_the_post() {
         let mut app = with_own_post();
         open(&mut app, "/posts/5", post(5, &[]));
@@ -3627,7 +3700,7 @@ mod tests {
         let page = serde_json::from_value(page).expect("a page");
         app.receive(list, Ok(Answer::Posts(page)));
         assert_eq!(app.view(&WINDOW)["saved"], true);
-        let steps = act(&mut app, "mark", json!([5, "save"]));
+        let steps = act(&mut app, "mark", json!([5, "save", false]));
         let change = Change::Mark {
             post: 5,
             mark: Mark::Save,

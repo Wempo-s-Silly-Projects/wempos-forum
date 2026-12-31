@@ -115,7 +115,8 @@ it("the bell, and what you can do with a post", () => {
   assert.match(said.bell, /mark all read.*today.*2 new replies on your post\. latest: the stairs are too steep.*yesterday.*picked as the answer.*earlier.*welcome to the forum.* 2 +alerts/s);
   assert.match(said.bigBell, /notifications.*yesterday.*conversation/s, "the post opens beside the list");
   assert.match(said.arabicBell, /اليوم/);
-  assert.match(said.own, /save this post.*edit this post.*delete this post.*report this post/s);
+  assert.match(said.own, /save this post.*edit this post.*delete this post/s);
+  assert.doesNotMatch(said.own, /report this post/, "nobody reports their own");
   assert.doesNotMatch(said.bigPost, /save this post|edit this post|delete this post|report this post/, "a guest can't");
   assert.match(said.editing, /edit this post.*save.*cancel/s);
   assert.match(said.discarding, /throw away your changes/);
