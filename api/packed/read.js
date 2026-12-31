@@ -102,12 +102,13 @@ class PackedThread {
   async loadState() {
     const database = db(this.#env);
     const [awake, live, gone, erased] = (await database.batch([
-      database.prepare("SELECT is_whole FROM packed_awake WHERE root_id = ?").bind(this.root),
+      database.prepare("SELECT is_whole, left_json FROM packed_awake WHERE root_id = ?").bind(this.root),
       database.prepare("SELECT id, author_id, visibility FROM posts WHERE id BETWEEN ? AND ?").bind(this.root, this.last),
       database.prepare("SELECT post_id FROM packed_gone WHERE post_id BETWEEN ? AND ?").bind(this.root, this.last),
       database.prepare("SELECT member_id FROM packed_erased"),
     ])).map((result) => result.results ?? []);
     this.isWhole = Number(awake[0]?.is_whole) === 1;
+    this.left = awake[0]?.left_json ?? null;
     this.live = new Map(live.map((row) => [Number(row.id), { authorId: Number(row.author_id), isHidden: row.visibility !== "public" }]));
     this.gone = new Set(gone.map((row) => Number(row.post_id)));
     this.erased = new Set(erased.map((row) => Number(row.member_id)));
@@ -145,10 +146,10 @@ export async function packedThread(env, id) {
 }
 
 /** Whom this viewer sees nothing from. Staff see everyone's posts. */
-const unseenBy = async (env, viewer) => (isStaffViewer(viewer) ? new Set() : new Set((await hiddenAuthors(env, viewer)).all));
+export const unseenBy = async (env, viewer) => (isStaffViewer(viewer) ? new Set() : new Set((await hiddenAuthors(env, viewer)).all));
 
 /** Is everything above this post there, and open to this viewer? */
-async function hasOpenParents(thread, post, unseen, seesHidden) {
+export async function hasOpenParents(thread, post, unseen, seesHidden) {
   for (let id = post.parentId; id !== null;) {
     const live = thread.live.get(id);
     const parent = await thread.post(id);

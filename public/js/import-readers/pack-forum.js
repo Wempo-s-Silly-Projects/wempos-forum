@@ -31,7 +31,7 @@
 // something deeper goes beside it with a line quoting it. The same rules as
 // api/import/write-posts.js, which writes ordinary posts.
 import { KeyMap, listRows } from "../shared/packed-rows.js";
-import { lineOf, numberThread, PackWriter } from "../shared/thread-pack.js";
+import { lineOf, numberThread, PackWriter, tallyOf } from "../shared/thread-pack.js";
 import { composeBody, quoteLine } from "./compose.js";
 import { plainUsername, usernameCandidate, withSuffix } from "./names.js";
 import { TopicPiles } from "./topic-piles.js";
@@ -139,19 +139,6 @@ export function composeThread(posts, { nameOf, placeName }) {
     out.push({ key, parentKey, body, post });
   }
   return { posts: out, missing, away };
-}
-
-/** How many replies each pair of authors has, the way thread_reply_tally counts them: [level, a, b, n]. */
-function tallyOf(posts) {
-  const [root] = posts;
-  const byId = new Map(posts.map((post) => [post.id, post]));
-  const counts = new Map();
-  for (const post of posts.slice(1)) {
-    const isDirect = post.parentId === root.id;
-    const key = isDirect ? `1 ${post.authorId} ${post.authorId}` : `2 ${byId.get(post.parentId).authorId} ${post.authorId}`;
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
-  return [...counts].map(([key, n]) => [...key.split(" ").map(Number), n]);
 }
 
 /** Collects rows for one table and sends them in requests of a good size. */
@@ -264,12 +251,13 @@ export async function packForum(forum, server, { onProgress = () => {}, now = Ma
     topics += 1;
     const [root] = posts;
     const tags = place.tagId ? [place.tagId] : [];
+    const authors = new Map(posts.map(({ id, authorId }) => [id, authorId]));
     const active = posts.reduce((newest, { createdAt }) => Math.max(newest, createdAt), 0);
     const about = { board: place.board, tags, ...(source.locked ? { locked: true } : {}) };
     await sendPacks("threads", await threads.add({ ...about, active, names, posts }));
     await sendPacks("cards", await cards.addLines([lineOf(root.id, posts.at(-1).id, {
       ...about, author: root.authorId, name: names[root.authorId], at: root.createdAt, edited: root.editedAt ?? 0, active,
-      body: excerptOf(root.body), tally: tallyOf(posts),
+      body: excerptOf(root.body), tally: tallyOf(posts.slice(1), root.id, (id) => authors.get(id)),
     })]));
     for (const { key, id } of posts) links.post.add(key, id);
     for (const name of new Set([source.sourceTopicId, ...(source.sourceTopicAliases ?? [])].filter(Boolean))) links.topic.add(String(name), root.id);

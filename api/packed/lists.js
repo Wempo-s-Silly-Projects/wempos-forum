@@ -33,6 +33,10 @@ const MORE_THAN_NEEDED = 5;
 /** A count of replies, minus the ones with somebody unseen on either end: [[level, a, b, n], ...]. */
 export const tallySum = (tally, unseen) => tally.reduce((sum, [, a, b, n]) => (unseen.has(a) || unseen.has(b) ? sum : sum + n), 0);
 
+/** Members whose posts must not show at all, on top of the ones this viewer doesn't see. */
+const withErased = async (env, unseen) =>
+  new Set([...unseen, ...(await rows(db(env).prepare("SELECT member_id FROM packed_erased"))).map((row) => Number(row.member_id))]);
+
 /** The threads of a scope after a cursor, newest first, a row at a time: [{ id, at }]. */
 async function* entriesAfter(env, scope, after) {
   let [at, id] = after ?? [Number.MAX_SAFE_INTEGER, 0];
@@ -53,19 +57,18 @@ async function* entriesAfter(env, scope, after) {
 export async function packedCardsOf(env, ids) {
   if (!ids.length) return new Map();
   const asked = JSON.stringify(ids);
-  const [packs, [awake, gone, erased]] = await Promise.all([
+  const [packs, [awake, gone]] = await Promise.all([
     rowsWith(env, "packed_cards", ids).then((found) => Promise.all(found.map(openLines))),
     db(env).batch([
       db(env).prepare("SELECT root_id AS id FROM packed_awake WHERE root_id IN (SELECT value FROM json_each(?))").bind(asked),
       db(env).prepare("SELECT post_id AS id FROM packed_gone WHERE post_id IN (SELECT value FROM json_each(?))").bind(asked),
-      db(env).prepare("SELECT member_id AS id FROM packed_erased"),
     ]).then((results) => results.map((result) => new Set(result.results.map((row) => Number(row.id))))),
   ]);
   const cards = new Map();
   for (const id of ids) {
     if (awake.has(id) || gone.has(id)) continue;
     const line = packs.map((pack) => pack.line(id)).find(Boolean);
-    if (line?.first !== id || erased.has(line.value.author)) continue;
+    if (line?.first !== id) continue;
     cards.set(id, { id, ...line.value });
   }
   return cards;
@@ -74,10 +77,11 @@ export async function packedCardsOf(env, ids) {
 /**
  * Up to `limit` packed threads for a list, newest first, as rows to merge with
  * the ordinary ones: { id, last_activity_at, board, pinned_at, card }.
- * `after` is [seconds, id]. `unseen` are authors this viewer sees nothing from.
+ * `after` is [seconds, id]. `hidden` are authors this viewer sees nothing from.
  */
-export async function packedPage(env, { scope, after, limit, unseen, onlyUnanswered = false }) {
+export async function packedPage(env, { scope, after, limit, hidden, onlyUnanswered = false }) {
   if (!limit) return [];
+  const unseen = await withErased(env, hidden);
   const page = [];
   for await (const entries of entriesAfter(env, scope, after)) {
     for (let from = 0; from < entries.length && page.length < limit; from += limit + MORE_THAN_NEEDED) {
@@ -94,8 +98,9 @@ export async function packedPage(env, { scope, after, limit, unseen, onlyUnanswe
 }
 
 /** Cards as the post lists give them, by id. */
-export async function packedPosts(env, cards, unseen) {
+export async function packedPosts(env, cards, hidden) {
   if (!cards.length) return new Map();
+  const unseen = await withErased(env, hidden);
   const authors = await rows(db(env).prepare(`SELECT u.id, ${AUTHOR_COLUMNS_SQL} FROM users u WHERE u.id IN (SELECT value FROM json_each(?))`)
     .bind(JSON.stringify([...new Set(cards.map(({ author }) => author))])));
   const byId = new Map(authors.map(({ id, ...columns }) => [Number(id), columns]));
@@ -110,11 +115,13 @@ export async function packedPosts(env, cards, unseen) {
 }
 
 /** Replies that are still packed under posts that aren't: Map of id to a number. Only very long threads have any. */
-export async function packedReplyCounts(env, ids, unseen) {
+export async function packedReplyCounts(env, ids, hidden) {
   const mine = [];
   for (const id of ids) if (await isPackedPostId(env, id)) mine.push(id);
   if (!mine.length) return new Map();
   const found = await rows(db(env).prepare("SELECT root_id, left_json FROM packed_awake WHERE is_whole = 0 AND root_id IN (SELECT value FROM json_each(?))")
     .bind(JSON.stringify(mine)));
+  if (!found.length) return new Map();
+  const unseen = await withErased(env, hidden);
   return new Map(found.map((row) => [Number(row.root_id), tallySum(JSON.parse(row.left_json), unseen)]));
 }

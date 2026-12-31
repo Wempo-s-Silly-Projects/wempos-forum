@@ -44,6 +44,7 @@ import { listOf } from "../import/source.js";
 import { readStart } from "../import/uploads.js";
 import { bytesFromHex, forgetPackedForums } from "./store.js";
 import { sealSecrets } from "./secrets.js";
+import { wakePinned } from "./wake.js";
 
 const MAX_ROWS_BYTES = 1_950_000; // one bound value, and D1 takes 2 MB
 const MAX_NAMES = 2000;
@@ -52,6 +53,7 @@ const MAX_TAGS = 50;
 const MOST_POSTS = 20_000_000;
 const MOST_MEMBERS = 5_000_000;
 const MAX_OPEN_BYTES = 1024 * 1024;
+const MAX_PINNED = 10; // each wakes up, and that costs writes
 const REMOVE_PER_CALL = 200;
 
 const isCount = (value, most) => Number.isSafeInteger(value) && value >= 0 && value <= most;
@@ -190,9 +192,10 @@ function summaryOf(sent) {
 }
 
 async function open(request, env) {
-  await ownerOnly(request, env);
+  const { user } = await ownerOnly(request, env);
   const body = await readJson(request, MAX_OPEN_BYTES);
   const forum = await fillingForum(env, body.id);
+  const pinned = listOf(body.pinned).filter((id) => isCount(id, forum.last_post) && id >= forum.first_post).slice(0, MAX_PINNED);
   const summary = summaryOf(body.summary);
   const database = db(env);
   const here = await database.prepare("SELECT COALESCE(SUM(last_id - first_id + 1), 0) AS posts FROM packed_threads WHERE first_id BETWEEN ? AND ?")
@@ -202,6 +205,8 @@ async function open(request, env) {
     .bind(nowSeconds(), JSON.stringify(summary), forum.id).run();
   if (!wroteRow(opened)) refuseState();
   forgetPackedForums(env);
+  // The forum is open by now; a pin that didn't work is no reason to say it isn't.
+  await wakePinned(env, pinned, user).catch((error) => console.error("pinning old topics failed:", error instanceof Error ? error.message : "unknown"));
   await dropGuestCopies(database);
   return json({ ok: true });
 }

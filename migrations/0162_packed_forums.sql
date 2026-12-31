@@ -102,16 +102,20 @@ CREATE TABLE packed_missing (
 -- Threads somebody wrote to. is_whole: every post of it is in posts now and the
 -- pack no longer counts. Otherwise (a very long thread) only some are, and the
 -- pack still has the rest: left_json counts those replies per pair of authors,
--- like thread_reply_tally ([level, a, b, n]). is_clean: the pack has been rewritten without what
--- is in posts or gone.
+-- like thread_reply_tally ([level, a, b, n]). is_clean: the pack has been
+-- rewritten without what is in posts or gone. posts and woken_at keep one busy
+-- day from using up the free plan's writes.
 CREATE TABLE packed_awake (
   root_id INTEGER PRIMARY KEY,
   last_id INTEGER NOT NULL,
   is_whole INTEGER NOT NULL CHECK (is_whole IN (0, 1)),
   left_json TEXT NOT NULL DEFAULT '[]',
-  is_clean INTEGER NOT NULL DEFAULT 0 CHECK (is_clean IN (0, 1))
+  is_clean INTEGER NOT NULL DEFAULT 0 CHECK (is_clean IN (0, 1)),
+  posts INTEGER NOT NULL DEFAULT 0,
+  woken_at INTEGER NOT NULL
 );
 CREATE INDEX idx_packed_awake_dirty ON packed_awake(root_id) WHERE is_clean = 0;
+CREATE INDEX idx_packed_awake_day ON packed_awake(woken_at, posts);
 
 -- Posts that were removed while their pack still holds a copy.
 CREATE TABLE packed_gone (
@@ -132,4 +136,13 @@ BEGIN
   INSERT OR IGNORE INTO packed_gone (post_id) VALUES (OLD.id);
   UPDATE packed_awake SET is_clean = 0 WHERE root_id = (
     SELECT a.root_id FROM packed_awake a WHERE a.root_id <= OLD.id ORDER BY a.root_id DESC LIMIT 1) AND last_id >= OLD.id;
+END;
+
+
+-- The same for an account: whoever closes theirs is gone from the packs too.
+CREATE TRIGGER packed_member_removed
+AFTER DELETE ON users
+WHEN EXISTS (SELECT 1 FROM packed_forums f WHERE OLD.id BETWEEN f.first_member AND f.last_member)
+BEGIN
+  INSERT OR IGNORE INTO packed_erased (member_id) VALUES (OLD.id);
 END;

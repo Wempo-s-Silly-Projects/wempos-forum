@@ -90,12 +90,12 @@ async function finishPage(env, viewer, ids, cursorFor, select) {
 async function finishMixedPage(env, viewer, { pinned = [], picked, wanted, order }, cursorFor, select) {
   const fetch = FETCH - pinned.length;
   if (fetch <= 0 || !(await hasPackedForums(env))) return finishPage(env, viewer, idsOf([...pinned, ...picked]), cursorFor, select);
-  const unseen = new Set((await hiddenAuthors(env, viewer)).all);
-  const packed = await packedPage(env, { ...wanted, limit: fetch, unseen });
+  const hidden = (await hiddenAuthors(env, viewer)).all;
+  const packed = await packedPage(env, { ...wanted, limit: fetch, hidden });
   const all = [...pinned, ...[...picked, ...packed].sort(order).slice(0, fetch)];
   const shown = all.slice(0, FEED_PAGE_SIZE);
   const found = await loadPosts(env, viewer, idsOf(shown.filter(({ card }) => !card)), select);
-  const [cards, old] = await Promise.all([postCards(env, viewer, found), packedPosts(env, shown.flatMap(({ card }) => card ?? []), unseen)]);
+  const [cards, old] = await Promise.all([postCards(env, viewer, found), packedPosts(env, shown.flatMap(({ card }) => card ?? []), hidden)]);
   const live = new Map(cards.map((card) => [card.id, card]));
   const last = shown.at(-1);
   return {

@@ -231,6 +231,25 @@ async function needSample(request, reopen, onBatch) {
 const PACKED = "/api/admin/import/packed";
 
 /**
+ * Packs a forum that was read (pack-forum.js), sends it and opens it. `request`
+ * is { source, communityName, oldSiteUrl, consent, fileBytes, packedId? }.
+ */
+export async function sendForum(forum, request, io, onProgress = () => {}) {
+  const ask = (path, body) => withRetry(io, () => io.json(`${PACKED}/${path}`, body));
+  const id = request.packedId ?? (await io.json(`${PACKED}/start`, {
+    source: request.source, communityName: request.communityName, oldSiteUrl: request.oldSiteUrl ?? "", fileBytes: request.fileBytes, consent: request.consent,
+  })).id;
+  const { summary, pinned } = await packForum(forum, {
+    names: async (names) => (await ask("names", { names })).refused,
+    reserve: (counts) => ask("reserve", { id, ...counts }),
+    rows: (table, text) => withRetry(io, () => io.put(`${PACKED}/rows?id=${id}&table=${table}`, new TextEncoder().encode(text))),
+  }, { onProgress });
+  onProgress({ step: "open" });
+  await ask("open", { id, summary, pinned });
+  return { id, summary };
+}
+
+/**
  * The whole way for an old forum's backup: read it, pack it, send it, open it.
  * Picking the same file again after a break carries on. Throws what runUpload
  * throws, and before anything is sent.
@@ -244,18 +263,7 @@ export async function runPackedUpload(file, request, io, onProgress = () => {}) 
   };
   await needSample(request, reopen, () => report({ step: "sample" }));
   const forum = await readForum(guarded(readerFor(request, reopen)), report);
-  const ask = (path, body) => withRetry(io, () => io.json(`${PACKED}/${path}`, body));
-  const id = request.packedId ?? (await io.json(`${PACKED}/start`, {
-    source: request.source, communityName: request.communityName, oldSiteUrl: request.oldSiteUrl ?? "", fileBytes: file.size, consent: request.consent,
-  })).id;
-  const { summary, pinned } = await packForum(forum, {
-    names: async (names) => (await ask("names", { names })).refused,
-    reserve: (counts) => ask("reserve", { id, ...counts }),
-    rows: (table, text) => withRetry(io, () => io.put(`${PACKED}/rows?id=${id}&table=${table}`, new TextEncoder().encode(text))),
-  }, { onProgress: report });
-  report({ step: "open" });
-  await ask("open", { id, summary, pinned });
-  return { id, summary };
+  return sendForum(forum, { ...request, fileBytes: file.size }, io, report);
 }
 
 /** Start (or carry on) an upload, send everything, and say it's done.

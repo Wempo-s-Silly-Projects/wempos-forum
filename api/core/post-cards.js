@@ -108,7 +108,7 @@ export async function replyCounts(env, viewer, posts) {
   const levelSum = (list, id, level) => list.reduce(
     (sum, row) => (Number(row.root_id) === id && Number(row.lvl) === level ? sum + Number(row.n) : sum), 0,
   );
-  const packed = await packedReplyCounts(env, ids, new Set(hidden.all));
+  const packed = await packedReplyCounts(env, ids, hidden.all);
   return new Map(posts.map(({ id, author }) => {
     const level = (which) => levelSum(totals, id, which) - levelSum(minus, id, which);
     // The author has a block with the viewer: only the second level counts.

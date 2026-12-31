@@ -84,6 +84,16 @@ export function numberThread(posts, firstId) {
 const postRow = ({ id, parentId, authorId, createdAt, editedAt, body, pictures }) =>
   [id, parentId ?? 0, authorId, createdAt, editedAt ?? 0, body, ...(pictures?.length ? [pictures] : [])];
 
+/** How many replies each pair of authors has, counted like thread_reply_tally: [[level, a, b, n], ...]. */
+export function tallyOf(replies, rootId, authorOf) {
+  const counts = new Map();
+  for (const { parentId, authorId } of replies) {
+    const key = parentId === rootId ? `1 ${authorId} ${authorId}` : `2 ${authorOf(parentId)} ${authorId}`;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return [...counts].map(([key, n]) => [...key.split(" ").map(Number), n]);
+}
+
 /** One line of a pack: any object, and the ids it is about. */
 export const lineOf = (first, last, value) => ({ first, last, bytes: encoder.encode(JSON.stringify(value) + "\n") });
 
