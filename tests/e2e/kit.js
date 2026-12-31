@@ -37,14 +37,17 @@ export const PICTURE = join(ROOT, "tests", "e2e", "files", "pic.png");
 // No digits: seven in a row look like a phone number, which a post may not have.
 const TAG_LETTERS = "bcdfghjklmnpqrvwxz";
 const TAG_LENGTH = 10;
+const HARMLESS_TAG = "bdbdbdbdbd";
 
 // A username or body tag that no other spec (or rerun) will pick. Random letters
 // are a swear to the word filter now and then, and then sign-up says no: draw again.
-// Tags get the stricter look (a word anywhere inside), so a name passes both.
+// Tags get the stricter look (a word anywhere inside), so the random part may not add
+// one. A prefix it refuses with any ending ("shared pass") is only used where that's fine.
 export function unique(prefix) {
   const tag = Array.from({ length: TAG_LENGTH }, () => TAG_LETTERS[randomInt(TAG_LETTERS.length)]).join("");
   const name = `${prefix}_${tag}`;
-  const fine = applyWordFilter(name, BUILTIN_FILTER_WORDS) === name && !containsFilteredWord(name, BUILTIN_FILTER_WORDS);
+  const refused = (text) => containsFilteredWord(text, BUILTIN_FILTER_WORDS);
+  const fine = applyWordFilter(name, BUILTIN_FILTER_WORDS) === name && (!refused(name) || refused(`${prefix}_${HARMLESS_TAG}`));
   return fine ? name : unique(prefix);
 }
 
