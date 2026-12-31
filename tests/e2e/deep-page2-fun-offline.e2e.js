@@ -221,6 +221,7 @@ test("the tour, the toy and the sketch: every stop, every way out, and a picture
 });
 
 /** Saves two posts and two waiting replies in this browser, as member 9. */
+// Numbers no real post has, however much the other tests write: 7000901 is drawn again from the real forum.
 const saveSome = (page) => page.evaluate(async ([post, other]) => {
   const store = await import("/js/core/offline-store.js");
   await (await import("/js/offline/sync.js")).follow(9);
@@ -228,11 +229,11 @@ const saveSome = (page) => page.evaluate(async ([post, other]) => {
   await store.saveThread(post, Date.now() - 1000);
   await store.saveThread(other);
   const { queueReply } = await import("/js/core/outbox.js");
-  const first = await queueReply({ key: "k1", threadId: 901, targetId: 901, body: "it waits" }, 1000);
+  const first = await queueReply({ key: "k1", threadId: 7000901, targetId: 7000901, body: "it waits" }, 1000);
   await store.outboxStore().set("k2", { ...first, key: "k2", body: "it was refused", state: "failed", error: "closed now", createdAt: 2000 });
 }, [
-  aPost({ body: "## a **fish** and ||a secret||\nmore of it", replies: [aPost({ id: 902, body: "a saved answer", author: { id: 72, username: "loud_one", role: "member" } })] }),
-  aPost({ id: 903, body: "\n  \nplain one", replies: [], author: { id: 72, username: "loud_one", role: "member" } }),
+  aPost({ id: 7000901, body: "## a **fish** and ||a secret||\nmore of it", replies: [aPost({ id: 7000902, body: "a saved answer", author: { id: 72, username: "loud_one", role: "member" } })] }),
+  aPost({ id: 7000903, body: "\n  \nplain one", replies: [], author: { id: 72, username: "loud_one", role: "member" } }),
 ]);
 const savedIds = (page) => page.evaluate(async () => (await (await import("/js/core/offline-store.js")).savedThreads()).map(({ id, post }) => `${id}:${post.replies.length}`).sort());
 
@@ -241,9 +242,9 @@ test("the page without a line: a saved post with its answers, what waits and why
     await saveSome(page);
     const offline = await readFile(join(ROOT, "public", "offline.html"), "utf8");
     // The service worker does this on a real forum.
-    for (const address of ["**/posts/901", "**/posts/999", "**/saved"]) await page.route(address, (route) => route.fulfill({ contentType: "text/html", body: offline }));
+    for (const address of ["**/posts/7000901", "**/posts/7000999", "**/saved"]) await page.route(address, (route) => route.fulfill({ contentType: "text/html", body: offline }));
     const at = (path) => page.goto(new URL(path, page.url()).href);
-    await at("/posts/901");
+    await at("/posts/7000901");
     const cards = page.locator("#main .post-card");
     await eventually("the post, its answer and what waits", async () => await cards.count() === 4);
     assert.match(await cards.nth(0).textContent(), /^drawn_author.*## a \*\*fish\*\* and (?!.*secret).*more of it$/s);
@@ -254,14 +255,14 @@ test("the page without a line: a saved post with its answers, what waits and why
     assert.equal(await waits.locator("button").count(), 1);
     await press(waits, say("offline.discard"));
     await lists(waits.locator(".pending-reply-body"), ["it waits"], "one thrown away");
-    await at("/posts/901");
+    await at("/posts/7000901");
     await lists(waits.locator(".pending-reply-body"), ["it waits"], "and it stays away");
 
     const notes = page.locator("#main .offline-note");
-    await at("/posts/999");
+    await at("/posts/7000999");
     await lists(notes, [say("offline.notSaved"), say("offline.savedListIntro")], "a post that isn't saved");
     await lists(page.locator(".saved-threads a"), ["plain one", "a **fish** and ▒▒▒"], "the saved ones, newest first");
-    assert.deepEqual(await page.locator(".saved-threads a").evaluateAll((all) => all.map((one) => one.getAttribute("href"))), ["/posts/903", "/posts/901"]);
+    assert.deepEqual(await page.locator(".saved-threads a").evaluateAll((all) => all.map((one) => one.getAttribute("href"))), ["/posts/7000903", "/posts/7000901"]);
     await at("/saved");
     await lists(notes, [say("offline.savedListIntro")], "any other page");
   });
@@ -270,15 +271,15 @@ test("the page without a line: a saved post with its answers, what waits and why
 test("with the line back: replies go out, what may not be read goes away, and signing out clears all of it", async () => {
   let refuses = false;
   await onAPlayedPage("page2-back", ({ path }) => {
-    if (path === "/api/posts/still-visible") return { threads: [{ id: 901, visible: true, replies: [902] }, { id: 903, visible: true, replies: [] }] };
-    if (path === "/api/posts/901/replies") return refuses ? [403, { error: "too late" }] : { id: 950 };
+    if (path === "/api/posts/still-visible") return { threads: [{ id: 7000901, visible: true, replies: [7000902] }, { id: 7000903, visible: true, replies: [] }] };
+    if (path === "/api/posts/7000901/replies") return refuses ? [403, { error: "too late" }] : { id: 7000950 };
     // Whoever is here has to stay here: a guest's visit clears the copies.
     if (path === "/api/session") return { user: ME, csrfToken: "played" };
     return path.startsWith("/api/me/") || path === "/api/presence" ? {} : undefined;
   }, async (page, asked, person) => {
     await person.goto("/about");
     const sync = (name, ...words) => answerOf(page, "/js/offline/sync.js", name, ...words);
-    const sent = () => sentOf(asked).filter(([address]) => address === "POST /api/posts/901/replies").map(([, body]) => body.body);
+    const sent = () => sentOf(asked).filter(([address]) => address === "POST /api/posts/7000901/replies").map(([, body]) => body.body);
     const mark = (id) => page.evaluate(async (post) => {
       const { state } = await import("/js/core/state.js");
       state.page = post ? { name: "post", id: post } : { name: "about" };
@@ -289,11 +290,11 @@ test("with the line back: replies go out, what may not be read goes away, and si
     await page.route("**/api/posts/still-visible", (route) => route.abort(), { times: 1 });
     await saveSome(page);
     await eventually("the first look is over", async () => { await sync("catchUp"); return true; });
-    await mark(901);
+    await mark(7000901);
     const waits = main(page).locator(".pending-reply-body");
     await page.evaluate(async () => {
       const { queueReply } = await import("/js/core/outbox.js");
-      await queueReply({ key: "k3", threadId: 901, targetId: 901, body: "one more" });
+      await queueReply({ key: "k3", threadId: 7000901, targetId: 7000901, body: "one more" });
     });
     await sync("catchUp");
     assert.ok(sent().includes("one more"));
@@ -301,15 +302,15 @@ test("with the line back: replies go out, what may not be read goes away, and si
     await goesAway(page.locator("#old-look"), "the post is drawn again with it");
 
     refuses = true;
-    await mark(901);
-    await page.evaluate(async () => (await import("/js/core/outbox.js")).queueReply({ key: "k4", threadId: 901, targetId: 901, body: "comes too late" }));
+    await mark(7000901);
+    await page.evaluate(async () => (await import("/js/core/outbox.js")).queueReply({ key: "k4", threadId: 7000901, targetId: 7000901, body: "comes too late" }));
     await sync("catchUp");
     await lists(waits, ["it was refused", "comes too late"], "refused ones stay on the page");
     await says(main(page).locator(".pending-reply-status").last(), say("offline.sendFailed", { reason: "too late" }));
 
-    assert.deepEqual(await savedIds(page), ["901:1", "903:0"]);
+    assert.deepEqual(await savedIds(page), ["7000901:1", "7000903:0"]);
     await tells(page, "blocked", 72);
-    await eventually("nothing of somebody you blocked", async () => (await savedIds(page)).join() === "901:0");
+    await eventually("nothing of somebody you blocked", async () => (await savedIds(page)).join() === "7000901:0");
 
     const drawInstead = (route, user = ME, message = "Failed to fetch") => page.evaluate(async ([where, who, words]) => {
       const { drawInstead: instead } = await import("/js/offline/sync.js");
@@ -319,7 +320,7 @@ test("with the line back: replies go out, what may not be read goes away, and si
     for (const [route, user] of [[{ name: "about" }, ME], [{ name: "home" }, null]]) assert.equal(await drawInstead(route, user), false);
     assert.equal(await drawInstead({ name: "home" }), true);
     await lists(main(page).locator(".saved-threads a"), ["a **fish** and ▒▒▒"], "home without a line");
-    assert.equal(await drawInstead({ name: "post", id: 901 }), true);
+    assert.equal(await drawInstead({ name: "post", id: 7000901 }), true);
     await says(main(page).locator("h1").first(), say("post.conversationTitle"));
     await page.evaluate(async () => (await import("/js/offline/index.js")).default.onSignOut());
     assert.deepEqual(await savedIds(page), []);
@@ -345,7 +346,7 @@ test("who's online: the staff first, twelve names at most, gone when nobody can 
     await lists(card.locator(".who-online-name"), ["boss_one", ...online.filter(({ username }) => username.startsWith("here")).slice(0, 11).map(({ username }) => username)], "the names");
     await says(card.locator(".who-online-more"), say("online.more", { count: 2 }));
     assert.equal(await card.locator("a").first().getAttribute("href"), "/users/boss_one");
-    assert.ok(sentOf(asked).some(([address, body]) => address === "POST /api/presence" && body.roster === true), "asking says you're here");
+    await eventually("asking says you're here", () => sentOf(asked).some(([address, body]) => address === "POST /api/presence" && body.roster === true));
     online = [];
     await watch({ id: 10 });
     await says(card.locator(".who-online-count"), "0");

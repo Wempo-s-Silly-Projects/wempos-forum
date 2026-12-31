@@ -96,17 +96,16 @@ function timerPanel(postId) {
   const none = () => list.replaceChildren(el("li", { class: "muted", text: t("postTimers.none") }));
 
   /** One change, what to say about it, and the list again. */
-  async function change(button, kindNow, options, done) {
+  async function change(button, kindNow, options, done, saved) {
     button.disabled = true;
     said.textContent = "";
     try {
       await api(timerPath("admin/post-timers", postId, kindNow), options);
+      saved?.();
       said.textContent = t(done);
       await load();
-      return true;
     } catch (error) {
       said.textContent = error.message;
-      return false;
     } finally {
       button.disabled = false;
     }
@@ -121,7 +120,11 @@ function timerPanel(postId) {
     if (!when.value) {
       said.textContent = t("postTimers.pickTime");
       when.focus();
-    } else if (await change(currentTarget, kind.value, { method: "PUT", body: { at: new Date(when.value).toISOString() } }, "postTimers.saved")) when.value = "";
+      return;
+    }
+    // Empty before it says "saved": the next time may be picked while the list still loads.
+    const empty = () => { when.value = ""; };
+    await change(currentTarget, kind.value, { method: "PUT", body: { at: new Date(when.value).toISOString() } }, "postTimers.saved", empty);
   }
   load().catch(none);
   return el("details", { class: "post-timers" }, el("summary", { text: t("modules.label.postTimers") }), list,

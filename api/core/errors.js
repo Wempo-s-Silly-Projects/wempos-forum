@@ -170,11 +170,12 @@ export function fail(status, code, options = {}) {
   throw new HttpError(status, message, { ...options, code });
 }
 
-// Deletes the database itself refuses: a trigger aborts them with this text.
+// Deletes the database itself refuses: a trigger, or a statement in the batch,
+// aborts them with this text.
 // It isn't the caller's fault, so the answer is a plain 409 with the code.
 const DATABASE_REFUSALS = Object.freeze({
   legal_hold_active: "legal_hold", // migration 0129
-  owner_must_stay: "owner_must_stay", // migration 0260
+  owner_must_stay: "owner_must_stay", // core/account-deletion.js
 });
 
 /** The error code for a delete the database refused, or null for any other error. */

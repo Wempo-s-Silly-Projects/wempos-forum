@@ -166,8 +166,9 @@ test("whoever asks after a change gets a new answer, not the one that was on its
     } finally {
       open();
     }
-    const answers = await page.evaluate(async () => (await Promise.all(globalThis.asking)).map(({ answer }) => answer));
-    assert.deepEqual(answers, [1, 1, 2], "two that ask together share one, the one after the change doesn't");
+    const [first, together, after] = await page.evaluate(async () => (await Promise.all(globalThis.asking)).map(({ answer }) => answer));
+    // Which of the two questions arrives first is up to the browser.
+    assert.deepEqual([first === together, first === after], [true, false], "two that ask together share one, the one after the change doesn't");
   });
 });
 
