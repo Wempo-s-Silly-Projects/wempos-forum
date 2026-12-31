@@ -37,11 +37,13 @@ const hashes = (count) => "#".repeat(count);
 // Ordinary words that the built-in list would hit by accident, one of them stretched.
 const ORDINARY = "a shirt, the annals and some rapping";
 // What somebody writes -> what everybody reads, with the list below.
-const LIST = ["zorvex", "plimar", "grumb*", "zub\\,tal", "shirt", "\\b(qy+)+z"].join("\n");
+const LIST = ["zorvex", "plimar", "grumb*", "zub\\,tal", "shirt", "\\b(qy+)+z", "\\bVyrn[ao]x", `\\bj${"abcdefghijklmnopq".split("").join("+")}+z`].join("\n");
 const SAMPLES = [
   ["zorvex ZorVex", `${hashes(6)} ${hashes(6)}`],
   ["my_zorvex_thing", `my_${hashes(6)}_thing`],
   ["prezorvexing prezorvex zorvexing", "prezorvexing prezorvex zorvexing"],
+  ["zorvex00 11zorvex", "zorvex00 11zorvex"],
+  ["vyrnox and VYRNAX", `${hashes(6)} and ${hashes(6)}`],
   ["z0rvex", hashes(6)],
   ["plim\u0430r", hashes(6)],
   ["pl\u00EDmar", hashes(6)],
@@ -55,8 +57,9 @@ const SAMPLES = [
   ["zub,tal but not tal", `${hashes(7)} but not tal`],
   ["a horse in a shirt", `a horse in a ${hashes(5)}`],
   ["look \u{1F595}\u{1F3FD} up", "look # up"],
-  // The last entry could take ages on a long text, so it's never used.
+  // These two entries could take ages on a long text, so they're never used.
   ["qyqyz", "qyqyz"],
+  ["jabcdefghijklmnopqz", "jabcdefghijklmnopqz"],
 ];
 
 test("the filter sees through disguises, leaves ordinary words alone, and reaches polls, names and branding", async () => {
