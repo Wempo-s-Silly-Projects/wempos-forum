@@ -59,7 +59,8 @@ test("an answer: none is picked on a hidden post, a banned asker's isn't listed,
 test("reminders: fifty posts at once, and nothing about a post that's hidden", async () => {
   const [me, author] = [await newMember("pastremind"), await newMember("pastremindby")];
   await withPeople("past-reminders", [me.person, author.person], async () => {
-    const ids = await putPosts(Array.from({ length: 51 }, () => ({ by: author.id, body: unique("remind me") })));
+    // From yesterday, so they don't push what other checks post off the front page.
+    const ids = await putPosts(Array.from({ length: 51 }, () => ({ by: author.id, body: unique("remind me"), age: DAY })));
     const [post, second] = ids;
     const list = (some) => `/api/bookmark-reminders?posts=${some}`;
     const remind = (id) => ["PUT", `/api/bookmark-reminders?post=${id}`, { at: now() + DAY }];
