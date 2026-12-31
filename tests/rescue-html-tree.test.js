@@ -71,11 +71,12 @@ test("selectors", () => {
 });
 
 test("a hostile page takes no more than its own length", () => {
-  const start = performance.now();
+  const start = process.cpuUsage(); // not the clock: a busy machine isn't a slow parser
   parseHtml("<div>".repeat(200_000));
   parseHtml("<a <a ".repeat(100_000));
   parseHtml("<b><i>".repeat(50_000) + "</b>".repeat(50_000));
   parseHtml("<!--".repeat(200_000));
   parseHtml("<li><p>".repeat(100_000));
-  assert.ok(performance.now() - start < 6000);
+  const { user } = process.cpuUsage(start);
+  assert.ok(user < 6e6, `${user / 1e6} s`);
 });
