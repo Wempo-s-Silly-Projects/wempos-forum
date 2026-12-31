@@ -75,6 +75,8 @@ test("a guest signs in on the website, says yes, and the app is in until they si
   const app = await waitingApp(person);
   await person.run("app-guest", async () => {
     const { page } = person;
+    // Leave the page first: what it's still asking for would go out signed out.
+    await page.goto("about:blank");
     await person.context.clearCookies();
     const { path, state, verifier } = newTry({ app: "cli", port: app.port, device: "my laptop" });
     await person.goto(path);
