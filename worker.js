@@ -62,7 +62,7 @@ import { handleProfilePinRoutes } from "./api/profile-pin.js";
 import { handleApiKeyRoutes } from "./api/api-keys.js";
 import { handleRecoveryEmailRoutes } from "./api/recovery-email.js";
 import { handleExportRoutes } from "./api/export.js";
-import { handleMaintenanceRoutes, maintenancePage, maintenanceRefusal, maintenanceScene } from "./api/maintenance.js";
+import { closedPage, handleMaintenanceRoutes, maintenancePage, maintenanceRefusal, maintenanceScene } from "./api/maintenance.js";
 import { siteLock } from "./api/site-lock.js";
 import { handleSiteSettingsRoutes } from "./api/site-settings.js";
 import { handleSiteTextRoutes } from "./api/site-texts.js";
@@ -215,6 +215,8 @@ async function serveStatic(request, env, ctx) {
   if (!env.ASSETS) return json({ error: "static assets are not configured." }, 503);
   try {
     const url = new URL(request.url);
+    const down = await closedPage(request, env, url);
+    if (down) return down;
     const file = honestStatus(await env.ASSETS.fetch(unconditional(request)), url);
     const page = await stampPage(file, env, request, url, (read) => answerRequest(read, env, ctx));
     // An old address may have moved; only a 404 is looked up.

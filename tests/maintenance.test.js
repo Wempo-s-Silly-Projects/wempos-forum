@@ -83,9 +83,29 @@ test("only the owner flips the switch, and then only the owner gets in", async (
   assert.equal((await guest("/mcp")).status, 503);
   assert.equal((await guest("/c/general/feed.xml")).status, 503);
   assert.equal((await guest("/api/version")).status, 200);
-  assert.equal((await guest("/")).status, 200);
   await owner(path, "PUT", { enabled: false });
   assert.equal((await member("/api/session")).status, 200);
+});
+
+test("with the switch on, visitors get the maintenance page and the owner's way in stays open", async () => {
+  const { as } = await forum();
+  const [owner, member, guest] = await Promise.all([OWNER, MEMBER, null].map(as));
+  const read = async (who, path) => {
+    const page = await who(path);
+    return [page.status, await page.text() === "file /maintenance.html"];
+  };
+  await owner("/api/admin/maintenance", "PUT", { enabled: true });
+  for (const who of [guest, member]) {
+    for (const path of ["/", "/posts/1", "/?settings"]) assert.deepEqual(await read(who, path), [503, true], path);
+    for (const path of ["/signin", "/recover-owner", "/admin", "/privacy", "/take-it-down"]) assert.deepEqual(await read(who, path), [200, false], path);
+    assert.deepEqual(await read(who, "/no/such/page"), [404, false]);
+    assert.deepEqual(await read(who, "/offline.html"), [200, false], "the browser keeps a copy of this one");
+    assert.equal((await who("/maintenance.js")).status, 200);
+  }
+  assert.equal((await guest("/")).headers.get("Retry-After"), "300");
+  assert.deepEqual(await read(owner, "/"), [200, false]);
+  await owner("/api/admin/maintenance", "PUT", { enabled: false });
+  assert.deepEqual(await read(guest, "/"), [200, false]);
 });
 
 test("three failed checks put the page up and three good ones take it down", async () => {

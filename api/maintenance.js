@@ -21,7 +21,8 @@
 // Maintenance, both kinds:
 //
 // - The owner's switch in the admin panel. API and agent routes answer 503,
-//   the page shell still loads, and only the owner can sign in and look around.
+//   everybody else sees the maintenance page, and only the owner can sign in and
+//   look around.
 // - The whole-site page: MAINTENANCE_MODE ("moving" for the database move,
 //   "on" for upkeep) or the automatic monitor. Nobody gets past it.
 
@@ -31,6 +32,7 @@ import { isAutoMaintenanceActive } from "./core/auto-maintenance.js";
 import { db, nowSeconds, saveSettingRow } from "./core/db.js";
 import { HttpError, json, negotiateApiError, rateLimit, readJson, securityHeaders } from "./core/http.js";
 import { MAINTENANCE_SETTING, maintenanceEnabled, setMaintenanceCache } from "./core/maintenance-state.js";
+import { pageAt } from "../public/js/shared/routes.js";
 
 // ---- the owner's switch -----------------------------------------------------
 
@@ -76,12 +78,18 @@ const SIGN_IN_PATHS = new Set([
 ]);
 const AGENT_SURFACE = /^\/(?:mcp|a2a|llms\.txt|(?:c\/[a-z0-9-]+\/)?feed\.xml)$/;
 
+// Pages that stay up while the switch is on: the owner's way back in, and the
+// ones people have to be able to read.
+const OPEN_PAGES = new Set(["signin", "recover-owner", "admin", "setup", "terms", "privacy", "copyright", "take-it-down"]);
+
+// A session that can't be read counts as nobody.
+const visitor = async (request, env) => (await readSession(request, env).catch(() => null))?.user;
+
 /** The 503 for API and agent routes while the owner's switch is on, or null. */
 export async function maintenanceRefusal(request, env, path) {
   const isApi = path.startsWith("/api/");
   if (ALWAYS_OPEN.has(path) || !(isApi || AGENT_SURFACE.test(path)) || !(await maintenanceEnabled(env))) return null;
-  // A session that can't be read counts as nobody.
-  const user = (await readSession(request, env).catch(() => null))?.user;
+  const user = await visitor(request, env);
   if (user?.role === "owner") return null;
   if (SIGN_IN_PATHS.has(path) || (path === "/api/session" && !user)) return null;
   return json({ error: "the forum is temporarily unavailable for maintenance", code: "maintenance_mode" }, 503, { "Retry-After": "60" });
@@ -118,6 +126,13 @@ function pageHeaders(from) {
 const withScene = (page, scene) => (typeof HTMLRewriter === "function"
   ? new HTMLRewriter().on("body", { element: (body) => { body.setAttribute("data-scene", scene); } }).transform(page)
   : page);
+
+/** The same page while the owner's switch is on, for a page somebody other than the owner asked for, or null. */
+export async function closedPage(request, env, url) {
+  const { name } = pageAt(url.pathname, url.search);
+  if (name === "not-found" || name === "mcp-setup" || OPEN_PAGES.has(name) || !(await maintenanceEnabled(env))) return null;
+  return (await visitor(request, env))?.role === "owner" ? null : maintenancePage(request, env, "upkeep");
+}
 
 /** What every request gets while the whole site is down. */
 export async function maintenancePage(request, env, scene) {

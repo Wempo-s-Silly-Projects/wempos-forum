@@ -16,6 +16,12 @@ The live version is shown at <https://wempos-forum.com/api/version>.
   blocks that, it starts at your first tap or key. There's a mute button, and it
   remembers what you picked.
 
+### Changed
+
+- When the owner closes the forum from the admin panel, visitors get the
+  maintenance page now, music included, instead of a forum where nothing loads.
+  Signing in as the owner and the legal pages still work.
+
 ### Fixed
 
 - The search box in the header isn't squeezed to almost nothing anymore in
