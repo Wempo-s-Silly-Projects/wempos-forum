@@ -45,20 +45,18 @@ fill in the form below. we need five things to process your request:
 4. **your signature**: type your full name.
 5. **how to reach you**: an email address or another way we can contact you.
 
-the form is the fastest way: it starts our 48-hour clock right away. can't use it? email ${LEGAL_CONTACT} with the same five things and put "take it down" in the subject. if something is missing, we'll write back and ask.
+can't use the form? email ${LEGAL_CONTACT} with the same five things and put "take it down" in the subject.
 
 ## 3. what we do
 
 - we remove the image within **48 hours** of receiving a valid request.
-- if nobody has decided after 24 hours, the forum hides what you reported by itself until a person has looked.
-- we also remove the copies we can find on the forum: the same file wherever it was posted, and changed copies (smaller, cropped, re-saved or screenshotted) once a person has checked them. no search finds every copy, so tell us if you see another one.
-- we take steps to prevent the same file from being posted again, and new uploads are compared with what we removed.
+- we also remove identical copies we can find on the forum (the same file, wherever it was posted), and we take steps to prevent the same file from being posted again.
 - we may contact you if we need more information to find it.
 - we don't tell the person who posted it who made the request.
 
 ## 4. what we keep
 
-we keep your request so we can act on it and keep a record of what we did. your signature, contact details and anything you added in the optional box are deleted one year after we decide on the request (while it's still open, we keep them so we can reach you). the rest (where the image was, what we did and when) stays as our record, with a fingerprint of the removed image (numbers about its shapes, not a picture anyone can look at) so copies can be recognised. some information may need to be kept longer if the law requires it. see the [privacy policy](/privacy).
+we keep your request so we can act on it and keep a record of what we did. your signature, contact details and anything you added in the optional box are deleted one year after we decide on the request (while it's still open, we keep them so we can reach you). the rest (where the image was, what we did and when) stays as our record. some information may need to be kept longer if the law requires it. see the [privacy policy](/privacy).
 
 ## 5. if it shows a child
 

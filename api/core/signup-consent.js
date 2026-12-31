@@ -37,9 +37,8 @@ export const ITEMIZED_CONSENT_COUNTRIES = Object.freeze(["CN", "KR"]);
 export const ITEMIZED_CONSENT_ITEMS = Object.freeze(["terms", "privacy", "overseas"]);
 // Bump when the wording or the items change (or the linked pages do), so
 // stored records say which version someone agreed to. 2026-12-21: the
-// privacy policy adds country, U.S. state and age group. 2026-12-30: it adds
-// picture fingerprints (removal requests, 0180) and who can read requests.
-export const CONSENT_NOTICE_VERSION = "2026-12-30";
+// privacy policy adds country, U.S. state and age group.
+export const CONSENT_NOTICE_VERSION = "2026-12-21";
 export const CONSENT_REQUIRED_MESSAGE = "you need to tick everything marked required to join.";
 
 const COUNTRY_PATTERN = /^[A-Z]{2}$/;
