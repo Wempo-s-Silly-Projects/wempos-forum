@@ -31,8 +31,8 @@ use crate::feed::Status;
 use crate::markup::Markup;
 use crate::member::Change;
 use crate::profile::{
-    badge, day_of, fields, is_cakeday, next_badge, post_row, social_links, summary, with_mention,
-    Profile,
+    badge, day_of, fields, is_cakeday, next_badge, post_row, rewind, social_links, summary,
+    with_mention, Profile,
 };
 use crate::text::{read, Reading};
 use crate::thread::id_of;
@@ -119,6 +119,7 @@ impl App {
                 | "wallReply"
                 | "wallPin"
                 | "pinPost"
+                | "pickYear"
         );
         if !is_one {
             return None;
@@ -136,6 +137,11 @@ impl App {
         }
         if !me {
             return Some(self.knock());
+        }
+        if name == "pickYear" {
+            let year = number.and_then(|year| u16::try_from(year).ok());
+            let name = page.name.clone();
+            return Some(vec![ask(&name, About::Year(year))]);
         }
         let change = match (name, first.as_str(), number) {
             ("followMember", ..) => {
@@ -229,7 +235,17 @@ impl App {
         }
         self.trouble = trouble.or(self.trouble.take());
         if came && what == About::Profile {
-            return self.ask_for_rest(name);
+            let me = self.me.as_ref().map(id_of);
+            let own = self.profiles().find(|page| page.name == name);
+            let own = own.filter(|page| me.is_some() && page.id() == me);
+            let total = own.and_then(|page| {
+                let count = |name: &str| page.data[name].as_u64();
+                Some(count("postsCount")? + count("repliesCount")?)
+            });
+            let badge = total.and_then(|total| self.own_badge(total));
+            let mut steps: Vec<Step> = badge.into_iter().collect();
+            steps.extend(self.ask_for_rest(name));
+            return steps;
         }
         vec![]
     }
@@ -261,6 +277,13 @@ impl App {
             (
                 self.site.opted_in("user-fields") && server.has("GET /api/user-fields/u/{name}"),
                 About::Fields,
+            ),
+            (
+                !others
+                    && self.me.is_some()
+                    && self.site.opted_in("discourse-rewind")
+                    && server.has("GET /api/me/rewind"),
+                About::Year(None),
             ),
         ];
         let wanted = parts.into_iter().filter(|(wanted, _)| *wanted);
@@ -509,6 +532,7 @@ impl App {
                 "all": links,
             })),
             "summary": summary(&page.summary, words),
+            "year": own.then(|| rewind(&page.year, words)),
             "fields": fields(&page.fields, words),
             "posts": posts,
             "postsStatus": page.posts.status.said().0,
@@ -706,6 +730,42 @@ mod tests {
         assert!(matches!(steps[..], [Step::Browse(_)]));
         act(&mut app, "back", json!([]));
         assert!(app.view(&WINDOW)["profile"].is_null());
+    }
+
+    #[test]
+    fn your_own_page_looks_back_at_a_year() {
+        let mut app = app();
+        app.receive(&Ask::Site, page("discourse-rewind", "5.3XTENDED"));
+        sign_in(&mut app);
+        let me = app.me.clone().expect("a member");
+        let name = me["username"].as_str().expect("a name").to_owned();
+        let mine = |what| Ask::About {
+            name: name.clone(),
+            what,
+        };
+        act(&mut app, "openLink", json!([format!("/users/{name}")]));
+        let steps = app.receive(&mine(About::Profile), Ok(Answer::About(me)));
+        assert!(steps.contains(&Step::Ask(mine(About::Year(None)))));
+        let found = json!({ "year": 2026, "years": [2026, 2025], "busiestMonth": 3,
+            "topBoard": null, "topPost": { "id": 5, "body": "hi" },
+            "stats": { "posts": 2, "replies": 0, "likesGiven": 1, "activeDays": 4 } });
+        app.receive(&mine(About::Year(None)), Ok(Answer::About(found)));
+        let shown = &app.view(&WINDOW)["profile"]["year"];
+        assert_eq!(shown["years"][1], json!({ "year": 2025, "picked": false }));
+        assert_eq!(shown["stats"].as_array().map(Vec::len), Some(4));
+        assert!(shown["lines"][0].as_str().unwrap().contains("March"));
+        assert_eq!(shown["best"]["href"], "/posts/5");
+        assert_eq!(
+            act(&mut app, "pickYear", json!([2025])),
+            [Step::Ask(mine(About::Year(Some(2025))))]
+        );
+        // A year with nothing in it says so, and leaves out the rest.
+        let quiet = json!({ "year": 2025, "years": [2026, 2025], "busiestMonth": 3,
+            "stats": { "posts": 0, "replies": 0, "activeDays": 0 } });
+        app.receive(&mine(About::Year(Some(2025))), Ok(Answer::About(quiet)));
+        let shown = &app.view(&WINDOW)["profile"]["year"];
+        assert_eq!(shown["lines"], json!([]));
+        assert!(shown["empty"].is_string() && shown["best"].is_null());
     }
 
     #[test]

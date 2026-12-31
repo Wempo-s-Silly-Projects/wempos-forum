@@ -10,7 +10,8 @@
     "part.title": "select text",
     "part.note": "select the words you want.",
     "settings.onDevice": "saved on this device only.",
-    "settings.elsewhere": "you on other sites"
+    "settings.elsewhere": "you on other sites",
+    "tour.account": "your account, notifications and settings live here."
   },
   "es": {
     "forums.title": "foros",
@@ -23,7 +24,8 @@
     "part.title": "seleccionar texto",
     "part.note": "selecciona las palabras que quieras.",
     "settings.onDevice": "Se guarda solo en este dispositivo.",
-    "settings.elsewhere": "tú en otros sitios"
+    "settings.elsewhere": "tú en otros sitios",
+    "tour.account": "aquí están tu cuenta, tus notificaciones y los ajustes."
   },
   "pt": {
     "forums.title": "fóruns",
@@ -36,7 +38,8 @@
     "part.title": "selecionar texto",
     "part.note": "seleciona as palavras que quiseres.",
     "settings.onDevice": "salvo só neste dispositivo.",
-    "settings.elsewhere": "você em outros sites"
+    "settings.elsewhere": "você em outros sites",
+    "tour.account": "aqui ficam a sua conta, as notificações e as definições."
   },
   "fr": {
     "forums.title": "forums",
@@ -49,7 +52,8 @@
     "part.title": "sélectionner du texte",
     "part.note": "sélectionne les mots que tu veux.",
     "settings.onDevice": "Enregistré uniquement sur cet appareil.",
-    "settings.elsewhere": "toi sur d’autres sites"
+    "settings.elsewhere": "toi sur d’autres sites",
+    "tour.account": "ton compte, tes notifications et les réglages sont ici."
   },
   "de": {
     "forums.title": "Foren",
@@ -62,7 +66,8 @@
     "part.title": "Text auswählen",
     "part.note": "Wähle die Wörter aus, die du willst.",
     "settings.onDevice": "Wird nur auf diesem Gerät gespeichert.",
-    "settings.elsewhere": "du auf anderen Seiten"
+    "settings.elsewhere": "du auf anderen Seiten",
+    "tour.account": "hier findest du dein Konto, deine Benachrichtigungen und die Einstellungen."
   },
   "it": {
     "forums.title": "forum",
@@ -75,7 +80,8 @@
     "part.title": "seleziona testo",
     "part.note": "seleziona le parole che vuoi.",
     "settings.onDevice": "Salvato solo su questo dispositivo.",
-    "settings.elsewhere": "tu su altri siti"
+    "settings.elsewhere": "tu su altri siti",
+    "tour.account": "qui trovi il tuo account, le notifiche e le impostazioni."
   },
   "ca": {
     "forums.title": "fòrums",
@@ -88,21 +94,24 @@
     "part.title": "selecciona text",
     "part.note": "selecciona les paraules que vulguis.",
     "settings.onDevice": "Es desa només en aquest dispositiu.",
-    "settings.elsewhere": "tu en altres llocs"
+    "settings.elsewhere": "tu en altres llocs",
+    "tour.account": "aquí hi ha el teu compte, les notificacions i la configuració."
   },
   "eu": {
     "forums.title": "foroak",
     "forums.add": "gehitu foro bat",
     "forums.address": "helbidea, adibidez wempos-forum.com",
     "forums.remove": "kendu",
-    "settings.onDevice": "Gailu honetan bakarrik gordeta."
+    "settings.onDevice": "Gailu honetan bakarrik gordeta.",
+    "tour.account": "hemen dituzu zure kontua, jakinarazpenak eta ezarpenak."
   },
   "eo": {
     "forums.title": "forumoj",
     "forums.add": "aldoni forumon",
     "forums.address": "ĝia adreso, ekzemple wempos-forum.com",
     "forums.remove": "forigi",
-    "settings.onDevice": "Konservita nur en ĉi tiu aparato."
+    "settings.onDevice": "Konservita nur en ĉi tiu aparato.",
+    "tour.account": "ĉi tie estas via konto, viaj sciigoj kaj la agordoj."
   },
   "ro": {
     "forums.title": "forumuri",
@@ -113,7 +122,8 @@
     "account.notKept": "acest dispozitiv nu a putut păstra autentificarea, așa că data viitoare va trebui să te autentifici din nou.",
     "account.answerThere": "răspunde în browser",
     "settings.onDevice": "Salvat doar pe acest dispozitiv.",
-    "settings.elsewhere": "tu pe alte site-uri"
+    "settings.elsewhere": "tu pe alte site-uri",
+    "tour.account": "aici sunt contul tău, notificările și setările."
   },
   "nl": {
     "forums.title": "forums",
@@ -126,14 +136,16 @@
     "part.title": "tekst selecteren",
     "part.note": "selecteer de woorden die je wilt.",
     "settings.onDevice": "Alleen op dit apparaat opgeslagen.",
-    "settings.elsewhere": "jij op andere sites"
+    "settings.elsewhere": "jij op andere sites",
+    "tour.account": "hier vind je je account, meldingen en instellingen."
   },
   "af": {
     "forums.title": "forums",
     "forums.add": "voeg 'n forum by",
     "forums.address": "die adres, soos wempos-forum.com",
     "forums.remove": "verwyder",
-    "settings.onDevice": "Slegs op hierdie toestel gestoor."
+    "settings.onDevice": "Slegs op hierdie toestel gestoor.",
+    "tour.account": "jou rekening, kennisgewings en instellings is hier."
   },
   "da": {
     "forums.title": "fora",
@@ -146,7 +158,8 @@
     "part.title": "markér tekst",
     "part.note": "markér de ord, du vil have.",
     "settings.onDevice": "Gemmes kun på denne enhed.",
-    "settings.elsewhere": "dig på andre sider"
+    "settings.elsewhere": "dig på andre sider",
+    "tour.account": "her finder du din konto, dine notifikationer og indstillingerne."
   },
   "nb": {
     "forums.title": "forumer",
@@ -159,7 +172,8 @@
     "part.title": "merk tekst",
     "part.note": "merk ordene du vil ha.",
     "settings.onDevice": "Lagres bare på denne enheten.",
-    "settings.elsewhere": "deg på andre sider"
+    "settings.elsewhere": "deg på andre sider",
+    "tour.account": "her finner du kontoen din, varslene og innstillingene."
   },
   "sv": {
     "forums.title": "forum",
@@ -172,7 +186,8 @@
     "part.title": "markera text",
     "part.note": "markera orden du vill ha.",
     "settings.onDevice": "Sparas bara på den här enheten.",
-    "settings.elsewhere": "du på andra sajter"
+    "settings.elsewhere": "du på andra sajter",
+    "tour.account": "här finns ditt konto, dina aviseringar och inställningarna."
   },
   "fi": {
     "forums.title": "foorumit",
@@ -182,14 +197,16 @@
     "account.notKept": "tämä laite ei voinut tallentaa kirjautumistasi, joten sinun täytyy kirjautua uudelleen ensi kerralla.",
     "account.answerThere": "vastaa selaimessa",
     "settings.onDevice": "Tallennetaan vain tähän laitteeseen.",
-    "settings.elsewhere": "sinä muilla sivustoilla"
+    "settings.elsewhere": "sinä muilla sivustoilla",
+    "tour.account": "täältä löydät tilisi, ilmoituksesi ja asetukset."
   },
   "et": {
     "forums.title": "foorumid",
     "forums.add": "lisa foorum",
     "forums.address": "aadress, näiteks wempos-forum.com",
     "forums.remove": "eemalda",
-    "settings.onDevice": "Salvestatakse ainult selles seadmes."
+    "settings.onDevice": "Salvestatakse ainult selles seadmes.",
+    "tour.account": "siin on sinu konto, teavitused ja seaded."
   },
   "pl": {
     "forums.title": "fora",
@@ -202,7 +219,8 @@
     "part.title": "zaznacz tekst",
     "part.note": "zaznacz słowa, które chcesz.",
     "settings.onDevice": "Zapisywane tylko na tym urządzeniu.",
-    "settings.elsewhere": "ty na innych stronach"
+    "settings.elsewhere": "ty na innych stronach",
+    "tour.account": "tutaj znajdziesz swoje konto, powiadomienia i ustawienia."
   },
   "cs": {
     "forums.title": "fóra",
@@ -215,7 +233,8 @@
     "part.title": "vybrat text",
     "part.note": "vyber slova, která chceš.",
     "settings.onDevice": "Uloženo jen v tomhle zařízení.",
-    "settings.elsewhere": "ty na jiných webech"
+    "settings.elsewhere": "ty na jiných webech",
+    "tour.account": "tady najdeš svůj účet, oznámení a nastavení."
   },
   "sk": {
     "forums.title": "fóra",
@@ -226,7 +245,8 @@
     "account.notKept": "toto zariadenie nemohlo uložiť prihlásenie, nabudúce sa budeš musieť prihlásiť znova.",
     "account.answerThere": "odpovedať v prehliadači",
     "settings.onDevice": "Uložené len v tomto zariadení.",
-    "settings.elsewhere": "ty na iných weboch"
+    "settings.elsewhere": "ty na iných weboch",
+    "tour.account": "tu nájdeš svoj účet, oznámenia a nastavenia."
   },
   "hu": {
     "forums.title": "fórumok",
@@ -235,42 +255,48 @@
     "forums.remove": "eltávolítás",
     "account.notKept": "ez az eszköz nem tudta megőrizni a bejelentkezésedet, így legközelebb újra be kell jelentkezned.",
     "account.answerThere": "válaszolj a böngészőben",
-    "settings.onDevice": "Csak ezen az eszközön van mentve."
+    "settings.onDevice": "Csak ezen az eszközön van mentve.",
+    "tour.account": "itt találod a fiókodat, az értesítéseidet és a beállításokat."
   },
   "hr": {
     "forums.title": "forumi",
     "forums.add": "dodaj forum",
     "forums.address": "adresa, na primjer wempos-forum.com",
     "forums.remove": "ukloni",
-    "settings.onDevice": "Sprema se samo na ovom uređaju."
+    "settings.onDevice": "Sprema se samo na ovom uređaju.",
+    "tour.account": "ovdje su tvoj račun, obavijesti i postavke."
   },
   "sr": {
     "forums.title": "форуми",
     "forums.add": "додај форум",
     "forums.address": "адреса, на пример wempos-forum.com",
     "forums.remove": "уклони",
-    "settings.onDevice": "Чува се само на овом уређају."
+    "settings.onDevice": "Чува се само на овом уређају.",
+    "tour.account": "овде су твој налог, обавештења и подешавања."
   },
   "bs": {
     "forums.title": "forumi",
     "forums.add": "dodaj forum",
     "forums.address": "adresa, na primjer wempos-forum.com",
     "forums.remove": "ukloni",
-    "settings.onDevice": "Čuva se samo na ovom uređaju."
+    "settings.onDevice": "Čuva se samo na ovom uređaju.",
+    "tour.account": "ovdje su tvoj račun, obavještenja i postavke."
   },
   "bg": {
     "forums.title": "форуми",
     "forums.add": "добави форум",
     "forums.address": "адресът, например wempos-forum.com",
     "forums.remove": "премахни",
-    "settings.onDevice": "Запазва се само на това устройство."
+    "settings.onDevice": "Запазва се само на това устройство.",
+    "tour.account": "тук са профилът ти, известията и настройките."
   },
   "sq": {
     "forums.title": "forumet",
     "forums.add": "shto një forum",
     "forums.address": "adresa, për shembull wempos-forum.com",
     "forums.remove": "hiq",
-    "settings.onDevice": "Ruhet vetëm në këtë pajisje."
+    "settings.onDevice": "Ruhet vetëm në këtë pajisje.",
+    "tour.account": "këtu janë llogaria jote, njoftimet dhe cilësimet."
   },
   "el": {
     "forums.title": "φόρουμ",
@@ -279,7 +305,8 @@
     "forums.remove": "αφαίρεση",
     "account.notKept": "αυτή η συσκευή δεν μπόρεσε να κρατήσει τη σύνδεσή σου, οπότε θα χρειαστεί να συνδεθείς ξανά την επόμενη φορά.",
     "account.answerThere": "απάντησε στον περιηγητή σου",
-    "settings.onDevice": "Αποθηκεύεται μόνο σε αυτή τη συσκευή."
+    "settings.onDevice": "Αποθηκεύεται μόνο σε αυτή τη συσκευή.",
+    "tour.account": "εδώ θα βρεις τον λογαριασμό σου, τις ειδοποιήσεις και τις ρυθμίσεις."
   },
   "ru": {
     "forums.title": "форумы",
@@ -292,7 +319,8 @@
     "part.title": "выделить текст",
     "part.note": "выдели нужные слова.",
     "settings.onDevice": "Сохраняется только на этом устройстве.",
-    "settings.elsewhere": "ты на других сайтах"
+    "settings.elsewhere": "ты на других сайтах",
+    "tour.account": "здесь твой аккаунт, уведомления и настройки."
   },
   "uk": {
     "forums.title": "форуми",
@@ -305,14 +333,16 @@
     "part.title": "виділити текст",
     "part.note": "виділи потрібні слова.",
     "settings.onDevice": "Зберігається лише на цьому пристрої.",
-    "settings.elsewhere": "ти на інших сайтах"
+    "settings.elsewhere": "ти на інших сайтах",
+    "tour.account": "тут твій обліковий запис, сповіщення й налаштування."
   },
   "be": {
     "forums.title": "форумы",
     "forums.add": "дадаць форум",
     "forums.address": "адрас, напрыклад wempos-forum.com",
     "forums.remove": "прыбраць",
-    "settings.onDevice": "Захоўваецца толькі на гэтай прыладзе."
+    "settings.onDevice": "Захоўваецца толькі на гэтай прыладзе.",
+    "tour.account": "тут твой уліковы запіс, апавяшчэнні і налады."
   },
   "tr": {
     "forums.title": "forumlar",
@@ -325,14 +355,16 @@
     "part.title": "metin seç",
     "part.note": "istediğin kelimeleri seç.",
     "settings.onDevice": "Yalnızca bu cihazda saklanır.",
-    "settings.elsewhere": "diğer sitelerde sen"
+    "settings.elsewhere": "diğer sitelerde sen",
+    "tour.account": "hesabın, bildirimlerin ve ayarların burada."
   },
   "az": {
     "forums.title": "forumlar",
     "forums.add": "forum əlavə et",
     "forums.address": "ünvanı, məsələn wempos-forum.com",
     "forums.remove": "sil",
-    "settings.onDevice": "Yalnız bu cihazda saxlanılır."
+    "settings.onDevice": "Yalnız bu cihazda saxlanılır.",
+    "tour.account": "hesabın, bildirişlərin və ayarların buradadır."
   },
   "ar": {
     "forums.title": "المنتديات",
@@ -345,7 +377,8 @@
     "part.title": "تحديد نص",
     "part.note": "حدّد الكلمات التي تريدها.",
     "settings.onDevice": "يُحفظ على هذا الجهاز فقط.",
-    "settings.elsewhere": "أنت على مواقع أخرى"
+    "settings.elsewhere": "أنت على مواقع أخرى",
+    "tour.account": "هنا تجد حسابك وإشعاراتك والإعدادات."
   },
   "he": {
     "forums.title": "פורומים",
@@ -354,7 +387,8 @@
     "forums.remove": "הסרה",
     "account.notKept": "המכשיר לא הצליח לשמור את ההתחברות, ולכן בפעם הבאה צריך יהיה להתחבר שוב.",
     "account.answerThere": "לענות בדפדפן",
-    "settings.onDevice": "נשמר במכשיר הזה בלבד."
+    "settings.onDevice": "נשמר במכשיר הזה בלבד.",
+    "tour.account": "כאן נמצאים החשבון שלך, ההתראות וההגדרות."
   },
   "fa": {
     "forums.title": "انجمن‌ها",
@@ -363,14 +397,16 @@
     "forums.remove": "حذف",
     "account.notKept": "این دستگاه نتوانست ورود شما را نگه دارد، پس دفعهٔ بعد باید دوباره وارد شوید.",
     "account.answerThere": "در مرورگر پاسخ بده",
-    "settings.onDevice": "فقط در همین دستگاه ذخیره می‌شود."
+    "settings.onDevice": "فقط در همین دستگاه ذخیره می‌شود.",
+    "tour.account": "حساب، اعلان‌ها و تنظیماتت اینجا هستند."
   },
   "hi": {
     "forums.title": "फ़ोरम",
     "forums.add": "फ़ोरम जोड़ें",
     "forums.address": "उसका पता, जैसे wempos-forum.com",
     "forums.remove": "हटाएँ",
-    "settings.onDevice": "सिर्फ़ इसी डिवाइस पर सहेजा जाता है।"
+    "settings.onDevice": "सिर्फ़ इसी डिवाइस पर सहेजा जाता है।",
+    "tour.account": "आपका अकाउंट, सूचनाएँ और सेटिंग्स यहाँ हैं।"
   },
   "id": {
     "forums.title": "forum",
@@ -383,7 +419,8 @@
     "part.title": "pilih teks",
     "part.note": "pilih kata yang kamu mau.",
     "settings.onDevice": "Hanya disimpan di perangkat ini.",
-    "settings.elsewhere": "kamu di situs lain"
+    "settings.elsewhere": "kamu di situs lain",
+    "tour.account": "akun, notifikasi, dan pengaturanmu ada di sini."
   },
   "ms": {
     "forums.title": "forum",
@@ -392,14 +429,16 @@
     "forums.remove": "buang",
     "account.notKept": "peranti ini tidak dapat menyimpan log masuk anda, jadi anda perlu log masuk semula lain kali.",
     "account.answerThere": "jawab dalam pelayar",
-    "settings.onDevice": "Disimpan pada peranti ini sahaja."
+    "settings.onDevice": "Disimpan pada peranti ini sahaja.",
+    "tour.account": "akaun, pemberitahuan dan tetapan anda ada di sini."
   },
   "fil": {
     "forums.title": "mga forum",
     "forums.add": "magdagdag ng forum",
     "forums.address": "ang address nito, gaya ng wempos-forum.com",
     "forums.remove": "alisin",
-    "settings.onDevice": "Sa device na ito lang naka-save."
+    "settings.onDevice": "Sa device na ito lang naka-save.",
+    "tour.account": "nandito ang account mo, mga notification at settings."
   },
   "vi": {
     "forums.title": "các diễn đàn",
@@ -412,21 +451,24 @@
     "part.title": "chọn văn bản",
     "part.note": "chọn những từ bạn muốn.",
     "settings.onDevice": "Chỉ lưu trên thiết bị này.",
-    "settings.elsewhere": "bạn trên các trang khác"
+    "settings.elsewhere": "bạn trên các trang khác",
+    "tour.account": "tài khoản, thông báo và cài đặt của bạn ở đây."
   },
   "th": {
     "forums.title": "ฟอรัม",
     "forums.add": "เพิ่มฟอรัม",
     "forums.address": "ที่อยู่ เช่น wempos-forum.com",
     "forums.remove": "นำออก",
-    "settings.onDevice": "บันทึกไว้ในอุปกรณ์นี้เท่านั้น"
+    "settings.onDevice": "บันทึกไว้ในอุปกรณ์นี้เท่านั้น",
+    "tour.account": "บัญชี การแจ้งเตือน และการตั้งค่าของคุณอยู่ตรงนี้"
   },
   "sw": {
     "forums.title": "majukwaa",
     "forums.add": "ongeza jukwaa",
     "forums.address": "anwani yake, kama wempos-forum.com",
     "forums.remove": "ondoa",
-    "settings.onDevice": "Huhifadhiwa kwenye kifaa hiki tu."
+    "settings.onDevice": "Huhifadhiwa kwenye kifaa hiki tu.",
+    "tour.account": "akaunti yako, arifa na mipangilio viko hapa."
   },
   "ja": {
     "forums.title": "フォーラム",
@@ -439,7 +481,8 @@
     "part.title": "テキストを選択",
     "part.note": "使いたい言葉を選んでね。",
     "settings.onDevice": "この端末にのみ保存されます。",
-    "settings.elsewhere": "ほかのサイトのあなた"
+    "settings.elsewhere": "ほかのサイトのあなた",
+    "tour.account": "アカウント、通知、設定はここにあります。"
   },
   "ko": {
     "forums.title": "포럼",
@@ -452,7 +495,8 @@
     "part.title": "텍스트 선택",
     "part.note": "원하는 단어를 선택하세요.",
     "settings.onDevice": "이 기기에만 저장돼요.",
-    "settings.elsewhere": "다른 사이트의 나"
+    "settings.elsewhere": "다른 사이트의 나",
+    "tour.account": "계정, 알림, 설정은 여기에 있어요."
   },
   "zh-Hans": {
     "forums.title": "论坛",
@@ -465,7 +509,8 @@
     "part.title": "选择文字",
     "part.note": "选中你想要的文字。",
     "settings.onDevice": "仅保存在此设备上。",
-    "settings.elsewhere": "你在其他网站"
+    "settings.elsewhere": "你在其他网站",
+    "tour.account": "你的账号、通知和设置都在这里。"
   },
   "zh-Hant": {
     "forums.title": "論壇",
@@ -478,13 +523,15 @@
     "part.title": "選取文字",
     "part.note": "選取你想要的文字。",
     "settings.onDevice": "僅儲存在此裝置上。",
-    "settings.elsewhere": "你在其他網站"
+    "settings.elsewhere": "你在其他網站",
+    "tour.account": "你的帳號、通知和設定都在這裡。"
   },
   "sr-Latn": {
     "forums.title": "forumi",
     "forums.add": "dodaj forum",
     "forums.address": "adresa, na primer wempos-forum.com",
     "forums.remove": "ukloni",
-    "settings.onDevice": "Čuva se samo na ovom uređaju."
+    "settings.onDevice": "Čuva se samo na ovom uređaju.",
+    "tour.account": "ovde su tvoj nalog, obaveštenja i podešavanja."
   }
 }

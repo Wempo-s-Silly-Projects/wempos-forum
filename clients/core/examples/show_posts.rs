@@ -108,7 +108,8 @@ impl Forum {
                 Ask::Templates => Answer::Templates(self.made_up["templates"].clone()),
                 Ask::Hint(_) => Answer::Hint(self.made_up["hint"].clone()),
                 Ask::Preview(_) => Answer::Preview(self.made_up["preview"].clone()),
-                Ask::Pause(_) => Answer::Paused,
+                Ask::Pause(_) | Ask::Tune(_) => Answer::Paused,
+                Ask::Live => Answer::Live(Value::Null),
                 Ask::Names { .. } => Answer::Names(list("names")),
                 Ask::Bell => Answer::Bell(list("notifications")),
                 Ask::Check(address) => Answer::Server(server(address, "Moss Forum", "1.0.0")),
@@ -133,6 +134,7 @@ impl Forum {
                     About::Following => json!({ "following": true }),
                     About::Summary => self.made_up["people"]["summary"].clone(),
                     About::Fields => self.made_up["people"]["fields"].clone(),
+                    About::Year(_) => self.made_up["people"]["year"].clone(),
                     About::Card => self.made_up["people"]["card"].clone(),
                 }),
                 Ask::SignIn { .. } => Answer::Code(Secret("made up".into())),
@@ -681,6 +683,25 @@ fn main() -> Outcome<()> {
     whole.me.clone_from(&member.me);
     states.insert("scanning".into(), whole.after("en", &two_steps, phone)?);
 
+    // Somebody new, and somebody with a warning to read.
+    let mut newcomer = rich(member.me.clone());
+    if let Some(me) = &mut newcomer.me {
+        me["joinedAt"] = newcomer.made_up["now"].clone();
+        me["invitedBy"] = json!("mossgoblin42");
+        me["onboarding"] = json!({ "postCount": 0 });
+    }
+    let tour = ("startTour", json!([]));
+    states.insert("greeted".into(), newcomer.after("en", &[], phone)?);
+    states.insert("deskGreeted".into(), newcomer.after("en", &[], desk)?);
+    states.insert("touring".into(), newcomer.after("en", &[tour], phone)?);
+    let secret = [
+        "up", "up", "down", "down", "left", "right", "left", "right", "b", "a",
+    ];
+    let secret = secret.map(|key| ("key", json!([key])));
+    states.insert("toy".into(), newcomer.after("en", &secret, big)?);
+    newcomer.made_up["settings"]["cases"]["blockingWarning"] = json!("C12");
+    states.insert("warned".into(), newcomer.after("en", &[], big)?);
+
     let mut marked = rich(member.me.clone());
     marked.made_up["thread"]["body"] = marked.made_up["marked"].clone();
     marked.made_up["thread"]["author"]["id"] = marked
@@ -754,6 +775,21 @@ fn main() -> Outcome<()> {
     ] {
         states.insert(name.into(), member.after("en", acts, window)?);
     }
+
+    // These need a post of your own, a forum that's out of reach, and a moment.
+    let mut changing = states["part"].clone();
+    changing["part"]["instead"] = json!("what's for dinner?");
+    states.insert("changing".into(), changing);
+    let mut waiting = states["thread"].clone();
+    let one = |key: &str, text: &str, failed: bool, note: &str| json!({ "key": key, "text": text, "failed": failed, "note": note, "going": false });
+    waiting["thread"]["waiting"] = json!([
+        one("1", "sent from a tunnel", false, "waiting for the internet"),
+        one("2", "sent to a locked post", true, "this post is locked."),
+    ]);
+    states.insert("waiting".into(), waiting);
+    let mut party = states["phone"].clone();
+    party["fun"]["party"] = json!(true);
+    states.insert("party".into(), party);
 
     let mut gone = first.app("en")?;
     gone.act("openLink", &[json!("/posts/9")], phone);

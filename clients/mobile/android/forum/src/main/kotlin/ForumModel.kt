@@ -23,6 +23,9 @@ package com.wemposforum.app
 import android.app.Application
 import android.content.ContentResolver
 import android.content.res.Configuration
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -97,7 +100,10 @@ private fun bytesOf(file: Uri, resolver: ContentResolver): ByteArray {
 
 /** The Rust side and what it drew last. It lives on when the phone is turned around. */
 class ForumModel(app: Application) : AndroidViewModel(app) {
-  private companion object { const val ALMOST_A_MINUTE_MS = 55_000L }
+  private companion object {
+    const val ALMOST_A_MINUTE_MS = 55_000L
+    const val QUIET_AFTER_MS = 500L
+  }
 
   class Shown(val state: Value, val dark: Boolean, val canGoBack: Boolean)
 
@@ -156,9 +162,25 @@ class ForumModel(app: Application) : AndroidViewModel(app) {
         val drawn = Pictures.read(picture) ?: return
         window.post { pictures.put(address, drawn) }
       }
+      override fun chime(sound: ByteArray, rate: UInt) { window.post { play(sound, rate.toInt()) } }
       override fun moved() { window.post { pictures.clear(); places.clear() } }
     })
     forum.start()
+  }
+
+  /** As a notification sound, so a phone on silent stays silent. A phone that can't play it just stays quiet. */
+  private fun play(sound: ByteArray, rate: Int) {
+    val kind = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+    val format = AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build()
+    val track = try {
+      AudioTrack.Builder().setAudioAttributes(kind).setAudioFormat(format).setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(sound.size).build()
+    } catch (_: UnsupportedOperationException) { return }
+    try {
+      track.write(sound, 0, sound.size)
+      track.play()
+    } catch (_: IllegalStateException) { return track.release() }
+    val milliseconds = sound.size * 1000L / (rate * 2)
+    window.postDelayed({ track.release() }, milliseconds + QUIET_AFTER_MS)
   }
 
   private fun show(state: Value) { shown = Shown(state, forum.isDark(), forum.canGoBack()) }

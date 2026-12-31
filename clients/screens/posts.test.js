@@ -284,3 +284,38 @@ it("a password in the settings can't be read over your shoulder", () => {
     assert.ok(secret.length > 0 && secret.every(({ props }) => props.type === "password"), name);
   }
 });
+
+it("a newcomer gets a card, a tour and what they have to read first", () => {
+  assert.match(said.greeted, /pull up a chair.*mossgoblin42.*say hi in general chatter.*take a quick tour.*hide the welcome card/s);
+  assert.match(said.deskGreeted, /hide the welcome card/);
+  assert.match(said.touring, /your account, notifications and settings live here.*next/s);
+  assert.doesNotMatch(said.touring, /search posts and members from this box/);
+  assert.match(said.warned, /you got a warning.*SOUP SOUP SOUP.*i understand/s);
+  assert.doesNotMatch(said.greeted, /you got a warning/);
+});
+
+it("your own page has your year, nobody else's does", () => {
+  const own = Object.entries(said).filter(([, text]) => text.includes("your 2026 in review"));
+  assert.ok(own.length > 0);
+  for (const [name, text] of own) assert.match(text, /days you posted.*busiest month was November.*soup or sandwich/s, name);
+  for (const [name] of own) assert.ok(find(drawn[name], ({ props }) => props.class === "view picked" && props["aria-pressed"] === true).length > 0, name);
+});
+
+it("a reply that waits says so, and one that was refused says why", () => {
+  assert.match(said.waiting, /sent from a tunnel.*waiting for the internet|waiting for the internet.*sent from a tunnel/s);
+  assert.match(said.waiting, /this post is locked\./);
+  const discards = find(drawn.waiting, ({ on }) => on.click?.[0]?.do === "dropWaiting");
+  assert.deepEqual(discards.map(({ on }) => on.click[0].with), [["1"], ["2"]]);
+});
+
+it("a part of your post can be written over", () => {
+  assert.deepEqual(find(drawn.changing, ({ props }) => props.name === "part-new").map(({ props }) => props.value), ["what's for dinner?"]);
+  assert.equal(find(drawn.changing, ({ props }) => props.name === "part").length, 0);
+});
+
+it("the secret keys open a box of balls, and a party has confetti over everything", () => {
+  assert.equal(find(drawn.toy, ({ props }) => props["data-enter"] === "balls").length, 1);
+  const layers = drawn.party.children.filter((child) => child.props);
+  assert.equal(layers.at(-1).props["data-enter"], "confetti");
+  assert.equal(find(drawn.phone, ({ props }) => props["data-enter"] === "confetti").length, 0);
+});

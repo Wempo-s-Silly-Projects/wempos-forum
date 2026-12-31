@@ -21,6 +21,7 @@
 //! Draws a translated screen with GPUI. Every piece becomes a real GPUI
 //! element with the look its classes give it; there is no web page anywhere.
 
+mod falling;
 mod sides;
 mod text_box;
 mod turned;
@@ -337,7 +338,8 @@ impl Screen {
         let mut made = div().id(SharedString::from(place.to_owned()));
         self.dress(made.style(), &style, by_hand);
         let sheet = self.sheet(&style, outer, &around);
-        if style.floats == Some(true) {
+        let only_for_the_eye = props.field("data-enter").as_text() == Some("confetti");
+        if style.floats == Some(true) && !only_for_the_eye {
             // What lies on top gets the clicks, not what's under it.
             made = made.occlude();
         }
@@ -412,7 +414,17 @@ impl Screen {
                 .into()
             });
         }
+        let enter = props.field("data-enter");
+        let kind = enter.as_text().and_then(falling::Kind::named);
+        let falling = kind.map(|kind| {
+            let bits = self.entered.borrow_mut().falling(place, kind);
+            falling::layer(
+                bits,
+                props.field("data-colors").as_text().unwrap_or_default(),
+            )
+        });
         let made = made.children(sheet).children(marker).children(children);
+        let made = made.children(falling);
         if props.field("data-enter").as_text() == Some("rise") {
             // From below the window up to where it belongs.
             let rise = Animation::new(RISE).with_easing(ease_out_quint());

@@ -33,6 +33,7 @@ mod screens;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::io::Read;
+use std::num::NonZero;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -49,6 +50,7 @@ use gpui::{
 use tokio::runtime::Runtime;
 use wempiler::{fitted, Rule, Value};
 use wempiler_gpui::{forget_passwords, Entered, Face, Screen, Show, Spot, TextBoxes, Touched};
+use wempos_forum_core::chime;
 use wempos_forum_core::format;
 use wempos_forum_core::picture::{self, MOST_BYTES};
 use wempos_forum_core::session::ForumClient;
@@ -359,6 +361,7 @@ impl Forum {
                         text_box.rewrite(how, window, cx);
                     }
                 }
+                Step::Chime => play_chime(),
                 Step::Keep => self.write_down(),
                 Step::Session(member) => self.keep_session(member, cx),
             }
@@ -663,6 +666,28 @@ impl Forum {
     }
 }
 
+/// Beside the window: opening the speakers can take a moment, and a computer
+/// without any just stays quiet.
+fn play_chime() {
+    const RATE: NonZero<u32> = NonZero::new(44_100).unwrap();
+    std::thread::spawn(|| {
+        let mut speakers = match rodio::DeviceSinkBuilder::open_default_sink() {
+            Ok(speakers) => speakers,
+            Err(error) => return eprintln!("no sound: {error}"),
+        };
+        speakers.log_on_drop(false);
+        let loud = |sample| f32::from(sample) / f32::from(i16::MAX);
+        let sound: Vec<f32> = chime(RATE.get()).into_iter().map(loud).collect();
+        let player = rodio::Player::connect_new(speakers.mixer());
+        player.append(rodio::buffer::SamplesBuffer::new(
+            NonZero::<u16>::MIN,
+            RATE,
+            sound,
+        ));
+        player.sleep_until_end();
+    });
+}
+
 impl Render for Forum {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         forget_passwords(&self.boxes);
@@ -775,7 +800,7 @@ impl Render for Forum {
                         this.act("mentionKey", &[Value::Text("escape".into())], window, cx);
                         window.focus(&this.focus, cx);
                         // A small window goes away with its box.
-                        if matches!(name.as_str(), "emoji" | "saved" | "part") {
+                        if matches!(name.as_str(), "emoji" | "saved" | "part" | "part-new") {
                             this.act("close", &[], window, cx);
                         }
                     }

@@ -9,6 +9,7 @@ edition.workspace = true
 dirs = "6"
 gpui = "0.3.0"
 gpui_platform = "0.3.0"
+rodio = { version = "0.23", default-features = false, features = ["playback"] }
 serde_json = { workspace = true }
 sys-locale = "0.3"
 tokio = { version = "1", features = ["rt-multi-thread"] }

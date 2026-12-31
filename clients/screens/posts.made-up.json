@@ -7,7 +7,7 @@
     "app-build": "5.3XTENDED@1a2b3c4",
     "site-name": "Demo forum",
     "site-modules-off": "search",
-    "site-modules-on": "hashtags,top-lists,list-filter,user-directory,discourse-gamification,featured-link,discourse-cakeday,suggested-topics,composer-messages,topic-templates,discourse-templates,user-summary,user-fields,user-card",
+    "site-modules-on": "hashtags,top-lists,list-filter,user-directory,discourse-gamification,featured-link,discourse-cakeday,suggested-topics,composer-messages,topic-templates,discourse-templates,user-summary,user-fields,user-card,discourse-rewind",
     "site-settings": "{\"canned_replies_groups\": \"members\", \"global_notice\": \"snack night is on friday, bring snacks\", \"topic_views_heat_low\": 20, \"topic_views_heat_medium\": 100, \"topic_views_heat_high\": 500, \"topic_post_like_heat_low\": 0.5, \"topic_post_like_heat_medium\": 1, \"topic_post_like_heat_high\": 2}"
   },
   "people": {
@@ -29,6 +29,10 @@
       "available": true, "stats": { "posts": 31, "replies": 84, "likesReceived": 205, "likesGiven": 77 },
       "topPosts": [{ "id": 2, "rootId": 2, "body": "soup or sandwich?", "createdAt": "2026-12-20T10:00:00.000Z", "likes": 12 }], "topReplies": [],
       "topBoards": [{ "board": "general", "count": 40 }, { "board": "polls", "count": 9 }]
+    },
+    "year": {
+      "year": 2026, "years": [2026, 2025], "busiestMonth": 11, "topBoard": "general", "topPost": { "id": 2, "rootId": 2, "body": "soup or sandwich?", "createdAt": "2026-12-20T10:00:00.000Z", "likes": 12 },
+      "stats": { "posts": 12, "replies": 40, "likesReceived": 96, "likesGiven": 31, "activeDays": 58 }
     },
     "fields": { "available": true, "fields": [{ "label": "favorite soup", "kind": "text", "value": "tomato, obviously" }, { "label": "has a frog", "kind": "checkbox", "value": "1" }] },
     "card": { "username": "mossgoblin42", "avatarUrl": null, "role": "member", "minimal": false, "bio": "i collect moss and strong opinions about soup.", "joinedAt": "2025-12-30T09:00:00.000Z", "postCount": 31 }
@@ -788,7 +792,7 @@
     "blocks": { "blocks": [{ "id": 9, "username": "wasp", "ownDirection": true }, { "id": 10, "username": "bee", "ownDirection": false }] },
     "following": { "following": [{ "id": 3, "username": "mossgoblin42" }] },
     "presence": { "invisible": true },
-    "cases": { "cases": [{ "id": 12, "outcome": "warning", "status": "active", "createdAt": "2026-12-01T10:00:00.000Z", "infractions": [{ "reason": "spam", "snapshot": "SOUP SOUP SOUP" }], "moderatorNote": "one soup is enough" }] },
+    "cases": { "cases": [{ "id": "C12", "outcome": "warning", "status": "active", "createdAt": "2026-12-01T10:00:00.000Z", "infractions": [{ "reason": "spam", "snapshot": "SOUP SOUP SOUP" }], "moderatorNote": "one soup is enough" }] },
     "twoStep": { "secret": "MADEUPMADEUP", "otpauth": "otpauth://totp/Demo:pixelpickle?secret=MADEUPMADEUP" }
   }
 }

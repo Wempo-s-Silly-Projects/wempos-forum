@@ -96,6 +96,15 @@ class PostsPicture {
   @Test fun gone() = phone.snapshot { Posts("gone", dark = false) }
   @Test fun failed() = phone.snapshot { Posts("failed", dark = false) }
 
+  @Test fun toy() = phone.snapshot { Posts("toy", dark = false) }
+  @Test fun changing() = phone.snapshot { Posts("changing", dark = true) }
+
+  /** What waits is at the end of a post. */
+  @Test fun waiting() {
+    phone.unsafeUpdateConfig(DeviceConfig.PIXEL_6.copy(screenHeight = 9000, softButtons = false))
+    phone.snapshot { Posts("waiting", dark = false) }
+  }
+
   /** The whole list on one very long phone. */
   @Test fun everything() {
     phone.unsafeUpdateConfig(DeviceConfig.PIXEL_6.copy(screenHeight = 11000, softButtons = false))

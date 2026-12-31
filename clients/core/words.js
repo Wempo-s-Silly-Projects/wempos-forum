@@ -121,6 +121,7 @@ function times(code) {
     pauses: Object.fromEntries(PAUSES.map((seconds) => [seconds, slowTime(seconds, known)])),
     date: months(known, { calendar, look: { dateStyle: "medium" } }),
     full: months(known, { calendar, look: { dateStyle: "long", timeStyle: "short" } }, time),
+    months: count(12).map((month) => new Date(Date.UTC(YEAR, month, 15)).toLocaleDateString(known, { calendar: "gregory", month: "long", timeZone: "UTC" })),
     hours: count(24).map((hour) => replaceOnce(time.format(Date.UTC(YEAR, 0, 1, hour, 47)), number(47), "{m}", `${known} hour ${hour}`)),
   };
 }

@@ -395,6 +395,20 @@ const introduction = ({ words, wide, lively, me }) => el("section", { class: wid
   !wide && !me && el("button", { class: "button primary panel-button", on: { click: () => act.openLink(SIGN_IN) } }, countIcon(ICONS.signIn), words["common.signIn"]),
   el("span", { class: wide ? "doodle doodle-wide" : "doodle doodle-narrow", text: ":3" }));
 
+/** One small card a day in your first week, and the tips. */
+const greeting = ({ words, greeting: card, touch }) => card && el("section", { class: "panel panel-wide", "aria-label": card.title },
+  heading(ICONS.sparkles, card.title, "panel-title"),
+  card.texts.map((text) => el("p", { text })),
+  el("div", { class: "filter" }, card.links.map(({ icon: name, href, outside, text }) => (outside
+    ? el("button", { class: "menu-item", on: { click: () => act.openOutside(outside) } }, icon(ICONS[name]), el("span", { class: "grow start", text }), icon(ICONS.open))
+    : el("button", { class: "menu-item", on: { click: () => act.openLink(href) } }, icon(ICONS[name]), el("span", { class: "grow start", text }))))),
+  card.tips.map(({ text, keyboard }) => !(keyboard && touch) && el("div", { class: "search" }, icon(keyboard ? ICONS.keyboard : ICONS.lightbulb), el("p", { class: "grow", text }))),
+  card.after && el("p", { class: "muted", text: card.after }),
+  card.hint && el("p", { class: "muted small", text: card.hint }),
+  el("div", { class: "buttons" },
+    card.tour && el("button", { class: "button secondary", on: { click: () => act.startTour() } }, countIcon(ICONS.compass), words["newcomer.tourStart"]),
+    el("button", { class: "button quiet", on: { click: () => act.hideCard(card.id) } }, countIcon(ICONS.cross), card.hide)));
+
 const door = ({ words, me }) => !me && el("section", { class: "panel" },
   heading(ICONS.chat, words["auth.doorTitle"], "panel-title"),
   el("p", { class: "muted", text: words["auth.signInBody"] }),
@@ -613,6 +627,14 @@ const suggested = ({ words, thread }) => el("section", { class: "panel" },
   heading(ICONS.newspaper, words["suggestedTopics.title"], "panel-title"),
   thread.suggested.map(({ href, text, by }) => el("button", { class: "found", on: { click: () => act.openLink(href) } }, icon(ICONS.chat), el("div", { class: "found-text grow" }, el("span", { class: "found-title", text }), by && el("span", { class: "muted small", text: by })))));
 
+/** Replies written without a line. They go out by themselves. */
+const waitingReplies = ({ words, thread }) => thread.waiting.map((one) => el("section", { class: "panel panel-wide", "aria-label": words["offline.yourReply"] },
+  el("div", { class: "marks" }, el("span", { class: "bold", text: words["offline.yourReply"] }),
+    !one.failed && el("span", { class: "chip waiting-chip" }, countIcon(one.going ? ICONS.loader : ICONS.hourglass), one.note)),
+  one.failed && el("div", { class: "said" }, countIcon(ICONS.warning), el("span", { class: "grow", text: one.note })),
+  el("p", { class: "words", text: one.text }),
+  el("div", { class: "buttons" }, el("button", { class: "button quiet small-button", disabled: one.going, on: { click: () => act.dropWaiting(one.key) } }, countIcon(ICONS.trash), words["offline.discard"]))));
+
 /** On a phone the bar at the top says this. */
 function pageTop({ words, room, deep, rightToLeft }, letter, title) {
   if (room === "phone") return null;
@@ -637,6 +659,7 @@ function page(state) {
     card(thread.post, { index: 0, toggle: null, opened: false, answers: false, fresh: false }, state),
     thread.tags.length > 0 && el("div", { class: "views", "aria-label": words["tags.chipsLabel"] }, thread.tags.map(({ label, href }) => el("button", { class: "post-tag", on: { click: () => act.openLink(href) } }, countIcon(ICONS.tag), label))),
     conversation(state),
+    waitingReplies(state),
     thread.write && replyBox(state),
     thread.suggested.length > 0 && suggested(state),
   ];
@@ -677,7 +700,7 @@ function memberTop(state) {
     el("div", { class: "poll-foot" },
       profile.counts && el("span", { class: "said" }, countIcon(ICONS.chats), profile.counts),
       profile.joined && el("span", { class: "said" }, countIcon(ICONS.calendar), profile.joined)),
-    next && el("div", { class: "filter" }, el("span", { class: "said" }, countIcon(ICONS.award), next.text),
+    next && el("div", { class: "filter" }, el("span", { class: "said" }, state.fun.gold ? el("span", { class: "icon in-button gold", text: ICONS.award }) : countIcon(ICONS.award), next.text),
       next.share && el("div", { class: "next-bar" }, el("div", { class: "poll-fill", style: { width: next.share } }))),
     el("div", { class: "buttons" }, memberButtons(state)));
 }
@@ -698,6 +721,16 @@ const memberSummary = ({ words, profile: { summary } }) => el("section", { class
   el("div", { class: "filter" }, el("h3", { class: "bold", text: words["userSummary.topBoards"] }),
     summary.boards.length === 0 && el("p", { class: "muted", text: words["userSummary.empty"] }),
     el("div", { class: "views" }, summary.boards.map(({ id, label, count }) => el("button", { class: "post-tag", on: { click: () => act.openBoard(id) } }, countIcon(boardIcon(id)), `${label} (${count})`)))));
+
+/** Your own year, which only you see. */
+const memberYear = ({ words, profile: { year } }) => el("section", { class: "panel panel-wide" },
+  heading(ICONS.calendar, year.title, "panel-title"),
+  year.years.length > 0 && el("nav", { class: "views", "aria-label": words["rewind.yearsLabel"] }, year.years.map(({ year: one, picked }) => el("button", { class: picked ? "view picked" : "view", "aria-pressed": picked, on: { click: () => act.pickYear(one) } }, countIcon(picked ? ICONS.check : ICONS.calendar), `${one}`))),
+  year.empty ? nothing(ICONS.calendar, year.empty) : [
+    el("div", { class: "views" }, year.stats.map(({ label, count }) => el("div", { class: "stat" }, el("span", { class: "stat-count", text: count }), el("span", { class: "muted small", text: label })))),
+    year.lines.map((text) => el("p", { text })),
+    year.best && el("div", { class: "filter" }, el("h3", { class: "bold", text: words["rewind.topPost"] }), postRow(year.best, words, false)),
+  ]);
 
 const memberPosts = ({ words, profile }) => el("section", { class: "panel panel-wide" },
   heading(ICONS.newspaper, words["profile.threadsTitle"], "panel-title"),
@@ -750,6 +783,7 @@ function memberPage(state) {
     banned && note(ICONS.ban, banned, "note-red"),
     links && memberLinks(links),
     summary && memberSummary(state),
+    profile.year && memberYear(state),
     fields.length > 0 && el("section", { class: "panel panel-wide" }, heading(ICONS.person, words["userFields.profileTitle"], "panel-title"),
       fields.map(({ label, value }) => el("div", { class: "found-text" }, el("span", { class: "muted small", text: label }), el("p", { class: "words", text: value })))),
     memberPosts(state),
@@ -1013,6 +1047,9 @@ const settingPanel = ({ icon: name, title, note: about, items, busy, said, good 
   busy && el("p", { class: "said" }, countIcon(ICONS.loader), state.words["common.loading"]),
   said && note(good ? ICONS.check : ICONS.warning, said, good ? "" : "note-red"));
 
+/** What the moderators have to say to you, above every page until you've read it. */
+const modNotices = (state) => state.notices.map((panel) => settingPanel(panel, state));
+
 const settingsPage = (state) => [
   pageTop(state, ICONS[state.group.icon], state.group.title),
   state.group.panels.map((panel) => settingPanel(panel, state)),
@@ -1050,8 +1087,8 @@ const footer = ({ words, can, links }) => el("div", { class: "footer" },
 const boardOf = ({ boards, board }) => boards.find(({ id }) => id === board);
 const newPost = ({ words, me, board }, look) => me && el("button", { class: `button primary ${look}`, on: { click: () => act.startPost() } },
   countIcon(board === "suggestions" ? ICONS.lightbulb : ICONS.pen), words[board === "suggestions" ? "composer.shareSuggestion" : "composer.startConversation"]);
-/** What just happened, good or bad. */
-const happened = ({ said, trouble }) => [said && note(ICONS.check, said, ""), trouble && note(ICONS.warning, trouble, "note-red")];
+/** What's above every page: what to read first, and what just happened, good or bad. */
+const happened = (state) => [modNotices(state), state.said && note(ICONS.check, state.said, ""), state.trouble && note(ICONS.warning, state.trouble, "note-red")];
 /** The list's name, and its icon. */
 function listName(state) {
   const here = boardOf(state);
@@ -1076,7 +1113,7 @@ function content(state) {
   return el("div", { class: "column" },
     happened(state),
     here && note(boardIcon(here.id), here.blurb, ""),
-    !here && !own && el("div", { class: "opening" }, introduction(state), wide && door(state)),
+    !here && !own && el("div", { class: "opening" }, introduction(state), wide && door(state), greeting(state)),
     !wide && newPost(state, ""),
     el("div", { class: "list-top" }, inRow(heading(letter, label, wide ? "heading" : "pile-title")), !own && board !== "suggestions" && views(state)),
     savedTools(state),
@@ -1148,7 +1185,7 @@ function desk(state) {
   if (room === "two") return el("div", { class: "desk" }, sidebar(state), el("main", { class: "page", "data-place": thread ? state.pagePlace : state.listPlace }, content(state)));
   return el("div", { class: "desk" }, sidebar(state), pile(state),
     el("main", { class: "page", "data-place": thread ? state.pagePlace : "welcome" }, el("div", { class: "column" }, happened(state),
-      reader ? readerPage(state) : state.group ? settingsPage(state) : profile ? memberPage(state) : thread ? page(state) : el("div", { class: "opening" }, introduction(state), door(state)), footer(state))));
+      reader ? readerPage(state) : state.group ? settingsPage(state) : profile ? memberPage(state) : thread ? page(state) : el("div", { class: "opening" }, introduction(state), door(state), greeting(state)), footer(state))));
 }
 
 // ---- The phone: a bar at both ends, and sheets from below
@@ -1438,6 +1475,14 @@ const pollTimes = ({ words, wide }) => el("div", { class: wide ? "forums forums-
   el("div", { class: "filter" }, DEADLINES.map(({ seconds, word }) => el("button", { class: "menu-item", on: { click: () => act.pollTime(seconds) } }, icon(seconds === 0 ? ICONS.cross : ICONS.clock), words[word]))),
   el("div", { class: "buttons" }, closeButton(words["common.cancel"])));
 
+/** Only these few words of your own post. */
+const changePart = ({ words, part, wide }) => el("div", { class: wide ? "forums forums-wide" : "forums" },
+  el("p", { class: "muted", text: words["fastEdit.prompt"] }),
+  el("textarea", { class: "box write-box", name: "part-new", "aria-label": words["fastEdit.prompt"], value: part.instead, on: { input: () => act.typed("part-new"), enter: () => act.savePart() } }),
+  el("div", { class: "buttons" },
+    el("button", { class: "button primary", on: { click: () => act.savePart() } }, countIcon(ICONS.check), words["common.save"]),
+    closeButton(words["common.cancel"])));
+
 /** A post's words on their own, to copy or quote only some of them. */
 const partWindow = ({ words, part, wide }) => el("div", { class: wide ? "forums forums-wide" : "forums" },
   el("p", { class: "muted", text: words["part.note"] }),
@@ -1445,6 +1490,7 @@ const partWindow = ({ words, part, wide }) => el("div", { class: wide ? "forums 
   el("div", { class: "buttons" },
     part.quotes && el("button", { class: "button primary", disabled: !part.any, on: { click: () => act.quotePart() } }, countIcon(ICONS.quoting), words["render.quote"]),
     el("button", { class: "button secondary", on: { click: () => act.copyPart() } }, countIcon(part.copied ? ICONS.check : ICONS.copy), words[part.copied ? "takeItDown.packetCopied" : "takeItDown.packetCopy"]),
+    part.edits && el("button", { class: "button secondary", disabled: !part.any, on: { click: () => act.editPart() } }, countIcon(ICONS.pen), words["common.edit"]),
     closeButton(words["common.close"])));
 
 /** Where to share a post. A phone has a window of its own for that. */
@@ -1458,6 +1504,15 @@ const shareWindow = ({ words, sharing, copied, wide }) => el("div", { class: wid
       el("button", { class: "button quiet", on: { click: () => act.saveMastodon() } }, countIcon(ICONS.check), words["share.mastodonSave"])),
     sharing.wrong && note(ICONS.warning, words["share.mastodonInvalid"], "note-red")),
   el("div", { class: "buttons" }, closeButton(words["common.close"])));
+
+const TOUR_ICONS = { account: ICONS.person, search: ICONS.magnifier, theme: ICONS.sun };
+/** One stop of the tour. */
+const tourWindow = ({ words, tour, wide }) => el("div", { class: wide ? "forums card-window" : "forums" },
+  el("div", { class: "search" }, el("span", { class: "icon empty-icon", text: TOUR_ICONS[tour.place] }), el("p", { class: "grow", text: tour.text })),
+  el("div", { class: "buttons" },
+    el("button", { class: "button primary", on: { click: () => act.tourOn() } }, countIcon(tour.last ? ICONS.check : ICONS.forward), words[tour.last ? "common.done" : "common.next"]),
+    !tour.first && el("button", { class: "button quiet", on: { click: () => act.tourBack() } }, countIcon(ICONS.back), words["common.back"]),
+    !tour.last && closeButton(words["common.close"])));
 
 const REMINDERS = [{ when: "later", word: "bookmarkReminder.later" }, { when: "tomorrow", word: "bookmarkReminder.tomorrow" }, { when: "nextWeek", word: "bookmarkReminder.nextWeek" }];
 /** When to say something about a saved post. */
@@ -1489,6 +1544,11 @@ const moreWindow = (state) => {
       closeButton(words["common.cancel"])));
 };
 
+/** For whoever knows the secret keys. */
+const toyWindow = ({ words }) => el("div", { class: "forums" },
+  el("div", { class: "toy", "data-enter": "balls", "data-colors": "#e8a33d #5b8def #e25d7a #4fb39a #9a6fd8" }),
+  el("div", { class: "buttons" }, closeButton(words["common.close"])));
+
 export function posts(state) {
   return el("div", { class: "screen", dir: state.rightToLeft ? "rtl" : "ltr" },
     state.announcement && el("p", { class: "announcement", text: state.announcement }),
@@ -1505,12 +1565,15 @@ export function posts(state) {
     state.picker && onTop(ICONS.smile, state.words["emojiPicker.title"], emojiWindow(state), state),
     state.savedReplies && onTop(ICONS.clipboard, state.words["modules.label.cannedReplies"], savedWindow(state), state),
     state.pollTime && onTop(ICONS.clock, state.words["polls.deadlineLabel"], pollTimes(state), state),
-    state.part && onTop(ICONS.marker, state.words["part.title"], partWindow(state), state),
+    state.part && (state.part.instead === null ? onTop(ICONS.marker, state.words["part.title"], partWindow(state), state) : onTop(ICONS.pen, state.words["render.editPost"], changePart(state), state)),
     state.naming && onTop(ICONS.folder, state.words[state.naming.new ? "folders.new" : "folders.rename"], folderWindow(state), state),
     state.shelf && onTop(ICONS.folder, state.words["folders.addTo"], shelfWindow(state), state),
     state.form && onTop(FORM_ICONS[state.form.kind], formTitle(state), moreWindow(state), state),
+    state.tour && onTop(ICONS.compass, state.words["newcomer.tourStart"], tourWindow(state), state),
     state.asking && question(state),
     state.door && onTop(ICONS.signIn, state.words[state.door.code ? "auth.totpTitle" : "common.signIn"], signingIn(state), state),
     state.help && shortcuts(state),
-    state.picture && lightbox(state));
+    state.picture && lightbox(state),
+    state.fun.toy && onTop(ICONS.sparkles, state.words["fun.toyTitle"], toyWindow(state), state),
+    state.fun.party && el("div", { class: "confetti", "data-enter": "confetti", "data-colors": "#26ccff #a25afd #ff5e7e #88ff5a #fcff42 #ffa62d #ff36ff" }));
 }

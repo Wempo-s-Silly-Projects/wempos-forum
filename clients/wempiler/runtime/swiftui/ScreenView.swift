@@ -327,6 +327,10 @@ private struct PieceView: View {
       let edge = SideEdge(side: side, width: style.edgeWidth ?? 0, next: line, corners: shape, color: color(shades), dashed: style.edgeDashed == true, mirrored: direction == .rightToLeft)
       made = AnyView(made.overlay(edge.allowsHitTesting(false)))
     }
+    if let kind = props.field("data-enter").asText, ["confetti", "balls"].contains(kind) {
+      let colors = (props.field("data-colors").asText ?? "").split(separator: " ").compactMap { hex(String($0)) }
+      made = AnyView(made.overlay(FallingLayer(balls: kind == "balls", colors: colors.map(color))))
+    }
     if style.clip == true || piece.field("tag").asText == "img" { made = AnyView(made.clipShape(shape)) }
     made = AnyView(made.overlay(floating))
     if let shades = style.shadowColor {
@@ -390,6 +394,42 @@ private struct PieceView: View {
         .onHover { over = $0 && !disabled }
         .disabled(disabled)
         .opacity(disabled ? 0.6 : 1)
+    }
+  }
+}
+
+/// `data-enter="confetti"` and `data-enter="balls"`. Without movement there's no confetti, and the balls just lie there.
+private struct FallingLayer: View {
+  let colors: [Color]
+  @State private var falling: Falling
+  @State private var since = Date()
+  @State private var over = false
+  @Environment(\.accessibilityReduceMotion) private var still
+
+  init(balls: Bool, colors: [Color]) {
+    self.colors = colors
+    _falling = State(initialValue: Falling(balls: balls))
+  }
+
+  var body: some View {
+    TimelineView(.animation(paused: still || over)) { now in
+      Canvas { canvas, size in
+        guard !colors.isEmpty, falling.balls || !still else { return }
+        let passed = Int(now.date.timeIntervalSince(since) * Falling.steps)
+        falling.goOn(wide: size.width, tall: size.height, until: still || over ? falling.lasts : passed)
+        for (index, bit) in falling.bits.enumerated() {
+          let half = falling.balls ? bit.size : bit.size * 0.7
+          let place = CGRect(x: bit.x - bit.size, y: bit.y - half, width: bit.size * 2, height: half * 2)
+          let seen = falling.balls ? 1 : 1 - Double(falling.done) / Double(falling.lasts)
+          canvas.fill(falling.balls ? Path(ellipseIn: place) : Path(place), with: .color(colors[index % colors.count].opacity(seen)))
+        }
+      }
+    }
+    .allowsHitTesting(false)
+    .accessibilityHidden(true)
+    .task {
+      try? await Task.sleep(for: .seconds(Double(falling.lasts) / Falling.steps))
+      over = true
     }
   }
 }

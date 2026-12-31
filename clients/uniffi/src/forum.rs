@@ -67,6 +67,9 @@ pub trait MemberPhone: Send + Sync {
     fn share(&self, title: String, address: String);
     /// What's behind an address `Forum::picture` asked for.
     fn picture(&self, address: String, picture: Vec<u8>);
+    /// The short sound for something new: one channel, two bytes a sample, the
+    /// low one first.
+    fn chime(&self, sound: Vec<u8>, rate: u32);
     /// Another forum is open. It can have other pictures at the same addresses.
     fn moved(&self);
 }
@@ -395,6 +398,11 @@ fn run(
                 };
                 phone.keep(inside.saved());
             }
+            Step::Chime => {
+                const RATE: u32 = 44_100;
+                let sound = wempos_forum_core::chime(RATE);
+                phone.chime(sound.into_iter().flat_map(i16::to_le_bytes).collect(), RATE);
+            }
             Step::Keep => phone.keep(inside.saved()),
         }
     }
@@ -462,6 +470,9 @@ mod tests {
         }
         fn picture(&self, address: String, _: Vec<u8>) {
             self.note("picture", address);
+        }
+        fn chime(&self, sound: Vec<u8>, rate: u32) {
+            self.note("chime", format!("{} {rate}", sound.len()));
         }
         fn moved(&self) {
             self.note("moved", String::new());

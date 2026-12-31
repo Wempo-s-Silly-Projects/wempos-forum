@@ -121,7 +121,7 @@ clients/screens/posts.js + posts.css
 
 Try the desktop: `cd clients && WEMPO_FORUM=http://localhost:8787 cargo run -p
 wempos-forum-desktop` next to `pnpm dev`. Linux needs `libxkbcommon-dev`,
-`libxkbcommon-x11-dev` and Vulkan. The pictures of the Android version:
+`libxkbcommon-x11-dev`, `libasound2-dev` (sounds) and Vulkan. The pictures of the Android version:
 `cd clients/mobile/android && gradle :screens:recordPaparazziDebug`.
 
 ## The moderation desk

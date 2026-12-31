@@ -60,7 +60,7 @@ pub mod thread;
 pub mod tools;
 pub mod words;
 
-pub use app::{About, Answer, App, Ask, Frame, Kept, Room, Spot, Step, Window};
+pub use app::{chime, About, Answer, App, Ask, Frame, Kept, Room, Spot, Step, Window};
 pub use error::ForumError;
 pub use jiff::Timestamp;
 

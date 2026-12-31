@@ -40,6 +40,7 @@ use crate::feed::{Feed, FeedPage, FeedRequest, Own, Status};
 use crate::format;
 use crate::keys::Keys;
 use crate::lists::{is_tag, List, ListRequest};
+use crate::live::Tune;
 use crate::markup::tick;
 use crate::member::{is_staff, length, mark, react, vote, Change, Mark, Secret, Seen, To};
 use crate::more::ExtraRequest;
@@ -53,14 +54,22 @@ use crate::thread::{id_of, Thread, ENOUGH_TO_LIST, FEW};
 use crate::words::Words;
 
 mod extras;
+mod fun;
+mod home;
 mod lists;
+mod live;
 mod more;
+mod outbox;
 mod panels;
 mod profiles;
 mod settings;
 mod tools;
 
 use extras::Over;
+pub use fun::chime;
+use fun::Fun;
+use live::Live;
+use outbox::{Outbox, Waiting};
 use profiles::{WALL, WALL_MOST};
 use tools::Toolbox;
 
@@ -105,6 +114,8 @@ pub enum About {
     Summary,
     /// Their answers to the owner's own questions.
     Fields,
+    /// The reader's own year on the forum; None: the newest one.
+    Year(Option<u16>),
     Card,
 }
 
@@ -118,6 +129,8 @@ impl About {
             Self::Following => format!("/api/users/{name}/follow"),
             Self::Summary => format!("/api/user-summary/{name}"),
             Self::Fields => format!("/api/user-fields/u/{name}"),
+            Self::Year(None) => "/api/me/rewind".into(),
+            Self::Year(Some(year)) => format!("/api/me/rewind?year={year}"),
             Self::Card => format!("/api/user-card/{name}"),
         }
     }
@@ -182,6 +195,10 @@ pub enum Ask {
     Preview(String),
     /// Only a moment: the number says what for.
     Pause(u64),
+    /// What the live connection is about from here on.
+    Tune(Tune),
+    /// The next thing the live connection says. That can take a while.
+    Live,
     /// Members whose name has this in it.
     Names {
         turn: u64,
@@ -230,6 +247,8 @@ pub enum Answer {
     Names(Vec<Value>),
     About(Value),
     Setting(Value),
+    /// What the live connection said. Null: it's closed.
+    Live(Value),
 }
 
 /// Something only the window can do.
@@ -281,6 +300,8 @@ pub enum Step {
     Remove(Url),
     /// `kept()` changed: write it down for the next start.
     Keep,
+    /// The sound of `chime`: something new came in.
+    Chime,
 }
 
 /// Where a piece goes that comes into the window.
@@ -356,6 +377,28 @@ pub struct Place {
     /// What the member looked for lately, the last one first.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub searches: Vec<String>,
+    /// The cards on the first page the member put away, and when.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub away: BTreeMap<String, i64>,
+    /// Replies written without a line, the oldest first.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub outbox: Vec<Waiting>,
+    /// The badge the member was last seen with here, counted from the first.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub badge: Option<usize>,
+}
+
+impl Place {
+    /// Whoever comes next must not find what this member left here.
+    fn forget(&mut self) {
+        self.drafts.clear();
+        self.tries.clear();
+        self.gifs.clear();
+        self.searches.clear();
+        self.away.clear();
+        self.outbox.clear();
+        self.badge = None;
+    }
 }
 
 /// What the app remembers between two starts.
@@ -588,6 +631,11 @@ pub struct App {
     folders: Vec<Value>,
     extras: more::Extras,
     settings: Settings,
+    outbox: Outbox,
+    live: Live,
+    fun: Fun,
+    /// Where the tour is.
+    tour: Option<usize>,
     /// How much room there was the last time the reader did something.
     room: Room,
 }
@@ -655,6 +703,10 @@ impl App {
             folders: vec![],
             extras: more::Extras::default(),
             settings: Settings::default(),
+            outbox: Outbox::default(),
+            live: Live::default(),
+            fun: Fun::default(),
+            tour: None,
             room: Room::Phone,
         }
     }
@@ -689,10 +741,11 @@ impl App {
             self.forums = None;
             return vec![];
         }
+        let mut steps = self.hang_up();
         let mut kept = std::mem::take(&mut self.kept);
         kept.forum = Some(origin.to_owned());
         *self = Self::new(url.clone(), kept, std::mem::take(&mut self.languages));
-        let mut steps = vec![Step::Connect(url), Step::Keep];
+        steps.extend([Step::Connect(url), Step::Keep]);
         steps.extend(self.start());
         steps
     }
@@ -785,12 +838,18 @@ impl App {
     /// then if there's something new for the member.
     pub fn minute(&mut self) -> Vec<Step> {
         self.minutes += 1;
-        let bell = self.me.is_some() && self.minutes.is_multiple_of(BELL_MINUTES);
-        let has = self.server().has("GET /api/presence");
+        // The live connection says both by itself.
+        let live = self.live.is_up();
+        let bell = !live && self.me.is_some() && self.minutes.is_multiple_of(BELL_MINUTES);
+        let has = !live && self.server().has("GET /api/presence");
         // The answers to its questions are given on the website.
         let who = self.unsure || bell || self.owes_answers();
         let asks = [who.then_some(Ask::Who), has.then_some(Ask::Online)];
-        asks.into_iter().flatten().map(Step::Ask).collect()
+        self.outbox.wake();
+        let waiting = self.send_waiting();
+        let asks = asks.into_iter().flatten().map(Step::Ask);
+        self.live.someone_is_here();
+        asks.chain(waiting).chain(self.tune()).collect()
     }
 
     /// The forum has a few questions before this member can post. The website
@@ -832,6 +891,8 @@ impl App {
             || self.writing.is_some()
             || self.forums.is_some()
             || self.picture.is_some()
+            || self.tour.is_some()
+            || self.fun.toy
             || self.help
     }
 
@@ -875,7 +936,9 @@ impl App {
 
     /// What the screen's `act.something(...)` calls do.
     pub fn act(&mut self, name: &str, with: &[Value], window: &Window) -> Vec<Step> {
-        let steps = self.do_act(name, with, window);
+        self.end_party();
+        let mut steps = self.do_act(name, with, window);
+        steps.extend(self.tune());
         let in_front = match self.pages.last() {
             Some(Page::Group(key)) => Some(*key),
             _ => None,
@@ -918,6 +981,12 @@ impl App {
         self.trouble = None;
         self.said = None;
         let menu = self.menu.take();
+        if name == "dropWaiting" {
+            return self.drop_waiting(text.unwrap_or_default());
+        }
+        if let Some(steps) = self.act_on_home(name, first, window) {
+            return steps;
+        }
         if let Some(steps) = self.act_on_extras(name, with, window) {
             return steps;
         }
@@ -933,7 +1002,7 @@ impl App {
         if let Some(steps) = self.act_on_more(name, with, window) {
             return steps;
         }
-        if let Some(steps) = self.act_on_settings(name, with) {
+        if let Some(steps) = self.act_on_settings(name, with, window) {
             return steps;
         }
         match (name, text, id) {
@@ -1066,6 +1135,8 @@ impl App {
             ("close", ..) if self.door.is_some() && self.leaving.is_none() => self.shut(),
             ("close", ..) => {
                 let open = self.leaving.take().is_some()
+                    || self.tour.take().is_some()
+                    || std::mem::take(&mut self.fun.toy)
                     || self.asking.take().is_some()
                     || self.over.take().is_some()
                     || self.put_down()
@@ -1088,6 +1159,8 @@ impl App {
             }
             ("goBack", ..) => {
                 self.leaving = None;
+                self.tour = None;
+                self.fun.toy = false;
                 self.picture = None;
                 self.help = false;
                 self.forums = None;
@@ -1167,6 +1240,7 @@ impl App {
                 vec![Step::Keep]
             }
             ("search", ..) => self.find(),
+            ("key", Some(key), _) if self.secret_key(key) => vec![],
             ("key", Some(key), _) => match self.keys.read(key, window.now, !self.kept.no_keys) {
                 Some(act) if act != "close" && self.is_covered() => vec![],
                 Some("home") => self.follow("/"),
@@ -1459,7 +1533,7 @@ impl App {
                 }
             }
             (Some(name), _) if name.starts_with("poll-") => self.typed_poll(name, text),
-            (Some(name @ ("emoji" | "saved")), _) => self.typed_tool(name, &text),
+            (Some(name @ ("emoji" | "saved" | "part-new")), _) => self.typed_tool(name, &text),
             (Some("mastodon"), _) => {
                 self.mastodon = text;
                 self.mastodon_wrong = false;
@@ -1631,6 +1705,16 @@ impl App {
 
     /// Answers what's left to do with it.
     pub fn receive(&mut self, ask: &Ask, answer: Result<Answer, ForumError>) -> Vec<Step> {
+        // A pause is over without anybody answering.
+        let there_is_a_line = answer.is_ok() && !matches!(ask, Ask::Pause(_) | Ask::Tune(_));
+        let mut steps = self.take_in(ask, answer);
+        steps.extend(self.ring());
+        steps.extend(there_is_a_line.then(|| self.send_waiting()).flatten());
+        steps.extend(self.tune());
+        steps
+    }
+
+    fn take_in(&mut self, ask: &Ask, answer: Result<Answer, ForumError>) -> Vec<Step> {
         match (ask, answer) {
             (Ask::Thread(id), answer) => {
                 let post = answer.and_then(|answer| match answer {
@@ -1644,27 +1728,38 @@ impl App {
                     Answer::Replies(page) => Ok(page),
                     _ => Err(ForumError::Json("not a list of replies".into())),
                 });
-                let new: Vec<i64> = replies
+                let mut new: Vec<i64> = replies
                     .iter()
                     .flat_map(|page| page["replies"].as_array().into_iter().flatten())
                     .map(id_of)
                     .collect();
-                let Some(page) = self
-                    .posts()
-                    .find(|page| page.id == *to || page.under.contains_key(to))
-                else {
+                let again = before.is_none().then(|| self.asked_for(*to)).flatten();
+                let Some(page) = self.posts().find(|page| page.id == *to || page.has(*to)) else {
                     return vec![];
                 };
-                match page.receive_replies(*to, *before, replies) {
+                let is_news = page.id == *to && before.is_none();
+                if is_news {
+                    new.retain(|reply| !page.has(*reply));
+                }
+                let received = page.receive_replies(*to, *before, replies);
+                if is_news {
+                    new.retain(|reply| page.has(*reply));
+                }
+                let (id, newest) = (page.id, page.newest());
+                if is_news {
+                    self.remember(id, newest);
+                }
+                match received {
                     Ok(shown) => {
-                        let id = page.id;
                         let mut steps = self.ask_about_cards(&new);
+                        steps.extend(again.and_then(|reply| self.ask_again(*to, reply)));
                         steps.extend(shown.map(|reply| show(reply, id)));
                         return steps;
                     }
                     Err(trouble) => self.trouble = Some(trouble),
                 }
             }
+            (Ask::Live, answer) => return self.heard(answer),
             (Ask::Tags(id), Ok(Answer::Tags(Value::Array(tags)))) => {
                 if let Some(page) = self.page(*id) {
                     page.tags = tags;
@@ -1839,10 +1934,7 @@ impl App {
         self.extras.forget();
         self.settings.forget();
         if let Some(place) = self.place_mut().filter(|place| place.writer != writer) {
-            place.drafts.clear();
-            place.tries.clear();
-            place.gifs.clear();
-            place.searches.clear();
+            place.forget();
             // The first one here may have picked theirs on another forum.
             let another = place.writer.is_some();
             place.writer = writer;
@@ -1899,18 +1991,17 @@ impl App {
         self.folders.clear();
         self.extras.forget();
         self.settings.forget();
+        self.stop_waiting();
+        // The next one needs a connection of their own.
+        let mut steps = self.hang_up();
         self.close_all();
         self.door = why.map(|why| Door {
             trouble: Some(why),
             ..Door::default()
         });
         if self.door.is_none() {
-            // Whoever comes next must not find them.
             if let Some(place) = self.place_mut() {
-                place.drafts.clear();
-                place.tries.clear();
-                place.gifs.clear();
-                place.searches.clear();
+                place.forget();
             }
             self.attached.clear();
             self.poll_form = PollForm::default();
@@ -1926,12 +2017,12 @@ impl App {
         } else {
             self.feed.reload()
         };
-        let mut steps = vec![
+        steps.extend([
             Step::Session(None),
             Step::Forget,
             Step::Keep,
             Step::Ask(Ask::Posts(list)),
-        ];
+        ]);
         if self.door.is_some() {
             steps.push(Step::Focus("username".into()));
         }
@@ -2397,6 +2488,16 @@ impl App {
         if let Err(ForumError::Http(401, why)) = &answer {
             return self.leave(Some(why.clone()));
         }
+        if matches!(answer, Err(ForumError::Http(403, _))) {
+            // Perhaps there's a warning to read first: then it has to be here.
+            let mut steps = self.change_done(change, answer);
+            steps.extend(self.ask_for_cases());
+            return steps;
+        }
+        self.change_done(change, answer)
+    }
+
+    fn change_done(&mut self, change: &Change, answer: Result<Value, ForumError>) -> Vec<Step> {
         match change {
             Change::React { post, .. } | Change::Vote { post, .. } | Change::Mark { post, .. } => {
                 let mark = match change {
@@ -2487,7 +2588,10 @@ impl App {
             // Nobody waits for that.
             Change::UseReply(_) | Change::Setting(_) => vec![],
             Change::Give { place, .. } => self.receive_given(place, answer),
-            Change::Write { to, body, .. } => {
+            Change::Write { to, body, key, .. } => {
+                if let Some(steps) = self.waiting_sent(key, &answer) {
+                    return steps;
+                }
                 let name = match to {
                     To::Board(_) => NEW.to_owned(),
                     To::Reply { to, .. } => format!("{REPLY}{to}"),
@@ -2495,6 +2599,9 @@ impl App {
                 match answer {
                     Ok(answer) => self.sent(to, body, &name, &answer),
                     Err(error) => {
+                        if let Some(steps) = self.wait_for_line(change, &name, &error) {
+                            return steps;
+                        }
                         // It went through before and is gone by now, or the forum
                         // knows the key from something else: the next try is a new one.
                         // A 409 without that word is about a try that's still arriving.
@@ -2831,6 +2938,7 @@ impl App {
             "hasOlder": page.has_older(),
             "loadingOlder": page.loading_older,
             "suggested": suggested,
+            "waiting": self.show_waiting(page.id),
             "write": writes.then(|| {
                 let answering = page.answering;
                 let to = answering.and_then(|id| page.replies.iter().find(|reply| id_of(reply) == id));
@@ -3055,6 +3163,8 @@ impl App {
             .chain(self.show_people(window))
             .chain(self.show_lists(window))
             .chain(self.show_settings(window))
+            .chain(self.show_home(window))
+            .chain([self.show_fun()])
         {
             view[name] = part;
         }
@@ -3913,7 +4023,7 @@ mod tests {
             panic!("{steps:?}");
         };
         assert_eq!(body, "soup");
-        app.receive(ask, Err(ForumError::Network("gone".into())));
+        app.receive(ask, Err(ForumError::Http(503, "gone".into())));
         let write = app.view(&WINDOW)["thread"]["write"].clone();
         assert!(write["trouble"].is_string() && write["text"] == "soup ");
         assert_eq!(

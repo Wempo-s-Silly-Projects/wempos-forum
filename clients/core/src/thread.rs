@@ -125,6 +125,11 @@ impl Thread {
         })
     }
 
+    /// One of the replies on the page itself, or one whose own are open.
+    pub fn has(&self, reply: i64) -> bool {
+        self.under.contains_key(&reply) || self.replies.iter().any(|one| id_of(one) == reply)
+    }
+
     pub fn newest(&self) -> i64 {
         self.replies.iter().map(id_of).max().unwrap_or_default()
     }
@@ -214,14 +219,36 @@ impl Thread {
         before: Option<i64>,
         answer: Result<Value, ForumError>,
     ) -> Result<Option<i64>, String> {
+        if before.is_none() && to == self.id {
+            // Nobody asked for these: without an answer nothing changes.
+            if let Ok(page) = answer {
+                self.add_new(page);
+            }
+            return Ok(None);
+        }
         if before.is_none() {
             return match answer {
                 Ok(mut page) => {
+                    let all = page["replies"].as_array().map(Vec::len);
+                    let is_all = page["nextBefore"].is_null();
+                    let reply = self.replies.iter_mut().find(|reply| id_of(reply) == to);
+                    if let (Some(reply), Some(all), true) = (reply, all, is_all) {
+                        reply["replyCount"] = all.into();
+                    }
                     if let (Some(under), Value::Array(replies)) =
                         (self.under.get_mut(&to), page["replies"].take())
                     {
                         under.replies = Some(replies);
                     }
+                    Ok(None)
+                }
+                // What's here is better than nothing.
+                Err(_)
+                    if self
+                        .under
+                        .get(&to)
+                        .is_none_or(|under| under.replies.is_some()) =>
+                {
                     Ok(None)
                 }
                 Err(error) => {
@@ -247,6 +274,45 @@ impl Thread {
         self.replies = all;
         self.at = first.or(self.at);
         Ok(first)
+    }
+
+    /// The newest page of replies, asked for while the post was open: the ones
+    /// that aren't here yet go below the others.
+    fn add_new(&mut self, mut page: Value) {
+        let Value::Array(mut all) = page["replies"].take() else {
+            return;
+        };
+        let (newest, here) = (self.newest(), self.replies.len());
+        let first = all.first().map(id_of).unwrap_or_default();
+        let known: HashSet<i64> = self.replies.iter().map(id_of).collect();
+        // An older one that isn't here comes with the button for those. One in
+        // between had to wait until somebody approved it.
+        let oldest = self.older.and(known.iter().min().copied());
+        all.retain(|reply| {
+            let id = id_of(reply);
+            oldest.is_none_or(|oldest| id > oldest) && !known.contains(&id)
+        });
+        if all.is_empty() {
+            return;
+        }
+        self.seen = self.seen.or(Some(newest));
+        let count = self.post["replyCount"].as_u64();
+        if let Some(count) = count {
+            self.post["replyCount"] = (count + all.len() as u64).into();
+        }
+        let older = page["nextBefore"].as_i64();
+        if here > 0 && first > newest && older.is_some() {
+            // So many came at once that some between these and the others are missing.
+            self.replies.clear();
+            self.older = older;
+            // The answer to an earlier question doesn't fit any more.
+            self.loading_older = false;
+        }
+        for reply in all {
+            let id = id_of(&reply);
+            let after = self.replies.iter().rposition(|here| id_of(here) < id);
+            self.replies.insert(after.map_or(0, |at| at + 1), reply);
+        }
     }
 
     pub fn people(&self) -> usize {
@@ -333,6 +399,33 @@ mod tests {
         })));
         assert_eq!(shown, linked.filter(|id| *id == 6));
         thread
+    }
+
+    #[test]
+    fn new_replies_come_below_the_others() {
+        let mut thread = opened(None);
+        thread.post["replyCount"] = json!(40);
+        let ids = |thread: &Thread| thread.replies.iter().map(id_of).collect::<Vec<_>>();
+        let page =
+            json!({ "nextBefore": 5, "replies": [reply(7, 8, 0), reply(8, 7, 3), reply(9, 8, 0)] });
+        assert_eq!(thread.receive_replies(1, None, Ok(page.clone())), Ok(None));
+        assert_eq!(ids(&thread), [5, 6, 7, 8, 9], "7 was approved late");
+        assert_eq!(thread.post["replyCount"], 42);
+        assert!(thread.is_new(&thread.replies[4]) && !thread.is_new(&thread.replies[3]));
+        thread.receive_replies(1, None, Ok(page)).unwrap();
+        assert_eq!(ids(&thread), [5, 6, 7, 8, 9], "only once");
+        let page = json!({ "nextBefore": 3, "replies": [reply(4, 8, 0), reply(5, 7, 0)] });
+        thread.receive_replies(1, None, Ok(page)).unwrap();
+        assert_eq!(ids(&thread)[0], 5, "4 comes with the older ones");
+        assert!(thread.load_older().is_some());
+        let down = Err(ForumError::Network("gone".into()));
+        assert_eq!(thread.receive_replies(1, None, down), Ok(None));
+        // More than a page came in between.
+        let page = json!({ "nextBefore": 20, "replies": [reply(20, 8, 0), reply(21, 8, 0)] });
+        thread.receive_replies(1, None, Ok(page)).unwrap();
+        assert_eq!(ids(&thread), [20, 21]);
+        assert_eq!(thread.older, Some(20));
+        assert!(thread.load_older().is_some(), "the last question is void");
     }
 
     #[test]

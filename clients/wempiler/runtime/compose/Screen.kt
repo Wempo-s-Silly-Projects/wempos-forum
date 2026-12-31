@@ -69,6 +69,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -317,8 +318,8 @@ class Screen(
     var place = Modifier.align(corner).offset(((if (corner == Alignment.TopEnd || corner == Alignment.BottomEnd) -(own.right ?: 0f) else own.left) ?: 0f).dp, ((if (corner == Alignment.BottomStart || corner == Alignment.BottomEnd) -(own.bottom ?: 0f) else own.top) ?: 0f).dp)
     if (across) place = place.fillMaxWidth()
     if (down) place = place.fillMaxHeight()
-    // What lies on top gets the taps, not what's under it.
-    if (across && down) place = place.clickable(interactionSource = null, indication = null) {}
+    // What lies on top gets the taps, not what's under it. Confetti is only for the eye.
+    if (across && down && child.field("props").field("data-enter").asText() != "confetti") place = place.clickable(interactionSource = null, indication = null) {}
     Piece(child, place, words, Room(wide = across || own.width != null, tall = down || own.height != null))
   }
 
@@ -556,6 +557,7 @@ class Screen(
       LaunchedEffect(Unit) { below.animateTo(0f, tween(RISE_MS, easing = EaseOut)) }
       look = look.graphicsLayer { translationY = below.value * size.height }
     }
+    Falling.named(props.field("data-enter").asText())?.let { look = look.then(falling(it.balls, props.field("data-colors").asText().orEmpty())) }
     if (tilt != 0f || lift != 0f) look = look.graphicsLayer { rotationZ = tilt; translationY = lift.dp.toPx() }
     val tag = piece.field("tag").asText()
     if (tag == "h1" || tag == "h2" || tag == "h3") look = look.semantics { heading() }
@@ -595,6 +597,32 @@ class Screen(
       look = if (style.swipe == true) look.horizontalScroll(part.scroll) else look.verticalScroll(part.scroll)
     }
     return look
+  }
+
+  /** Things that fly up or fall down in a piece. Without movement there's no confetti, and the balls just lie there. */
+  @Composable
+  private fun falling(balls: Boolean, all: String): Modifier {
+    val colors = remember(all) { all.split(" ").mapNotNull(::hex).map(::color) }
+    val falling = remember { Falling(balls) }
+    var step by remember { mutableStateOf(if (!still) 0 else if (balls) falling.lasts else -1) }
+    LaunchedEffect(Unit) {
+      if (step != 0) return@LaunchedEffect
+      if (coroutineContext[MotionDurationScale]?.scaleFactor == 0f) { step = if (balls) falling.lasts else -1; return@LaunchedEffect }
+      val from = withFrameMillis { it }
+      while (step < falling.lasts) withFrameMillis { step = ((it - from) * Falling.STEPS / 1000).toInt().coerceAtMost(falling.lasts) }
+    }
+    return Modifier.drawWithContent {
+      drawContent()
+      if (colors.isEmpty() || step < 0) return@drawWithContent
+      falling.goOn(size.width / density, size.height / density, step)
+      falling.bits.forEachIndexed { index, bit ->
+        val color = colors[index % colors.size]
+        val half = bit.size.dp.toPx()
+        val middle = Offset(bit.x.dp.toPx(), bit.y.dp.toPx())
+        if (balls) drawCircle(color, half, middle)
+        else drawRect(color, middle - Offset(half, half * 0.7f), Size(half * 2, half * 1.4f), alpha = 1f - step / falling.lasts.toFloat())
+      }
+    }
   }
 
   /** Ruled or dotted paper, inside the border. */

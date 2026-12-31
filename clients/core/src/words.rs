@@ -81,6 +81,8 @@ struct Times {
     date: Vec<String>,
     full: Vec<String>,
     hours: Vec<String>,
+    /// The names of the months, by themselves.
+    months: Vec<String>,
 }
 
 fn languages() -> &'static [Language] {
@@ -299,6 +301,12 @@ impl Words {
             Ok(yesterday) if then == yesterday => "bell.dayYesterday",
             _ => "bell.dayEarlier",
         }
+    }
+
+    /// "January", for 1.
+    pub fn month(&self, number: u64) -> Option<&str> {
+        let at = usize::try_from(number).ok()?.checked_sub(1)?;
+        self.language.times.months.get(at).map(String::as_str)
     }
 
     /// "5 minutes", or nothing for a pause slow mode doesn't have.

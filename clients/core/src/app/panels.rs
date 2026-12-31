@@ -24,6 +24,7 @@
 
 use serde_json::{json, Value};
 
+use super::fun::SWITCHES;
 use super::settings::{answer_text, array, number_of, text_of, BOX, LINKS};
 use super::App;
 use crate::profile::SOCIALS;
@@ -203,7 +204,7 @@ impl App {
             ],
             "appearance" => vec![Some(self.look_panel()), self.links_panel()],
             "fun" => vec![self.fun_panel(), self.emoji_panel()],
-            "notifications" => vec![self.kinds_panel()],
+            "notifications" => vec![self.kinds_panel(), self.cards_panel()],
             "people" => vec![
                 self.blocks_panel(),
                 self.following_panel(),
@@ -212,25 +213,24 @@ impl App {
             ],
             _ => vec![self.cases_panel()],
         };
-        panels
-            .into_iter()
-            .flatten()
-            .map(|panel| {
-                let said = self.settings.said.get(panel.key);
-                let mut items = panel.items;
-                items.retain(|item| !item.is_null());
-                json!({
-                    "key": panel.key,
-                    "icon": panel.icon,
-                    "title": panel.title,
-                    "note": panel.note,
-                    "items": items,
-                    "busy": self.settings.busy.contains(panel.key),
-                    "said": said.map(|(_, text)| text),
-                    "good": said.is_some_and(|(good, _)| *good),
-                })
-            })
-            .collect()
+        let shown = panels.into_iter().flatten();
+        shown.map(|panel| self.show_panel(panel)).collect()
+    }
+
+    fn show_panel(&self, panel: Panel) -> Value {
+        let said = self.settings.said.get(panel.key);
+        let mut items = panel.items;
+        items.retain(|item| !item.is_null());
+        json!({
+            "key": panel.key,
+            "icon": panel.icon,
+            "title": panel.title,
+            "note": panel.note,
+            "items": items,
+            "busy": self.settings.busy.contains(panel.key),
+            "said": said.map(|(_, text)| text),
+            "good": said.is_some_and(|(good, _)| *good),
+        })
     }
 
     fn panel(
@@ -1133,7 +1133,12 @@ impl App {
     fn fun_panel(&self) -> Option<Panel> {
         self.site.is_on("fun").then_some(())?;
         let label = self.say("fun.heroType");
-        let items = vec![self.flip_line("headline", label, !self.kept.looks.still, None)];
+        let mut items = vec![self.flip_line("headline", label, !self.kept.looks.still, None)];
+        let off = &self.kept.looks.off;
+        let extras = SWITCHES
+            .iter()
+            .map(|(id, word)| self.flip_line(id, self.say(word), !off.contains(*id), None));
+        items.extend(extras);
         self.panel("fun", "sparkles", "fun.title", None, items)
     }
 
@@ -1199,6 +1204,18 @@ impl App {
         };
         let note = Some("notifPrefs.help");
         self.panel("kinds", "bell", "notifPrefs.title", note, items)
+    }
+
+    fn cards_panel(&self) -> Option<Panel> {
+        let label = self.say("newcomer.onboardSettingLabel");
+        let items = vec![self.flip_line("cards", label, self.cards_on(), None)];
+        self.panel(
+            "cards",
+            "sparkles",
+            "newcomer.onboardSettingTitle",
+            None,
+            items,
+        )
     }
 
     /// The members in a list, or why there are none.
@@ -1309,73 +1326,143 @@ impl App {
             let waiting = self.waiting("cases");
             return self.panel("cases", "gavel", TITLE, None, waiting);
         };
-        let named = |all: &[(&str, &str)], code: &Value| {
-            let known = all.iter().find(|(known, _)| code == known);
-            known.map_or_else(|| text_of(code).to_owned(), |(_, key)| self.say(key))
-        };
         let mut items = vec![];
         for case in array(&known["cases"]) {
-            let id = number_of(&case["id"]);
-            let when = text_of(&case["createdAt"]).parse();
-            let when = when.map_or_else(|_| String::new(), |at| self.words.full(at));
-            let values = [("id", id.as_str()), ("when", when.as_str())];
-            items.push(json!({ "kind": "title", "text": named(&OUTCOMES, &case["outcome"]) }));
-            items.push(quiet(self.words.fill("modnotice.caseLine", &values)));
+            let title = self.named(&OUTCOMES, &case["outcome"]);
+            items.push(json!({ "kind": "title", "text": title }));
+            items.push(self.case_line(case));
             let active = case["status"] == "active";
             if !active {
-                items.push(quiet(named(&STATES, &case["status"])));
+                items.push(quiet(self.named(&STATES, &case["status"])));
             }
-            let infractions = array(&case["infractions"]);
-            let mut reasons: Vec<String> = vec![];
-            for infraction in infractions.clone() {
-                let reason = named(&REASONS, &infraction["reason"]);
-                if !reasons.contains(&reason) {
-                    reasons.push(reason);
-                }
-            }
-            if !reasons.is_empty() {
-                let list = reasons.join(", ");
-                items.push(plain(
-                    self.words.fill("modnotice.reasons", &[("list", &list)]),
-                ));
-            }
-            if let Some(note) = case["moderatorNote"]
-                .as_str()
-                .filter(|note| !note.is_empty())
-            {
-                items.push(plain(self.words.fill("modnotice.note", &[("note", note)])));
-            }
-            let quotes = infractions.filter_map(|one| one["snapshot"].as_str());
-            let quotes = quotes.filter(|text| !text.is_empty());
-            items.extend(quotes.map(|text| json!({ "kind": "quote", "text": text })));
-            if array(&case["effects"]).any(|effect| effect["skipped"] == "not_restorable") {
-                items.push(quiet(self.say("modnotice.notRestorable")));
-            }
+            items.extend(self.case_body(case));
             let is_ban = matches!(case["outcome"].as_str(), Some("ban" | "permanent_ban"));
-            match case["appeal"]["status"].as_str() {
-                Some("pending") => items.push(quiet(self.say("modnotice.appealPending"))),
-                Some("approved") => items.push(quiet(self.say("appeals.approved"))),
-                Some(_) => items.push(quiet(self.say("appeals.denied"))),
-                None if active && !is_ban => {
-                    let name = format!("appeal-{id}");
-                    let line = Line {
-                        name: &name,
-                        label: self.say("modnotice.appealLabel"),
-                        kind: "text-box",
-                        most: 1000,
-                        help: None,
-                        sends: "",
-                    };
-                    let send = self.say("modnotice.appeal");
-                    items.push(self.line(&line, ""));
-                    items.push(buttons(vec![button(&format!("appeal:{id}"), send, "send")]));
-                }
-                None => {}
+            if active && !is_ban && case["appeal"].is_null() {
+                items.extend(self.appeal_form(case));
             }
         }
         if items.is_empty() {
             items.push(quiet(self.say("modnotice.historyEmpty")));
         }
         self.panel("cases", "gavel", TITLE, None, items)
+    }
+
+    /// Our word for a code of the forum; one we don't know stays as it is.
+    fn named(&self, all: &[(&str, &str)], code: &Value) -> String {
+        let known = all.iter().find(|(known, _)| code == known);
+        known.map_or_else(|| text_of(code).to_owned(), |(_, key)| self.say(key))
+    }
+
+    fn case_line(&self, case: &Value) -> Value {
+        let when = text_of(&case["createdAt"]).parse();
+        let when = when.map_or_else(|_| String::new(), |at| self.words.full(at));
+        let values = [("id", text_of(&case["id"])), ("when", when.as_str())];
+        quiet(self.words.fill("modnotice.caseLine", &values))
+    }
+
+    /// Why, what it was about, and how the appeal is going.
+    fn case_body(&self, case: &Value) -> Vec<Value> {
+        let mut items = vec![];
+        let infractions = array(&case["infractions"]);
+        let mut reasons: Vec<String> = vec![];
+        for infraction in infractions.clone() {
+            let reason = self.named(&REASONS, &infraction["reason"]);
+            if !reasons.contains(&reason) {
+                reasons.push(reason);
+            }
+        }
+        if !reasons.is_empty() {
+            let list = reasons.join(", ");
+            items.push(plain(
+                self.words.fill("modnotice.reasons", &[("list", &list)]),
+            ));
+        }
+        if let Some(note) = case["moderatorNote"]
+            .as_str()
+            .filter(|note| !note.is_empty())
+        {
+            items.push(plain(self.words.fill("modnotice.note", &[("note", note)])));
+        }
+        let quotes = infractions.filter_map(|one| one["snapshot"].as_str());
+        let quotes = quotes.filter(|text| !text.is_empty());
+        items.extend(quotes.map(|text| json!({ "kind": "quote", "text": text })));
+        if array(&case["effects"]).any(|effect| effect["skipped"] == "not_restorable") {
+            items.push(quiet(self.say("modnotice.notRestorable")));
+        }
+        match case["appeal"]["status"].as_str() {
+            Some("pending") => items.push(quiet(self.say("modnotice.appealPending"))),
+            Some("approved") => items.push(quiet(self.say("appeals.approved"))),
+            Some(_) => items.push(quiet(self.say("appeals.denied"))),
+            None => {}
+        }
+        items
+    }
+
+    fn appeal_form(&self, case: &Value) -> [Value; 2] {
+        let id = text_of(&case["id"]);
+        let name = format!("appeal-{id}");
+        let line = Line {
+            name: &name,
+            label: self.say("modnotice.appealLabel"),
+            kind: "text-box",
+            most: 1000,
+            help: None,
+            sends: "",
+        };
+        let send = self.say("modnotice.appeal");
+        let send = button(&format!("appeal:{id}"), send, "send");
+        [self.line(&line, ""), buttons(vec![send])]
+    }
+
+    /// Above every page: the warning nobody has read yet, then what was removed.
+    pub(super) fn show_notices(&self) -> Vec<Value> {
+        // The history says the same, with the same boxes.
+        if self.me.is_none() || self.open_group_key() == Some("moderation") {
+            return vec![];
+        }
+        let known = self.known("cases");
+        let waiting = std::iter::once(&known["blockingWarning"]).chain(array(&known["notices"]));
+        let cases = waiting
+            .filter(|id| id.is_string())
+            .filter_map(|id| array(&known["cases"]).find(|case| case["id"] == *id));
+        let panels = cases.map(|case| {
+            let id = text_of(&case["id"]);
+            let is_warning = case["outcome"] == "warning";
+            let (title, note, button, label) = if is_warning {
+                (
+                    "modnotice.warningTitle",
+                    Some("modnotice.warningBody"),
+                    format!("understand:{id}"),
+                    "modnotice.understand",
+                )
+            } else {
+                (
+                    "modnotice.removalTitle",
+                    None,
+                    format!("seen:{id}"),
+                    "modnotice.gotIt",
+                )
+            };
+            let mut items = self.case_body(case);
+            items.push(self.case_line(case));
+            items.push(buttons(vec![main_button(
+                &button,
+                self.say(label),
+                "check",
+            )]));
+            if case["appeal"].is_null() {
+                items.extend(self.appeal_form(case));
+            }
+            self.panel("cases", "gavel", title, note, items)
+        });
+        let shown = panels.flatten().map(|panel| self.show_panel(panel));
+        // How the last press went is said once.
+        let shown = shown.enumerate().map(|(at, mut panel)| {
+            if at > 0 {
+                panel["said"] = Value::Null;
+            }
+            panel
+        });
+        shown.collect()
     }
 }

@@ -28,11 +28,11 @@ use reqwest::Url;
 use serde_json::{json, Value};
 
 use super::extras::Over;
-use super::{Answer, App, Ask, Asking, Room, Step, Window, NEW, REPLY};
+use super::{Answer, App, Ask, Asking, Room, Step, Window, EDIT, NEW, REPLY};
 use crate::card::Preview;
 use crate::error::ForumError;
 use crate::feed::Status;
-use crate::member::{is_staff, Change, PollChange};
+use crate::member::{is_staff, length, Change, PollChange};
 use crate::text::plain_text;
 use crate::tools::{
     self, find_replies, is_shouting, sentence_case, EmojiPicker, MOST_RECENT, TONE_COUNT,
@@ -69,6 +69,10 @@ pub(super) struct Part {
     text: String,
     picked: String,
     copied: bool,
+    /// It's the member's own, and this forum lets them change a few words.
+    edits: bool,
+    /// What it should say instead, while that's being typed.
+    instead: Option<String>,
 }
 
 fn insert(name: String, kind: String) -> Step {
@@ -161,12 +165,15 @@ impl App {
                     return Some(vec![]);
                 };
                 let text = self.body_of(id).map(|body| plain_text(&body));
+                let edits = self.can_edit_part(id);
                 self.over = text.map(|text| {
                     Over::Part(Box::new(Part {
                         id,
                         text,
                         picked: String::new(),
                         copied: false,
+                        edits,
+                        instead: None,
                     }))
                 });
                 return Some(
@@ -185,6 +192,8 @@ impl App {
                 let text = if all { &part.text } else { &part.picked };
                 return Some(vec![Step::Copy(text.clone())]);
             }
+            ("editPart", _) => return Some(self.edit_part()),
+            ("savePart", _) => return Some(self.save_part()),
             ("quotePart", _) => {
                 let Some(Over::Part(part)) = self.over.take() else {
                     return Some(vec![]);
@@ -204,6 +213,9 @@ impl App {
             (Some(Over::Emoji(picker)), "emoji") => picker.look_for(text.to_owned()),
             (Some(Over::Saved(saved)), "saved") => text.clone_into(&mut saved.wanted),
             // Only what the post says: nobody gets words put in their mouth.
+            (Some(Over::Part(part)), "part-new") if part.instead.is_some() => {
+                part.instead = Some(text.to_owned());
+            }
             (Some(Over::Part(part)), "part") if part.text.contains(text) => {
                 text.clone_into(&mut part.picked);
                 part.copied = false;
@@ -212,14 +224,83 @@ impl App {
         }
     }
 
+    /// Only the words that were picked (module fast-edit), where they stand once
+    /// in the post as it was typed. Else it takes the whole editor.
+    fn edit_part(&mut self) -> Vec<Step> {
+        let Some(Over::Part(part)) = &self.over else {
+            return vec![];
+        };
+        let (id, picked) = (part.id, part.picked.trim().to_owned());
+        if !part.edits {
+            return vec![];
+        }
+        let body = self.body_of(id).unwrap_or_default();
+        if place_of(&body, &picked).is_none() {
+            self.over = None;
+            if !picked.is_empty() {
+                self.said = Some(self.say("fastEdit.useFullEditor"));
+            }
+            return self.edit(id);
+        }
+        if let Some(Over::Part(part)) = &mut self.over {
+            (part.instead, part.picked) = (Some(picked.clone()), picked);
+        }
+        vec![Step::Focus("part-new".into())]
+    }
+
+    fn save_part(&mut self) -> Vec<Step> {
+        let Some(Over::Part(part)) = &self.over else {
+            return vec![];
+        };
+        let (id, picked) = (part.id, part.picked.clone());
+        let Some(instead) = part.instead.clone() else {
+            return vec![];
+        };
+        let body = self.body_of(id).unwrap_or_default();
+        let Some(at) = place_of(&body, &picked) else {
+            // The post changed in the meantime.
+            self.over = None;
+            self.said = Some(self.say("fastEdit.useFullEditor"));
+            if instead != picked {
+                // What was typed is there as well, at the end.
+                self.keep_draft(&format!("{EDIT}{id}"), format!("{body}\n\n{instead}"));
+            }
+            return self.edit(id);
+        };
+        let new = format!("{}{instead}{}", &body[..at], &body[at + picked.len()..]);
+        let (long, most) = length(&new, self.me.as_ref().unwrap_or(&Value::Null));
+        if new.trim().is_empty() || long > most {
+            return vec![];
+        }
+        self.over = None;
+        if instead == picked {
+            return vec![];
+        }
+        let (name, new) = (format!("{EDIT}{id}"), new.trim().to_owned());
+        // If the forum doesn't take it, it's still in the whole editor.
+        self.keep_draft(&name, new.clone());
+        self.send_about(EDIT, &name, id, new)
+    }
+
+    fn keep_draft(&mut self, name: &str, text: String) {
+        if let Some(place) = self.place_mut() {
+            place.drafts.insert(name.to_owned(), text);
+        }
+    }
+
+    fn can_edit_part(&mut self, id: i64) -> bool {
+        let post = self.copies(id).next().map(|post| post.clone());
+        self.site.opted_in("fast-edit")
+            && !self.ticking.contains(&id)
+            && post.is_some_and(|post| self.is_own(&post))
+    }
+
     /// Puts another text in a box and the cursor back in it.
     pub(super) fn rewrite(&mut self, name: &str, text: String) -> Vec<Step> {
         if self.is_sending(name) {
             return vec![];
         }
-        if let Some(place) = self.place_mut() {
-            place.drafts.insert(name.to_owned(), text);
-        }
+        self.keep_draft(name, text);
         vec![Step::Keep, Step::Focus(name.to_owned())]
     }
 
@@ -517,6 +598,8 @@ impl App {
                     "text": part.text,
                     "any": !part.picked.trim().is_empty(),
                     "copied": part.copied,
+                    "instead": part.instead,
+                    "edits": part.edits,
                     "quotes": self.post(Room::Phone).is_some_and(|page| self.may_answer(page)),
                 });
             }
@@ -524,6 +607,14 @@ impl App {
         }
         all
     }
+}
+
+/// Where these words are in the post as it was typed. None: nowhere, or that
+/// isn't clear. What a closed spoiler hides can't be picked at all.
+fn place_of(body: &str, picked: &str) -> Option<usize> {
+    let clear = !picked.is_empty() && !picked.contains('\u{2592}');
+    let at = body.find(picked).filter(|_| clear)?;
+    (body.rfind(picked) == Some(at)).then_some(at)
 }
 
 /// On a phone the keyboard would cover half of what there is to pick from.
@@ -795,6 +886,44 @@ mod tests {
         assert_eq!(steps, [Step::Ask(Ask::Change(never))]);
         assert!(app.view(&WINDOW)["pollTime"].is_null());
         assert_eq!(act(&mut app, "runPoll", json!([9, true])), [], "not yours");
+    }
+
+    #[test]
+    fn a_few_words_of_your_own_post_can_be_changed() {
+        let page = PAGE.replace("composer-messages,", "fast-edit,");
+        assert_ne!(page, PAGE);
+        let mut app = reading();
+        app.receive(&Ask::Site, Ok(Answer::Site(Site::read(&page))));
+        act(&mut app, "openPart", json!([5]));
+        assert_eq!(app.view(&WINDOW)["part"]["edits"], false, "not yours");
+        assert_eq!(act(&mut app, "editPart", json!([])), []);
+        let mine = app.me.as_ref().map(|me| me["id"].clone());
+        for copy in app.copies(5) {
+            copy["author"]["id"] = json!(mine);
+        }
+        act(&mut app, "openPart", json!([5]));
+        assert_eq!(app.view(&WINDOW)["part"]["edits"], true);
+        act(&mut app, "pickedPart", json!(["toads\n"]));
+        let steps = act(&mut app, "editPart", json!([]));
+        assert_eq!(steps, [Step::Focus("part-new".into())]);
+        assert_eq!(app.view(&WINDOW)["part"]["instead"], "toads");
+        act(&mut app, "typed", json!(["part-new", "frogs"]));
+        let steps = act(&mut app, "savePart", json!([]));
+        let body = "so **many** frogs\n\n||a secret||".to_owned();
+        let edit = Change::Edit { post: 5, body };
+        assert_eq!(steps, [Step::Keep, Step::Ask(Ask::Change(edit.clone()))]);
+        assert!(app.view(&WINDOW)["part"].is_null());
+        // What the forum didn't take is in the whole editor.
+        let down = Err(ForumError::Http(503, "too busy".into()));
+        app.receive(&Ask::Change(edit), down);
+        act(&mut app, "edit", json!([5]));
+        assert_eq!(app.draft("edit-5"), "so **many** frogs\n\n||a secret||");
+        // Marks between the words: that's one for the whole editor.
+        act(&mut app, "openPart", json!([5]));
+        act(&mut app, "pickedPart", json!(["many toads"]));
+        let steps = act(&mut app, "editPart", json!([]));
+        assert_eq!(steps, [Step::Focus("edit-5".into())]);
+        assert!(app.view(&WINDOW)["said"].is_string());
     }
 
     #[test]

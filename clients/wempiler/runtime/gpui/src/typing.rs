@@ -21,9 +21,12 @@
 //! `data-enter="type"`: a text that types itself when it comes on the screen,
 //! and then goes up and down once like a wave, letter by letter.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+use crate::falling::{Falling, Kind};
 use crate::sides;
 
 const LETTER: Duration = Duration::from_millis(45);
@@ -38,12 +41,22 @@ const TOP: f32 = 0.4;
 pub struct Entered {
     before: HashMap<(String, String), Instant>,
     now: HashMap<(String, String), Instant>,
+    fell: HashMap<String, Rc<RefCell<Falling>>>,
+    falling: HashMap<String, Rc<RefCell<Falling>>>,
 }
 
 impl Entered {
     /// A text that isn't in this drawing starts over when it comes back.
     pub(crate) fn next_drawing(&mut self) {
         self.before = std::mem::take(&mut self.now);
+        self.fell = std::mem::take(&mut self.falling);
+    }
+
+    pub(crate) fn falling(&mut self, place: &str, kind: Kind) -> Rc<RefCell<Falling>> {
+        let same = self.fell.get(place).cloned();
+        let falling = same.unwrap_or_else(|| Rc::new(RefCell::new(Falling::new(kind))));
+        self.falling.insert(place.to_owned(), falling.clone());
+        falling
     }
 
     pub(crate) fn typing(&mut self, place: &str, text: &str) -> Typing {

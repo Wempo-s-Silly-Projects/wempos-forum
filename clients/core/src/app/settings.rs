@@ -25,6 +25,7 @@
 use reqwest::Method;
 use serde_json::{json, Value};
 
+use super::fun::SWITCHES;
 use super::{id_of, Answer, App, Ask, Asking, Page, Room, Step, Window};
 use crate::error::ForumError;
 use crate::member::Change;
@@ -42,6 +43,8 @@ const FIND: &str = "find-setting";
 const EMOJI: &str = "set-emoji-picture";
 /// The menu links have a place outside the settings too.
 pub(super) const LINKS: &str = "links";
+/// The group with the moderator's decisions. They're above the page too.
+const CASES: &str = "moderation";
 /// The rest you tick yourself: they read as you or write as you.
 const TICKED: [&str; 2] = ["whoami", "unread"];
 
@@ -59,6 +62,10 @@ pub(super) fn number_of(value: &Value) -> String {
         Value::String(text) => text.clone(),
         other => other.to_string(),
     }
+}
+
+fn is_case(id: &str) -> bool {
+    !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_alphanumeric())
 }
 
 impl App {
@@ -98,7 +105,7 @@ impl App {
             "fun" => vec![("emoji", true)],
             "notifications" => vec![("kinds", true)],
             "people" => vec![("blocks", true), ("following", true), ("presence", true)],
-            "moderation" => vec![("cases", true)],
+            CASES => vec![("cases", true)],
             _ => vec![],
         };
         let there = |source: &&'static str| self.server().has(self.address_of(source).1);
@@ -156,10 +163,16 @@ impl App {
             .collect()
     }
 
-    /// The member's own links are in the menu too.
-    pub(super) fn ask_for_links(&mut self) -> Vec<Step> {
+    /// What's there without the settings too: the member's own links in the
+    /// menu, and what a moderator decided.
+    fn ask_for_outside(&mut self) -> Vec<Step> {
         let has = self.sources("appearance").contains(&LINKS);
-        has.then(|| self.ask_setting(LINKS)).into_iter().collect()
+        let links = has.then(|| self.ask_setting(LINKS));
+        links.into_iter().chain(self.ask_for_cases()).collect()
+    }
+
+    pub(super) fn ask_for_cases(&mut self) -> Vec<Step> {
+        self.ask_group(CASES)
     }
 
     pub(super) fn open_group_key(&self) -> Option<&'static str> {
@@ -172,8 +185,8 @@ impl App {
     /// What's there of the settings, for whoever is here now.
     pub(super) fn settings_again(&mut self) -> Vec<Step> {
         let open = self.open_group_key();
-        let mut steps = self.ask_for_links();
-        if let Some(key) = open.filter(|key| *key != "appearance") {
+        let mut steps = self.ask_for_outside();
+        if let Some(key) = open.filter(|key| !["appearance", CASES].contains(key)) {
             steps.extend(self.ask_group(key));
         }
         steps
@@ -258,12 +271,20 @@ impl App {
         self.settings.known.get(source).unwrap_or(&Value::Null)
     }
 
-    pub(super) fn act_on_settings(&mut self, name: &str, with: &[Value]) -> Option<Vec<Step>> {
+    pub(super) fn act_on_settings(
+        &mut self,
+        name: &str,
+        with: &[Value],
+        window: &Window,
+    ) -> Option<Vec<Step>> {
         let at = |at: usize| with.get(at).unwrap_or(&Value::Null);
         let id = text_of(at(0));
         Some(match name {
             "openSettings" => self.open_settings(id),
             "openGroup" => self.open_group(id),
+            "flipSetting" if id == "cards" => {
+                self.turn_cards(at(1) == &Value::Bool(true), window.now)
+            }
             "flipSetting" => self.flip(id, at(1) == &Value::Bool(true)),
             "chooseSetting" => self.choose(id, text_of(at(1))),
             "pressSetting" => self.press(id),
@@ -341,6 +362,16 @@ impl App {
         match id.split_once(':').unwrap_or((id, "")) {
             ("square", _) => self.change_looks(|looks| looks.square = on),
             ("easy", _) => self.change_looks(|looks| looks.easy = on),
+            (extra, _) if SWITCHES.iter().any(|(id, _)| *id == extra) => {
+                let extra = extra.to_owned();
+                self.change_looks(|looks| {
+                    if on {
+                        looks.off.remove(&extra);
+                    } else {
+                        looks.off.insert(extra);
+                    }
+                })
+            }
             ("headline", _) => self.change_looks(|looks| looks.still = !on),
             ("hidden", _) => {
                 let body = Body::Json(json!({ "hidden": on }));
@@ -440,10 +471,11 @@ impl App {
         let json = Body::Json;
         match what {
             "reset" => {
-                let still = self.kept.looks.still;
+                let (still, off) = (self.kept.looks.still, self.kept.looks.off.clone());
                 self.kept.looks = Looks {
                     size: Some("default".into()),
                     still,
+                    off,
                     ..Looks::default()
                 };
                 let text = self.say("feed.appearanceResetDone");
@@ -586,10 +618,18 @@ impl App {
                 self.tell("invite", true, text);
                 vec![Step::Copy(link)]
             }
+            "understand" | "seen" if is_case(about) => {
+                let deed = if what == "seen" {
+                    "seen"
+                } else {
+                    "acknowledge"
+                };
+                let path = format!("/api/me/cases/{about}/{deed}");
+                self.save(("cases", "seen"), (Method::POST, &path), json(json!({})))
+            }
             "appeal" => {
                 let body = self.typed_in(&format!("appeal-{about}")).trim().to_owned();
-                let is_case = !about.is_empty() && about.bytes().all(|b| b.is_ascii_alphanumeric());
-                if body.is_empty() || !is_case {
+                if body.is_empty() || !is_case(about) {
                     return vec![];
                 }
                 let path = format!("/api/me/cases/{about}/appeal");
@@ -1102,6 +1142,7 @@ impl App {
             "drop-emoji" => return self.asked_again("emoji"),
             "unblock" => ("blocks.unblocked", Some("blocks")),
             "unfollow" => ("follow.unfollowed", Some("following")),
+            "seen" => return self.asked_again("cases"),
             "appeal" => ("modnotice.appealSent", Some("cases")),
             _ => return vec![],
         };

@@ -129,6 +129,7 @@ pub struct Profile {
     pub changing: bool,
     pub summary: Value,
     pub fields: Value,
+    pub year: Value,
     /// The list of links, once the reader opened or closed it.
     pub links: Option<bool>,
 }
@@ -176,6 +177,7 @@ impl Profile {
             (About::Following, Ok(answer)) => self.following = answer["following"].as_bool(),
             (About::Summary, Ok(answer)) => self.summary = answer,
             (About::Fields, Ok(answer)) => self.fields = answer,
+            (About::Year(_), Ok(answer)) => self.year = answer,
             // The page is fine without the others.
             _ => {}
         }
@@ -195,6 +197,11 @@ fn filled(value: &Value) -> Option<&str> {
 pub fn badge(total: u64) -> &'static str {
     let earned = BADGES.iter().rfind(|(from, _)| total >= *from);
     earned.map_or(BADGES[0].1, |(_, word)| word)
+}
+
+/// Which badge that is, counted from the first.
+pub fn badge_step(total: u64) -> usize {
+    BADGES.iter().filter(|(from, _)| total >= *from).count()
 }
 
 /// How far it is to the next badge. Only on your own page.
@@ -293,6 +300,53 @@ pub fn post_row(post: &Value, words: &Words) -> Value {
         "text": excerpt(&post["body"], words),
         "day": day_of(&post["createdAt"], words),
         "likes": likes.map(|count| words.fill("userSummary.likeCount", &[("count", &count)])),
+    })
+}
+
+/// The reader's own year on the forum. Null: there's none to show.
+pub fn rewind(found: &Value, words: &Words) -> Value {
+    let Some(year) = found["year"].as_u64() else {
+        return Value::Null;
+    };
+    let numbers = [
+        ("posts", "userSummary.posts"),
+        ("replies", "userSummary.replies"),
+        ("likesReceived", "userSummary.likesReceived"),
+        ("likesGiven", "userSummary.likesGiven"),
+        ("activeDays", "rewind.activeDays"),
+    ];
+    // Likes stay away where they may not be shown.
+    let counts = numbers
+        .iter()
+        .filter_map(|(name, word)| Some((*name, *word, found["stats"][*name].as_u64()?)));
+    let counts: Vec<_> = counts.collect();
+    let did = counts
+        .iter()
+        .any(|(name, _, count)| *name != "activeDays" && *count > 0);
+    let month = found["busiestMonth"].as_u64();
+    let month = month.and_then(|month| words.month(month));
+    let board = found["topBoard"].as_str();
+    let board = board.and_then(|slug| board_label(slug, words));
+    let lines = [
+        month.map(|month| words.fill("rewind.busiestMonth", &[("month", month)])),
+        board.map(|board| words.fill("rewind.topBoard", &[("board", &board)])),
+    ];
+    let lines: Vec<String> = lines.into_iter().flatten().filter(|_| did).collect();
+    let best = Some(&found["topPost"]).filter(|post| did && post.is_object());
+    let years = found["years"].as_array().into_iter().flatten();
+    let years: Vec<Value> = years
+        .filter_map(Value::as_u64)
+        .map(|other| json!({ "year": other, "picked": other == year }))
+        .collect();
+    json!({
+        "title": words.fill("rewind.title", &[("year", &year.to_string())]),
+        "years": if years.len() > 1 { years } else { vec![] },
+        "stats": counts.iter()
+            .map(|(_, word, count)| json!({ "label": words.fill(word, &[]), "count": count }))
+            .collect::<Vec<_>>(),
+        "lines": lines,
+        "best": best.map(|post| post_row(post, words)),
+        "empty": (!did).then(|| words.fill("rewind.empty", &[])),
     })
 }
 

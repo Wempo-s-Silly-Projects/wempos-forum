@@ -22,7 +22,8 @@
 //! like, when a color is hard to read, and how the app looks on this device.
 //! The panels themselves are made in `app/settings.rs`.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
+
 use std::fmt;
 use std::io::Cursor;
 
@@ -240,6 +241,9 @@ pub struct Looks {
     pub plain: bool,
     /// The headline is there at once, instead of typing itself.
     pub still: bool,
+    /// The fun extras that are switched off.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub off: BTreeSet<String>,
 }
 
 impl Looks {

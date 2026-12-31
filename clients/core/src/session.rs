@@ -27,16 +27,18 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use reqwest::cookie::Jar;
+use reqwest::cookie::{CookieStore, Jar};
 use reqwest::header::{HeaderValue, ACCEPT};
 use reqwest::multipart::Form;
 use reqwest::{Client, StatusCode, Url};
 use serde_json::{json, Value};
+use tokio::sync::watch;
 
 use crate::altcha::Challenge;
 use crate::app::{Answer, Ask};
 use crate::error::ForumError;
 use crate::feed::{FeedPage, FeedRequest};
+use crate::live::{Line, Tune};
 use crate::member::{Change, Secret, FOLDERS};
 use crate::models::{Notification, Session};
 use crate::server::{wants_human, Server};
@@ -72,6 +74,9 @@ pub struct ForumClient {
     jar: Arc<Jar>,
     /// The token of the session in the jar, once somebody asked for it.
     token: Mutex<Option<String>>,
+    /// The live connection. Only one call at a time listens to it.
+    line: tokio::sync::Mutex<Line>,
+    tune: watch::Sender<Tune>,
 }
 
 impl ForumClient {
@@ -101,6 +106,8 @@ impl ForumClient {
             http,
             jar,
             token: Mutex::new(None),
+            line: tokio::sync::Mutex::default(),
+            tune: watch::channel(Tune::default()).0,
         })
     }
 
@@ -343,6 +350,18 @@ impl ForumClient {
             Ask::Gallery => {
                 let mut body = self.get(self.url("/api/gifs")?).await?;
                 Answer::Gallery(list(body["gifs"].take()))
+            }
+            Ask::Tune(tune) => {
+                self.tune.send_replace(*tune);
+                Answer::Paused
+            }
+            Ask::Live => {
+                let mut line = self.line.lock().await;
+                let cookies = || self.jar.cookies(&self.origin);
+                Answer::Live(
+                    line.listen(&self.origin, cookies, self.tune.subscribe())
+                        .await?,
+                )
             }
             Ask::Pause(_) => {
                 tokio::time::sleep(PAUSE).await;
