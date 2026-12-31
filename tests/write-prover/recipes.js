@@ -170,6 +170,13 @@ const keyedImport = (status, body = {}, { key = LINK, until = DAY, maker = "owne
     importJob(status, { createdBy: PEOPLE[maker].id, keyHash: await sha256Hex(LINK), keyUntil: now() + until, keySession: keySession ?? await sessionHash(maker) });
     return body === PIECE ? pieceQuery : {};
   }, body);
+const CRAWL_CODE = "wempos-rescue-" + "c".repeat(24);
+/** A guest-only crawl of an old forum the owner has shown to be theirs. */
+const crawling = (body, permit = {}) => plain(body, () => {
+  const value = { code: CRAWL_CODE, base: "https://old.example/forum/", by: OWNER, madeAt: now(), consentAt: now(), provenAt: now(), robots: { rules: [], delay: 0 }, ...permit };
+  add("site_settings", { key: "import.crawl", value: JSON.stringify(value), updated_at: now() });
+  return {};
+});
 const claimToken = (letter = "L", until = 9_000_000_000) => `1.${Buffer.from("7").toString("base64url")}.${until}.${letter.repeat(43)}`;
 /** An old member nobody has claimed yet, with a link that works. */
 const imported = (user = {}, token = claimToken()) => async () => {
@@ -504,6 +511,9 @@ export const RECIPES = {
   "POST /api/admin/import/discord/check": { ...plain({ token: BOT_TOKEN }), web: (url) => (url.endsWith("/guilds") ? [{ id: GUILD, name: "snacks" }] : { id: "1", username: "bot" }) },
   "POST /api/admin/import/discord/start": plain({ token: BOT_TOKEN, guildId: GUILD, consent: { ownerOfServer: true, membersTold: true, noPrivate: true } }),
   "POST /api/admin/import/nodebb/start": { ...plain({ address: "https://old.example", consent: importConsent }), web: () => ({ siteTitle: "old place" }) },
+  "POST /api/admin/import/crawl/start": plain({ address: "https://old.example/forum/", consent: importConsent }),
+  "POST /api/admin/import/crawl/verify": { ...crawling({}, { provenAt: 0 }), web: () => CRAWL_CODE },
+  "POST /api/admin/import/crawl/pages": { ...crawling({ urls: ["https://old.example/forum/viewtopic.php?t=1"], engine: "phpbb" }), web: () => "a page" },
   "POST /api/admin/import/go": importing("scanned"),
   "POST /api/admin/import/pause": importing("importing"),
   "POST /api/admin/import/resume": importing("paused"),

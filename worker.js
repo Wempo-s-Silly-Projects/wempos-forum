@@ -153,6 +153,7 @@ import { handleExperimentRoutes } from "./api/experiments.js";
 import { handleFediverse, handleFediverseApiRoutes } from "./api/fediverse/routes.js";
 import { handleLeaderboardRoutes } from "./api/leaderboard.js";
 import { handleClaimRoutes } from "./api/import/claim.js";
+import { handleImportCrawlRoutes } from "./api/import/crawl.js";
 import { handleImportRoutes } from "./api/import/routes.js";
 import { handleImportUploadRoutes } from "./api/import/uploads.js";
 import { polytoriaSandbox } from "./api/polytoria-sandbox.js";
@@ -192,7 +193,7 @@ const API_HANDLERS = [
   handleLeaderboardRoutes, handleTraditionRoutes, handleTutorialRoutes, handleRewindRoutes, handleSidebarLinkRoutes, handleExperimentRoutes,
   handleAnalyticsRoutes, handleClientErrorRoutes, handleVitalsRoutes, handleSaturdayFoolsRoutes,
   handleRelayRoutes, handleFediverseApiRoutes,
-  handleImportRoutes, handleImportUploadRoutes, handleClaimRoutes,
+  handleImportRoutes, handleImportUploadRoutes, handleImportCrawlRoutes, handleClaimRoutes,
   handleKidRoutes, handleRemovalDeskRoutes, handleTakeItDownRoutes, handleLegalHoldRoutes, handleMemberApprovalRoutes, handleRulesRoutes, handleAboutRoutes, handleLegalRoutes,
 ];
 
