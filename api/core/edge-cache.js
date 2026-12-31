@@ -89,7 +89,7 @@ export async function dropGuestCopies(database, why = "all") {
     await database.batch([
       database.prepare(BUMP),
       database.prepare("INSERT INTO page_changes (kind, bumps, at) VALUES (?, 1, unixepoch())").bind(why),
-    ]).catch(() => database.prepare(BUMP).run()); // a database without 0300
+    ]).catch(() => database.prepare(BUMP).run()); // a database without 0310
   } catch (error) {
     console.error("dropping the guest copies failed:", error instanceof Error ? error.message : "unknown");
   }
