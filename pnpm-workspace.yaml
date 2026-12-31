@@ -6,9 +6,10 @@
 
 # Refuse npm and yarn, and pnpm versions outside package.json "engines".
 engineStrict: true
-publicHoistPattern:
-  - playwright
-  - playwright-core
+# Load only this file. Without it pnpm also picks up a stray .pnpmfile.mjs,
+# which can change any setting here.
+pnpmfile:
+  - .pnpmfile.cjs
 autoInstallPeers: false
 ignoreWorkspaceCycles: true
 updateNotifier: false
@@ -25,10 +26,10 @@ allowBuilds:
   fsevents: true # macOS-only native file watcher used by dev tooling
   lefthook: true # installs the git hooks in lefthook.yml
   workerd: true # downloads the workerd runtime that wrangler dev and tests run on
-# Verified in CI by the Linting job's
-# `pnpm install --frozen-lockfile --config.trust-lockfile=false`; run the same
-# locally after touching the lockfile.
-trustLockfile: true
+# Hold every package in pnpm-lock.yaml to the age, trust and source rules here
+# on every install, deploys and self-hosted copies included. The repo is public,
+# so a pull request can carry a lockfile made under weaker rules.
+trustLockfile: false
 # Don't resolve versions published less than 7 days ago (minutes).
 minimumReleaseAge: 10080
 # A version whose registry metadata has no publish time fails the install
