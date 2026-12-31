@@ -39,7 +39,7 @@
 import { db, nowSeconds, rows, saveSettingRow } from "../core/db.js";
 import { isModuleOn } from "../core/modules.js";
 import {
-  FEDIVERSE_MODULE, INBOXES_PER_CHUNK, domainOf, federationLive, idOf, originOf, outsideFetch, safeRemoteUrl, signedHeaders, siteKey,
+  ACTOR_CACHE_SECONDS, FEDIVERSE_MODULE, INBOXES_PER_CHUNK, domainOf, federationLive, idOf, originOf, outsideFetch, safeRemoteUrl, signedHeaders, siteKey,
 } from "./core.js";
 import {
   boardActorId, contentHash, createActivity, deleteActivity, keyIdFor, loadFederatable, withContext, wrapForGroup,
@@ -264,6 +264,11 @@ export async function pruneFediverse(env) {
   // Outside posts nobody approved in 14 days go; hidden/deleted ones after 30.
   await database.prepare("DELETE FROM fedi_remote_posts WHERE (status = 'pending' AND created_at < ?) OR (status IN ('hidden', 'deleted') AND created_at < ?)")
     .bind(now - 14 * 86400, now - 30 * 86400).run();
+  // Outside accounts with nothing here any more.
+  await database.prepare(
+    "DELETE FROM fedi_actors WHERE fetched_at < ? AND NOT EXISTS (SELECT 1 FROM fedi_followers f WHERE f.actor_id = fedi_actors.id) " +
+    "AND NOT EXISTS (SELECT 1 FROM fedi_remote_posts r WHERE r.actor_id = fedi_actors.id) AND NOT EXISTS (SELECT 1 FROM fedi_likes l WHERE l.actor_id = fedi_actors.id)",
+  ).bind(now - ACTOR_CACHE_SECONDS).run();
 }
 
 export async function sweepFediverse(env, chunks = 2) {

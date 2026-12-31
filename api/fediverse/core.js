@@ -46,10 +46,16 @@ export const MAX_REMOTE_TEXT = 5000;
 export const MAX_REMOTE_TITLE = 200;
 export const MAX_REMOTE_POSTS_TOTAL = 20000;
 export const MAX_REMOTE_POSTS_PER_DOMAIN_DAY = 300;
+export const MAX_REMOTE_ACTORS = 10000;
+// Handled activities are remembered for two days; more than this many in that
+// time would eat the free plan's 100,000 written rows a day.
+export const MAX_ACTIVITIES_KEPT = 10000;
 export const MAX_INBOUND_BYTES = 256 * 1024;
 export const MAX_FETCH_BYTES = 512 * 1024;
 export const FETCH_TIMEOUT_MS = 8000;
 export const ACTOR_CACHE_SECONDS = 2 * 24 * 3600;
+// A signature that doesn't fit has us look for a new key, at most this often.
+export const ACTOR_REFRESH_SECONDS = 300;
 // A request may make 50 outside calls on the free plan; RSA signing costs
 // about a millisecond, so one step delivers to at most this many inboxes.
 export const INBOXES_PER_CHUNK = 6;
@@ -243,8 +249,9 @@ export function safeRemoteUrl(raw) {
   try { url = new URL(raw); } catch { return null; }
   if (url.protocol !== "https:" || url.username || url.password || url.port) return null;
   const host = url.hostname;
-  // No IP literals or local names: a remote server is a DNS name.
-  if (/^[0-9.]+$/.test(host) || host.includes(":") || host === "localhost" || host.endsWith(".localhost") || !host.includes(".")) return null;
+  // No IP literals or local names: a remote server is a DNS name. A dot at the
+  // end is the same server under another name, which would get past a block.
+  if (/^[0-9.]+$/.test(host) || host.includes(":") || host.endsWith(".") || host === "localhost" || host.endsWith(".localhost") || !host.includes(".")) return null;
   return url;
 }
 
@@ -285,10 +292,15 @@ export async function readCapped(message, cap) {
   return decoder.decode(all);
 }
 
-// The object at exactly this id, or null.
+const PUBLIC_NAMES = new Set([PUBLIC_AUDIENCE, "as:Public", "Public"]);
+export const isPublicObject = (object) => [...idsOf(object.to), ...idsOf(object.cc)].some((id) => PUBLIC_NAMES.has(id));
+
+export const isOwnAddress = (env, url) => domainOf(url) === domainOf(originOf(env));
+
+// The object at exactly this id on another server, or null.
 export async function fetchJson(env, url, signAs) {
   const safe = safeRemoteUrl(url);
-  if (!safe) return null;
+  if (!safe || isOwnAddress(env, safe.href)) return null;
   const headers = signAs
     ? await signedHeaders(env, signAs, "GET", safe.href, null)
     : new Headers({ Accept: AP_CONTENT_TYPE, "User-Agent": "WemposForum/1.0" });

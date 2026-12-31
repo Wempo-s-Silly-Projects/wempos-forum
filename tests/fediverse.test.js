@@ -26,7 +26,7 @@ import { createHash, createSign, generateKeyPairSync, randomBytes } from "node:c
 import { test } from "node:test";
 import worker from "../worker.js";
 import { runScheduledJobs } from "../api/scheduled.js";
-import { sweepFediverse } from "../api/fediverse/outbox.js";
+import { pruneFediverse, sweepFediverse } from "../api/fediverse/outbox.js";
 import { ADMIN, ANN, BANNED, BOB, NOW, forum } from "./helpers/forum.js";
 
 const ORIGIN = "https://forum.test";
@@ -50,6 +50,7 @@ async function lab(t, { on = true } = {}) {
   Object.assign(l.env, { SITE_ORIGIN: ORIGIN, PASSWORD_PEPPER });
   l.sent = [];
   l.asked = [];
+  l.pages = {};
   l.answer = 202;
   l.address = "93.184.216.34";
   t.mock.method(globalThis, "fetch", async (address, init = {}) => {
@@ -61,7 +62,8 @@ async function lab(t, { on = true } = {}) {
       return new Response(null, { status: l.answer });
     }
     l.asked.push(url);
-    return url === ACTOR ? Response.json(alice) : new Response("nope", { status: 404 });
+    const found = { [ACTOR]: alice, ...l.pages }[url];
+    return found ? Response.json(found) : new Response("nope", { status: 404 });
   });
   l.row = (sql, ...binds) => l.run(sql, ...binds)[0];
   if (on) l.switchOn("fediverse");
@@ -442,4 +444,86 @@ test("the minute tick runs the sweep, also on a forum without the fediverse tabl
   const errors = t.mock.method(console, "error", () => {});
   for (const cron of ["* * * * *", "17 3 * * *"]) await runScheduledJobs(cron, l.env, async () => new Response("{}"));
   assert.deepEqual(errors.mock.calls.map(({ arguments: [text] }) => text).filter((text) => text.includes("fediverse")), []);
+});
+
+const stored = (l) => l.row("SELECT COUNT(*) AS n FROM fedi_remote_posts").n;
+
+test("a private message from outside is never kept, so it can't be shown", async (t) => {
+  const l = await lab(t);
+  l.post(100, ANN);
+  const member = `${ORIGIN}/ap/u/${ANN}`;
+  for (const to of [[member], [ACTOR + "/followers", member], undefined]) {
+    assert.equal((await inbox(l, { type: "Create", to: [member], object: note(100, { to }) })).status, 202);
+  }
+  assert.equal(stored(l), 0);
+  await inbox(l, { type: "Create", object: note(100, { to: [member], cc: ["as:Public"] }) });
+  assert.equal(stored(l), 1);
+});
+
+test("a dot after the server's name doesn't get past a block", async (t) => {
+  const l = await lab(t);
+  l.post(100, ANN);
+  assert.equal((await l.admin("admin/fediverse/blocks", "POST", { kind: "domain", value: "lemmy.example" })).status, 201);
+  const dotted = "https://lemmy.example./u/alice";
+  l.pages[dotted] = { ...alice, id: dotted, inbox: "https://lemmy.example./inbox", endpoints: {} };
+  assert.equal((await inbox(l, { ...follow, actor: dotted }, "/ap/inbox", { signer: dotted })).status, 400);
+  assert.equal(l.row("SELECT COUNT(*) AS n FROM fedi_followers").n, 0);
+});
+
+test("a blocked name is blocked from its very first message, however it's written", async (t) => {
+  const l = await lab(t);
+  l.post(100, ANN);
+  assert.equal((await l.admin("admin/fediverse/blocks", "POST", { kind: "actor", value: "@ALICE@lemmy.example" })).status, 201);
+  assert.equal((await inbox(l, { type: "Create", object: note(100) })).status, 202);
+  assert.equal(stored(l), 0);
+});
+
+test("the forum's own posts never come back in as outside posts", async (t) => {
+  const l = await lab(t);
+  l.post(100, ANN);
+  l.post(101, BOB, { parent: 100 });
+  const own = await (await ap(l, "/ap/p/101")).json();
+  l.pages[own.id] = own;
+  l.pages[own.attributedTo] = await (await ap(l, `/ap/u/${BOB}`)).json();
+  assert.equal((await inbox(l, { type: "Announce", object: own })).status, 202);
+  assert.equal(stored(l), 0);
+  assert.deepEqual(l.asked, [ACTOR], "and it never asks itself");
+});
+
+test("an account can only name inboxes on its own server", async (t) => {
+  const l = await lab(t);
+  l.pages[ACTOR] = { ...alice, inbox: "https://someone.else/inbox" };
+  assert.equal((await inbox(l, follow)).status, 401);
+  l.pages[ACTOR] = { ...alice, endpoints: { sharedInbox: "https://someone.else/inbox" } };
+  assert.equal((await inbox(l, follow)).status, 202);
+  assert.equal(l.row("SELECT inbox FROM fedi_followers").inbox, INBOX);
+});
+
+test("a stranger can't make the forum fetch over and over", async (t) => {
+  const l = await lab(t);
+  assert.equal((await inbox(l, follow, "/ap/inbox", { signer: REMOTE + "/u/someone-else" })).status, 401);
+  assert.deepEqual(l.asked, [], "the signer has to be the actor before anything is fetched");
+  await inbox(l, follow);
+  for (let i = 0; i < 3; i += 1) assert.equal((await inbox(l, follow, "/ap/inbox", { host: "other.example" })).status, 401);
+  assert.deepEqual(l.asked, [ACTOR]);
+  l.run("UPDATE fedi_actors SET fetched_at = fetched_at - 3600, public_pem = 'an old key'");
+  assert.equal((await inbox(l, follow)).status, 202, "a changed key is still picked up");
+});
+
+test("an activity needs an id, and a flood of them is told to come back", async (t) => {
+  const l = await lab(t);
+  assert.equal((await inbox(l, { ...follow, id: undefined })).status, 400);
+  l.run("INSERT INTO fedi_seen (rowid, ap_id, seen_at) VALUES (1, 'first', ?1), (10000, 'last', ?1)", NOW);
+  const answer = await inbox(l, follow);
+  assert.equal(answer.status, 503);
+  assert.ok(Number(answer.headers.get("Retry-After")) > 0);
+});
+
+test("accounts nobody needs any more are forgotten", async (t) => {
+  const l = await lab(t);
+  const old = "INSERT INTO fedi_actors (id, domain, inbox, fetched_at) VALUES (?1, 'lemmy.example', 'https://lemmy.example/inbox', ?2)";
+  for (const name of ["follows", "gone"]) l.run(old, `${REMOTE}/u/${name}`, NOW - 90 * 86400);
+  l.run("INSERT INTO fedi_followers (board, actor_id, inbox, created_at) VALUES ('general', ?, ?, ?)", REMOTE + "/u/follows", INBOX, NOW);
+  await pruneFediverse(l.env);
+  assert.deepEqual(l.run("SELECT id FROM fedi_actors").map(({ id }) => id), [REMOTE + "/u/follows"]);
 });

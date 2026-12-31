@@ -20,27 +20,27 @@
 
 // Incoming federation: every inbox (shared, site, board, member) lands here.
 //
-// Order of checks: switch on → not too fast → size cap → Digest matches the body → the
-// Signature verifies against the sender's published key (fetched once and
-// cached, refetched once on failure for key rotation) → the activity's actor
-// IS the signer → sender's server and account aren't blocked → not already
-// handled. Only then is the activity read. Anything we don't understand or that
-// isn't about us gets a quiet 202 and is dropped.
+// Order of checks: switch on → not too fast → size cap → Digest matches the
+// body → the activity's actor IS the signer → not too many lately → sender's
+// server and account aren't blocked → the Signature verifies against the
+// sender's published key (cached, fetched again on failure for key rotation) →
+// not already handled. Only then is the activity read. Anything we don't
+// understand or that isn't about us gets a quiet 202 and is dropped.
 //
 // Outside content is stored as plain text only (remote HTML is flattened) after
 // the forum's own word filter, capped in size, capped per server per day and in total, and pruned, so
 // spam can't fill the free 500 MB database.
 import { isStaffOnlyBoard } from "../core/boards.js";
 import { sha256Hex } from "../core/crypto.js";
-import { db, nowSeconds } from "../core/db.js";
+import { boundDb, db, nowSeconds } from "../core/db.js";
 import { rateLimit } from "../core/http.js";
 import { getSetting } from "../core/settings.js";
 import { maskSpoilers } from "../core/spoilers.js";
 import { applyWordFilter } from "../filter.js";
 import { ensureFilterWords, filterWords } from "../filterstore.js";
 import {
-  ACTOR_CACHE_SECONDS, MAX_INBOUND_BYTES, MAX_REMOTE_POSTS_PER_DOMAIN_DAY, MAX_REMOTE_POSTS_TOTAL, MAX_REMOTE_TEXT, MAX_REMOTE_TITLE,
-  PUBLIC_AUDIENCE, dateFresh, domainOf, federationLive, fetchJson, idOf, idsOf, originOf, parseSignatureHeader, readCapped,
+  ACTOR_CACHE_SECONDS, ACTOR_REFRESH_SECONDS, MAX_ACTIVITIES_KEPT, MAX_INBOUND_BYTES, MAX_REMOTE_ACTORS, MAX_REMOTE_POSTS_PER_DOMAIN_DAY, MAX_REMOTE_POSTS_TOTAL, MAX_REMOTE_TEXT, MAX_REMOTE_TITLE,
+  dateFresh, domainOf, federationLive, fetchJson, idOf, idsOf, isPublicObject, originOf, parseSignatureHeader, readCapped,
   safeRemoteUrl, sha256Base64, verifySignature,
 } from "./core.js";
 import { blockedDomains, boardAnnounce, boardFollowerInboxes, domainBlocked, enqueueDelivery, postSigned, retryable } from "./outbox.js";
@@ -53,14 +53,17 @@ const str = (value, cap) => (typeof value === "string" ? value.slice(0, cap) : "
 export async function rememberActor(env, doc) {
   const id = idOf(doc);
   const inbox = str(doc.inbox, 500);
-  if (!id || id.length > 500 || !safeRemoteUrl(id) || !safeRemoteUrl(inbox)) return null;
+  // Inboxes on the account's own server only: with any address allowed, a
+  // stranger could have us send every post to a server that never asked.
+  const onItsServer = (url) => Boolean(safeRemoteUrl(url)) && domainOf(url) === domainOf(id);
+  if (!id || id.length > 500 || !safeRemoteUrl(id) || !onItsServer(inbox)) return null;
   const endpoints = (doc.endpoints && typeof doc.endpoints === "object" ? doc.endpoints : {});
-  const shared = safeRemoteUrl(endpoints.sharedInbox) ? str(endpoints.sharedInbox, 500) : null;
+  const shared = onItsServer(endpoints.sharedInbox) ? str(endpoints.sharedInbox, 500) : null;
   const key = (Array.isArray(doc.publicKey) ? doc.publicKey[0] : doc.publicKey);
   const domain = domainOf(id);
   const actor = {
     id, domain, inbox, shared_inbox: shared,
-    handle: (str(doc.preferredUsername, 200) || "unknown") + "@" + domain,
+    handle: (str(doc.preferredUsername, 200).replace(/[@\s]/g, "") || "unknown") + "@" + domain,
     name: str(doc.name, 200) || str(doc.preferredUsername, 200),
     key_id: key ? str(key.id, 600) : "", public_pem: key ? str(key.publicKeyPem, 4000) : "",
   };
@@ -72,11 +75,31 @@ export async function rememberActor(env, doc) {
   return actor;
 }
 
-export async function remoteActor(env, actorId, refresh = false) {
-  if (!refresh) {
-    const cached = await db(env).prepare("SELECT * FROM fedi_actors WHERE id = ?").bind(actorId).first();
-    if (cached && nowSeconds() - Number(cached.fetched_at) < ACTOR_CACHE_SECONDS) return cached;
+// How many rows a table could hold at most, from its first and last number.
+async function rowSpan(env, table) {
+  const row = await db(env).prepare(`SELECT (SELECT MAX(rowid) FROM ${table}) - (SELECT MIN(rowid) FROM ${table}) + 1 AS span`).first();
+  return Number(row?.span) || 0;
+}
+
+// Does this table hold `most` rows? Counting reads every one of them, so only
+// when the numbers say it could, and at most once in ten minutes.
+const COUNT_SECONDS = 600;
+const counted = new WeakMap();
+async function isFull(env, table, most) {
+  if (await rowSpan(env, table) < most) return false;
+  const known = counted.get(boundDb(env)) ?? new Map();
+  counted.set(boundDb(env), known);
+  if (!(known.get(table)?.until > nowSeconds())) {
+    const total = await db(env).prepare(`SELECT COUNT(*) AS n FROM ${table}`).first();
+    known.set(table, { until: nowSeconds() + COUNT_SECONDS, full: Number(total?.n) >= most });
   }
+  return known.get(table).full;
+}
+
+export async function remoteActor(env, actorId, maxAge = ACTOR_CACHE_SECONDS) {
+  const cached = await db(env).prepare("SELECT * FROM fedi_actors WHERE id = ?").bind(actorId).first();
+  if (cached && nowSeconds() - Number(cached.fetched_at) < maxAge) return cached;
+  if (!cached && await isFull(env, "fedi_actors", MAX_REMOTE_ACTORS)) return null;
   const doc = await fetchJson(env, actorId, siteActorId(originOf(env)));
   if (!doc || idOf(doc) !== actorId) return null;
   return rememberActor(env, doc);
@@ -85,9 +108,15 @@ export async function remoteActor(env, actorId, refresh = false) {
 export async function actorBlocked(env, actorId) {
   const blocked = await blockedDomains(env);
   if (domainBlocked(blocked, domainOf(actorId))) return true;
+  return accountBlocked(env, actorId);
+}
+
+// By its address or its name. The name is only known once the account was
+// fetched, so ask again after that.
+async function accountBlocked(env, actorId) {
   const row = await db(env).prepare(
-    "SELECT 1 AS one FROM fedi_blocks b LEFT JOIN fedi_actors a ON a.id = ? WHERE b.kind = 'actor' AND (b.value = ? OR b.value = a.handle) LIMIT 1",
-  ).bind(actorId, actorId).first();
+    "SELECT 1 AS one FROM fedi_blocks b LEFT JOIN fedi_actors a ON a.id = ?1 WHERE b.kind = 'actor' AND (b.value = ?1 OR b.value = a.handle COLLATE NOCASE) LIMIT 1",
+  ).bind(actorId).first();
   return Boolean(row);
 }
 
@@ -125,7 +154,6 @@ function localPostId(origin, id) {
 // server sends again isn't mistaken for one we already did. The key has the
 // signer in it: nobody can use up the id of someone else's activity.
 async function claimActivity(env, actorId, activityId) {
-  if (!activityId) return null;
   const database = db(env);
   const key = await sha256Hex(actorId + "\n" + activityId);
   const now = nowSeconds();
@@ -168,27 +196,31 @@ export async function handleInbox(request, env) {
   }
   const actorId = idOf(activity.actor);
   if (!actorId || !safeRemoteUrl(actorId)) return refuse(400, "no actor");
-  const signerId = parsed.keyId.split("#")[0] ?? "";
+  const activityId = idOf(activity);
+  if (!activityId) return refuse(400, "no id");
+  // Both before anything is fetched: a stranger can't have us call others.
+  if (parsed.keyId.split("#")[0] !== actorId) return refuse(401, "actor is not the signer");
+  if (await rowSpan(env, "fedi_seen") >= MAX_ACTIVITIES_KEPT) return refuse(503, "too much is coming in, try again later");
   if (await actorBlocked(env, actorId)) return accepted();
   // A Delete of an account that is already gone can't be verified (its key is
   // gone too); there is nothing of value in it, so drop it quietly.
-  let actor = await remoteActor(env, signerId);
+  let actor = await remoteActor(env, actorId);
   if (!actor) return activity.type === "Delete" && actorId === idOf(activity.object) ? accepted() : refuse(401, "unknown signer");
   let ok = actor.public_pem ? await verifySignature(env, request, parsed, actor.public_pem) : false;
   if (!ok) {
-    actor = await remoteActor(env, signerId, true);
+    actor = await remoteActor(env, actorId, ACTOR_REFRESH_SECONDS);
     ok = actor ? await verifySignature(env, request, parsed, actor.public_pem) : false;
   }
   if (!ok || !actor) return refuse(401, "bad signature");
-  if (actor.id !== actorId) return refuse(401, "actor is not the signer");
-  const claim = await claimActivity(env, actor.id, idOf(activity));
+  if (await accountBlocked(env, actor.id)) return accepted();
+  const claim = await claimActivity(env, actor.id, activityId);
   if (claim === "handled") return accepted();
   if (claim === "busy") return refuse(503, "still working on that one, send it again in a minute");
   try {
     await dispatch(env, originOf(env), actor, activity, body);
-    await claim?.done();
+    await claim.done();
   } catch (error) {
-    await claim?.release();
+    await claim.release();
     console.error("fediverse inbox failed:", error instanceof Error ? error.message : "unknown");
     return refuse(500, "could not handle that activity");
   }
@@ -280,12 +312,7 @@ function addressedBoard(origin, ...fields) {
 
 async function underCaps(env, domain) {
   const database = db(env);
-  // Counting reads every row, so only once the numbers say it could be full.
-  const range = await database.prepare("SELECT (SELECT MAX(id) FROM fedi_remote_posts) - (SELECT MIN(id) FROM fedi_remote_posts) + 1 AS most").first();
-  if (Number(range?.most) >= MAX_REMOTE_POSTS_TOTAL) {
-    const total = await database.prepare("SELECT COUNT(*) AS n FROM fedi_remote_posts").first();
-    if (Number(total?.n) >= MAX_REMOTE_POSTS_TOTAL) return false;
-  }
+  if (await isFull(env, "fedi_remote_posts", MAX_REMOTE_POSTS_TOTAL)) return false;
   const today = await database.prepare("SELECT COUNT(*) AS n FROM fedi_remote_posts WHERE domain = ? AND created_at > ?").bind(domain, nowSeconds() - 86400).first();
   return Number(today?.n) < MAX_REMOTE_POSTS_PER_DOMAIN_DAY;
 }
@@ -306,6 +333,8 @@ async function onCreate(env, origin, actor, activity, object, raw) {
   const note = object;
   const apId = idOf(note);
   if (!apId || apId.length > 600 || !NOTE_TYPES.has(String(note.type)) || domainOf(apId) !== actor.domain) return;
+  // Someone wrote this to a few people, not to the world.
+  if (!isPublicObject(note)) return;
   if (idOf(note.attributedTo) && idOf(note.attributedTo) !== actor.id) return;
   if (await findRemote(env, apId)) return;
   const parentRef = idOf(note.inReplyTo);
@@ -430,6 +459,6 @@ async function onAnnounce(env, origin, object) {
   const authorId = idOf(fetched.attributedTo);
   if (!authorId || domainOf(authorId) !== domainOf(objectId) || (await actorBlocked(env, authorId))) return;
   const author = await remoteActor(env, authorId);
-  if (!author) return;
-  await onCreate(env, origin, author, { type: "Create", to: [PUBLIC_AUDIENCE] }, fetched, JSON.stringify({ type: "Create", actor: author.id, object: fetched }));
+  if (!author || (await accountBlocked(env, author.id))) return;
+  await onCreate(env, origin, author, { type: "Create" }, fetched, JSON.stringify({ type: "Create", actor: author.id, object: fetched }));
 }

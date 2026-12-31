@@ -306,7 +306,7 @@ function blockFrom({ kind, value }) {
 // No LIKE: D1 refuses a pattern over 50 bytes.
 const COVERED = Object.freeze({
   domain: "IN (SELECT id FROM fedi_actors WHERE domain = ?1 OR substr(domain, -length(?1) - 1) = '.' || ?1)",
-  actor: "IN (SELECT ?1 UNION SELECT id FROM fedi_actors WHERE handle = ?1)",
+  actor: "IN (SELECT ?1 UNION SELECT id FROM fedi_actors WHERE handle = ?1 COLLATE NOCASE)",
 });
 
 async function addBlock(request, env) {
@@ -325,7 +325,7 @@ async function addBlock(request, env) {
 
 // Mastodon and Lemmy both drop the follow when they get a Block.
 async function tellBlocked(env, value) {
-  const known = await db(env).prepare("SELECT id, inbox FROM fedi_actors WHERE id = ?1 OR handle = ?1 LIMIT 1").bind(value).first()
+  const known = await db(env).prepare("SELECT id, inbox FROM fedi_actors WHERE id = ?1 OR handle = ?1 COLLATE NOCASE LIMIT 1").bind(value).first()
     ?? (value.startsWith("https://") ? await remoteActor(env, value) : null);
   if (!known) return;
   const origin = originOf(env);
