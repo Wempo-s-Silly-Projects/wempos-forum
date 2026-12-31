@@ -320,6 +320,14 @@ precedence = "override"
 SPDX-FileCopyrightText = "b3yc0d3 and twemoji-flags contributors"
 SPDX-License-Identifier = "CC-BY-4.0"
 
+# The music on the maintenance page: made for the forum with our own code, no
+# samples or other people's recordings.
+[[annotations]]
+path = "public/img/maintenance-music.mp3"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 ItsWempo"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
 # Our own Twemoji-style emoji (public/img/forum-emoji), CC-BY 4.0 like the
 # Twemoji art they sit next to.
 [[annotations]]

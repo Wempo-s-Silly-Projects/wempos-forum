@@ -10,6 +10,12 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ## [Unreleased]
 
+### Added
+
+- The maintenance page plays some calm music while you wait. Where the browser
+  blocks that, it starts at your first tap or key. There's a mute button, and it
+  remembers what you picked.
+
 ### Fixed
 
 - The search box in the header isn't squeezed to almost nothing anymore in

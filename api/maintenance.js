@@ -99,7 +99,7 @@ export async function maintenanceScene(env) {
 const RETRY_LATER = Object.freeze({ "Retry-After": "300" });
 const DOWN_MESSAGE = "the forum is temporarily unavailable for maintenance...";
 // What the page itself loads, the visitor's language file included.
-const PAGE_FILES = new Set(["/maintenance.css", "/maintenance.js", "/Gentle%20Stories.mp3"]);
+const PAGE_FILES = new Set(["/maintenance.css", "/maintenance.js", "/img/maintenance-music.mp3"]);
 const LOCALE_FILE = /^\/locales\/[A-Za-z]{2,3}(?:-[A-Za-z]{2,4})?\.json$/;
 const PAGE_CSP = "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; media-src 'self'; " +
   "base-uri 'none'; form-action 'none'; frame-ancestors 'none'";

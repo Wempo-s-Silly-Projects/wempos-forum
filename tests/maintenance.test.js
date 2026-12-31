@@ -19,6 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 import assert from "node:assert/strict";
+import { stat } from "node:fs/promises";
 import { afterEach, test } from "node:test";
 import { createClient } from "@libsql/client";
 import worker from "../worker.js";
@@ -110,11 +111,19 @@ test("the maintenance page still loads its own files, and works without any", as
   const locale = await guest("/locales/pt-BR.json");
   assert.deepEqual([locale.status, await locale.text()], [200, "file /locales/pt-BR.json"]);
   assert.equal((await guest("/js/app.js")).status, 503);
+  const music = await guest("/img/maintenance-music.mp3");
+  assert.deepEqual([music.status, await music.text()], [200, "file /img/maintenance-music.mp3"]);
+  assert.equal((await guest("/img/something-else.mp3")).status, 503);
   env.ASSETS = files(["/maintenance.html"]);
   const plain = await guest("/");
   assert.equal(plain.status, 503);
   assert.match(plain.headers.get("Content-Type"), /text\/html/);
   assert.match(await plain.text(), /down for maintenance/);
+});
+
+test("the maintenance music is there, and small enough for a phone", async () => {
+  const { size } = await stat(new URL("../public/img/maintenance-music.mp3", import.meta.url));
+  assert.ok(size > 0 && size < 2_000_000, `${size} bytes`);
 });
 
 test("the minute tick checks health; the daily run cleans up and counts no second check", async () => {
