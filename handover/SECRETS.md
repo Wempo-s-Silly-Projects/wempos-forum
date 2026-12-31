@@ -160,8 +160,9 @@ Some access is better *shared* than sealed. Wempo does these once:
 ## When the trustee opens it
 
 Only when Wempo says so, or when he's been unreachable long enough that the
-forum needs a hand (the trustee and Wempo agree the number of days ahead of
-time and write it on the label).
+forum needs a hand: 8 days without word (Wempo, 2026-12-30). Write that number
+and the trustee's name on the label. Until Wempo says more, the trustee only
+keeps the lights on: restore, roll back, renew.
 
 ```bash
 cd ~/wempos-forum
