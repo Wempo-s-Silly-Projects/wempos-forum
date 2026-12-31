@@ -567,6 +567,148 @@ namespace_id = "614202610144014"
 limit = 60
 period = 60
 
+# beta2.wempos-forum.com: the forum installed with pnpm 13 (Wempo, 2026-12-31).
+# Only the `pnpm-13` branch has this block, and that branch never merges back.
+# `pnpm run deploy --env beta2` puts it up. It shares nothing with beta or the
+# live site: its own Worker, database and rate limits, no pictures bucket, no
+# Workers AI, no search database (a free account holds 10 databases). Cloudflare
+# Access in front lets only Wempo in, so there is no bot check, and the
+# workers.dev addresses are off because Access doesn't cover them.
+[env.beta2]
+name = "wempos-forum-beta2"
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "beta2.wempos-forum.com", custom_domain = true }]
+# Left out, this comes from the top level and takes one of the account's 100
+# Durable Object slots.
+migrations = []
+
+# No ADMIN_ORIGIN: the admin panel stays at /admin, behind the same Access login.
+[env.beta2.vars]
+SITE_ORIGIN = "https://beta2.wempos-forum.com"
+CAPTCHA = "off"
+EMOJI_SET = "twemoji"
+ANALYTICS_ENABLED = "false"
+AUTOMOD_ENABLED = "false"
+SATURDAY_FOOLS = "on"
+VERSION = "6.0 Alpha 3 (pnpm 13)"
+
+# No scheduled jobs: they'd eat into the daily limits the live site needs.
+[env.beta2.triggers]
+crons = []
+
+[env.beta2.assets]
+directory = "./public"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/*", "!/js/*", "!/polytoria/*", "!/locales/*", "!/icons/*", "!/styles.css", "!/fun.css", "!/img/*", "!/fonts/*", "!/translate/*", "!/responsive.css", "!/og-image.*", "!/favicon.ico"]
+
+# The unused preview database, handed to beta2 by Wempo on 2026-12-31. Don't
+# deploy `--env preview` while beta2 is up: it points at the same one.
+[[env.beta2.d1_databases]]
+binding = "FORUM_DB"
+database_name = "wempo-forum-preview"
+database_id = "22968b39-3535-492d-846c-9624c262c37f"
+migrations_dir = "migrations"
+
+[[env.beta2.ratelimits]]
+name = "READ_RATE_LIMITER"
+namespace_id = "614202610145001"
+[env.beta2.ratelimits.simple]
+limit = 180
+period = 60
+
+[[env.beta2.ratelimits]]
+name = "WRITE_RATE_LIMITER"
+namespace_id = "614202610145002"
+[env.beta2.ratelimits.simple]
+limit = 45
+period = 60
+
+[[env.beta2.ratelimits]]
+name = "GUEST_SESSION_RATE_LIMITER"
+namespace_id = "614202610145003"
+[env.beta2.ratelimits.simple]
+limit = 120
+period = 60
+
+[[env.beta2.ratelimits]]
+name = "REGISTER_RATE_LIMITER"
+namespace_id = "614202610145004"
+[env.beta2.ratelimits.simple]
+limit = 5
+period = 60
+
+[[env.beta2.ratelimits]]
+name = "LOGIN_RATE_LIMITER"
+namespace_id = "614202610145005"
+[env.beta2.ratelimits.simple]
+limit = 10
+period = 60
+
+[[env.beta2.ratelimits]]
+name = "SETUP_RATE_LIMITER"
+namespace_id = "614202610145006"
+[env.beta2.ratelimits.simple]
+limit = 5
+period = 60
+
+[[env.beta2.ratelimits]]
+name = "POST_WRITE_RATE_LIMITER"
+namespace_id = "614202610145007"
+[env.beta2.ratelimits.simple]
+limit = 20
+period = 60
+
+[[env.beta2.ratelimits]]
+name = "PASSWORD_CHANGE_RATE_LIMITER"
+namespace_id = "614202610145008"
+[env.beta2.ratelimits.simple]
+limit = 6
+period = 60
+
+[[env.beta2.ratelimits]]
+name = "REPORT_RATE_LIMITER"
+namespace_id = "614202610145009"
+[env.beta2.ratelimits.simple]
+limit = 5
+period = 60
+
+[[env.beta2.ratelimits]]
+name = "AVATAR_UPLOAD_RATE_LIMITER"
+namespace_id = "614202610145010"
+[env.beta2.ratelimits.simple]
+limit = 5
+period = 60
+
+[[env.beta2.ratelimits]]
+name = "REACTION_RATE_LIMITER"
+namespace_id = "614202610145011"
+[env.beta2.ratelimits.simple]
+limit = 30
+period = 60
+
+[[env.beta2.ratelimits]]
+name = "IMAGE_UPLOAD_RATE_LIMITER"
+namespace_id = "614202610145012"
+[env.beta2.ratelimits.simple]
+limit = 5
+period = 60
+
+[[env.beta2.ratelimits]]
+name = "TOTP_RATE_LIMITER"
+namespace_id = "614202610145013"
+[env.beta2.ratelimits.simple]
+limit = 10
+period = 60
+
+[[env.beta2.ratelimits]]
+name = "BOT_RATE_LIMITER"
+namespace_id = "614202610145014"
+[env.beta2.ratelimits.simple]
+limit = 60
+period = 60
+
 # Named preview environment: uses its own D1 database and rate-limit
 # namespaces. It deliberately does not declare production's SEARCH_DB,
 # Workers AI, Accounts service binding, or production feature flags.

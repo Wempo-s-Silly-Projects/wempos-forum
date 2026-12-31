@@ -108,6 +108,19 @@ export function requireIntent(env, beta, byHand, live = "production") {
   }
 }
 
+// The pnpm 13 experiment: one branch, one site. Its builds can reach nothing
+// but beta2, and nothing else can put a version there.
+const BETA2 = { env: "beta2", branch: "pnpm-13" };
+export function requireBeta2(env, target, byHand) {
+  const branch = env["WORKERS_CI_BRANCH"] ?? "";
+  if (branch === BETA2.branch && target !== BETA2.env) {
+    throw new Error(`a build of the branch "${branch}" may only deploy --env ${BETA2.env}`);
+  }
+  if (target === BETA2.env && branch !== BETA2.branch && !byHand) {
+    throw new Error(`only a build of the branch "${BETA2.branch}" deploys ${BETA2.env}; to do it from here, add --by-hand`);
+  }
+}
+
 function migrationNames(root) {
   return readdirSync(join(root, "migrations")).filter((name) => name.endsWith(".sql")).sort();
 }
@@ -300,6 +313,7 @@ function buildAnubis(root) {
 
 async function main(args) {
   const { env, doctor: examine, byHand, accounts, root } = parseRequest(args);
+  requireBeta2(process.env, env, byHand);
   if (!isOurs(await readIdentity(root, env))) {
     if (!accounts) buildAnubis(root);
     return plainDeploy(root, git(root, "rev-parse", "--short", "HEAD"), env) ? EXIT.shipped : EXIT.stopped;

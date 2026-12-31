@@ -56,6 +56,11 @@ export function previewConfig(config) {
 }
 
 function main() {
+  // This branch has its own site, beta2. A Preview would share beta's database.
+  if (process.env["WORKERS_CI_BRANCH"] === "pnpm-13") {
+    process.stdout.write("no Preview for pnpm-13: it goes to beta2.wempos-forum.com\n");
+    return;
+  }
   const run = (command, args) => { execFileSync(command, args, { cwd: ROOT, stdio: "inherit" }); };
   // The Worker still imports Anubis, so the bundle needs the file, but no
   // Preview ever starts it: a placeholder saves a minute of compiling.

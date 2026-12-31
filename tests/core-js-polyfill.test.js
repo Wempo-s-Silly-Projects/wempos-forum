@@ -184,5 +184,5 @@ test("deps: core-js-builder (webpack 4) stays out; core-js-compat is pinned exac
   assert.equal(all["core-js-builder"], undefined);
   assert.equal(all["core-js"], undefined);
   assert.equal(pkg.devDependencies["core-js-compat"], "3.51.0");
-  assert.doesNotMatch(read("pnpm-lock.yaml"), /^ {2}webpack@/m);
+  assert.doesNotMatch(read("pnpm-lock.yaml"), /^\s*["']?webpack@/m);
 });

@@ -40,19 +40,28 @@ function block(key) {
 }
 
 test("pnpm is pinned, new versions wait 7 days, and an unknown publish time fails the install", () => {
-  assert.match(JSON.parse(read("package.json")).packageManager, /^pnpm@\d+\.\d+\.\d+$/);
+  assert.match(JSON.parse(read("package.json")).packageManager, /^pnpm@\d+\.\d+\.\d+(-(alpha|beta|rc)\.\d+)?$/);
   assert.ok(Number(scalar("minimumReleaseAge")) >= 10_080);
   assert.deepEqual(["minimumReleaseAgeIgnoreMissingTime", "strictDepBuilds", "trustPolicy"].map(scalar), ["false", "true", "no-downgrade"]);
 });
 
 test("exceptions to the wait are few and name one exact version", () => {
   const entries = block("minimumReleaseAgeExclude").map((line) => line.replace(/^-\s*/, "").replace(/\s*#.*$/, "").replaceAll("'", ""));
-  assert.ok(entries.length <= 10, `${entries.length} exceptions: prune some`);
+  // This branch tries a pnpm that is days old, and pnpm lists its program for
+  // each system as a package of its own. Only the pinned version may skip the wait.
+  const pinned = JSON.parse(read("package.json")).packageManager.slice("pnpm@".length);
+  const others = entries.filter((entry) => !(/^(pnpm|@pnpm\/exe\.[\w-]+)@/.test(entry) && entry.endsWith(`@${pinned}`)));
+  assert.ok(others.length <= 10, `${others.length} exceptions: prune some`);
   for (const entry of entries) assert.match(entry, /^(@[\w.-]+\/)?[\w.-]+@\d+\.\d+\.\d+([-+][\w.]+)?$/);
 });
 
 test("every package that may run build scripts says why", () => {
-  for (const line of block("allowBuilds")) assert.match(line, /^[@\w./-]+:\s*true\s+#\s*\S.{5,}/);
+  const lines = block("permissions");
+  assert.equal(lines.length % 2, 0);
+  for (let i = 0; i < lines.length; i += 2) {
+    assert.match(lines[i], /^[@\w./-]+:$/);
+    assert.match(lines[i + 1], /^build:\s*true\s+#\s*\S.{5,}/, lines[i]);
+  }
 });
 
 function banned(rule) {

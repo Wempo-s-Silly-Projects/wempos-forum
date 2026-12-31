@@ -38,10 +38,13 @@ test("package metadata permits publication and declares the supported runtime", 
 
 test("every declared runtime and development dependency has a matching pnpm lock entry", () => {
   const pkg = JSON.parse(read("package.json"));
-  const lock = read("pnpm-lock.yaml");
-  // pnpm 12 with a packageManager field writes a short first YAML document
-  // that pins pnpm itself, then the project's lockfile.
-  assert.ok(lock.startsWith("lockfileVersion: '9.0'") || lock.startsWith("---\nlockfileVersion: '9.0'"));
+  // Two YAML documents: a short one that pins pnpm itself, then the project's
+  // own, which pnpm 13 writes as JSON with a comma after every entry.
+  const documents = read("pnpm-lock.yaml").split(/^---$/m).filter((text) => text.trim());
+  assert.equal(documents.length, 2);
+  const lock = JSON.parse(documents[1].replace(/,(?=\s*[}\]])/g, ""));
+  assert.equal(lock.lockfileVersion, "13.0");
+  const locked = lock.projects["."];
 
   const groups = [
     ["dependencies", pkg.dependencies ?? {}],
@@ -50,10 +53,11 @@ test("every declared runtime and development dependency has a matching pnpm lock
   for (const [group, dependencies] of groups) {
     assert.ok(Object.keys(dependencies).length > 0, group + " are declared");
     for (const [name, specifier] of Object.entries(dependencies)) {
-      const suffix = ":\n        specifier: " + specifier + "\n        version: ";
-      const plainEntry = "      " + name + suffix;
-      const quotedEntry = "      '" + name + "'" + suffix;
-      assert.ok(lock.includes(plainEntry) || lock.includes(quotedEntry), group + ": " + name + " has a resolved lockfile entry");
+      // An exact version is written as just that version.
+      const entry = locked[group]?.[name];
+      assert.equal(entry?.specifier ?? entry, specifier, group + ": " + name + " has a resolved lockfile entry");
+      const version = entry.version ?? entry;
+      assert.ok(lock.packages[name + "@" + version]?.integrity, name + "@" + version + " has a checksum");
     }
   }
 });
