@@ -43,6 +43,7 @@ path = [
   ".vscode/**",
   ".zed/**",
   "Brewfile",
+  ".coderabbit.yaml",
   "lefthook.yml",
   "translator.yml",
   "wempos-forum.sublime-project",

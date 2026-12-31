@@ -10,6 +10,16 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ## [Unreleased]
 
+### Added
+
+- You can sign in to the forum's apps through the browser now. The app opens
+  the forum, you say yes there, and the app never sees your password. Settings
+  (security) lists the apps you signed in to, and you can sign each one out.
+  It's a module (`app-sign-in`), off until the owner switches it on, and needs
+  migration 0300 ([docs/native-clients.md](docs/native-clients.md#auth)).
+- Saturday Fools is back: on Saturday, January 2 every profile picture stands on
+  its head. Point at one and it gets back up. Gone at midnight.
+
 ### Fixed
 
 - The search box in the header isn't squeezed to almost nothing anymore in

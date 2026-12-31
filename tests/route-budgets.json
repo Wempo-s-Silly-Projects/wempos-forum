@@ -13,7 +13,7 @@
       "path": "/.well-known/agent-card.json",
       "budget": {
         "ci": {
-          "guest": {"statements":5,"rowsRead":120},
+          "guest": {"statements":5,"rowsRead":121},
           "member": {"statements":2,"rowsRead":23},
           "blocker": {"statements":2,"rowsRead":23},
           "admin": {"statements":2,"rowsRead":23},
@@ -624,8 +624,8 @@
           "guest": {"statements":1,"rowsRead":20},
           "member": {"statements":2,"rowsRead":23},
           "blocker": {"statements":2,"rowsRead":23},
-          "admin": {"statements":5,"rowsRead":120},
-          "owner": {"statements":5,"rowsRead":120}
+          "admin": {"statements":5,"rowsRead":121},
+          "owner": {"statements":5,"rowsRead":121}
         },
         "prod": {
           "guest": {"statements":1,"rowsRead":20},
@@ -1453,6 +1453,18 @@
         }
       }
     },
+    "/api/app-signin": {
+      "path": "/api/app-signin",
+      "budget": {
+        "ci": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":1,"rowsRead":20},
+          "blocker": {"statements":1,"rowsRead":20},
+          "admin": {"statements":1,"rowsRead":20},
+          "owner": {"statements":1,"rowsRead":20}
+        }
+      }
+    },
     "/api/attachments/00000000-0000-4000-8000-000000000000": {
       "path": "/api/attachments/00000000-0000-4000-8000-000000000000",
       "budget": {
@@ -2061,6 +2073,18 @@
         }
       }
     },
+    "/api/me/apps": {
+      "path": "/api/me/apps",
+      "budget": {
+        "ci": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":23},
+          "blocker": {"statements":3,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":23},
+          "owner": {"statements":3,"rowsRead":23}
+        }
+      }
+    },
     "/api/me/auto-translate": {
       "path": "/api/me/auto-translate",
       "budget": {
@@ -2218,10 +2242,10 @@
       "budget": {
         "ci": {
           "guest": {"statements":1,"rowsRead":20},
-          "member": {"statements":3,"rowsRead":24},
-          "blocker": {"statements":3,"rowsRead":24},
-          "admin": {"statements":3,"rowsRead":24},
-          "owner": {"statements":3,"rowsRead":24}
+          "member": {"statements":3,"rowsRead":26},
+          "blocker": {"statements":3,"rowsRead":26},
+          "admin": {"statements":3,"rowsRead":26},
+          "owner": {"statements":3,"rowsRead":26}
         },
         "prod": {
           "guest": {"statements":1,"rowsRead":20},
@@ -3357,11 +3381,11 @@
       "path": "/api/version/schema",
       "budget": {
         "ci": {
-          "guest": {"statements":2,"rowsRead":163},
-          "member": {"statements":2,"rowsRead":163},
-          "blocker": {"statements":2,"rowsRead":163},
-          "admin": {"statements":2,"rowsRead":163},
-          "owner": {"statements":2,"rowsRead":163}
+          "guest": {"statements":2,"rowsRead":165},
+          "member": {"statements":2,"rowsRead":165},
+          "blocker": {"statements":2,"rowsRead":165},
+          "admin": {"statements":2,"rowsRead":165},
+          "owner": {"statements":2,"rowsRead":165}
         },
         "prod": {
           "guest": {"statements":2,"rowsRead":163},
@@ -3861,6 +3885,20 @@
           "guest": {"statements":7,"rowsRead":106},
           "member": {"statements":15,"rowsRead":336},
           "blocker": {"statements":15,"rowsRead":317},
+          "admin": {"statements":15,"rowsRead":209},
+          "owner": {"statements":15,"rowsRead":209}
+        }
+      }
+    },
+    "page /app-signin": {
+      "path": "/app-signin?app=cli&challenge=CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC&state=SSSSSSSSSSSSSSSSSSSSSS&port=43210",
+      "headers": {"Accept":"text/html"},
+      "bootRequests": 1,
+      "budget": {
+        "ci": {
+          "guest": {"statements":7,"rowsRead":104},
+          "member": {"statements":15,"rowsRead":306},
+          "blocker": {"statements":15,"rowsRead":309},
           "admin": {"statements":15,"rowsRead":209},
           "owner": {"statements":15,"rowsRead":209}
         }

@@ -95,6 +95,18 @@ const outsidePost = (status) => {
 const outsideFollower = () => add("fedi_followers", { board: "general", actor_id: STRANGER, inbox: `${STRANGER}/inbox`, created_at: now() });
 const aWebhook = ({ whose }) => ({ id: add("webhooks", { user_id: whose, url: "https://bot.example/hook", events: "post.created", salt: "salty", created_at: now() }) });
 
+/** An app asking to sign in, and the member "other" who already said yes to it. */
+const [APP_VERIFIER, APP_CODE] = ["V".repeat(43), "C".repeat(43)];
+const appAsk = { app: "cli", challenge: createHash("sha256").update(APP_VERIFIER).digest("base64url"), state: "S".repeat(22), port: "43210", device: "laptop" };
+const anApp = { "X-Wempo-Client": "cli/1.0.0" };
+const waitingApp = async () => {
+  await session(OTHER, "said yes");
+  add("app_signin_codes", {
+    challenge: appAsk.challenge, code_hash: await sha256Hex(APP_CODE), session_hash: await sha256Hex("said yes"), user_id: OTHER, app: "cli", device: "laptop", expires_at: now() + 60,
+  });
+  return {};
+};
+
 /** The six digits an authenticator app shows right now. */
 export function totpCode() {
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -238,6 +250,15 @@ export const RECIPES = {
   "DELETE /api/me/passkeys/:id": plain(undefined, ({ whose }) => ({ id: add("passkeys", { user_id: whose, credential_id: "cmVk", public_key: "k", name: "laptop", created_at: now() }) })),
   "POST /api/api-keys": plain({ name: "robot", scopes: ["whoami"] }),
   "DELETE /api/api-keys/:anything": plain(undefined, async ({ whose }) => ({ anything: add("api_keys", { user_id: whose, name: "robot", token_hash: await sha256Hex("k"), token_prefix: "wk_abc", scopes: "whoami", created_at: now() }) })),
+  "POST /api/app-signin/approve": plain(appAsk),
+  "POST /api/app-signin/approve | with a code to type": plain({ ...appAsk, port: "" }),
+  "POST /api/app-signin/approve | with the admin tools": plain(() => ({ ...appAsk, app: "admin", port: "", ...proof() })),
+  "POST /api/app-signin/redeem": about([OTHER], withKey(anApp, waitingApp, { verifier: APP_VERIFIER, code: APP_CODE })),
+  "POST /api/app-signin/redeem | by an app that never asked": withKey(anApp, waitingApp, { verifier: "X".repeat(43), code: APP_CODE }),
+  "DELETE /api/me/apps/:id": plain(undefined, async ({ whose }) => {
+    await session(whose, "an app");
+    return { id: add("app_sessions", { token_hash: await sha256Hex("an app"), user_id: whose, app: "cli", created_at: now(), last_used_at: now() }) };
+  }),
   "POST /api/webhooks": { ...plain({ url: "https://bot.example/hook", events: ["post.created"] }), web: publicName },
   "DELETE /api/webhooks/:id": plain(undefined, aWebhook),
   "POST /api/webhooks/:id/test": { ...plain(undefined, aWebhook), web: publicName },
