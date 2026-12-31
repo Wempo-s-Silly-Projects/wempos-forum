@@ -2499,7 +2499,7 @@ impl App {
             }
             Some(Asking::StopPolicy(post)) => self.stop_policy(post),
             Some(Asking::Unblock { member, name }) => self.unblock(member, &name),
-            Some(Asking::DropAccount) => self.drop_account(),
+            Some(Asking::DropAccount) => self.leave_for_good(),
             None => vec![],
         }
     }
