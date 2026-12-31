@@ -545,6 +545,7 @@ impl App {
                 let path = (Method::PATCH, "/api/me/password");
                 self.save(("password", "password"), path, json(body))
             }
+            "data" => self.ask_for_data(),
             "delete-account" => {
                 if self.proof("delete", false).is_some() {
                     self.asking = Some(Asking::DropAccount);
@@ -893,6 +894,43 @@ impl App {
         let file = picture::Raw { name: file, bytes };
         let name = name.to_owned();
         Some(vec![Step::Ask(Ask::Prepare { name, file })])
+    }
+
+    fn ask_for_data(&mut self) -> Vec<Step> {
+        if self.me.is_none() || !self.settings.busy.insert("data") {
+            return vec![];
+        }
+        let text = self.say("settings.dataPreparing");
+        let mut steps = self.tell("data", true, text);
+        steps.push(Step::Ask(Ask::Export));
+        steps
+    }
+
+    pub(super) fn receive_export(&mut self, answer: Result<Answer, ForumError>) -> Vec<Step> {
+        // Somebody else is here by now, or nobody.
+        if !self.settings.busy.remove("data") {
+            return vec![];
+        }
+        let export = match answer {
+            Ok(Answer::Export(export)) => export,
+            Err(ForumError::Http(401, why)) => return self.leave(Some(why)),
+            Err(error) => return self.tell("data", false, error.message()),
+            Ok(_) => return vec![],
+        };
+        let text = match export.missing {
+            0 => self.say("data.zipReady"),
+            missing => self
+                .words
+                .fill("data.imagesMissing", &[("count", &missing.to_string())]),
+        };
+        let mut steps = self.tell("data", true, text);
+        steps.push(Step::Save(export));
+        steps
+    }
+
+    /// The file couldn't be put where the member wanted it.
+    pub fn not_saved(&mut self, why: String) {
+        self.tell("data", false, why);
     }
 
     /// None: it isn't for here.
@@ -1339,6 +1377,26 @@ mod tests {
         });
         know(&mut app, "profile", me);
         app
+    }
+
+    #[test]
+    fn the_data_comes_as_a_file() {
+        let mut app = open("account");
+        let steps = act(&mut app, "pressSetting", json!(["data"]));
+        assert_eq!(steps, [Step::Ask(Ask::Export)]);
+        assert_eq!(act(&mut app, "pressSetting", json!(["data"])), [], "once");
+        let no = ForumError::Http(429, "slow down".into());
+        app.receive(&Ask::Export, Err(no));
+        assert_eq!(app.settings.said["data"], (false, "slow down".into()));
+
+        act(&mut app, "pressSetting", json!(["data"]));
+        let file = crate::export::Writer::new(&json!({})).unwrap();
+        let export = file.finish(2).unwrap();
+        let answer = || Ok(Answer::Export(export.clone()));
+        let steps = app.receive(&Ask::Export, answer());
+        assert_eq!(steps, [Step::Save(export.clone())]);
+        assert!(app.settings.said["data"].1.contains('2'));
+        assert_eq!(app.receive(&Ask::Export, answer()), [], "nobody asked");
     }
 
     fn typing(app: &mut App, name: &str, text: &str) {

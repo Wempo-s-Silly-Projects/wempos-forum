@@ -51,6 +51,10 @@ pub struct Thread {
     pub status: Status,
     /// The forum says there's no such post, or not for you.
     pub gone: bool,
+    /// There was no line to load it.
+    pub offline: bool,
+    /// This is a copy from then, in milliseconds.
+    pub saved_at: Option<i64>,
     pub post: Value,
     pub replies: Vec<Value>,
     pub under: HashMap<i64, Under>,

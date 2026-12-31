@@ -348,7 +348,9 @@ fn history(look: &Look) -> Value {
 }
 
 fn in_reply_to(post: &Value, words: &Words) -> Value {
-    let Some(body) = post["parent"]["body"].as_str() else {
+    // A copy that's kept on the device has no words of another post.
+    let body = post["parent"]["body"].as_str();
+    let Some(body) = body.filter(|body| !body.is_empty()) else {
         return Value::Null;
     };
     json!({

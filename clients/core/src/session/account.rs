@@ -28,7 +28,7 @@ use reqwest::{Method, Url};
 use serde_json::{json, Value};
 
 use super::{session_message, ForumClient, Load};
-use crate::app::{Draft, DraftCopy};
+use crate::app::{Draft, DraftCopy, KeptPost};
 use crate::error::ForumError;
 use crate::member::{Change, Files};
 use crate::picture;
@@ -180,8 +180,20 @@ impl ForumClient {
         let mut answer = good(status, answer)?;
         Ok(match draft.copy {
             DraftCopy::Read(_) => answer["draft"].take(),
-            _ => Value::Null,
+            _ => answer,
         })
+    }
+
+    /// Which of these copies this member may still read.
+    pub(super) async fn still_visible(&self, kept: &[KeptPost]) -> Result<Value, ForumError> {
+        let threads: Vec<Value> = kept
+            .iter()
+            .map(|(id, replies)| json!({ "id": id, "replies": replies }))
+            .collect();
+        let body = json!({ "threads": threads });
+        let path = "/api/posts/still-visible";
+        let (status, answer) = self.call(&Method::POST, path, Some(&body)).await?;
+        good(status, answer)
     }
 
     /// Who is signed in, and how much they didn't read yet; or null.
@@ -292,10 +304,19 @@ impl ForumClient {
     }
 }
 
+/// Every answer has names for what's in it, or is empty. A list or a text would
+/// be another kind of server, and taking a name out of one of those panics.
+pub(super) fn with_names(answer: Value) -> Result<Value, ForumError> {
+    if answer.is_object() || answer.is_null() {
+        return Ok(answer);
+    }
+    Err(ForumError::Json("no names in it".into()))
+}
+
 /// The answer, or the forum's own words for why not.
 fn good(status: u16, answer: Value) -> Result<Value, ForumError> {
     if (200..300).contains(&status) {
-        return Ok(answer);
+        return with_names(answer);
     }
     Err(ForumError::Http(status, session_message(&answer)))
 }

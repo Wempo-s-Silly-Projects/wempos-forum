@@ -36,6 +36,7 @@ use crate::bell::Bell;
 use crate::card::{board_label, card, member, Look, Preview, BOARDS};
 use crate::compose::{Attached, Mention, PollForm};
 use crate::error::ForumError;
+use crate::export::Export;
 use crate::feed::{Feed, FeedPage, FeedRequest, Own, Status};
 use crate::format;
 use crate::keys::Keys;
@@ -63,6 +64,7 @@ mod more;
 mod outbox;
 mod panels;
 mod profiles;
+mod saved;
 mod settings;
 mod tools;
 mod translate;
@@ -75,6 +77,8 @@ use fun::Fun;
 use live::Live;
 use outbox::{Outbox, Waiting};
 use profiles::{WALL, WALL_MOST};
+pub use saved::KeptPost;
+use saved::Saved;
 use tools::Toolbox;
 use translate::{Translations, Wanted};
 
@@ -202,6 +206,10 @@ pub enum Ask {
     Translation(Wanted),
     /// The forum's copy of what somebody writes.
     Draft(Draft),
+    /// Which of these copies may the member still see?
+    StillVisible(Vec<KeptPost>),
+    /// Everything this member wrote and set here, in one file.
+    Export,
     /// Did they stop typing in this box?
     Settle {
         name: String,
@@ -261,6 +269,8 @@ pub enum Answer {
     Translation(Value),
     /// Null: there is none.
     Draft(Value),
+    StillVisible(Value),
+    Export(Export),
     Paused,
     Names(Vec<Value>),
     About(Value),
@@ -318,6 +328,12 @@ pub enum Step {
     Remove(Url),
     /// `kept()` changed: write it down for the next start.
     Keep,
+    /// The copies of posts to read without a line: write them down for
+    /// `App::read_saved`, away from backups. Empty: there are none, so nothing
+    /// may stay behind.
+    KeepSaved(String),
+    /// Ask where this file goes, with `export::FILE_NAME` as a start, and copy it there.
+    Save(Export),
     /// The sound of `chime`: something new came in.
     Chime,
 }
@@ -582,6 +598,15 @@ enum Before {
     Mark(Mark, bool),
 }
 
+/// What the forum says about itself: which parts are on, its name, its colours.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum AboutSite {
+    Asked,
+    /// There was no line.
+    Failed,
+    Here,
+}
+
 pub struct App {
     origin: Url,
     kept: Kept,
@@ -589,6 +614,7 @@ pub struct App {
     languages: Vec<String>,
     words: Words,
     site: Site,
+    about_site: AboutSite,
     feed: Feed,
     /// The last one is in front.
     pages: Vec<Page>,
@@ -661,6 +687,7 @@ pub struct App {
     live: Live,
     translations: Translations,
     drafts: Drafts,
+    saved: Saved,
     fun: Fun,
     /// Where the tour is.
     tour: Option<usize>,
@@ -687,6 +714,7 @@ impl App {
             languages,
             words,
             site,
+            about_site: AboutSite::Asked,
             feed: Feed::default(),
             pages: Vec::new(),
             searches: 0,
@@ -735,6 +763,7 @@ impl App {
             live: Live::default(),
             translations: Translations::default(),
             drafts: Drafts::default(),
+            saved: Saved::default(),
             fun: Fun::default(),
             tour: None,
             room: Room::Phone,
@@ -773,8 +802,10 @@ impl App {
         }
         let mut steps = self.hang_up();
         let mut kept = std::mem::take(&mut self.kept);
+        let saved = self.take_saved();
         kept.forum = Some(origin.to_owned());
         *self = Self::new(url.clone(), kept, std::mem::take(&mut self.languages));
+        self.give_saved(saved);
         steps.extend([Step::Connect(url), Step::Keep]);
         steps.extend(self.start());
         steps
@@ -812,6 +843,7 @@ impl App {
             .retain(|place| place.server.origin != origin);
         let gone = origin.parse().map(Step::Remove);
         let mut steps: Vec<Step> = gone.into_iter().collect();
+        steps.extend(self.drop_copies_from(origin));
         if open {
             steps.extend(self.switch(HOME));
         } else {
@@ -861,6 +893,10 @@ impl App {
             steps.push(Step::Ask(Ask::Check(before.origin)));
         }
         steps.extend(self.extras_again());
+        if self.about_site != AboutSite::Here {
+            self.about_site = AboutSite::Here;
+            steps.extend(self.open_drafts());
+        }
         steps
     }
 
@@ -944,6 +980,7 @@ impl App {
         if !halfway {
             return vec![];
         }
+        self.translations.forget_asked();
         let mut steps = vec![Step::Forget];
         steps.extend(self.everything());
         steps
@@ -1701,15 +1738,36 @@ impl App {
         let Some(page) = self.page(id) else {
             return vec![];
         };
-        let again = page.status == Status::Ready;
-        if let (true, Err(error)) = (again, &answer) {
+        let is_copy = page.saved_at.is_some();
+        let again = page.status == Status::Ready && !is_copy;
+        let is_gone = matches!(answer, Err(ForumError::Http(403 | 404 | 410, _)));
+        let offline = matches!(answer, Err(ForumError::Network(_)));
+        if let (true, Err(error)) = (again || is_copy && !is_gone, &answer) {
             // What's here is better than nothing.
-            self.trouble = Some(error.message());
-            return vec![];
+            page.offline = is_copy && offline;
+            if !is_copy {
+                self.trouble = Some(error.message());
+            }
+            return is_gone
+                .then(|| self.drop_copy(id))
+                .flatten()
+                .into_iter()
+                .collect();
         }
-        let shown = page.receive(answer);
-        if page.status != Status::Ready {
+        let copied = match &answer {
+            Ok(post) => self.save_copy_of(id, post),
+            Err(_) => is_gone.then(|| self.drop_copy(id)).flatten(),
+        };
+        let copy = offline.then(|| self.copy_of(id)).flatten();
+        let Some(page) = self.page(id) else {
             return vec![];
+        };
+        page.offline = offline;
+        page.saved_at = copy.as_ref().map(|(_, at)| *at);
+        let answer = copy.map_or(answer, |(post, _)| Ok(post));
+        let shown = page.receive(answer);
+        if page.status != Status::Ready || page.saved_at.is_some() {
+            return copied.into_iter().collect();
         }
         page.me = me;
         let (newest, is_reply) = (page.newest(), page.is_reply());
@@ -1718,6 +1776,7 @@ impl App {
             page.seen = seen;
         }
         let mut steps = vec![Step::Keep];
+        steps.extend(copied);
         let is_open = |page: &Page| matches!(page, Page::Post(page) if page.id == id && self.may_answer(page));
         if !again && self.pages.iter().any(is_open) {
             steps.extend(self.open_draft(&format!("{REPLY}{id}")));
@@ -1750,11 +1809,20 @@ impl App {
     /// Answers what's left to do with it.
     pub fn receive(&mut self, ask: &Ask, answer: Result<Answer, ForumError>) -> Vec<Step> {
         // A pause is over without anybody answering.
-        let there_is_a_line =
-            answer.is_ok() && !matches!(ask, Ask::Pause(_) | Ask::Settle { .. } | Ask::Tune(_));
+        let there_is_a_line = answer.is_ok()
+            && !matches!(
+                ask,
+                Ask::Pause(_) | Ask::Settle { .. } | Ask::Tune(_) | Ask::Prepare { .. }
+            );
+        if matches!((ask, &answer), (Ask::Site, Err(ForumError::Network(_)))) {
+            self.about_site = AboutSite::Failed;
+        }
         let mut steps = self.take_in(ask, answer);
         steps.extend(self.ring());
-        steps.extend(there_is_a_line.then(|| self.send_waiting()).flatten());
+        if there_is_a_line {
+            steps.extend(self.send_waiting());
+            steps.extend(self.line_is_back());
+        }
         steps.extend(self.tune());
         steps.extend(self.translate());
         steps
@@ -1860,7 +1928,8 @@ impl App {
             (Ask::Who, Ok(Answer::Member(member))) => {
                 self.unsure = false;
                 let Some(member) = member else {
-                    return vec![Step::Session(None)];
+                    let gone = self.drop_copies(None);
+                    return std::iter::once(Step::Session(None)).chain(gone).collect();
                 };
                 if self.me.as_ref().map(id_of) == Some(id_of(&member)) {
                     let news = self.unread() < unread_of(&member);
@@ -1905,6 +1974,10 @@ impl App {
             (Ask::Hint(post), Ok(Answer::Hint(found))) => self.receive_hint(*post, &found),
             (Ask::Preview(address), answer) => self.receive_preview(address, answer),
             (Ask::Translation(wanted), answer) => self.receive_translation(wanted, answer),
+            (Ask::Export, answer) => return self.receive_export(answer),
+            (Ask::StillVisible(asked), answer) => {
+                return self.receive_visible(asked, answer);
+            }
             (Ask::Draft(asked), answer) => return self.receive_draft(asked, answer),
             (Ask::Settle { name, turn }, _) => {
                 return self.settled(name, *turn).into_iter().collect();
@@ -1983,6 +2056,7 @@ impl App {
     fn welcome(&mut self, member: Value) -> Vec<Step> {
         let mut steps = vec![Step::Session(name_of(&member))];
         let writer = member["id"].as_i64();
+        steps.extend(self.drop_copies(writer));
         self.me = Some(member);
         self.follow_account();
         self.extras.forget();
@@ -2001,6 +2075,7 @@ impl App {
             self.poll_form = PollForm::default();
             steps.push(Step::Keep);
         }
+        steps.extend(self.open_drafts());
         steps
     }
 
@@ -2050,7 +2125,9 @@ impl App {
         self.stop_waiting();
         // The next one needs a connection of their own.
         let mut steps = self.hang_up();
+        steps.extend(self.drop_copies(None));
         self.close_all();
+        self.translations.forget_asked();
         self.door = why.map(|why| Door {
             trouble: Some(why),
             ..Door::default()
@@ -2532,7 +2609,8 @@ impl App {
             page.remove(id);
         }
         self.said = Some(self.words.fill("profile.postDeleted", &[]));
-        self.everything()
+        let copy = self.drop_copy(id);
+        self.everything().into_iter().chain(copy).collect()
     }
 
     fn receive_change(&mut self, change: &Change, answer: Result<Answer, ForumError>) -> Vec<Step> {
@@ -2985,6 +3063,7 @@ impl App {
         json!({
             "id": page.id,
             "status": if page.gone { "gone" } else { status },
+            "copy": self.copy_note(page.saved_at, window),
             "message": message,
             "post": ready.then(|| self.draw_on(page, &page.post, window)),
             "byVotes": by_votes,
@@ -3245,6 +3324,7 @@ impl App {
         {
             view[name] = part;
         }
+        view["copies"] = self.show_copies(window);
         view["form"] = self.show_form();
         view
     }

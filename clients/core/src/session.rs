@@ -37,6 +37,7 @@ use tokio::sync::watch;
 use crate::altcha::Challenge;
 use crate::app::{Answer, Ask};
 use crate::error::ForumError;
+use crate::export::{self, Export, Writer};
 use crate::feed::{FeedPage, FeedRequest};
 use crate::live::{Line, Tune};
 use crate::member::{Change, Secret, FOLDERS};
@@ -59,6 +60,8 @@ const PAUSE: Duration = Duration::from_millis(200);
 const SETTLED: Duration = Duration::from_millis(1500);
 /// Uploads stop at 10 MiB.
 const PICTURE_MAX: usize = 16 << 20;
+/// The member's own files go into a file on the device, so they may be bigger.
+const EXPORT_MAX: usize = 128 << 20;
 
 /// What goes along with a request.
 pub(crate) enum Load {
@@ -271,7 +274,7 @@ impl ForumClient {
     pub async fn ask(&self, ask: &Ask) -> Result<Answer, ForumError> {
         Ok(match ask {
             Ask::Site => Answer::Site(Site::read(&String::from_utf8_lossy(
-                &self.fetch(self.url("/")?, PAGE_MAX).await?,
+                &self.fetch(self.url("/")?, PAGE_MAX, TIMEOUT).await?,
             ))),
             Ask::Posts(request) => Answer::Posts(self.feed(request).await?),
             Ask::Online => {
@@ -385,10 +388,11 @@ impl ForumClient {
                 Answer::Hint(self.get(url).await?)
             }
             Ask::Translation(wanted) => {
-                let mut body = self.get(self.url(&wanted.address())?).await?;
-                Answer::Translation(body["translation"].take())
+                Answer::Translation(self.get(self.url(&wanted.address())?).await?)
             }
             Ask::Draft(draft) => Answer::Draft(self.draft(draft).await?),
+            Ask::StillVisible(kept) => Answer::StillVisible(self.still_visible(kept).await?),
+            Ask::Export => Answer::Export(self.export().await?),
             Ask::Settle { .. } => {
                 tokio::time::sleep(SETTLED).await;
                 Answer::Paused
@@ -430,7 +434,24 @@ impl ForumClient {
         if url.origin() != self.origin.origin() {
             return Err(ForumError::Network(format!("{url} isn't on the forum")));
         }
-        self.fetch(url, PICTURE_MAX).await
+        self.fetch(url, PICTURE_MAX, TIMEOUT).await
+    }
+
+    /// Everything the member has here. A picture that's gone by now is left out;
+    /// without a line there's no file at all.
+    async fn export(&self) -> Result<Export, ForumError> {
+        let data = self.get(self.url("/api/me/export")?).await?;
+        let mut file = Writer::new(&data)?;
+        let mut missing = 0;
+        for (address, name) in export::pictures(&data) {
+            let own = self.fetch(self.url(&address)?, EXPORT_MAX, UPLOAD_TIMEOUT);
+            match own.await {
+                Ok(bytes) => file.add_picture(&name, &bytes)?,
+                Err(ForumError::Http(..)) => missing += 1,
+                Err(error) => return Err(error),
+            }
+        }
+        file.finish(missing)
     }
 
     async fn get(&self, url: Url) -> Result<Value, ForumError> {
@@ -440,13 +461,13 @@ impl ForumClient {
         if !status.is_success() {
             return Err(ForumError::Http(status.as_u16(), session_message(&body)));
         }
-        Ok(body)
+        account::with_names(body)
     }
 
-    async fn fetch(&self, url: Url, most: usize) -> Result<Vec<u8>, ForumError> {
+    async fn fetch(&self, url: Url, most: usize, timeout: Duration) -> Result<Vec<u8>, ForumError> {
         let request = self.http.get(url).header("X-Wempo-Client", CLIENT_HEADER);
         let mut response = request
-            .timeout(TIMEOUT)
+            .timeout(timeout)
             .send()
             .await
             .map_err(ForumError::from)?;

@@ -24,6 +24,7 @@
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
+use jiff::Timestamp;
 use reqwest::Method;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -39,6 +40,11 @@ const AT_ONCE: usize = 2;
 /// Shorter texts are guesses.
 const LEAST_LETTERS: usize = 40;
 const MOST_CHARS: usize = 2048;
+/// So many are translated without asking: about what fits in a window. The
+/// forum has only so much of it a day, so for the others there's a button.
+const BY_ITSELF: usize = 6;
+/// The forum used up its share, or needs a break.
+const REST_MS: i64 = 15 * 60 * 1000;
 const PATH: &str = "GET /api/posts/{post}/translation";
 /// The panel in the settings, and what it saves.
 pub(super) const SWITCH: &str = "translate";
@@ -80,6 +86,9 @@ struct Translation {
     state: State,
     /// The reader looks at the original.
     original: bool,
+    /// It isn't made unless somebody asks for it, and somebody did.
+    waits: bool,
+    pressed: bool,
 }
 
 /// Every post that was here, for the language the app is in.
@@ -87,9 +96,21 @@ struct Translation {
 pub(super) struct Translations {
     to: Option<&'static str>,
     all: HashMap<i64, Translation>,
+    /// Nothing is asked before this moment, in milliseconds.
+    rests_until: i64,
+}
+
+fn now() -> i64 {
+    Timestamp::now().as_millisecond()
 }
 
 impl Translations {
+    /// What was on its way doesn't come any more.
+    pub(super) fn forget_asked(&mut self) {
+        let all = &mut self.all;
+        all.retain(|_, one| !matches!(one.state, State::Asked));
+    }
+
     /// One that failed may be asked again on the next page.
     pub(super) fn forget_failed(&mut self) {
         let all = &mut self.all;
@@ -120,6 +141,10 @@ impl App {
 
     /// The account's own choice wins over what this device had.
     pub(super) fn follow_account(&mut self) {
+        // What the reader just picked isn't on the account yet.
+        if self.settings.busy.contains(SWITCH) {
+            return;
+        }
         let chosen = self
             .me
             .as_ref()
@@ -167,8 +192,10 @@ impl App {
             "switchOriginal" => {
                 let post = first.as_f64().map(|id| id as i64);
                 let one = post.and_then(|id| self.translations.all.get_mut(&id));
-                if let Some(one) = one {
-                    one.original = !one.original;
+                match one {
+                    Some(one) if one.waits => one.pressed = true,
+                    Some(one) => one.original = !one.original,
+                    None => {}
                 }
                 Some(vec![])
             }
@@ -203,15 +230,17 @@ impl App {
             self.translations = Translations {
                 to,
                 all: HashMap::new(),
+                ..self.translations
             };
         }
         let Some(to) = to else { return vec![] };
-        let on = !self.kept.untranslated;
+        let rests = now() < self.translations.rests_until;
+        let on = !self.kept.untranslated && !rests;
         let is_asked = |one: &Translation| matches!(one.state, State::Asked);
         let running = self.translations.all.values().filter(|one| is_asked(one));
         let mut free = AT_ONCE.saturating_sub(running.count());
         let mut steps = vec![];
-        for (post, body) in self.in_front() {
+        for (at, (post, body)) in self.in_front().into_iter().enumerate() {
             let all = &mut self.translations.all;
             if all.get(&post).is_none_or(|one| one.body != body) {
                 // One that's on its way for the older text still counts.
@@ -223,13 +252,18 @@ impl App {
                     body,
                     state: State::New,
                     original: false,
+                    waits: false,
+                    pressed: false,
                 };
                 all.insert(post, one);
             }
             let Some(one) = all.get_mut(&post) else {
                 continue;
             };
-            let (Some(from), State::New, true) = (one.from, &one.state, on && free > 0) else {
+            let is_new = matches!(one.state, State::New);
+            one.waits = is_new && !rests && at >= BY_ITSELF && !one.pressed;
+            let may = is_new && on && free > 0 && !one.waits;
+            let (Some(from), true) = (one.from, may) else {
                 continue;
             };
             one.state = State::Asked;
@@ -257,10 +291,19 @@ impl App {
         let Some(one) = one.filter(|one| one.body == wanted.body) else {
             return;
         };
-        let body = match &answer {
-            Ok(Answer::Translation(made)) => made["body"].as_str(),
-            _ => None,
+        let (body, rests) = match &answer {
+            Ok(Answer::Translation(made)) => {
+                let rests = made["capped"] == true || made["resting"] == true;
+                (made["translation"]["body"].as_str(), rests)
+            }
+            Err(ForumError::Http(429 | 503, _)) => (None, true),
+            _ => (None, false),
         };
+        if rests {
+            one.state = State::New;
+            self.translations.rests_until = now() + REST_MS;
+            return;
+        }
         let body = body.filter(|body| !body.trim().is_empty());
         one.state = body.map_or(State::Failed, |body| State::Ready(body.to_owned()));
     }
@@ -278,6 +321,10 @@ impl App {
         if self.kept.untranslated {
             let said = self.words.fill("autoTranslate.offNote", &language);
             return (None, json!({ "said": said, "on": false }));
+        }
+        if one.waits {
+            let name = name.map_or(from, String::as_str);
+            return (None, json!({ "said": name, "on": true, "original": true }));
         }
         let State::Ready(body) = &one.state else {
             return (None, Value::Null);
@@ -323,7 +370,9 @@ mod tests {
     }
 
     fn made(body: &str) -> Result<Answer, ForumError> {
-        Ok(Answer::Translation(json!({ "body": body })))
+        Ok(Answer::Translation(
+            json!({ "translation": { "body": body } }),
+        ))
     }
 
     fn shown(app: &App) -> Value {
@@ -381,6 +430,66 @@ mod tests {
         let next = asked(&app.receive(&Ask::Translation(first[1].clone()), made("x")));
         assert_eq!(next.len(), 1);
         assert!(!next.contains(&first[0]), "not again on this page");
+    }
+
+    #[test]
+    fn the_ones_further_down_wait_for_a_press() {
+        let mut app = reader("");
+        let bodies: Vec<String> = (0..8).map(|at| format!("{SPANISH} {at}")).collect();
+        let bodies: Vec<&str> = bodies.iter().map(String::as_str).collect();
+        let mut wanted = asked(&open(&mut app, "/posts/5", thread(&bodies)));
+        let mut done = vec![];
+        while let Some(one) = wanted.pop() {
+            done.push(one.post);
+            wanted.extend(asked(&app.receive(&Ask::Translation(one), made("x"))));
+        }
+        assert_eq!(done.len(), BY_ITSELF);
+        let last = app.view(&WINDOW)["thread"]["replies"][6]["card"].clone();
+        assert_eq!(last["translation"]["original"], true);
+        let steps = act(&mut app, "switchOriginal", json!([last["id"]]));
+        assert_eq!(asked(&steps).len(), 1);
+    }
+
+    #[test]
+    fn a_forum_that_used_up_its_share_is_left_alone() {
+        let mut app = reader("");
+        let bodies: Vec<String> = (0..4).map(|at| format!("{SPANISH} {at}")).collect();
+        let bodies: Vec<&str> = bodies.iter().map(String::as_str).collect();
+        let first = asked(&open(&mut app, "/posts/5", thread(&bodies)));
+        let capped = json!({ "translation": null, "capped": true });
+        let ask = Ask::Translation(first[0].clone());
+        assert_eq!(
+            asked(&app.receive(&ask, Ok(Answer::Translation(capped)))),
+            []
+        );
+        let busy = Err(ForumError::Http(503, "no".into()));
+        assert_eq!(
+            asked(&app.receive(&Ask::Translation(first[1].clone()), busy)),
+            []
+        );
+        app.translations.rests_until = 0;
+        assert_eq!(asked(&act(&mut app, "toggleJumps", json!([]))).len(), 2);
+    }
+
+    #[test]
+    fn an_answer_that_never_comes_does_not_block_the_next() {
+        let mut app = reader("");
+        app.me = Some(json!({ "id": 7, "username": "moss" }));
+        let page = thread(&[SPANISH]);
+        assert_eq!(asked(&open(&mut app, "/posts/5", page.clone())).len(), 1);
+        app.leave(Some("your session ran out".into()));
+        assert_eq!(asked(&open(&mut app, "/posts/5", page)).len(), 1);
+    }
+
+    #[test]
+    fn a_pick_on_its_way_wins_over_the_account() {
+        let mut app = reader("");
+        let me = json!({ "id": 7, "username": "moss", "autoTranslate": false });
+        let who = || Ok(Answer::Member(Some(me.clone())));
+        app.receive(&Ask::Who, who());
+        act(&mut app, "turnTranslation", json!([true]));
+        app.receive(&Ask::Who, who());
+        assert!(!app.kept.untranslated);
     }
 
     #[test]

@@ -28,6 +28,8 @@ qrcodegen = "1.8"
 # Which language a post is written in, worked out here.
 whatlang = "0.18"
 jiff = { version = "0.2", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo", "tzdb-bundle-platform"] }
+zip = { version = "9.10.1", default-features = false }
+tempfile = "3"
 
 [dev-dependencies]
 hmac = "0.12"

@@ -28,6 +28,7 @@ use serde_json::Value;
 use tokio::runtime::{Handle, Runtime};
 use wempos_forum_core::app::{self, App, Kept, Room, Step, Window};
 use wempos_forum_core::compose::MOST_PICTURES;
+use wempos_forum_core::export::{Export, FILE_NAME};
 use wempos_forum_core::format;
 use wempos_forum_core::picture::MOST_BYTES;
 use wempos_forum_core::session::ForumClient;
@@ -53,6 +54,8 @@ pub trait MemberPhone: Send + Sync {
     fn copy(&self, text: String, secret: bool);
     /// Put this away encrypted: whoever has it is signed in.
     fn keep(&self, kept: String);
+    /// Put these copies of posts away, encrypted too. Empty: nothing may stay behind.
+    fn keep_saved(&self, saved: String);
     /// What scrolls in this place starts at its top again.
     fn top(&self, place: String);
     /// Bring the piece with this id into the window.
@@ -70,6 +73,9 @@ pub trait MemberPhone: Send + Sync {
     /// The short sound for something new: one channel, two bytes a sample, the
     /// low one first.
     fn chime(&self, sound: Vec<u8>, rate: u32);
+    /// Ask where this file goes, `name` for a start, and copy it there. It's gone
+    /// after `Forum::saved`.
+    fn save(&self, name: String, path: String);
     /// Another forum is open. It can have other pictures at the same addresses.
     fn moved(&self);
 }
@@ -155,6 +161,8 @@ struct Inside {
     app: App,
     client: Arc<ForumClient>,
     sessions: BTreeMap<String, String>,
+    /// On its way to where somebody wants it.
+    export: Option<Export>,
     dark: bool,
     /// How wide the screen is.
     width: f32,
@@ -173,10 +181,12 @@ fn lock(inside: &Mutex<Inside>) -> MutexGuard<'_, Inside> {
 
 #[uniffi::export]
 impl Forum {
-    /// `kept` is what `MemberPhone::keep` got last, `languages` the phone's own, the favorite first.
+    /// `kept` is what `MemberPhone::keep` got last, `saved` the same for
+    /// `MemberPhone::keep_saved`, `languages` the phone's own, the favorite first.
     #[uniffi::constructor]
     pub fn new(
         kept: Option<String>,
+        saved: Option<String>,
         languages: Vec<String>,
         dark: bool,
         width: f32,
@@ -190,15 +200,18 @@ impl Forum {
         if let Some(session) = sessions.get(origin.as_str()) {
             client.keep_session(session);
         }
+        let mut app = App::new(origin, app, languages);
+        app.read_saved(&saved.unwrap_or_default());
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .enable_all()
             .build();
         Arc::new(Self {
             inside: Arc::new(Mutex::new(Inside {
-                app: App::new(origin, app, languages),
+                app,
                 client: Arc::new(client),
                 sessions,
+                export: None,
                 dark,
                 width,
             })),
@@ -263,6 +276,17 @@ impl Forum {
     pub fn leave(&self) {
         let inside = lock(&self.inside);
         self.phone.keep(inside.saved());
+    }
+
+    /// The file of `MemberPhone::save` is where it goes, or nobody wants it any
+    /// more. `trouble` says why it couldn't be copied.
+    pub fn saved(&self, trouble: Option<String>) {
+        let mut inside = lock(&self.inside);
+        inside.export = None;
+        if let Some(why) = trouble {
+            inside.app.not_saved(why);
+            self.phone.draw(inside.view());
+        }
     }
 
     /// The phone couldn't put away what `MemberPhone::keep` got.
@@ -403,7 +427,13 @@ fn run(
                 let sound = wempos_forum_core::chime(RATE);
                 phone.chime(sound.into_iter().flat_map(i16::to_le_bytes).collect(), RATE);
             }
+            Step::Save(export) => {
+                let path = export.path().to_string_lossy().into_owned();
+                inside.export = Some(export);
+                phone.save(FILE_NAME.into(), path);
+            }
             Step::Keep => phone.keep(inside.saved()),
+            Step::KeepSaved(text) => phone.keep_saved(text),
         }
     }
     phone.draw(inside.view());
@@ -450,6 +480,9 @@ mod tests {
         fn keep(&self, kept: String) {
             self.note("keep", kept);
         }
+        fn keep_saved(&self, saved: String) {
+            self.note("keep_saved", saved);
+        }
         fn top(&self, place: String) {
             self.note("top", place);
         }
@@ -474,6 +507,9 @@ mod tests {
         fn chime(&self, sound: Vec<u8>, rate: u32) {
             self.note("chime", format!("{} {rate}", sound.len()));
         }
+        fn save(&self, name: String, path: String) {
+            self.note("save", format!("{name} {path}"));
+        }
         fn moved(&self) {
             self.note("moved", String::new());
         }
@@ -484,6 +520,7 @@ mod tests {
         let languages = vec!["en-US".to_owned()];
         let forum = Forum::new(
             Some(kept.to_string()),
+            None,
             languages,
             false,
             411.,
@@ -591,7 +628,14 @@ mod tests {
     #[test]
     fn a_damaged_file_starts_at_home() {
         let paper = Arc::new(Paper::default());
-        let forum = Forum::new(Some("{\"app\":7".into()), vec![], false, 411., paper);
+        let forum = Forum::new(
+            Some("{\"app\":7".into()),
+            Some("{".into()),
+            vec![],
+            false,
+            411.,
+            paper,
+        );
         assert_eq!(
             client(&forum).origin().as_str(),
             "https://wempos-forum.com/"

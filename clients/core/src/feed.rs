@@ -134,6 +134,8 @@ pub struct Feed {
     next: Option<String>,
     pub status: Status,
     pub loading_more: bool,
+    /// There was no line to load it.
+    pub offline: bool,
     /// Older posts were asked for and there are none left.
     pub ended: bool,
     /// Counts the lists asked for, so a slow answer for a board you already
@@ -204,6 +206,8 @@ impl Feed {
             return None;
         }
         self.loading_more = false;
+        let is_first = request.before.is_none();
+        self.offline = is_first && matches!(answer, Err(ForumError::Network(_)));
         match answer {
             Ok(page) => {
                 // A post that got a reply in between can come twice.

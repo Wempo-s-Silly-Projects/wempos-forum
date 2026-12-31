@@ -51,6 +51,7 @@ use tokio::runtime::Runtime;
 use wempiler::{fitted, Rule, Value};
 use wempiler_gpui::{forget_passwords, Entered, Face, Screen, Show, Spot, TextBoxes, Touched};
 use wempos_forum_core::chime;
+use wempos_forum_core::export::{self, Export};
 use wempos_forum_core::format;
 use wempos_forum_core::picture::{self, MOST_BYTES};
 use wempos_forum_core::session::ForumClient;
@@ -169,6 +170,33 @@ fn write_kept(kept: &Kept) -> std::io::Result<()> {
     std::fs::write(file, serde_json::to_vec_pretty(kept)?)
 }
 
+/// The posts to read without a line. Only copies, so they're where no backup
+/// takes them along.
+fn saved_file() -> Option<PathBuf> {
+    Some(dirs::cache_dir()?.join(APP_ID).join("posts.json"))
+}
+
+fn read_saved() -> String {
+    let text = saved_file().and_then(|file| std::fs::read_to_string(file).ok());
+    text.unwrap_or_default()
+}
+
+fn write_saved(text: &str) -> std::io::Result<()> {
+    let Some(file) = saved_file() else {
+        return Ok(());
+    };
+    if text.is_empty() {
+        return match std::fs::remove_file(file) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
+            _ => Ok(()),
+        };
+    }
+    if let Some(folder) = file.parent() {
+        std::fs::create_dir_all(folder)?;
+    }
+    std::fs::write(file, text)
+}
+
 /// None: it's something else.
 fn drawing(bytes: Vec<u8>) -> Option<Arc<Image>> {
     let kind = ImageFormat::from_mime_type(picture::kind(&bytes)?)?;
@@ -207,7 +235,8 @@ impl Forum {
         cx: &mut Context<Self>,
     ) -> Self {
         let languages = sys_locale::get_locales().collect();
-        let app = wempos_forum_core::App::new(client.origin().clone(), read_kept(), languages);
+        let mut app = wempos_forum_core::App::new(client.origin().clone(), read_kept(), languages);
+        app.read_saved(&read_saved());
         let this = cx.weak_entity();
         let keys = cx.intercept_keystrokes(move |event, window, cx| {
             // An error here only means the window is gone.
@@ -363,9 +392,42 @@ impl Forum {
                 }
                 Step::Chime => play_chime(),
                 Step::Keep => self.write_down(),
+                Step::Save(export) => self.save_export(export, window, cx),
+                Step::KeepSaved(text) => {
+                    if let Err(error) = write_saved(&text) {
+                        eprintln!("couldn't keep a post to read later: {error}");
+                    }
+                }
                 Step::Session(member) => self.keep_session(member, cx),
             }
         }
+    }
+
+    /// The computer's own window for where a new file goes.
+    fn save_export(&self, export: Export, window: &Window, cx: &mut Context<Self>) {
+        let folder = dirs::download_dir().or_else(dirs::home_dir);
+        let picked = cx.prompt_for_new_path(&folder.unwrap_or_default(), Some(export::FILE_NAME));
+        cx.spawn_in(window, async move |this, cx| {
+            let done = match picked.await {
+                Ok(Ok(Some(path))) => {
+                    let copy = async move { export::put(&export, &path) };
+                    cx.background_spawn(copy)
+                        .await
+                        .map_err(|error| error.to_string())
+                }
+                Ok(Err(error)) => Err(error.to_string()),
+                // Closed without picking a place.
+                _ => Ok(()),
+            };
+            if let Err(why) = done {
+                // An error here only means the window is gone.
+                let _ = this.update(cx, |this, cx| {
+                    this.app.not_saved(why);
+                    this.changed(cx);
+                });
+            }
+        })
+        .detach();
     }
 
     /// The computer's own window for picking files.
@@ -902,6 +964,9 @@ fn first_place(frame: Option<Frame>, cx: &App) -> WindowBounds {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let forum = std::env::var("WEMPO_FORUM").unwrap_or_else(|_| read_kept().origin().into());
     let client = ForumClient::new(&forum)?;
+    if let Err(error) = export::clean_up(&std::env::temp_dir()) {
+        eprintln!("couldn't look for old files to remove: {error}");
+    }
     let network = Runtime::new()?;
     gpui_platform::application().run(move |cx: &mut App| {
         wempiler_gpui::init(cx);

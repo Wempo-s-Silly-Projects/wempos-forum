@@ -383,9 +383,10 @@ impl App {
                 self.said = Some(self.words.fill(key, &[]));
                 self.wall_again(*member)
             }
-            (Change::Block { name, .. }, _) => {
+            (Change::Block { member, name }, _) => {
                 self.said = Some(self.words.fill("profile.blocked", &[("name", name)]));
-                self.everything()
+                let copies = self.drop_copies_by(*member);
+                self.everything().into_iter().chain(copies).collect()
             }
             (Change::PinPost(_), _) => self.profiles_again(),
             _ => vec![],

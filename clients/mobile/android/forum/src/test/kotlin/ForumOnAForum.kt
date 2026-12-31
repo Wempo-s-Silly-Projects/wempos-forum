@@ -58,6 +58,7 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.security.Security
+import java.util.zip.ZipInputStream
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -475,6 +476,37 @@ class ForumOnAForum {
       waitFor("notification settings saved!")
       press("replies to your posts")
       picture("97-notifications")
+    }
+  }
+
+  @Test fun takesItsDataAlong() {
+    ActivityScenario.launch(ForumActivity::class.java).use { scenario ->
+      waitFor("plants?")
+      signIn("100-list", "101-door")
+      toPage("settings")
+      waitFor("account & data")
+      tap("account & data")
+      waitFor("download my data")
+      press("download my data")
+      picture("102-data")
+      val zip = ByteArrayOutputStream()
+      val place = Uri.parse("content://files/1")
+      screen.waitUntil(PATIENCE_MS) {
+        var asked = false
+        scenario.onActivity { activity ->
+          val window = shadowOf(activity).nextStartedActivityForResult ?: return@onActivity
+          asked = true
+          check(window.intent.action == Intent.ACTION_CREATE_DOCUMENT && window.intent.getStringExtra(Intent.EXTRA_TITLE) == "wempos-forum-data.zip")
+          shadowOf(activity.contentResolver).registerOutputStream(place, zip)
+          shadowOf(activity).receiveResult(window.intent, Activity.RESULT_OK, Intent().setData(place))
+        }
+        asked
+      }
+      screen.waitUntil(PATIENCE_MS) { zip.size() > 0 }
+      screen.waitForIdle()
+      val names = ZipInputStream(ByteArrayInputStream(zip.toByteArray())).use { files -> generateSequence { files.nextEntry?.name }.toList() }
+      check("data.json" in names && "posts.json" in names) { names }
+      picture("103-saved")
     }
   }
 

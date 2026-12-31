@@ -66,6 +66,8 @@ impl Forum {
                     let before = Timestamp::now().as_millisecond() - 3 * 60_000;
                     Answer::Draft(json!({ "body": "it had lettuce", "savedAt": before }))
                 }
+                Ask::Export => continue,
+                Ask::StillVisible(_) => Answer::StillVisible(Value::Null),
                 Ask::Draft(_) => Answer::Draft(Value::Null),
                 Ask::Translation(_) => Answer::Translation(self.made_up["translation"].clone()),
                 Ask::Site => Answer::Site(Site::read(&self.page)),
@@ -429,6 +431,37 @@ fn main() -> Outcome<()> {
             phone,
         )?,
     );
+    // Without a line: what this member opened before.
+    let mut there = member.app("en")?;
+    let steps = there.start();
+    member.answer(&mut there, steps);
+    let link = [json!("/posts/2")];
+    let mut copies = String::new();
+    for step in there.act("openLink", &link, phone) {
+        if let Step::Ask(ask @ Ask::Thread(_)) = &step {
+            let post = Answer::Thread(member.made_up["thread"].clone());
+            for step in there.receive(ask, Ok(post)) {
+                if let Step::KeepSaved(text) = step {
+                    copies = text;
+                }
+            }
+        }
+    }
+    let mut away = member.app("en")?;
+    away.read_saved(&copies);
+    let refuse = |app: &mut App, steps: Vec<Step>| {
+        for step in steps {
+            if let Step::Ask(ask) = step {
+                app.receive(&ask, Err(ForumError::Network("no internet".into())));
+            }
+        }
+    };
+    let steps = away.start();
+    refuse(&mut away, steps);
+    states.insert("away".into(), away.view(phone));
+    let steps = away.act("openLink", &link, big);
+    refuse(&mut away, steps);
+    states.insert("away-post".into(), away.view(big));
     states.insert(
         "writing".into(),
         member.after(

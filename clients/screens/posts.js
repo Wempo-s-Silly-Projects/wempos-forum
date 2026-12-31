@@ -47,7 +47,7 @@ const ICONS = {
   paperclip: "\ue1b1", images: "\ue1b2", upload: "\ue1b3", quoting: "\ue135",
   copy: "\ue11e", smile: "\ue1b4", marker: "\ue1b5", clipboard: "\ue197", capitals: "\ue1a4", unlock: "\ue131",
   folder: "\ue19a", plus: "\ue1a1", rising: "\ue1c0", answer: "\ue196", box: "\ue1c1", boxDone: "\ue1c2", tree: "\ue19e", rss: "\ue1c3",
-  sliders: "\ue11f", gavel: "\ue19c", unfollow: "\ue1a8", terminal: "\ue182", smartphone: "\ue1c4", database: "\ue1c5", save: "\ue1c6", fingerprint: "\ue1c7", send: "\ue1c8",
+  sliders: "\ue11f", gavel: "\ue19c", unfollow: "\ue1a8", terminal: "\ue182", smartphone: "\ue1c4", database: "\ue1c5", save: "\ue1c6", fingerprint: "\ue1c7", send: "\ue1c8", download: "\ue1c9",
 };
 const TAG_ICONS = [ICONS.globe, ICONS.palette, ICONS.tag, ICONS.image, ICONS.sparkles];
 const TAG_LOOKS = ["", "tag-red", "tag-yellow"];
@@ -430,12 +430,18 @@ const view = (letter, label, picked, id, wide) => el("button", { class: `view ${
 const views = ({ words, newest, wide, can }) => can.sort && el("nav", { class: "views", "aria-label": words["feed.viewLabel"] },
   view(ICONS.activity, words["feed.viewActive"], !newest, "latest", wide), view(ICONS.clock, words["feed.viewNewest"], newest, "new", wide));
 
+/** Without a line: the posts this member opened before. */
+const savedCopies = ({ words, copies }) => copies && el("section", { class: "panel panel-wide" },
+  heading(ICONS.newspaper, words["offline.savedListTitle"], "panel-title"),
+  el("p", { class: "muted small", text: copies.length ? words["offline.savedListIntro"] : words["offline.savedListEmpty"] }),
+  copies.map(({ href, text, ago }) => el("button", { class: "found", on: { click: () => act.openLink(href) } }, icon(ICONS.chat), el("div", { class: "found-text grow" }, el("span", { class: "found-title", text }), el("span", { class: "muted small", text: ago })))));
+
 function posts_(state) {
   const { words, status, message, posts, board, hasMore, loadingMore, ended } = state;
   if (status === "loading") return nothing(ICONS.loader, words["common.loading"]);
   if (status === "failed") {
-    return el("div", { class: "empty" }, el("span", { class: "icon empty-icon", text: ICONS.warning }), el("p", { class: "center", text: message }),
-      el("button", { class: "button secondary", on: { click: () => act.reload("list") } }, countIcon(ICONS.refresh), words["common.retry"]));
+    return [el("div", { class: "empty" }, el("span", { class: "icon empty-icon", text: ICONS.warning }), el("p", { class: "center", text: message }),
+      el("button", { class: "button secondary", on: { click: () => act.reload("list") } }, countIcon(ICONS.refresh), words["common.retry"])), savedCopies(state)];
   }
   // A search in the saved posts only looks through the ones that are here.
   if (!posts.length && !(hasMore && state.savedList)) return nothing(ICONS.inbox, state.empty);
@@ -665,10 +671,12 @@ function page(state) {
       el("p", { class: "muted", text: words["app.notFoundBody"] }), el("div", { class: "buttons" }, el("button", { class: "button primary", on: { click: () => act.openLink(HOME) } }, countIcon(ICONS.home), words["app.notFoundHome"])));
   }
   if (thread.status === "failed") {
-    return el("div", { class: "empty" }, el("span", { class: "icon empty-icon", text: ICONS.warning }), el("p", { class: "center", text: thread.message }), el("button", { class: "button secondary", on: { click: () => act.reload("post") } }, countIcon(ICONS.refresh), words["common.retry"]));
+    return [el("div", { class: "empty" }, el("span", { class: "icon empty-icon", text: ICONS.warning }), el("p", { class: "center", text: state.copies ? words["offline.notSaved"] : thread.message }), el("button", { class: "button secondary", on: { click: () => act.reload("post") } }, countIcon(ICONS.refresh), words["common.retry"])),
+      state.room !== "three" && savedCopies(state)];
   }
   return [
     pageTop(state, ICONS.chat, words["post.conversationTitle"]),
+    thread.copy && aside(ICONS.history, thread.copy, "", el("button", { class: "button quiet small-button", on: { click: () => act.reload("post") } }, countIcon(ICONS.refresh), words["common.retry"])),
     card(thread.post, { index: 0, toggle: null, opened: false, answers: false, fresh: false }, state),
     thread.tags.length > 0 && el("div", { class: "views", "aria-label": words["tags.chipsLabel"] }, thread.tags.map(({ label, href }) => el("button", { class: "post-tag", on: { click: () => act.openLink(href) } }, countIcon(ICONS.tag), label))),
     conversation(state),

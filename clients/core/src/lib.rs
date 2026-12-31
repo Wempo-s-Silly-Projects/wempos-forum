@@ -38,6 +38,7 @@ pub mod code;
 pub mod compose;
 pub mod drawing;
 pub mod error;
+pub mod export;
 pub mod feed;
 pub mod format;
 pub mod keys;

@@ -30,7 +30,9 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import android.system.Os
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -41,6 +43,7 @@ import androidx.lifecycle.AndroidViewModel
 import com.wemposforum.shell.Vault
 import com.wemposforum.shell.useThePhonesCertificates
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.Executors
 import uniffi.wempos_forum_phone.Forum
@@ -103,6 +106,8 @@ class ForumModel(app: Application) : AndroidViewModel(app) {
   private companion object {
     const val ALMOST_A_MINUTE_MS = 55_000L
     const val QUIET_AFTER_MS = 500L
+    /** clients/core/src/export.rs calls its files that. */
+    const val EXPORTS = "wempos-forum-data-"
   }
 
   class Shown(val state: Value, val dark: Boolean, val canGoBack: Boolean)
@@ -118,6 +123,11 @@ class ForumModel(app: Application) : AndroidViewModel(app) {
   /** A post on its way to another app: its title and address. */
   var shared by mutableStateOf<Pair<String, String>?>(null)
     private set
+  /** A file that needs a place: what to call it, and where it is now. */
+  var saving by mutableStateOf<Pair<String, String>?>(null)
+    private set
+  /** The same while somebody picks the place. */
+  private var savingFrom: String? = null
   /** The text box that wants pictures. */
   var picking by mutableStateOf<String?>(null)
     private set
@@ -132,16 +142,20 @@ class ForumModel(app: Application) : AndroidViewModel(app) {
   private val reader = Executors.newSingleThreadExecutor()
   private var closed = false
   private val vault = Vault(app.noBackupFilesDir.resolve("kept"))
+  private val copies = Vault(app.noBackupFilesDir.resolve("saved"))
   private val pictures = Pictures(app.assets) { forum.picture(it) }
   private var lastMinute = SystemClock.elapsedRealtime()
   private val forum: Forum
 
   init {
     useThePhonesCertificates()
+    // Files for a moment go where Android cleans up, and one that stayed when the app was ended goes now.
+    Os.setenv("TMPDIR", app.cacheDir.path, true)
+    app.cacheDir.listFiles { file -> file.name.startsWith(EXPORTS) }?.forEach { it.delete() }
     val setup = app.resources.configuration
     val languages = List(setup.locales.size()) { setup.locales[it].toLanguageTag() }
     val dark = setup.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-    forum = Forum(vault.read(), languages, dark, setup.screenWidthDp.toFloat(), object : MemberPhone {
+    forum = Forum(vault.read(), copies.read(), languages, dark, setup.screenWidthDp.toFloat(), object : MemberPhone {
       override fun draw(screen: String) {
         val state = Value.fromJson(screen)
         window.post { pictures.keepOwn(screen); show(state) }
@@ -149,6 +163,8 @@ class ForumModel(app: Application) : AndroidViewModel(app) {
       override fun browse(address: String) { window.post { leaving = address } }
       override fun copy(text: String, secret: Boolean) { window.post { copied = text to secret } }
       override fun keep(kept: String) { writer.execute { if (!vault.write(kept)) window.post { if (!closed) forum.notKept() } } }
+      // Only copies: one that can't be kept is no trouble.
+      override fun keepSaved(saved: String) { writer.execute { copies.write(saved) } }
       override fun top(place: String) { window.post { places.top(place) } }
       override fun show(id: String, spot: Spot) {
         val where = when (spot) { Spot.TOP -> Places.Spot.TOP; Spot.MIDDLE -> Places.Spot.MIDDLE; Spot.NEAR -> Places.Spot.NEAR }
@@ -163,6 +179,7 @@ class ForumModel(app: Application) : AndroidViewModel(app) {
         window.post { pictures.put(address, drawn) }
       }
       override fun chime(sound: ByteArray, rate: UInt) { window.post { play(sound, rate.toInt()) } }
+      override fun save(name: String, path: String) { window.post { saving = name to path } }
       override fun moved() { window.post { pictures.clear(); places.clear() } }
     })
     forum.start()
@@ -205,6 +222,39 @@ class ForumModel(app: Application) : AndroidViewModel(app) {
       val read = read(files, resolver)
       window.post { if (!closed) forum.attach(name, read) }
     }
+  }
+
+  /** The window for a place opens. */
+  fun saves() {
+    savingFrom = saving?.second
+    saving = null
+  }
+
+  /** Where the file goes, or nowhere. */
+  fun saveTo(place: Uri?) {
+    val path = savingFrom
+    savingFrom = null
+    if (place == null) {
+      if (path != null) forum.saved(null)
+      return
+    }
+    val resolver = getApplication<Application>().contentResolver
+    reader.execute {
+      val trouble = try {
+        // Android ended the app while somebody picked: the file went with it.
+        val from = File(path ?: throw IOException("the file is gone"))
+        val into = resolver.openOutputStream(place) ?: throw IOException(place.toString())
+        into.use { from.inputStream().use { file -> file.copyTo(it) } }
+        null
+      } catch (error: IOException) { error.toString() } catch (error: SecurityException) { error.toString() }
+      if (trouble != null) removeHalf(place, resolver)
+      window.post { if (!closed) forum.saved(trouble) }
+    }
+  }
+
+  /** The phone made the file already when it asked for the place. Half of one is no use. */
+  private fun removeHalf(place: Uri, resolver: ContentResolver) {
+    try { DocumentsContract.deleteDocument(resolver, place) } catch (_: IOException) {} catch (_: RuntimeException) {}
   }
 
   /** Once a minute, however often somebody comes back in between. */

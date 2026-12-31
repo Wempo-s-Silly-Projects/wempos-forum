@@ -28,15 +28,18 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-use super::{Answer, App, Ask, Asking, Step, NEW, REPLY};
+use super::{AboutSite, Answer, App, Ask, Asking, Page, Step, NEW, REPLY};
 use crate::error::ForumError;
 
 /// When a text was last changed, and what the forum calls its box.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Written {
-    /// In milliseconds.
+    /// In milliseconds. By the forum's clock once it's there.
     pub at: i64,
     pub key: String,
+    /// The forum's copy we know of is from then.
+    #[serde(default)]
+    pub saved: Option<i64>,
     /// It was sent or thrown away then, and the forum doesn't know that yet.
     #[serde(default)]
     pub over: bool,
@@ -136,15 +139,24 @@ impl App {
     pub(super) fn wrote(&mut self, name: &str) -> Option<Step> {
         let key = self.draft_key(name)?;
         *self.drafts.turns.entry(name.to_owned()).or_default() += 1;
-        let written = Written {
-            at: now(),
-            key,
-            over: false,
-        };
-        self.place_mut()?.written.insert(name.to_owned(), written);
+        self.write_down(name, key)?;
         let is_first =
             self.me.is_some() && self.follows_me() && self.drafts.typing.insert(name.to_owned());
         is_first.then(|| self.settle(name))
+    }
+
+    /// This text is from now.
+    fn write_down(&mut self, name: &str, key: String) -> Option<()> {
+        let written = &mut self.place_mut()?.written;
+        let before = written.get(name).filter(|before| before.key == key);
+        let new = Written {
+            at: now(),
+            saved: before.and_then(|before| before.saved),
+            key,
+            over: false,
+        };
+        written.insert(name.to_owned(), new);
+        Some(())
     }
 
     fn settle(&self, name: &str) -> Step {
@@ -181,15 +193,16 @@ impl App {
         self.drafts.brought.remove(name);
         self.drafts.typing.remove(name);
         *self.drafts.turns.entry(name.to_owned()).or_default() += 1;
-        let follows = self.follows_me();
-        let place = self.place_mut()?;
-        let written = place.written.get_mut(name)?;
-        if !follows {
-            place.written.remove(name);
+        // Without a line at the start nobody knows yet if the forum has a copy.
+        let may_follow = self.about_site != AboutSite::Here || self.follows_me();
+        if !may_follow {
+            self.place_mut()?.written.remove(name);
             return None;
         }
-        (written.over, written.at) = (true, now());
-        let key = written.key.clone();
+        let known = self.written(name).map(|written| written.key.clone());
+        let key = known.or_else(|| self.draft_key(name))?;
+        self.write_down(name, key.clone())?;
+        self.place_mut()?.written.get_mut(name)?.over = true;
         self.ask_draft(name, key, Copy::Forget)
     }
 
@@ -214,6 +227,24 @@ impl App {
         self.ask_draft(name, key, Copy::Read(self.turn_of(name)))
     }
 
+    /// The boxes that were open before anybody knew whose they are.
+    pub(super) fn open_drafts(&mut self) -> Vec<Step> {
+        let mut names = vec![];
+        for page in &self.pages {
+            if let Page::Post(page) = page {
+                if self.may_answer(page) {
+                    let to = page.answering.unwrap_or(page.id);
+                    names.push(format!("{REPLY}{to}"));
+                }
+            }
+        }
+        if self.writing.is_some() {
+            names.push(NEW.to_owned());
+        }
+        let opened = names.iter().filter_map(|name| self.open_draft(name));
+        opened.collect()
+    }
+
     fn bring(&mut self, name: &str, at: i64) {
         let at = Timestamp::from_millisecond(at).unwrap_or(Timestamp::UNIX_EPOCH);
         let ago = self.words.ago(at, Timestamp::now());
@@ -226,15 +257,17 @@ impl App {
         asked: &Draft,
         answer: Result<Answer, ForumError>,
     ) -> Vec<Step> {
-        let Ok(Answer::Draft(found)) = answer else {
-            return vec![];
+        let found = match answer {
+            Ok(Answer::Draft(found)) => found,
+            Err(ForumError::Http(401, why)) if self.me.is_some() => return self.leave(Some(why)),
+            _ => return vec![],
         };
         if self.me.as_ref().and_then(|me| me["id"].as_i64()) != Some(asked.member) {
             return vec![];
         }
         let name = asked.name.as_str();
-        match asked.copy {
-            Copy::Read(turn) if turn == self.turn_of(name) => {}
+        match &asked.copy {
+            Copy::Read(turn) if *turn == self.turn_of(name) => {}
             Copy::Forget => {
                 let is_it = |written: &Written| written.over && written.key == asked.key;
                 let place = self.place_mut();
@@ -242,10 +275,22 @@ impl App {
                 let gone = place.and_then(|place| place.written.remove(name));
                 return gone.map(|_| Step::Keep).into_iter().collect();
             }
-            _ => return vec![],
+            Copy::Save(text) => {
+                let saved = found["savedAt"].as_i64();
+                return self
+                    .draft_saved(name, &asked.key, text, saved)
+                    .into_iter()
+                    .collect();
+            }
+            Copy::Read(_) => return vec![],
         }
-        let (mine, over) = match self.written(name).filter(|one| one.key == asked.key) {
-            Some(written) => (written.at, written.over),
+        let is_known = |one: &&Written| one.key == asked.key;
+        if self.has_draft(name) && self.written(name).filter(is_known).is_none() {
+            // Older than this app's list of them. Nobody asked to lose it.
+            self.write_down(name, asked.key.clone());
+        }
+        let (mine, over) = match self.written(name).filter(is_known) {
+            Some(written) => (written.at.max(written.saved.unwrap_or(0)), written.over),
             None => (0, false),
         };
         let theirs = found["body"].as_str().zip(found["savedAt"].as_i64());
@@ -253,6 +298,7 @@ impl App {
             Some((body, at)) if at > mine && body != self.draft(name) => {
                 let written = Written {
                     at,
+                    saved: Some(at),
                     key: asked.key.clone(),
                     over: false,
                 };
@@ -272,6 +318,21 @@ impl App {
             _ if self.has_draft(name) => self.save_copy(name).into_iter().collect(),
             _ => vec![],
         }
+    }
+
+    /// From here on the forum's clock counts, unless there's more to save.
+    fn draft_saved(&mut self, name: &str, key: &str, text: &str, at: Option<i64>) -> Option<Step> {
+        let at = at?;
+        let is_all = self.draft(name) == text;
+        let written = self.place_mut()?.written.get_mut(name)?;
+        if written.key != key || written.over {
+            return None;
+        }
+        written.saved = Some(at);
+        if is_all {
+            written.at = at;
+        }
+        Some(Step::Keep)
     }
 
     pub(super) fn toss_draft(&mut self, name: &str) -> Vec<Step> {
@@ -434,6 +495,67 @@ mod tests {
             Ok(Answer::Draft(Value::Null)),
         );
         assert!(app.written(BOX).is_none());
+    }
+
+    #[test]
+    fn boxes_that_were_open_are_read_after_signing_in() {
+        let mut app = writer(Kept::default());
+        open(&mut app, "/posts/5", post(5, &[]));
+        let fern = json!({ "id": 8, "username": "fern", "role": "member" });
+        let steps = app.receive(&Ask::Who, Ok(Answer::Member(Some(fern))));
+        assert_eq!(drafts(&steps)[0].key, "reply:5");
+    }
+
+    #[test]
+    fn a_text_from_before_the_list_is_not_replaced() {
+        let mut app = writer(Kept::default());
+        let read = drafts(&open(&mut app, "/posts/5", post(5, &[])));
+        let place = app.place_mut().expect("this forum");
+        place.drafts.insert(BOX.into(), "from long ago".into());
+        let steps = forum_answers(&mut app, &read[0], "another", now() - 5000);
+        assert_eq!(drafts(&steps)[0].copy, Copy::Save("from long ago".into()));
+        assert_eq!(shown(&app)["text"], "from long ago");
+        app.place_mut().expect("this forum").written.clear();
+        act(&mut app, "tossDraft", json!([BOX]));
+        let steps = act(&mut app, "yes", json!([]));
+        assert_eq!(drafts(&steps)[0].copy, Copy::Forget);
+    }
+
+    #[test]
+    fn sent_before_the_forum_said_what_it_has() {
+        let mut app = writer(Kept::default());
+        open(&mut app, "/posts/5", post(5, &[]));
+        type_in(&mut app, BOX, "hi");
+        app.site = Site::default();
+        app.about_site = AboutSite::Failed;
+        app.draft_is_over(BOX);
+        assert!(app.written(BOX).is_some_and(|written| written.over));
+        app.about_site = AboutSite::Here;
+        app.draft_is_over(BOX);
+        assert!(app.written(BOX).is_none(), "this forum keeps none");
+    }
+
+    #[test]
+    fn a_clock_that_runs_ahead_does_not_win_forever() {
+        let mut app = writer(Kept::default());
+        open(&mut app, "/posts/5", post(5, &[]));
+        type_in(&mut app, BOX, "from here");
+        let theirs = now() - 3_600_000;
+        let saved = Draft {
+            name: BOX.into(),
+            key: "reply:5".into(),
+            copy: Copy::Save("from here".into()),
+            member: 7,
+        };
+        let steps = app.receive(
+            &Ask::Draft(saved),
+            Ok(Answer::Draft(json!({ "savedAt": theirs }))),
+        );
+        assert_eq!(steps, [Step::Keep]);
+        let mut app = writer(app.kept.clone());
+        let read = drafts(&open(&mut app, "/posts/5", post(5, &[])));
+        forum_answers(&mut app, &read[0], "from my phone", theirs + 1000);
+        assert_eq!(shown(&app)["text"], "from my phone");
     }
 
     #[test]

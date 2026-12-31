@@ -190,6 +190,7 @@ impl App {
                 self.upgrade_panel(),
                 self.hidden_panel(),
                 self.fediverse_panel(),
+                self.data_panel(),
                 self.delete_panel(),
             ],
             "security" => vec![
@@ -721,6 +722,19 @@ impl App {
         let items = vec![self.flip_line("fediverse", label, known["optOut"] != true, None)];
         let note = Some("outside.me.note");
         self.panel("fediverse", "globe", "outside.me.title", note, items)
+    }
+
+    fn data_panel(&self) -> Option<Panel> {
+        self.server().has("GET /api/me/export").then_some(())?;
+        let get = button("data", self.say("settings.dataDownload"), "download");
+        let note = Some("data.zipNote");
+        self.panel(
+            "data",
+            "download",
+            "settings.dataTitle",
+            note,
+            vec![buttons(vec![get])],
+        )
     }
 
     fn delete_panel(&self) -> Option<Panel> {

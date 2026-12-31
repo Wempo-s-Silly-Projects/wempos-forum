@@ -70,6 +70,9 @@ class ForumActivity : ComponentActivity() {
   // The phone's own picker: this app only ever sees what somebody picks, and asks for no permission.
   private val choose = registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MOST_FILES)) { model.picked(it.take(MOST_FILES)) }
 
+  // The same for a new file: the phone asks where it goes.
+  private val place = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { model.saveTo(it) }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     setContent {
@@ -87,6 +90,7 @@ class ForumActivity : ComponentActivity() {
       LaunchedEffect(model.copied) { model.copied?.let { (text, secret) -> copy(text, secret); model.left() } }
       LaunchedEffect(model.shared) { model.shared?.let { (title, address) -> share(title, address); model.left() } }
       LaunchedEffect(model.picking) { if (model.picking != null) { model.picks(); pick() } }
+      LaunchedEffect(model.saving) { model.saving?.let { (name, _) -> model.saves(); save(name) } }
       BackHandler(shown.canGoBack) { model.act("close", emptyList()) }
       val look = shown.state.field("look")
       val strong = when (look.field("contrast").asText()) { "on" -> true; "off" -> false; else -> phoneWantsContrast() }
@@ -122,6 +126,11 @@ class ForumActivity : ComponentActivity() {
   private fun pick() {
     // A phone without a picker and without files: there is nothing to pick from.
     try { choose.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } catch (_: ActivityNotFoundException) { return }
+  }
+
+  private fun save(name: String) {
+    // A phone without files: there is no place for it.
+    try { place.launch(name) } catch (_: ActivityNotFoundException) { model.saveTo(null) }
   }
 
   private fun share(title: String, address: String) {
