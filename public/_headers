@@ -1,11 +1,11 @@
 # Static files served straight from the edge (wrangler.toml run_worker_first
-# exclusions: /js/*, /locales/*, /icons/*, /img/*, /fonts/*, the CSS, og-image,
+# exclusions: /js/*, /locales/*, /icons/*, /img/*, /fonts/*, /translate/*, the CSS, og-image,
 # favicon) skip the Worker, so they never get secureResponse()'s headers.
 # This file gives them the same set. Cloudflare applies it to edge-served
 # assets only, never to Worker responses, and doesn't serve the file itself.
-# Keep in step with securityHeaders() in api/core/http-base.mjs (the CSP
+# Keep in step with securityHeaders() in api/core/http.js (the CSP
 # stays Worker-only: it only matters on documents, which the Worker serves).
-# tests/static-asset-headers.test.ts fails on drift.
+# tests/config-guards.test.js fails on drift.
 /*
   X-Content-Type-Options: nosniff
   Strict-Transport-Security: max-age=31536000
@@ -14,3 +14,15 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=()
   Cross-Origin-Resource-Policy: same-origin
   Cross-Origin-Opener-Policy: same-origin
+
+# Fonts, icons and pictures are the same in every deploy, so a return visit
+# takes them from the browser's own copy: fresh for a day, then still used
+# right away while a newer one is fetched behind it. Scripts, styles and
+# languages keep the default (always checked): they belong to one deploy, and
+# public/sw.js keeps those.
+/fonts/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=2592000
+/icons/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=2592000
+/img/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=2592000

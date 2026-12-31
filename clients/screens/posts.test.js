@@ -1,0 +1,112 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// What the post list says, and that the committed translations are up to date.
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { it } from "node:test";
+import { inJavaScript } from "../translator/tests/run-screen.js";
+import { madeScreens } from "./build.js";
+import { STATES } from "./posts.states.js";
+
+const SCREEN = join(import.meta.dirname, "posts.js");
+const words = (piece) => (typeof piece === "string" ? piece : piece.children.map(words).join(" "));
+
+it("the committed screens are up to date (node clients/screens/build.js)", () => {
+  for (const { path, code } of madeScreens()) assert.ok(existsSync(path) && readFileSync(path, "utf8") === code, path);
+});
+
+const drawn = Object.fromEntries(await Promise.all(Object.entries(STATES).map(async ([name, state]) => [name, await inJavaScript(SCREEN, "posts", state)])));
+const said = Object.fromEntries(Object.entries(drawn).map(([name, tree]) => [name, words(tree)]));
+const find = (piece, fits) => (typeof piece === "string" ? [] : [...(fits(piece) ? [piece] : []), ...piece.children.flatMap((child) => find(child, fits))]);
+
+it("a card has what the website's card has", () => {
+  for (const text of ["Demo forum", "snack night is on friday", "mossgoblin42", "certified swamp dweller", "OWNER", "3 hours ago", "soup or sandwich?", "67%", "3 votes", "closes in 3 hours",
+    "that's a snail", "stairs.example", "pixelpickle", "recent activity", "newest"]) assert.ok(said.phone.toLowerCase().includes(text.toLowerCase()), text);
+  assert.deepEqual(find(drawn.phone, ({ tag }) => tag === "img").map(({ props }) => props.src), ["art:crown", "/api/attachments/stairs?v=1", "/api/attachments/fish?v=1"]);
+  assert.match(said.phone, /review/, "one still waits for a check, and says so");
+});
+
+it("a closed spoiler doesn't say what's in it", () => {
+  assert.doesNotMatch(JSON.stringify(drawn.phone), /duck shaped|soup all along/);
+  assert.match(said.opened, /a duck shaped sandwich/);
+});
+
+it("the menus, the other states and the things on top", () => {
+  assert.match(said.desk, /general chatter.*leaderboard.*rules.*who's online.*Español/s);
+  assert.match(said.arabic, /المتصلون الآن/, "a phone has who's online in its menu");
+  assert.equal(drawn.arabic.props.dir, "rtl");
+  assert.match(said.failed, /no internet.*try again/s);
+  assert.doesNotMatch(said.loading, /try again/);
+  assert.match(said.leaving, /xn--stirs-9ta\.example/);
+  assert.equal(find(drawn.picture, ({ props }) => props.class === "cover-picture").length, 1);
+});
+
+it("a post on its own page has everything around it", () => {
+  for (const text of ["conversation", "a duck", "2 hours ago", "4 people talking", "top reply by mossgoblin42 (4 likes)", "back to the post", "next reply from the author", "jump to latest reply",
+    "new since you were last here", "jump to 2 new replies", "hide 2 replies", "lettuce", "AUTHOR", "slow mode: one reply every 1 minute", "this post is locked", "load older replies", "food", "keep reading", "by pixelpickle", "a post"]) {
+    assert.ok(said.thread.toLowerCase().includes(text.toLowerCase()), text);
+  }
+  const ids = (tree) => find(tree, ({ props }) => props.id).map(({ props }) => props.id);
+  assert.deepEqual(ids(drawn.thread), ["post-2", "post-11", "post-12", "post-19", "post-20", "post-13", "post-14", "post-15", "post-16", "new", "post-17", "post-18"]);
+  assert.deepEqual(ids(drawn.older).slice(0, 4), ["post-2", "post-9", "post-10", "post-11"]);
+  assert.doesNotMatch(JSON.stringify(drawn.thread), /duck shaped|soup all along/, "not in a reply's first line either");
+  assert.equal(find(drawn.thread, ({ props }) => props.class?.includes("card-here")).length, 1);
+  assert.match(said.lonely, /no replies yet/);
+  assert.match(said.gone, /page not found/);
+});
+
+it("every device gets its own layout", () => {
+  const has = (tree, name) => find(tree, ({ props }) => props.class?.split(" ").includes(name)).length > 0;
+  for (const [name, layout] of Object.entries({ phone: ["bar"], thread: ["bar"], desk: ["side"], older: ["side"], big: ["side", "pile"], bigPost: ["side", "pile"], bigSearch: ["side", "pile"] })) {
+    assert.deepEqual(["bar", "side", "pile"].filter((part) => has(drawn[name], part)), layout, name);
+  }
+  assert.match(said.bigPost, /recent activity.*conversation.*2 hours ago/s, "the list stays beside the post");
+  assert.ok(has(drawn.hold, "sheet"), "holding a post on a phone opens a sheet");
+  assert.equal(find(drawn.bigPost, ({ props }) => props["data-at"] === "mouse").length, 1, "a right-click opens a menu at the mouse");
+  assert.equal(has(drawn.bigPost, "sheet"), false);
+});
+
+it("the list of forums, and one that is older", () => {
+  for (const text of ["Demo forum", "forum.example · 5.3XTENDED", "wempos-forum.com", "add a forum", "so your password would travel in the open"]) assert.ok(said.forums.includes(text), text);
+  const buttons = (tree) => find(tree, ({ tag }) => tag === "button").map(words).join("|");
+  assert.equal(buttons(drawn.forums).match(/remove/g).length, 1, "the first forum always stays");
+  assert.match(said.oldForum, /Moss Forum/);
+  assert.doesNotMatch(buttons(drawn.oldForum) + buttons(drawn.oldPhone), /general chatter|newest|leaderboard|rules|alerts/, "nothing it doesn't have");
+  assert.doesNotMatch(said.oldForum, /who's online/);
+});
+
+it("every button has an icon", () => {
+  const styled = ["button", "view", "tab", "menu-item", "side-item", "bar-item", "post-tag", "footer-link"];
+  for (const [name, tree] of Object.entries(drawn)) {
+    const bare = find(tree, ({ tag, props }) => tag === "button" && props.class?.split(" ").some((look) => styled.includes(look)))
+      .filter((button) => !find(button, ({ props }) => props.class?.split(" ").includes("icon")).length);
+    // The choices of a search share the icon at the start of their row; the picked one has a check.
+    assert.deepEqual(bare.map(words).filter((text) => !/^ ?(any time|past \w+|most relevant|newest)$/.test(text)), [], name);
+  }
+});
+
+it("every icon is in the icon font", () => {
+  const letters = new Set(Object.values(JSON.parse(readFileSync(join(import.meta.dirname, "../fonts/icons.json"), "utf8"))).map((code) => String.fromCodePoint(Number.parseInt(code, 16))));
+  const used = [...readFileSync(SCREEN, "utf8").matchAll(/\\u(e[0-9a-f]{3})/g)].map(([, code]) => String.fromCodePoint(Number.parseInt(code, 16)));
+  assert.ok(used.length > 20);
+  assert.deepEqual(used.filter((letter) => !letters.has(letter)), []);
+});

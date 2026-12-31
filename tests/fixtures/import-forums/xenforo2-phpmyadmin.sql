@@ -164,3 +164,28 @@ ALTER TABLE `xf_post`
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
+
+CREATE TABLE `xf_permission_entry` (
+  `permission_entry_id` int(10) UNSIGNED NOT NULL,
+  `user_group_id` int(10) UNSIGNED NOT NULL,
+  `user_id` int(10) UNSIGNED NOT NULL,
+  `permission_group_id` varbinary(25) NOT NULL,
+  `permission_id` varbinary(25) NOT NULL,
+  `permission_value` enum('unset','allow','deny','use_int') NOT NULL
+);
+INSERT INTO `xf_permission_entry` VALUES
+(1, 1, 0, 0x67656e6572616c, 0x76696577, 'allow'),
+(2, 1, 0, 0x67656e6572616c, 0x766965774e6f6465, 'allow'),
+(3, 1, 0, 0x666f72756d, 0x766965774f7468657273, 'allow'),
+(4, 1, 0, 0x666f72756d, 0x76696577436f6e74656e74, 'allow');
+
+CREATE TABLE `xf_permission_entry_content` (
+  `permission_entry_id` int(10) UNSIGNED NOT NULL,
+  `content_type` varbinary(25) NOT NULL,
+  `content_id` int(10) UNSIGNED NOT NULL,
+  `user_group_id` int(10) UNSIGNED NOT NULL,
+  `user_id` int(10) UNSIGNED NOT NULL,
+  `permission_group_id` varbinary(25) NOT NULL,
+  `permission_id` varbinary(25) NOT NULL,
+  `permission_value` enum('unset','reset','content_allow','deny','use_int') NOT NULL
+);

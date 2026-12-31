@@ -1,0 +1,17 @@
+# Wempo's Forum client workspace. The core crate holds every piece that talks
+# to the forum's API; the desktop and mobile binaries are thin UIs on top of
+# it. Deliberately separate from the root pnpm workspace: this is Rust with
+# its own toolchain and lockfile.
+[workspace]
+members = ["core", "desktop"]
+# The translator is a project of its own that only happens to live here.
+exclude = ["translator"]
+resolver = "2"
+
+[workspace.package]
+license = "AGPL-3.0-or-later"
+edition = "2021"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

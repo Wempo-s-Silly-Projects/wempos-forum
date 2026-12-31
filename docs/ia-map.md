@@ -1,5 +1,10 @@
 # Feature map (information architecture)
 
+**This is a record, not a map of today's code.** It describes v5.54 to v5.62, from before
+the forum was rewritten in plain JavaScript, and it's kept as it was. File
+names, line numbers and test names in it are that version's. Each area's
+`index.js` in `public/js/` shows today's pages.
+
 Where every user-facing control lives today, who sees it, and how many clicks
 deep it is. Written for v5.55 (ORGANIZE #1, owner order 2026-11-22) as the
 input for the organize waves that follow. File:line references are against the
@@ -31,7 +36,7 @@ Legend:
 | Settings link | `account-nav.js` (v5.56) | M | 0 | v5.56: opens the settings hub `/?settings` |
 | Notifications bell | `notifications.js:115` | M | 0 | OVERLAP with mobile bar item |
 | Mobile bar (Home, My posts, Alerts, Profile/Sign in, More) | `account-nav.js` from `nav-items.js` | G M | 0 (narrow screens) | v5.58: drawn from the header's list; More holds the same Browse group plus (members) Saved posts, Settings, desk, shortcuts, Sign out, which phones did not reach before |
-| Chat widget launcher + panel (lobby, DMs, Who's Online) | `chat-widget.js` | M | 0 / 1 | |
+| Who's Online card | `online/who-online.js` | M | 0 / 1 | |
 | Status / error bars | `index.html:125-126` | G M | — | |
 | Report dialog | `index.html:135` | M | 1 (from Report) | |
 | Confirm dialog (delete/block) | `index.html:182` | M | 1 | |

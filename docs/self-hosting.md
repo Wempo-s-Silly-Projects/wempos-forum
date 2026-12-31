@@ -336,8 +336,6 @@ some things lean on services a copy on your machine doesn't have:
 
 - the Workers AI features: auto-translate and the WempoGPT / WemposClaude AI
   moderation.
-- signing in with Wempo Accounts or Wempo Chat. your copy uses the forum's own
-  sign-in.
 - there's no visitor country, so country-based consent uses the default.
 
 the running forum never contacts Cloudflare itself. your visitors' browsers do
@@ -368,14 +366,7 @@ all of this for you, with no terminal. this page is the by-hand way, for when
 you want to control every step.
 
 members sign in on the forum itself, so one worker and one D1 database is all
-you need. if you run several sites that should share accounts, you can add a
-second worker (optional, step 8):
-
-- **Wempo Accounts**, a shared sign-in site
-  ([Wempo-s-Silly-Projects/wempo-accounts](https://github.com/Wempo-s-Silly-Projects/wempo-accounts)).
-  members sign in there, and it sends them back to your forum signed in.
-
-wempos-forum.com runs with both.
+you need.
 
 ### what you need
 
@@ -412,13 +403,10 @@ line marked `CHANGE ME`:
 | `name` | your forum worker's name, e.g. `my-forum`. |
 | `database_name`, `database_id` | the values from step 2. |
 | `SITE_ORIGIN` | your forum's public address, e.g. `https://forum.example.org`. leave it empty to use the `workers.dev` address. when set, the `workers.dev` address redirects there. |
-| `ACCOUNTS_ORIGIN` | your Wempo Accounts address, e.g. `https://accounts.example.org`. leave it empty to let members sign in on the forum itself. |
 | `SOURCE_URL` | where the footer's **source code** link points. leave it empty to link the upstream repository at the deployed commit. if you modify the forum, point this at YOUR source, e.g. `https://git.example.org/you/my-forum` (see below). only `https://` addresses are used. |
-| `RELAY_WORKER_NAME` | the name your Wempo Accounts copy knows this forum by. keep `wempos-forum` unless you changed it there. |
 | `OG_IMAGE_URL` | optional. the picture link previews show for every page. leave it empty to use the forum's own `/og-image.png`, or set a full `https://` (or `http://`) image address, ideally 1200x630. anything that isn't such an address falls back to the default. |
-| `ANALYTICS_ENABLED` | optional, off in the example file. see step 11. |
-| `AUTOMOD_ENABLED` | optional, left out (off) in the example file. see step 12. |
-| `[[services]] service` | your Wempo Accounts worker's name (from step 8). without Wempo Accounts, delete the whole `[[services]]` block. |
+| `ANALYTICS_ENABLED` | optional, off in the example file. see step 10. |
+| `AUTOMOD_ENABLED` | optional, left out (off) in the example file. see step 11. |
 
 to use your own domain, add it as a custom domain for the worker in the
 Cloudflare dashboard, then set `SITE_ORIGIN` to it.
@@ -449,13 +437,13 @@ pnpm exec wrangler secret put SETUP_SECRET
   in any more.
 - `SETUP_SECRET`: a long random value (32 or more characters). you type it
   once on the `/setup` page to create the owner account.
-- `RELAY_TOKEN`: only if you add Wempo Accounts (step 8). a long random value,
-  set the same way and the same on both workers.
-
-optional, only if you also run Wempo Chat and want members to link their
-accounts: `pnpm exec wrangler secret put CHAT_LINK_TOKEN` (a long random
-value, the same on both workers) and set `CHAT_ORIGIN` in `wrangler.toml`
-`[vars]` to the chat's origin. without both, linking is simply off.
+- `OWNER_RECOVERY_KEY`: leave it out until you need it. if the owner account is
+  ever lost or stolen, set this to a new long random value (32 or more
+  characters) and send `{ "key", "username", "password" }` to
+  `/api/auth/owner-recovery` from the sign-in page. that account becomes the
+  only owner with the new password, and its old sessions, passkeys, API keys,
+  2FA and recovery email are gone. each key works once. take it off the server
+  again afterwards.
 
 `.dev.vars.example` lists every name with a short note, for local testing
 with `pnpm run dev` (copy it to `.dev.vars`, which is never committed).
@@ -466,7 +454,7 @@ the forum's CAPTCHA is stock [Anubis](https://anubis.techaro.lol), compiled to
 WebAssembly and run inside the forum's worker (in a Durable Object). it works
 on the Workers Free plan, and rate limits are always on as well.
 
-- `pnpm run deploy` builds it first (`scripts/build-anubis.ts`, which checks
+- `pnpm run deploy` builds it first (`scripts/build-anubis.js`, which checks
   the download's SHA-256), so **the machine that deploys needs
   [Go](https://go.dev/dl/)** (Cloudflare's Workers builds has it).
 - `CAPTCHA` in `wrangler.toml` `[vars]` is `anubis` (default) or `off` (no
@@ -485,7 +473,7 @@ on the Workers Free plan, and rate limits are always on as well.
 - if Anubis can't start, the forum serves pages without the check and logs a
   warning.
 - **upgrading Anubis:** change `VERSION` and `SHA256` in
-  `scripts/build-anubis.ts`, copy the new release's `data/botPolicies.yaml`
+  `scripts/build-anubis.js`, copy the new release's `data/botPolicies.yaml`
   over `anubis/botPolicies.yaml` (keep the header and `DENY: 403`), and deploy.
 - settings from ALTCHA (`ALTCHA_HMAC_KEY`) or the older external Anubis
   (`ANUBIS_URL`, `ANUBIS_PUBLIC_KEY_HEX`, the `ANUBIS_ACCESS_*` secrets) are
@@ -500,26 +488,12 @@ pnpm run deploy
 always deploy with `pnpm run deploy`: it stamps the build with the current
 commit so open browser tabs know when to load fresh code.
 
-### 8. deploy Wempo Accounts alongside (optional)
-
-skip this unless you want one sign-in shared by several sites. to add it, clone
-[wempo-accounts](https://github.com/Wempo-s-Silly-Projects/wempo-accounts)
-and follow its README, with these settings so the two workers find each other:
-
-- the **same D1 database** as the forum (step 2),
-- the **same `RELAY_TOKEN`** secret as the forum (step 5),
-- its forum service binding pointing at your forum worker's `name`,
-- your forum's address on its list of sites allowed to sign in.
-
-then put the Accounts worker's name in the forum's `[[services]] service`
-line and its address in `ACCOUNTS_ORIGIN`, and run `pnpm run deploy` again.
-
-### 9. create the owner account
+### 8. create the owner account
 
 visit `https://<your forum>/setup` and enter your `SETUP_SECRET` to create
 the owner account. the setup page only works while the forum has no owner.
 
-### 10. name your forum
+### 9. name your forum
 
 signed in as the owner, open the **moderation desk** (in the header's
 **account** menu), then **branding** (`https://<your forum>/admin/branding`). fill in:
@@ -536,7 +510,7 @@ to the default (the name "Wempo's Forum" and its tagline and footer). the
 default tagline and footer are translated for each language; your own are
 shown exactly as you typed them. admins can change these too.
 
-### 11. visit counts (optional)
+### 10. visit counts (optional)
 
 the forum can count visits privately. when `ANALYTICS_ENABLED` is exactly
 `"true"` in `wrangler.toml`, each page view adds one to a total for that day
@@ -556,7 +530,7 @@ new copy counts nothing. to turn counting on, set it to `"true"` and deploy.
 to turn it off again, set it back to `"false"` (or delete the line) and
 deploy; the totals already counted expire on their own after 90 days.
 
-### 12. AutoMod (optional)
+### 11. AutoMod (optional)
 
 AutoMod lets a program you run yourself hide rule-breaking posts, hand out
 short bans and flag items for staff, through a private API. it is off unless
@@ -572,7 +546,7 @@ the key alone never turns it on, and with either one missing every
 it off or replace the key if it ever leaks, is in the
 [admin guide](admin-guide.md#automod-api).
 
-### 13. Full-text search (optional)
+### 12. Full-text search (optional)
 
 the `search` module adds a `/search` page that finds posts by any word in
 them, using D1's built-in full-text index (FTS5). it ships off, and it stays
@@ -616,7 +590,9 @@ with the `LIVE_HUB` binding from `wrangler.example.toml`, new replies and the
 notification bell show up in open tabs right away over one WebSocket per tab.
 it's optional: delete the binding (and its `v2` migration block, if you never
 deployed it) and tabs check every minute instead. `LIVE_HUB` runs on the free
-plan; [request-budget.md](request-budget.md) has the numbers.
+plan; [request-budget.md](request-budget.md) has the numbers. the `lookout`
+module uses the same binding to do its reading outside the scheduled run, which
+gets only 10 ms of CPU on the free plan.
 
 adding it to a copy you already deployed needs one normal `pnpm run deploy`,
 because `wrangler versions upload` can't create a new Durable Object.

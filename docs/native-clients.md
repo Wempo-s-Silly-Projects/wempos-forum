@@ -1,0 +1,243 @@
+# Native clients: Wempo's Forum Desktop and Mobile
+
+The forum as a real native app, the way Discord is doing it with Phoenix: one
+shared Rust core, a GPU-rendered desktop UI, and mobile apps that inherit the
+same core instead of embedding a browser. No Electron, no webview, no web
+stack in the client. Everything here came out of the December 2026 design
+sessions; decisions are listed so a future session can't quietly unmake them.
+
+## Why this shape
+
+Discord shipped Phoenix in December 2026: Electron gone on desktop, React
+Native gone on mobile, one Rust core underneath, GPUI for rendering. Public
+measurements put RAM at roughly a tenth of the Electron build and startup
+around one second. The forum's client needs are a strict subset of Discord's
+(chat, feed, notifications, moderation), so the same architecture fits
+without the parts that made Phoenix hard for them (voice, video, calls).
+
+## Decisions (all made, order of the sessions)
+
+| # | decision | the call |
+|---|----------|----------|
+| 1 | Framework | Rust shared core + GPUI on desktop. **No Electron, no webview, no Tauri.** |
+| 2 | Challenge | Desktop clients self-declare with a header and get an **Altcha proof-of-work** instead of Anubis. Browsers keep Anubis untouched. |
+| 3 | Auth | **Cookie jar.** Sign in with username + password (+ Altcha PoW), hold the `__Host-` session cookie like a browser. API keys stay a later option, not v1. |
+| 4 | Scope | **Full parity v1**: read, write (composer), uploads, settings, moderation views. No chat or DMs: the forum doesn't have them anymore. |
+| 5 | Mobile | **Rust core first.** iOS (SwiftUI) and Android (Kotlin) come later through UniFFI bindings of the same core. The Capacitor scaffold is parked, not shipped. |
+| 6 | GPUI tracking | **Track releases**, not a pin. The crate is pre-1.0 with breaking changes between versions; bump deliberately, eat the churn consciously. |
+| 7 | Screens | **Written once, in JavaScript and CSS**, and translated to Rust, Kotlin and Swift source. No JavaScript engine in the app. The translator is its own project (`clients/translator`, no forum code inside) and moves to its own repo later. |
+
+## Architecture
+
+```
+wempos-forum-core (Rust crate)
+  reqwest + cookie jar    — all /api traffic, session, CSRF from the API
+  tokio-tungstenite       — /api/live websocket (the live hub)
+  altcha solver           — sha2 + hmac, solves the PoW at sign-in
+  serde models            — one type per API shape, shared everywhere
+  state machine           — feed, threads, moderation state; the only
+                            place that talks to the network
+
+wempos-forum-desktop (GPUI binary)
+  feed / thread / composer / settings / moderation views
+  tray, unread badge, deep links, notifications — see "desktop-only" below
+  GPUI for every pixel: Metal (macOS), DirectX 11 + DirectWrite (Windows),
+  Vulkan (Linux)
+
+wempos-forum-mobile (later)
+  UniFFI bindings of the core
+  SwiftUI (iOS) and Kotlin (Android) UIs, thin: rendering + native chrome only
+```
+
+The core never imports UI. The UI never does networking. That line is the
+whole point of the Phoenix pattern: desktop and mobile ship the same core
+once, and mobile never becomes a rewrite.
+
+## One screen, every app
+
+A screen is a plain function in `clients/screens/`: state in, a tree of `el()`
+pieces out, with a CSS file next to it. It never touches a page, the clock or
+the network, so the same file runs in a browser and as Rust, Kotlin or Swift.
+
+```
+clients/screens/posts.js + posts.css
+   │  node clients/screens/build.js   (clients/translator does the work)
+   ├─▶ desktop/src/screens/posts.rs          drawn by translator/runtime/gpui
+   ├─▶ mobile/android/screens/.../Posts.kt   drawn by translator/runtime/compose
+   └─▶ mobile/ios/Screens/Posts.swift        drawn by translator/runtime/swiftui
+```
+
+- `core/src/app.rs` is the whole app without a window: it keeps what was opened,
+  answers `view()` with the state a screen draws, and takes a click as a name
+  and some values, like `openBoard "help"`. It answers with steps only a window
+  can do (ask the forum, open a browser, copy, scroll up, save the settings).
+- Every text comes from the website's own languages: `node clients/core/words.js`
+  writes the ones the app uses to `core/src/words.json`. Run it after a screen or
+  the core uses a new one. Post text goes through `core/src/text.rs`, a port of
+  `public/js/shared/markdown-core.js`; a test compares the two on 4,000 texts.
+- `screens/posts.example.json` is what the core makes of `posts.made-up.json`
+  (the command is at the top of `core/examples/show_posts.rs`). The tests and
+  the Android pictures use it.
+- The made files are committed, so building an app needs no Node. A test fails
+  when they are older than the screen.
+- `node --test clients/core/*.native.js clients/screens/*.native.js clients/translator/tests/*.native.js`
+  (not part of `pnpm test`) builds real Rust, Kotlin and Swift programs and compares their answers with
+  JavaScript's. A language whose compiler isn't installed is skipped.
+- So far there's one screen, the post list, and it only reads: nobody is signed
+  in, and a post, a profile or the search opens in the browser.
+- iOS: the translated Swift is compiled and tested on Linux, but SwiftUI needs
+  a Mac, so `runtime/swiftui` has never been built or seen on a screen.
+
+Try the desktop: `cd clients && WEMPO_FORUM=http://localhost:8787 cargo run -p
+wempos-forum-desktop` next to `pnpm dev`. Linux needs `libxkbcommon-dev`,
+`libxkbcommon-x11-dev` and Vulkan. The pictures of the Android version:
+`cd clients/mobile/android && gradle :screens:recordPaparazziDebug`.
+
+## The Altcha flow (desktop instead of Anubis)
+
+Anubis's browser flow assumes a page can reload and run JavaScript. A native
+client can't, so it declares itself and gets a challenge it *can* solve:
+
+```
+client  ── X-Wempo-Client: desktop-rust/<version> ──▶  /api/...
+                                                      │
+                             already verified? ── yes ─▶ normal response
+                                                      │ no
+                             403 JSON: altcha challenge
+                             {salt, target-hash, maxnumber, HMAC signature}
+
+client brute-forces the number locally (milliseconds on real hardware)
+
+client  ── retry with X-Altcha-Solution: <base64 JSON answer> ──▶
+        server re-checks HMAC + hash + the salt's embedded expiry ──▶ proceed
+```
+
+The solved payload also rides in the sign-in/sign-up body as `altcha`,
+which the routes verify in front of any username oracle. The mode needs
+`ALTCHA_SECRET`; `ALTCHA_DIFFICULTY` (default 200 000) tunes the bound.
+
+Properties that make this hold:
+
+- The header is never trusted. It selects the challenge format; a liar gets
+  Altcha instead of Anubis — still a PoW, still gated.
+- Proof-of-work has no solver discount. The captcha-solver market (2captcha
+  and friends at ~$0.2–3 per 1000) monetizes human labor and perception AI;
+  PoW is pure CPU the bot already owns. Altcha's HMAC signature kills
+  precomputation farms.
+- Verify is stateless: HMAC check + hash recompute. No challenge table in
+  D1, no cleanup job. Challenge issuance rides the existing rate limiters.
+- hCaptcha was rejected: proprietary, third-party data flow, widget a native
+  client can't run, and it breaks the repo's free-software and F-Droid rules.
+  PrivateCaptcha is the acceptable fallback in the same class; Altcha won on
+  protocol simplicity (two HTTP calls, WebCrypto both sides).
+
+Server-side changes are small and confined:
+
+- `api/core/captcha.js` grows a third mode: `CAPTCHA_MODES.ALTCHA = "altcha"`.
+- One challenge-issuance hook where Anubis currently returns its JSON 403
+  for `/api` callers, keyed on the client header.
+- One verify hook at the sign-in/sign-up entry points.
+- `ALTCHA_SECRET` (HMAC key) — owner-held Worker secret, stdin only, never
+  printed or committed.
+- Anubis, the page gate, and every browser path stay byte-for-byte as they
+  are.
+
+## Auth
+
+Cookie jar, exactly like a browser. The forum's session cookie is
+`__Host-` (Secure, HttpOnly, SameSite=Lax); a native cookie jar stores and
+sends it, SameSite is a browser concept the server never sees. The CSRF
+token arrives inside the session API response — no HTML scraping anywhere.
+
+A native client that signs in once holds its session like a browser tab
+does: it expires, it gets re-login. API keys (`/api/key/`, exempt from
+Anubis by path) stay available as the headless-client door for scripts and
+bots; the desktop app doesn't need them in v1.
+
+## Desktop-only features (the web can't have these)
+
+- Notifications while the window is closed: the core's poller reads
+  `GET /api/me/notifications` with the session cookie and posts native
+  notifications (label + spoiler-masked preview from the API, server-written
+  copy only). Click opens `/posts/<id>`.
+- Tray with unread badge, run-at-login, check-now, mute toggle.
+- Dock badge (macOS) / taskbar flash (Windows) / tray title count (Linux).
+- `wempos-forum://posts/123` deep links, registered by the installers.
+- One global shortcut to summon the window.
+- GPUI renders at native resolution with the site's identity (navy #131b27,
+  bubble glyph) but its own layout — this is not a screenshot of the website.
+
+## Scope: full parity v1
+
+In order of build:
+
+1. Feed and thread reading, live updates via `/api/live`.
+2. Reply composer: markdown, spoilers, drafts.
+3. DMs/chat: conversations, send, live delivery.
+4. Uploads: attachments through the existing intake endpoints.
+5. Settings: notification prefs (mirrors `/api/me/push/prefs` shape),
+   theme, account security.
+6. Moderation views: reports queue, cases, hide/unhide — staff-only UI
+   behind the same role checks the API enforces (the client renders state;
+   the server owns every rule).
+
+## Packaging
+
+| OS | artifacts |
+|----|-----------|
+| macOS | .dmg, code-signed when certs exist; Notification permission prompt on first run |
+| Windows | .exe (NSIS) |
+| Linux | .AppImage + .deb + .rpm |
+
+Icons derive from the forum's own bubble glyph; the tray template is the
+black-on-transparent variant. Release builds pin the API surface they were
+tested against and show the site's stale-build warning if versions drift.
+
+## Repo layout and the old scaffolds
+
+- The Electron scaffold in `desktop/` and the Capacitor scaffold in
+  `mobile/` are **removed** when the Rust workspace lands. They were
+  research builds; both are dead ends by decisions 1 and 5.
+- New workspace lives in `clients/`:
+  `clients/core/`, `clients/desktop/`, `clients/mobile/`, `clients/screens/`,
+  `clients/translator/`, `clients/fonts/`, later `clients/uniffi/` (bindings
+  crate).
+- The root repo stays Node/pnpm for the server, scripts and tests. The Rust
+  workspace is separate toolchain, separate lockfile, own CI job.
+- Everything is AGPL-3.0-or-later. GPUI is Apache-2.0 (compatible), every
+  crate picked must be too — checked at review, same as the npm side.
+
+## Rules that ride along
+
+- Secrets (`ALTCHA_SECRET`) go in over stdin, never printed, never committed.
+- No telemetry, no analytics SDK in the client. Errors stay local; the site
+  already has client-error reporting for the web.
+- The client never renders post bodies as rich HTML it doesn't understand:
+  markdown rendering follows the spoiler-masking law (v4.20) the web
+  follows — masks first, render second.
+- Every API behavior (visibility law, bans, rate limits, removal clock) is
+  owned by the server. The client renders state; it never decides who may
+  see what.
+
+## Milestones
+
+1. **Core crate** — reqwest session + Altcha solver + models + live WS, with
+   integration tests against `pnpm dev`.
+2. **Desktop read** — GPUI feed/threads/notifications, tray, badge, deep
+   links. First thing that ships.
+3. **Desktop write** — composer, uploads.
+4. **Server Altcha mode** — lands before the first packaged release (the
+   packaged client must not depend on the desktop header being exempt).
+5. **Settings + moderation views.**
+6. **Packaging** — dmg/nsis/AppImage+deb+rpm, CI builds.
+7. **Mobile** — UniFFI bindings, SwiftUI, then Kotlin.
+
+## Open items noted during design (not decisions)
+
+- GPUI's tray/notification coverage is thinner than Electron's; the client
+  leans on `tray-icon` and `notify-rust` crates where GPUI stops. Verified
+  per-platform during milestone 2.
+- GPUI's iOS target is experimental; milestone 7 starts from the desktop
+  core and treats mobile UIs as consumers, which sidesteps it.
+- macOS login-item and notification entitlements need a signed build; the
+  unsigned dev build runs with a one-time permission prompt.

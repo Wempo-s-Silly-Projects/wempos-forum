@@ -1,0 +1,13 @@
+diff --git a/api/bookmarks.ts b/api/bookmarks.ts
+index 589868c..9c77ff2 100644
+--- a/api/bookmarks.ts
++++ b/api/bookmarks.ts
+@@ -161,7 +161,7 @@ async function handleBookmarkToggleRoute(request: Request, env: Env, url: URL, p
+   }
+   const session = await requireUser(request, env);
+   await assertNotBanned(env, session.user.id);
+-  await rateLimit(request, env, "write", String(session.user.id));
++//  await rateLimit(request, env, "write", String(session.user.id));
+   const postId = Number(match[1]);
+   if (!Number.isSafeInteger(postId) || postId < 1) throw new HttpError(404, "couldn't find that post.");
+   const post = await postById(env, postId, session.user.id);

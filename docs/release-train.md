@@ -18,10 +18,16 @@ sure that what he approved arrives whole, or not at all.
    there on the new one, by name. Values are never printed.
 4. **Test at 0%.** The train visits the new version with a header that only
    picks a version: build stamp, maintenance mode, migrations, pages, a thread,
-   the scripts, the sign-in link to Accounts.
+   the scripts. While beta is behind its [site code](site-lock.md) the train
+   sees only the lock page there: it checks that page's build stamp, that
+   everything is locked, and the scripts.
 5. **Steps** (off for now, see below).
 6. **100%, then watch.** The same test again on the real address, and again for
    three minutes. If it fails, the old version goes back by itself.
+
+The full test runs several times, because a fault that hits one visitor in ten
+passes a single test easily. One failed look is forgiven only when the next nine
+are all fine.
 
 The train doesn't start step 6 without time left to finish it, and puts the old
 version back when time runs out anyway. Don't count on that when you cancel a
@@ -64,6 +70,27 @@ one with `--drop <path>`.
 
 `pnpm run release:gate <full sha>` runs the gate alone.
 
+## Trying it without shipping
+
+```sh
+pnpm run deploy --dry-run              # the live site
+pnpm run deploy --env beta --dry-run   # beta
+```
+
+It runs the gate, builds what it would upload and lists every step a real run
+would take. Nothing goes online, no database or secret is touched, and it
+doesn't need `--by-hand`. It ends with `NOTHING WENT ONLINE`, and with
+`WOULD STOP` and the reasons (exit code 1) when a real release wouldn't get
+through.
+
+It tries what is committed: uncommitted changes fail the `checkout` check, and
+GitHub's checks have to be done already, because it doesn't wait for them. With
+`CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` it also reads the live version
+and compares. Without them it says what it couldn't check. The tests on the site
+itself need an uploaded version, so only a real run has those.
+
+In your own copy of the forum it is Wrangler's own dry run.
+
 ## Rolling back by hand
 
 ```sh
@@ -85,6 +112,9 @@ version, **Rollback**.
   the gate refuses a commit without it. Revert the code around it.
 - **Only the code goes back.** Crons, routes and log settings stay as the last
   finished release left them.
+- **Maintenance goes back too.** It's a setting of each version, so an older
+  version can open a site that is in maintenance, or close one that is open.
+  The command warns about both.
 - **Builds wait in line.** The account runs one at a time, so cancel a build
   that is still going before you count on a new one.
 - **A new Durable Object class is a wall.** Cloudflare can't roll back past it.
@@ -118,14 +148,30 @@ itself after a direct release.
   (`Cloudflare-Workers-Version-Key`). Once it exists, set `RELEASE_STEPS=10,50`
   in the build's variables.
 - **Removing a setting on purpose.** Name it in the build variable
-  `RELEASE_ALLOW_REMOVED`, or the compare step stops the release.
+  `RELEASE_ALLOW_REMOVED`, kind first, as the stopped release printed it
+  (`service:CHAT`), or the compare step stops the release. Take the variable
+  away again after the release.
+- **Some places still answer with the old version.** That lasts a few seconds
+  after each step. The train looks again for up to a minute and a half, also
+  when a new file comes back as the forum's home page.
+- **"Cloudflare's firewall turned this build machine away".** Build machines are
+  all over the world, and one in a country the zone blocks can't reach the site.
+  The train asks before it uploads anything, and names the country. Nothing is
+  broken: run the build again, it usually gets another machine. The build can't
+  do that by itself, a second try from the same machine is blocked too.
 - **Durable Object classes.** Cloudflare won't upload a version that adds or
   removes one without releasing it to everybody. Put `Release-Direct: <why>`
   in the last paragraph of the release commit. The gate still has to be green
   and the site is tested right after, but nothing rolls back by itself.
+  When the live site is in maintenance it stays that way, and the train runs the
+  same build once more to test it behind the maintenance page.
   The free plan has room for 100 classes in the whole account. The train counts
   them first and stops when the new one doesn't fit. Branch previews go up
-  without Durable Objects (`scripts/preview-beta.ts`), so they don't take any.
+  without Durable Objects (`scripts/preview-beta.js`), so they don't take any.
+- **The live connection is on for beta only.** The live site has no `LIVE_HUB`
+  binding and stays at `v1`, so its releases can be tested first, and its tabs
+  poll. To switch it on there, copy the binding and the `v2` block from
+  `env.beta` to the top of `wrangler.toml`. That release is a direct one.
 - **Switching a Durable Object feature off again** (like the live connection's
   `LIVE_HUB`). Take out only its binding and name it in
   `RELEASE_ALLOW_REMOVED`. Keep the class and its `[[migrations]]` block: once
@@ -136,12 +182,19 @@ itself after a direct release.
   again and live connections reconnect.
 - **Beta** gets the same upload, test and rollback, and is watched for one
   minute. A red GitHub check or a migration that isn't applied yet only prints
-  a warning there.
+  a warning there. Beta may also be empty (no owner, no threads, no replies):
+  what can't be looked at is counted as "not checked". An empty feed is only
+  believed when there is no owner or the sitemap has no threads either. The
+  live site always refuses an empty forum.
 - **Wempo Accounts** rides the same train. `release.mjs` in its repository
-  fetches one pinned commit of this one and runs `deploy.ts --app accounts
-  --root <its folder>` when its `main` moves. A change to the train reaches
+  fetches one pinned commit of this one and runs the train on its own
+  folder with `--app accounts` when its `main` moves. A change to the train reaches
   Accounts when `FORUM_COMMIT` there moves. Roll back by hand with
   `pnpm run release:rollback --app accounts`.
+- **Practise a release** on your own computer, with nothing real touched:
+  `node tests/release/rehearse.js --old <checkout> --new <checkout>`. Add
+  `--checks --watch 180` to also run the checks GitHub requires and to watch as
+  long as a real release does.
 - **By hand.** Outside Workers Builds the train wants `--by-hand`, so nobody
   releases by accident.
 - **Your own copy of the forum.** If the name, address and databases in

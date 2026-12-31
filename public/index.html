@@ -7,6 +7,7 @@
     <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
     <link rel="icon" href="/icons/icon-192.png" sizes="192x192" type="image/png">
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+    <link rel="manifest" href="/manifest.webmanifest">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -15,14 +16,12 @@
     <meta name="ahrefs-site-verification" content="00112cb6ee6853c25bd350ac2317cd80a95aa12ba21a3e7802641adbb579fb8c">
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7efdc">
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#131b27">
-    <meta name="description" content="A friendly forum for the Polytoria community and friends. Post topics, chat with members and meet new people.">
+    <meta name="description" content="A friendly forum for the Polytoria community and friends. Post topics, talk with members and meet new people.">
     <title>Wempo's Forum: have fun and meet new people!</title>
-    <!-- Vendored libraries come from jsDelivr at pinned versions (owner
-         decision 2026-12-13). This import map points every /js/vendor/
-         module at its pinned copy and lists each file's SRI hash; it is
-         generated from public/js/vendor-cdn.js by
-         scripts/vendor-importmap.ts and admitted by its own CSP hash. It must
-         stay ahead of every module script and modulepreload below. -->
+    <!-- Libraries come from jsDelivr at fixed versions. This map says where
+         each one is and what it must hash to; the page's security policy lets
+         in exactly these bytes (docs/vendor-libraries.md). It must stay above
+         every module. -->
     <script type="importmap">
     {
       "imports": {
@@ -36,19 +35,15 @@
         "/js/vendor/colord.mjs": "https://cdn.jsdelivr.net/npm/colord@2.14.1/index.mjs",
         "/js/vendor/coloris.min.js": "https://cdn.jsdelivr.net/npm/@melloware/coloris@0.26.0/dist/esm/coloris.min.js",
         "/js/vendor/confetti.browser.js": "https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.4/dist/confetti.browser.js",
-        "/js/vendor/countUp.js": "https://cdn.jsdelivr.net/npm/countup.js@2.10.1/dist/countUp.js",
         "/js/vendor/cropper.esm.js": "https://cdn.jsdelivr.net/npm/cropperjs@2.3.1/dist/cropper.esm.js",
         "/js/vendor/cursor-effects.browser.js": "https://cdn.jsdelivr.net/npm/cursor-effects@1.0.18/dist/browser.js",
         "/js/vendor/driver.js.iife.js": "https://cdn.jsdelivr.net/npm/driver.js@1.14.0/dist/driver.js.iife.js",
         "/js/vendor/exifr/lite.esm.mjs": "https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/lite.esm.mjs",
-        "/js/vendor/floating-ui.core.umd.min.js": "https://cdn.jsdelivr.net/npm/@floating-ui/core@1.8.0/dist/floating-ui.core.umd.min.js",
-        "/js/vendor/floating-ui.dom.umd.min.js": "https://cdn.jsdelivr.net/npm/@floating-ui/dom@1.8.0/dist/floating-ui.dom.umd.min.js",
         "/js/vendor/franc-min/data.js": "https://cdn.jsdelivr.net/npm/franc-min@6.2.0/data.js",
         "/js/vendor/franc-min/expressions.js": "https://cdn.jsdelivr.net/npm/franc-min@6.2.0/expressions.js",
         "/js/vendor/fuzzysort.min.js": "https://cdn.jsdelivr.net/npm/fuzzysort@4.0.2/fuzzysort.min.js",
-        "/js/vendor/headroom.js": "https://cdn.jsdelivr.net/npm/headroom.js@0.12.0/dist/headroom.js",
+        "/js/vendor/fzstd.mjs": "https://cdn.jsdelivr.net/npm/fzstd@0.1.1/esm/index.mjs",
         "/js/vendor/hls.light.min.mjs": "https://cdn.jsdelivr.net/npm/hls.js@1.7.5/dist/hls.light.min.mjs",
-        "/js/vendor/idb-keyval.js": "https://cdn.jsdelivr.net/npm/idb-keyval@6.3.0/dist/index.js",
         "/js/vendor/is-animated/index.mjs": "https://cdn.jsdelivr.net/npm/is-animated@3.0.22/src/index.mjs",
         "/js/vendor/is-animated/utils/avif.mjs": "https://cdn.jsdelivr.net/npm/is-animated@3.0.22/src/utils/avif.mjs",
         "/js/vendor/is-animated/utils/gif.mjs": "https://cdn.jsdelivr.net/npm/is-animated@3.0.22/src/utils/gif.mjs",
@@ -61,13 +56,13 @@
         "/js/vendor/mermaid.min.js": "https://cdn.jsdelivr.net/npm/mermaid@13.0.0/dist/mermaid.min.js",
         "/js/vendor/minidenticons.js": "https://cdn.jsdelivr.net/npm/minidenticons@4.2.1/minidenticons.js",
         "/js/vendor/minisearch.js": "https://cdn.jsdelivr.net/npm/minisearch@7.2.0/dist/es/index.js",
+        "/js/vendor/three/three.core.js": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.core.js",
+        "/js/vendor/three/three.module.js": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
         "/js/vendor/model-viewer.min.js": "https://cdn.jsdelivr.net/npm/@google/model-viewer@4.4.0/dist/model-viewer.min.js",
-        "/js/vendor/nanoevents.js": "https://cdn.jsdelivr.net/npm/nanoevents@10.0.0/index.js",
         "/js/vendor/node-vibrant/browser.js": "https://cdn.jsdelivr.net/npm/node-vibrant@4.0.4/dist/esm/browser.js",
         "/js/vendor/node-vibrant/configs/browser.js": "https://cdn.jsdelivr.net/npm/node-vibrant@4.0.4/dist/esm/configs/browser.js",
         "/js/vendor/node-vibrant/configs/config.js": "https://cdn.jsdelivr.net/npm/node-vibrant@4.0.4/dist/esm/configs/config.js",
         "/js/vendor/node-vibrant/pipeline/index.js": "https://cdn.jsdelivr.net/npm/node-vibrant@4.0.4/dist/esm/pipeline/index.js",
-        "/js/vendor/nprogress.js": "https://cdn.jsdelivr.net/npm/nprogress@0.2.0/nprogress.js",
         "/js/vendor/plyr.min.mjs": "https://cdn.jsdelivr.net/npm/plyr@3.8.5/dist/plyr.min.mjs",
         "/js/vendor/prism-command-line.min.js": "https://cdn.jsdelivr.net/npm/prismjs@1.30.0/plugins/command-line/prism-command-line.min.js",
         "/js/vendor/punycode/punycode.es6.js": "https://cdn.jsdelivr.net/npm/punycode@2.3.1/punycode.es6.js",
@@ -97,10 +92,6 @@
         "/js/vendor/simplewebauthn-browser/types/index.js": "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/types/index.js",
         "/js/vendor/splitting.min.js": "https://cdn.jsdelivr.net/npm/splitting@1.1.0/dist/splitting.min.js",
         "/js/vendor/svg-pan-zoom.min.js": "https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.2/dist/svg-pan-zoom.min.js",
-        "/js/vendor/tablesort.min.js": "https://cdn.jsdelivr.net/npm/tablesort@5.8.0/dist/tablesort.min.js",
-        "/js/vendor/tablesort.number.min.js": "https://cdn.jsdelivr.net/npm/tablesort@5.8.0/dist/sorts/tablesort.number.min.js",
-        "/js/vendor/text-field-edit.js": "https://cdn.jsdelivr.net/npm/text-field-edit@4.1.1/index.js",
-        "/js/vendor/tinykeys.js": "https://cdn.jsdelivr.net/npm/tinykeys@4.0.1/dist/tinykeys.mjs",
         "/js/vendor/tldts/index.esm.min.js": "https://cdn.jsdelivr.net/npm/tldts@7.6.9/dist/index.esm.min.js",
         "/js/vendor/turndown.js": "https://cdn.jsdelivr.net/npm/turndown@7.2.5/lib/turndown.browser.es.js",
         "/js/vendor/vanilla-tilt.min.js": "https://cdn.jsdelivr.net/npm/vanilla-tilt@1.8.1/dist/vanilla-tilt.min.js",
@@ -150,19 +141,15 @@
         "https://cdn.jsdelivr.net/npm/colord@2.14.1/index.mjs": "sha384-WHQt7HGhiFa6Z1RHEkRiqSGypFFXxG9vSBX4pf1nh0oifZRkcjSTrAk0A7eMtnex",
         "https://cdn.jsdelivr.net/npm/@melloware/coloris@0.26.0/dist/esm/coloris.min.js": "sha384-2QDKzD4aaTnm7fcjxGCDF+i8yrvPKAv/R5u1sdGzWg38i2kU7y2wuwNV5SX3HAyB",
         "https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.4/dist/confetti.browser.js": "sha384-bopE5cbMjKUprmGnIRk2UdvCnHImrRLCtNW2uR6oDYqO+o3XWJeuIrWWxDzeDgNW",
-        "https://cdn.jsdelivr.net/npm/countup.js@2.10.1/dist/countUp.js": "sha384-8wVK8LaBmA1tNvA42omWA4r8pGtDgkGEbDEk1MpBoqpc57LIjratTuSuL/Xxk8F7",
         "https://cdn.jsdelivr.net/npm/cropperjs@2.3.1/dist/cropper.esm.js": "sha384-d+DNyxRoTh/XTR3n2/disoMGP4mRqAUOIoa75/XWKUh7UJyhYPU8uXQgfVodDcJ7",
         "https://cdn.jsdelivr.net/npm/cursor-effects@1.0.18/dist/browser.js": "sha384-FMINDQUdC3urm7GrtpM8jjwMf+IaoB4aRmEclDNrRhm3xXKvXq2xt7AgG83Thpk8",
         "https://cdn.jsdelivr.net/npm/driver.js@1.14.0/dist/driver.js.iife.js": "sha384-0fSBYDd+zN+yo/szH/rAT0tN30dPGCDcfyS9XXEQtz/tXLMqBh/ewu0KDMlZQKjQ",
         "https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/lite.esm.mjs": "sha384-4e0vIbisXOAFazhk8Xdn14QYn27tXbiJYqPQ9Fal+LvwHqLfCo0C6PFuJMK5wFRy",
-        "https://cdn.jsdelivr.net/npm/@floating-ui/core@1.8.0/dist/floating-ui.core.umd.min.js": "sha384-HNCdK6HYLs4EKIDg2Ml3NdfNMVD/LcFbGXnagRABpWmpJjiEuhrtSIckScRnqDOD",
-        "https://cdn.jsdelivr.net/npm/@floating-ui/dom@1.8.0/dist/floating-ui.dom.umd.min.js": "sha384-h02fHnOrZRtL8NvKyMkr2vfTxUr0lTnQdZexzrbPfME4nd74qGfOZ97tbiroJo1Y",
         "https://cdn.jsdelivr.net/npm/franc-min@6.2.0/data.js": "sha384-Q2vnUqQT2HtHGwtQezlyQx068ox+kgtQQOFHY7Ab7rZrxYJIEQCf9yoAqvEX/3yu",
         "https://cdn.jsdelivr.net/npm/franc-min@6.2.0/expressions.js": "sha384-nbg2luLJBzBbFfgtNiAlP7kOqzDv3x8olTy8aSScwyGqvZbqg2UX7swjnk85hvMz",
         "https://cdn.jsdelivr.net/npm/fuzzysort@4.0.2/fuzzysort.min.js": "sha384-n1hy/lLjSF/qXTpy24Av02QUNkFiKJpOgmt1ldmhYnctDlNPS9xZ/hY9nd9o4vZC",
-        "https://cdn.jsdelivr.net/npm/headroom.js@0.12.0/dist/headroom.js": "sha384-CfdwAX1FglbMjCO9wZ43yKmy0nL9+GXJeoPHCdqDHpbFVAUDmTSGN1Sx4fUWIqx0",
+        "https://cdn.jsdelivr.net/npm/fzstd@0.1.1/esm/index.mjs": "sha384-/9U+PI4QddC9gB4/70Oc1Jky1kqgNYz0C+Bne06NjReFT5QhWw5R7nz2a+sIGmQ9",
         "https://cdn.jsdelivr.net/npm/hls.js@1.7.5/dist/hls.light.min.mjs": "sha384-1j7D8H940A5QvXlQ9d3kofzhRXWig2cXw6Ki6MIXrhnizrgRT6MkjBENLAcx/drz",
-        "https://cdn.jsdelivr.net/npm/idb-keyval@6.3.0/dist/index.js": "sha384-6MX9HxdUFDE8aDbEiWuYu16jm4jmhhQJFItTZky0FKFaPevnCGHxI5UlG+Mc2Qd3",
         "https://cdn.jsdelivr.net/npm/is-animated@3.0.22/src/index.mjs": "sha384-RL/KcarQdwr8op4D8eCbuefp2eHhed0mItGBQ/DQBOwJ2rcHlVJ2QboaHK8yue+N",
         "https://cdn.jsdelivr.net/npm/is-animated@3.0.22/src/utils/avif.mjs": "sha384-OyLL9K76a0RIf9BmHX3JErYjIyODXy7mZk5ZQMSXsVpBxU4H66xRaFtMHijo0c49",
         "https://cdn.jsdelivr.net/npm/is-animated@3.0.22/src/utils/gif.mjs": "sha384-rAHd2jHeUJFF8EUcEN/8ji2nDCLFBgpmRGR0EASX5WftKkxsKoZQp5p5hKjcLKtY",
@@ -175,13 +162,13 @@
         "https://cdn.jsdelivr.net/npm/mermaid@13.0.0/dist/mermaid.min.js": "sha384-TxQHtmX41zT7+Usuq2Lc2q3Scx8O5jnvSSzQp9Gc4i6ikEsihcZ8gi3eLehP3b5F",
         "https://cdn.jsdelivr.net/npm/minidenticons@4.2.1/minidenticons.js": "sha384-BH2lO7xa7heN2Q1h4goJgo4DRT744++4acM5okyZrSrFAB82NVJZxapvYnIJ1NwF",
         "https://cdn.jsdelivr.net/npm/minisearch@7.2.0/dist/es/index.js": "sha384-73HZTDlk7Y+UQIKw2IbvMYEHyfu9QsDMUO3RA4L+Gfjl2p/nCUJxmKvGNx9jf+Z+",
+        "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.core.js": "sha384-VLRUfTdVxHZhG/FAIK9aHlL1CRYMWaGD5M8ifi/oH8xU4OLsSkV+BmRK97htvynD",
+        "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js": "sha384-9vh2m9jxTBz7Nzrn3F+w6G9U6cEKYWz38+lP7eUnwU1v/P+0IOKINWHo2k8Q4SnX",
         "https://cdn.jsdelivr.net/npm/@google/model-viewer@4.4.0/dist/model-viewer.min.js": "sha384-wjsPzEO+lXOf7d9csIDfAQpPt2OKuUU3m0K9qsdKIuzX4N8czSF6hdh23eAbZa3p",
-        "https://cdn.jsdelivr.net/npm/nanoevents@10.0.0/index.js": "sha384-GFmlVWvhQtcAvaqc47uOL6vnIGn5EV4doUARyKgkjqwcpiTgRskPvbRAOTW7ZL33",
         "https://cdn.jsdelivr.net/npm/node-vibrant@4.0.4/dist/esm/browser.js": "sha384-AopsiB8V/41f0jIRiGFkK6cPVmu9CbbuZ1fKMyTB3QTlGZYuFfCROHiFfY6oZpEw",
         "https://cdn.jsdelivr.net/npm/node-vibrant@4.0.4/dist/esm/configs/browser.js": "sha384-xoQulSOg/SKgdRC4geEE6T4BP3/N1S37jiG7Zc0jSa5WRQM6V7Zo1Jsb6Odqw5eU",
         "https://cdn.jsdelivr.net/npm/node-vibrant@4.0.4/dist/esm/configs/config.js": "sha384-D6MVhVqzoB7u4M0Jbkr22kgkevoW5j30UexwcVgwQ6eM4rQIxsDgbttSBnFAz8iQ",
         "https://cdn.jsdelivr.net/npm/node-vibrant@4.0.4/dist/esm/pipeline/index.js": "sha384-hUZcqTEsRB8wRP2xOTiCEppv5NBQEod4dv331Ag9a/F+7Y0PSVi4GEhjJaDUIAkQ",
-        "https://cdn.jsdelivr.net/npm/nprogress@0.2.0/nprogress.js": "sha384-Khp+WGU135XsFuEWvnA1WVJNvQ7T6CI9uxs+8RZes7B2JOmM5kjifb3AJ6V3JxY8",
         "https://cdn.jsdelivr.net/npm/plyr@3.8.5/dist/plyr.min.mjs": "sha384-RZYup73eWO2/CidNVWfK6Gm1umdxVHwktlxNgY4XZ42VTHUXpIoNHpKPHPN7B0aq",
         "https://cdn.jsdelivr.net/npm/prismjs@1.30.0/plugins/command-line/prism-command-line.min.js": "sha384-K/vQpJPxyIZDo6iKd0MMLPWmfEn4XkfqpDUbDvl2vlPfBszmLmDCpOPh0i5bvHpi",
         "https://cdn.jsdelivr.net/npm/punycode@2.3.1/punycode.es6.js": "sha384-PFc26wvBRRy6a4xfJ9oTzm3i3yklyXvLykadL6eLk0UhW2jVTtV7QfZqtC0AEoEl",
@@ -211,10 +198,6 @@
         "https://cdn.jsdelivr.net/npm/@simplewebauthn/browser@14.2.0/esm/types/index.js": "sha384-z0dQZuTpVhlJhRpzBVjQTCgdq+BUSh89DMD4c8ea5gn4XTF+416jeLVKPWSl2O8q",
         "https://cdn.jsdelivr.net/npm/splitting@1.1.0/dist/splitting.min.js": "sha384-4xKCEoe7sOCJeUwo9HheqN+yYVNglF+fjekGEZx4DcdgbJWToC2k5MgQ+6T9sfUT",
         "https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.2/dist/svg-pan-zoom.min.js": "sha384-GGX4llYprEPGp9w5caepn95YWAEflHnsA5ewt+Y+cBEb95og5cXKllnWKSELlzbx",
-        "https://cdn.jsdelivr.net/npm/tablesort@5.8.0/dist/tablesort.min.js": "sha384-BF8BerSBzF+s4++V0+/ufS8sKsrZZnCL/ONx8oqjP5qDvXPtWp9lS1dAI1rjxbHf",
-        "https://cdn.jsdelivr.net/npm/tablesort@5.8.0/dist/sorts/tablesort.number.min.js": "sha384-VOkiL9AeOeov8tjB4PZROKVwMhhkGRKbCpOEbyXVPQYbywKyVC8TWb5r6tptS39Z",
-        "https://cdn.jsdelivr.net/npm/text-field-edit@4.1.1/index.js": "sha384-vuIGRkmWiSRHQHgwr99KxwMQSXFMsyireI1T4+GnCy3l3+T8Oy5I8AkVkEUaVS4r",
-        "https://cdn.jsdelivr.net/npm/tinykeys@4.0.1/dist/tinykeys.mjs": "sha384-UbfUyCc14HWE2wy1RWv+W7PsEUauzvmV1+NqdyCxbhGn/Iay40sJnLOeA688rpYd",
         "https://cdn.jsdelivr.net/npm/tldts@7.6.9/dist/index.esm.min.js": "sha384-Bqzz9tTSnPUPYgIYsh04wibqjVb7Ww+YGRCV6gD7xSfmQtWOZJFU4eQZp2aqA2MX",
         "https://cdn.jsdelivr.net/npm/turndown@7.2.5/lib/turndown.browser.es.js": "sha384-1JMk1vWH6WlOjPJeF+OpGNtROjUnT9hTmKLuJdcLEgBE+jhbL8rjPYjIxc0KMl9K",
         "https://cdn.jsdelivr.net/npm/vanilla-tilt@1.8.1/dist/vanilla-tilt.min.js": "sha384-0k1dj5tm+KUH/4vkNk/i90XsjDA8Ltmt+ybcrFoH4t0dgv/WZsPpVBnkhcroX8UL",
@@ -248,245 +231,127 @@
     }
     </script>
     <script src="/js/theme-preload.js"></script>
-    <!-- Slate 2026-11-22-e: self-hosted core-js in place of the
-         third-party polyfill service. Classic blocking script ahead of the modules; it
-         loads /js/vendor/core-js.js only when a built-in we use is missing.
-         Site health 2026-12-17: it sits above the stylesheets now. A classic
-         script below a stylesheet waits for that stylesheet, which stalled
-         the parse (and every module after it) until all the CSS had loaded. -->
+    <!-- Fills in built-ins for older browsers. Above the stylesheets: a script
+         below one waits for it. -->
     <script src="/js/polyfill-loader.js"></script>
-    <!-- Boot reads (strings, session, setup status, build stamp) start here,
-         while app.js's module graph is still arriving (public/js/early-fetch.js).
-         `async` so they leave the moment this small file arrives instead of
-         after the whole parse (on a throttled phone that was ~400 ms). -->
-    <script type="module" async src="/js/early-fetch.js"></script>
     <link rel="stylesheet" href="/fonts/forum/forum-font.css">
     <link rel="stylesheet" href="/styles.css">
     <link rel="stylesheet" href="/responsive.css">
     <link rel="stylesheet" href="/emoji.css">
-    <!-- v5.73 (B3): browsers that cannot run ES modules skip every module
-         below and run only this plain ES5 file, which shows #legacy-notice. -->
+    <!-- Browsers without modules run only this one, which says so. -->
     <script nomodule src="/js/legacy-notice.js"></script>
+    <!-- Nothing in here is fetched while the stylesheets load: js/boot-loader.js,
+         the last thing in the body, starts it, in this order. The first requests
+         (early-fetch.js) leave while the other scripts are still coming in. -->
+    <template id="boot-modules">
+    <script type="module" async src="/js/early-fetch.js"></script>
     <script type="module" src="/js/app.js"></script>
-    <!-- Who's Online roster: a self-mounting client module (gates itself on
-         its own boot probe; inert when its surface is absent). The old chat
-         widget left with chat itself (Wempo Chat, 2026-12-19). -->
-    <script type="module" src="/js/who-online.js"></script>
-    <script type="module" src="/js/webmcp.js"></script>
-    <!-- Boot graph hints (site health 2026-12-16): every module the entries
-         above import statically, plus the home and post route modules and
-         their imports. Hinting the whole graph lets the browser fetch it in
-         one wave instead of one import level at a time. Generated by
-         scripts/modulepreloads.ts (pnpm modulepreload); the load-path test
-         fails when the list drifts from the import graph. -->
+    <!-- Every script the first page needs, written by scripts/preloads.js. -->
     <!-- modulepreload:start -->
-    <link rel="modulepreload" href="/js/routes/post.js">
-    <link rel="modulepreload" href="/js/account-security.js">
-    <link rel="modulepreload" href="/js/accounts-v2.js">
-    <link rel="modulepreload" href="/js/admin-host.js">
-    <link rel="modulepreload" href="/js/api-keys.js">
-    <link rel="modulepreload" href="/js/api.js">
-    <link rel="modulepreload" href="/js/appearance-reset.js">
-    <link rel="modulepreload" href="/js/auto-translate-pref.js">
-    <link rel="modulepreload" href="/js/avatar-crop.js">
-    <link rel="modulepreload" href="/js/badge-progress.js">
-    <link rel="modulepreload" href="/js/banned.js">
-    <link rel="modulepreload" href="/js/banner.js">
-    <link rel="modulepreload" href="/js/beta-banner.js">
-    <link rel="modulepreload" href="/js/board-watch.js">
-    <link rel="modulepreload" href="/js/boards.js">
-    <link rel="modulepreload" href="/js/bookmark-folders.js">
-    <link rel="modulepreload" href="/js/bookmark-reminders.js">
-    <link rel="modulepreload" href="/js/bots.js">
-    <link rel="modulepreload" href="/js/build-guard.js">
-    <link rel="modulepreload" href="/js/cakeday.js">
-    <link rel="modulepreload" href="/js/catch-up.js">
-    <link rel="modulepreload" href="/js/community-emoji.js">
-    <link rel="modulepreload" href="/js/composer-messages.js">
-    <link rel="modulepreload" href="/js/data-export.js">
-    <link rel="modulepreload" href="/js/dom.js">
-    <link rel="modulepreload" href="/js/emoji-reactions.js">
-    <link rel="modulepreload" href="/js/event-bus.js">
-    <link rel="modulepreload" href="/js/fast-edit.js">
-    <link rel="modulepreload" href="/js/featured-link.js">
-    <link rel="modulepreload" href="/js/feed-end.js">
-    <link rel="modulepreload" href="/js/feed-views.js">
-    <link rel="modulepreload" href="/js/follows.js">
-    <link rel="modulepreload" href="/js/forms.js">
-    <link rel="modulepreload" href="/js/fun-gate.js">
-    <link rel="modulepreload" href="/js/global-keys.js">
-    <link rel="modulepreload" href="/js/header-headroom.js">
-    <link rel="modulepreload" href="/js/hide-profile.js">
-    <link rel="modulepreload" href="/js/high-contrast.js">
-    <link rel="modulepreload" href="/js/home-intro.js">
-    <link rel="modulepreload" href="/js/i18n.js">
-    <link rel="modulepreload" href="/js/invite.js">
-    <link rel="modulepreload" href="/js/latest-reply.js">
-    <link rel="modulepreload" href="/js/lightbox.js">
-    <link rel="modulepreload" href="/js/live-replies.js">
-    <link rel="modulepreload" href="/js/live.js">
-    <link rel="modulepreload" href="/js/markdown.js">
-    <link rel="modulepreload" href="/js/member-facts.js">
-    <link rel="modulepreload" href="/js/mod-notices.js">
-    <link rel="modulepreload" href="/js/move-board.js">
-    <link rel="modulepreload" href="/js/newcomer.js">
-    <link rel="modulepreload" href="/js/not-found.js">
-    <link rel="modulepreload" href="/js/notification-prefs.js">
-    <link rel="modulepreload" href="/js/notifications.js">
-    <link rel="modulepreload" href="/js/passkeys.js">
-    <link rel="modulepreload" href="/js/policy.js">
-    <link rel="modulepreload" href="/js/post-assign.js">
-    <link rel="modulepreload" href="/js/post-keys.js">
-    <link rel="modulepreload" href="/js/post-more.js">
-    <link rel="modulepreload" href="/js/post-timers.js">
-    <link rel="modulepreload" href="/js/post-votes.js">
-    <link rel="modulepreload" href="/js/profile-extras.js">
-    <link rel="modulepreload" href="/js/profile-header.js">
-    <link rel="modulepreload" href="/js/profile-identity.js">
-    <link rel="modulepreload" href="/js/published-pages.js">
-    <link rel="modulepreload" href="/js/quiet-board.js">
-    <link rel="modulepreload" href="/js/quote-selection.js">
-    <link rel="modulepreload" href="/js/quotes.js">
-    <link rel="modulepreload" href="/js/reading-comfort.js">
-    <link rel="modulepreload" href="/js/reading-progress.js">
-    <link rel="modulepreload" href="/js/recent-searches.js">
-    <link rel="modulepreload" href="/js/recovery-email.js">
-    <link rel="modulepreload" href="/js/render.js">
-    <link rel="modulepreload" href="/js/reply-anchor.js">
-    <link rel="modulepreload" href="/js/reply-cards.js">
-    <link rel="modulepreload" href="/js/reply-filter.js">
-    <link rel="modulepreload" href="/js/rewind.js">
-    <link rel="modulepreload" href="/js/route-enhance.js">
-    <link rel="modulepreload" href="/js/route-modules.js">
-    <link rel="modulepreload" href="/js/route-preparation.js">
-    <link rel="modulepreload" href="/js/route-progress.js">
-    <link rel="modulepreload" href="/js/router.js">
-    <link rel="modulepreload" href="/js/routes/account-nav.js">
-    <link rel="modulepreload" href="/js/routes/auth.js">
-    <link rel="modulepreload" href="/js/routes/blocks.js">
-    <link rel="modulepreload" href="/js/routes/composer.js">
-    <link rel="modulepreload" href="/js/saved-search.js">
-    <link rel="modulepreload" href="/js/search-filters.js">
-    <link rel="modulepreload" href="/js/search-highlight.js">
-    <link rel="modulepreload" href="/js/settings-groups.js">
-    <link rel="modulepreload" href="/js/settings-tools.js">
-    <link rel="modulepreload" href="/js/share.js">
-    <link rel="modulepreload" href="/js/shared-poll.js">
-    <link rel="modulepreload" href="/js/shortcut-sheet.js">
-    <link rel="modulepreload" href="/js/sidebar-links.js">
-    <link rel="modulepreload" href="/js/site-modules.js">
-    <link rel="modulepreload" href="/js/site-settings.js">
-    <link rel="modulepreload" href="/js/skip-link.js">
-    <link rel="modulepreload" href="/js/slow-mode.js">
-    <link rel="modulepreload" href="/js/solved.js">
-    <link rel="modulepreload" href="/js/source-link.js">
-    <link rel="modulepreload" href="/js/sso.js">
-    <link rel="modulepreload" href="/js/staff-tools.js">
-    <link rel="modulepreload" href="/js/state.js">
-    <link rel="modulepreload" href="/js/suggested-topics.js">
-    <link rel="modulepreload" href="/js/suggestion-rank.js">
-    <link rel="modulepreload" href="/js/sw-register.js">
-    <link rel="modulepreload" href="/js/tab-badge.js">
-    <link rel="modulepreload" href="/js/tab-sync.js">
-    <link rel="modulepreload" href="/js/tab-unread.js">
-    <link rel="modulepreload" href="/js/tags.js">
-    <link rel="modulepreload" href="/js/text-size.js">
-    <link rel="modulepreload" href="/js/theme.js">
-    <link rel="modulepreload" href="/js/thread-actions.js">
-    <link rel="modulepreload" href="/js/thread-glance.js">
-    <link rel="modulepreload" href="/js/thread-lock.js">
-    <link rel="modulepreload" href="/js/thread-outline.js">
-    <link rel="modulepreload" href="/js/thread-starter.js">
-    <link rel="modulepreload" href="/js/tooltips.js">
-    <link rel="modulepreload" href="/js/traditions.js">
-    <link rel="modulepreload" href="/js/tutorial.js">
-    <link rel="modulepreload" href="/js/upload-prep.js">
-    <link rel="modulepreload" href="/js/user-card.js">
-    <link rel="modulepreload" href="/js/user-fields.js">
-    <link rel="modulepreload" href="/js/user-summary.js">
-    <link rel="modulepreload" href="/js/vitals.js">
-    <link rel="modulepreload" href="/js/wall.js">
-    <link rel="modulepreload" href="/js/welcome-banner.js">
-    <link rel="modulepreload" href="/js/who-online-groups.js">
-    <link rel="modulepreload" href="/js/wiki-posts.js">
-    <link rel="modulepreload" href="/js/age-check.js">
-    <link rel="modulepreload" href="/js/attachments.js">
-    <link rel="modulepreload" href="/js/autogrow.js">
-    <link rel="modulepreload" href="/js/board-hint.js">
-    <link rel="modulepreload" href="/js/board-templates.js">
-    <link rel="modulepreload" href="/js/canned-replies.js">
-    <link rel="modulepreload" href="/js/caps-guard.js">
-    <link rel="modulepreload" href="/js/chat-mutes.js">
-    <link rel="modulepreload" href="/js/chat-pins.js">
-    <link rel="modulepreload" href="/js/code-highlight.js">
-    <link rel="modulepreload" href="/js/command-line.js">
-    <link rel="modulepreload" href="/js/community-emoji-map.js">
-    <link rel="modulepreload" href="/js/composer-limits.js">
-    <link rel="modulepreload" href="/js/composer-paste.js">
-    <link rel="modulepreload" href="/js/composer-toolbar.js">
-    <link rel="modulepreload" href="/js/copy-code.js">
-    <link rel="modulepreload" href="/js/copy-link.js">
-    <link rel="modulepreload" href="/js/draft-notice.js">
-    <link rel="modulepreload" href="/js/drafts.js">
-    <link rel="modulepreload" href="/js/dsa-reports.js">
-    <link rel="modulepreload" href="/js/early-fetch.js">
-    <link rel="modulepreload" href="/js/embeds/lazy.js">
-    <link rel="modulepreload" href="/js/emoji-picker.js">
-    <link rel="modulepreload" href="/js/featured-link-url.js">
-    <link rel="modulepreload" href="/js/field-edit.js">
-    <link rel="modulepreload" href="/js/focus-utils.js">
-    <link rel="modulepreload" href="/js/fun-state.js">
-    <link rel="modulepreload" href="/js/gallery-picks.js">
-    <link rel="modulepreload" href="/js/gifs.js">
-    <link rel="modulepreload" href="/js/graphviz.js">
-    <link rel="modulepreload" href="/js/heat.js">
-    <link rel="modulepreload" href="/js/icons.js">
-    <link rel="modulepreload" href="/js/kid-pages.js">
-    <link rel="modulepreload" href="/js/lang-detect.js">
-    <link rel="modulepreload" href="/js/link-preview.js">
-    <link rel="modulepreload" href="/js/link-safety.js">
-    <link rel="modulepreload" href="/js/long-post.js">
-    <link rel="modulepreload" href="/js/markup-extras.js">
-    <link rel="modulepreload" href="/js/math.js">
-    <link rel="modulepreload" href="/js/mention-lazy.js">
-    <link rel="modulepreload" href="/js/nav-items.js">
-    <link rel="modulepreload" href="/js/newcomer-tour.js">
-    <link rel="modulepreload" href="/js/notification-days.js">
-    <link rel="modulepreload" href="/js/notification-filter.js">
-    <link rel="modulepreload" href="/js/password-strength.js">
-    <link rel="modulepreload" href="/js/pin-options.js">
-    <link rel="modulepreload" href="/js/poll-preview.js">
-    <link rel="modulepreload" href="/js/polls.js">
-    <link rel="modulepreload" href="/js/post-notices.js">
-    <link rel="modulepreload" href="/js/post-translate.js">
-    <link rel="modulepreload" href="/js/quote-card-action.js">
-    <link rel="modulepreload" href="/js/reaction-set.js">
-    <link rel="modulepreload" href="/js/reltime.js">
-    <link rel="modulepreload" href="/js/request-retry.js">
-    <link rel="modulepreload" href="/js/rich-blocks.js">
-    <link rel="modulepreload" href="/js/rich-paste.js">
-    <link rel="modulepreload" href="/js/safety-notices.js">
-    <link rel="modulepreload" href="/js/server-drafts.js">
-    <link rel="modulepreload" href="/js/signup-consent.js">
-    <link rel="modulepreload" href="/js/still-gif.js">
-    <link rel="modulepreload" href="/js/top-menu.js">
-    <link rel="modulepreload" href="/js/twemoji-flags.js">
-    <link rel="modulepreload" href="/js/vendor-cdn.js">
-    <link rel="modulepreload" href="/js/vendor-load.js">
+    <link rel="modulepreload" href="/js/read/feed.js">
+    <link rel="modulepreload" href="/js/read/post.js">
     <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/minidenticons@4.2.1/minidenticons.js" integrity="sha384-BH2lO7xa7heN2Q1h4goJgo4DRT744++4acM5okyZrSrFAB82NVJZxapvYnIJ1NwF" crossorigin="anonymous">
-    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/nanoevents@10.0.0/index.js" integrity="sha384-GFmlVWvhQtcAvaqc47uOL6vnIGn5EV4doUARyKgkjqwcpiTgRskPvbRAOTW7ZL33" crossorigin="anonymous">
-    <link rel="modulepreload" href="/js/wall-reply.js">
-    <link rel="modulepreload" href="/js/composer-format.js">
-    <link rel="modulepreload" href="/js/embeds/classify.js">
-    <link rel="modulepreload" href="/js/kid-token.js">
-    <link rel="modulepreload" href="/js/sanitize.js">
-    <link rel="modulepreload" href="/js/svgkit-lucide.js">
-    <link rel="modulepreload" href="/js/translate-languages.js">
-    <link rel="modulepreload" href="/js/vendor-loader.js">
-    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/idb-keyval@6.3.0/dist/index.js" integrity="sha384-6MX9HxdUFDE8aDbEiWuYu16jm4jmhhQJFItTZky0FKFaPevnCGHxI5UlG+Mc2Qd3" crossorigin="anonymous">
-    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/punycode@2.3.1/punycode.es6.js" integrity="sha384-PFc26wvBRRy6a4xfJ9oTzm3i3yklyXvLykadL6eLk0UhW2jVTtV7QfZqtC0AEoEl" crossorigin="anonymous">
-    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/text-field-edit@4.1.1/index.js" integrity="sha384-vuIGRkmWiSRHQHgwr99KxwMQSXFMsyireI1T4+GnCy3l3+T8Oy5I8AkVkEUaVS4r" crossorigin="anonymous">
+    <link rel="modulepreload" href="/js/core/build.js">
+    <link rel="modulepreload" href="/js/core/bus.js">
+    <link rel="modulepreload" href="/js/core/dialogs.js">
+    <link rel="modulepreload" href="/js/core/emoji.js">
+    <link rel="modulepreload" href="/js/core/i18n.js">
+    <link rel="modulepreload" href="/js/core/invite.js">
+    <link rel="modulepreload" href="/js/core/keys.js">
+    <link rel="modulepreload" href="/js/core/live.js">
+    <link rel="modulepreload" href="/js/core/nav.js">
+    <link rel="modulepreload" href="/js/core/pages.js">
+    <link rel="modulepreload" href="/js/core/polish.js">
+    <link rel="modulepreload" href="/js/core/poll.js">
+    <link rel="modulepreload" href="/js/core/router.js">
+    <link rel="modulepreload" href="/js/core/shell.js">
+    <link rel="modulepreload" href="/js/core/state.js">
+    <link rel="modulepreload" href="/js/core/tabs.js">
+    <link rel="modulepreload" href="/js/core/telemetry.js">
+    <link rel="modulepreload" href="/js/core/theme.js">
+    <link rel="modulepreload" href="/js/core/tooltips.js">
+    <link rel="modulepreload" href="/js/desk/index.js">
+    <link rel="modulepreload" href="/js/fun/index.js">
+    <link rel="modulepreload" href="/js/members/index.js">
+    <link rel="modulepreload" href="/js/offline/index.js">
+    <link rel="modulepreload" href="/js/online/index.js">
+    <link rel="modulepreload" href="/js/read/index.js">
+    <link rel="modulepreload" href="/js/text/index.js">
+    <link rel="modulepreload" href="/js/write/index.js">
+    <link rel="modulepreload" href="/js/core/api.js">
+    <link rel="modulepreload" href="/js/core/boards.js">
+    <link rel="modulepreload" href="/js/core/dom.js">
+    <link rel="modulepreload" href="/js/core/forms.js">
+    <link rel="modulepreload" href="/js/core/site.js">
+    <link rel="modulepreload" href="/js/core/storage.js">
+    <link rel="modulepreload" href="/js/shared/boards.js">
+    <link rel="modulepreload" href="/js/write/composer.js">
+    <link rel="modulepreload" href="/js/read/board-hint.js">
+    <link rel="modulepreload" href="/js/read/feed-top.js">
+    <link rel="modulepreload" href="/js/read/post-list.js">
+    <link rel="modulepreload" href="/js/core/time.js">
+    <link rel="modulepreload" href="/js/read/card-extras.js">
+    <link rel="modulepreload" href="/js/read/live-replies.js">
+    <link rel="modulepreload" href="/js/read/post-card.js">
+    <link rel="modulepreload" href="/js/read/reply-cards.js">
+    <link rel="modulepreload" href="/js/read/root-card.js">
+    <link rel="modulepreload" href="/js/read/share.js">
+    <link rel="modulepreload" href="/js/read/tags.js">
+    <link rel="modulepreload" href="/js/read/thread-extras.js">
+    <link rel="modulepreload" href="/js/read/thread-tools.js">
+    <link rel="modulepreload" href="/js/shared/locales.js">
+    <link rel="modulepreload" href="/js/core/join-panel.js">
+    <link rel="modulepreload" href="/js/core/icons.js">
+    <link rel="modulepreload" href="/js/core/menu-links.js">
+    <link rel="modulepreload" href="/js/shared/routes.js">
+    <link rel="modulepreload" href="/js/core/first-screen.js">
+    <link rel="modulepreload" href="/js/core/not-found.js">
+    <link rel="modulepreload" href="/js/shared/legal-url.js">
+    <link rel="modulepreload" href="/js/core/vendor.js">
+    <link rel="modulepreload" href="/js/fun/switches.js">
+    <link rel="modulepreload" href="/js/text/checklist.js">
+    <link rel="modulepreload" href="/js/text/code.js">
+    <link rel="modulepreload" href="/js/text/draw.js">
+    <link rel="modulepreload" href="/js/text/embeds.js">
+    <link rel="modulepreload" href="/js/text/link-guard.js">
+    <link rel="modulepreload" href="/js/text/pictures.js">
+    <link rel="modulepreload" href="/js/text/plain-links.js">
+    <link rel="modulepreload" href="/js/shared/guest-routes.js">
+    <link rel="modulepreload" href="/js/write/caps.js">
+    <link rel="modulepreload" href="/js/write/drafts.js">
+    <link rel="modulepreload" href="/js/write/field.js">
+    <link rel="modulepreload" href="/js/write/limits.js">
+    <link rel="modulepreload" href="/js/write/mentions.js">
+    <link rel="modulepreload" href="/js/write/pictures.js">
+    <link rel="modulepreload" href="/js/write/toolbar.js">
+    <link rel="modulepreload" href="/js/shared/top-menu.js">
+    <link rel="modulepreload" href="/js/shared/reaction-set.js">
+    <link rel="modulepreload" href="/js/core/people.js">
+    <link rel="modulepreload" href="/js/shared/featured-link.js">
+    <link rel="modulepreload" href="/js/shared/markdown-core.js">
+    <link rel="modulepreload" href="/js/read/card-menu.js">
+    <link rel="modulepreload" href="/js/read/copy-link.js">
+    <link rel="modulepreload" href="/js/read/poll-block.js">
+    <link rel="modulepreload" href="/js/read/quote-button.js">
+    <link rel="modulepreload" href="/js/read/translate.js">
+    <link rel="modulepreload" href="/js/core/copy-button.js">
+    <link rel="modulepreload" href="/js/text/markup.js">
+    <link rel="modulepreload" href="/js/text/polytoria.js">
+    <link rel="modulepreload" href="/js/text/inline.js">
+    <link rel="modulepreload" href="/js/core/still-gif.js">
+    <link rel="modulepreload" href="/js/text/poly-world-card.js">
+    <link rel="modulepreload" href="/js/write/draft-store.js">
+    <link rel="modulepreload" href="/js/core/composer-files.js">
+    <link rel="modulepreload" href="/js/core/upload-prep.js">
+    <link rel="modulepreload" href="/js/write/emoji-picker.js">
+    <link rel="modulepreload" href="/js/write/format.js">
+    <link rel="modulepreload" href="/js/write/popup.js">
+    <link rel="modulepreload" href="/js/shared/translate-languages.js">
+    <link rel="modulepreload" href="/js/shared/shortcodes.js">
+    <link rel="modulepreload" href="/js/text/math.js">
+    <link rel="modulepreload" href="/js/core/database.js">
     <!-- modulepreload:end -->
+    </template>
   </head>
   <body>
     <a class="skip-link" href="#main-content" data-i18n="shell.skipToContent">skip to content</a>
@@ -511,9 +376,7 @@
         <nav class="account-nav" aria-label="site and account navigation" data-i18n-aria-label="shell.accountNav" id="account-actions"></nav>
       </div>
     </header>
-    <!-- v5.58: drawn by routes/account-nav.js from the one list in js/nav-items.js.
-         v5.63 (L9): until the session read answers, a static guest-safe fallback
-         (Home + Sign in only) keeps the bar usable; the renderer replaces it. -->
+    <!-- Drawn by js/core/nav.js. Until then these two work. -->
     <nav class="mobile-bar" aria-label="mobile navigation" data-i18n-aria-label="shell.mobileNav">
       <a class="mobile-bar-item" href="/" data-nav-fallback="home" aria-label="home" data-i18n-aria-label="shell.home"><span data-i18n="shell.home">home</span></a>
       <a class="mobile-bar-item" href="/login" data-nav-fallback="signin" aria-label="sign in" data-i18n-aria-label="shell.signIn"><span data-i18n="shell.signIn">sign in</span></a>
@@ -525,22 +388,23 @@
     <div id="legacy-notice" class="legacy-notice" hidden>
       <p>Your browser is too old to run Wempo's Forum. Please update it or switch to a current browser, then reload this page. <a href="https://www.mozilla.org/firefox/new/">Get an up-to-date browser</a></p>
     </div>
+    <div id="boot-notice" class="legacy-notice" role="alert" hidden>
+      <p>The forum can't finish loading. Some of it comes from <strong>cdn.jsdelivr.net</strong>, and an ad blocker or your network might be blocking that. Allow it (or try another network), then reload this page.</p>
+    </div>
     <main id="main-content" class="main-content" tabindex="-1">
       <h1 class="visually-hidden" data-i18n="shell.tagline">Wempo's Forum: have fun and meet new people!</h1>
       <p data-i18n="shell.loading">loading:3</p>
     </main>
     <footer class="site-footer">
-      <p><span data-i18n="shell.footer">made by ItsWempo. be chill, be kind, and have fun :3</span> <span id="version-tag"></span> · <a data-source-link data-i18n="shell.sourceCode" href="https://github.com/Wempo-s-Silly-Projects/wempos-forum">source code</a><span data-emoji-credit hidden> · <a data-i18n="shell.emojiCredit" href="https://github.com/ez-me/twemoji-fork">emoji: Twemoji (CC-BY 4.0)</a> · <a data-i18n="shell.constituentFlagsCredit" href="https://github.com/lrenhrda/twemoji-constituent-flags">twemoji-constituent-flags (ISC)</a> · <a data-i18n="shell.brazilFlagsCredit" href="https://github.com/vincent-caetano/tweemoji-brazil-state-flags">tweemoji-brazil-state-flags (CC-BY 4.0)</a></span> · <a data-i18n="shell.flagsCredit" href="https://github.com/b3yc0d3/twemoji-flags">twemoji-flags (CC-BY 4.0)</a> · <a data-i18n="shell.moremojiCredit" href="https://moremoji.allezsoyez.com/">MOREmoji (CC-BY 4.0)</a></p>
+      <p><span data-i18n="shell.footer">made by ItsWempo. be chill, be kind, and have fun :3</span> <span id="version-tag"></span> · <a data-source-link data-icon="code-xml" data-i18n="shell.sourceCode" href="https://github.com/Wempo-s-Silly-Projects/wempos-forum">source code</a><span data-emoji-credit hidden> · <a data-i18n="shell.emojiCredit" href="https://github.com/ez-me/twemoji-fork">emoji: Twemoji (CC-BY 4.0)</a> · <a data-i18n="shell.constituentFlagsCredit" href="https://github.com/lrenhrda/twemoji-constituent-flags">twemoji-constituent-flags (ISC)</a> · <a data-i18n="shell.brazilFlagsCredit" href="https://github.com/vincent-caetano/tweemoji-brazil-state-flags">tweemoji-brazil-state-flags (CC-BY 4.0)</a></span> · <a data-i18n="shell.flagsCredit" href="https://github.com/b3yc0d3/twemoji-flags">twemoji-flags (CC-BY 4.0)</a> · <a data-i18n="shell.moremojiCredit" href="https://moremoji.allezsoyez.com/">MOREmoji (CC-BY 4.0)</a></p>
     </footer>
     <dialog id="report-dialog" aria-labelledby="report-title">
       <form data-form="report">
-        <h2 id="report-title" data-i18n="shell.reportTitle">report this post</h2>
+        <h2 id="report-title" data-icon="flag" data-i18n="shell.reportTitle">report this post</h2>
         <p data-i18n="shell.reportIntro">tell the admins what needs a look.</p>
-        <!-- TAKE IT DOWN (47 USC 223a): js/routes/reports.js points this at
-             /take-it-down?post=<id>. -->
+        <!-- Leads to the removal form for this post (47 USC 223a). -->
         <p class="muted report-take-it-down"><a id="report-take-it-down" href="/take-it-down" data-i18n="shell.reportTakeItDown">is it an intimate picture or video of someone, shared without their consent? ask for removal here</a></p>
-        <!-- Illegal-content reports (Discourse-parity F9, opt-in module
-             dsa-reporting): js/dsa-reports.js shows this for posts only. -->
+        <!-- For posts only (module dsa-reporting). -->
         <fieldset id="report-illegal" class="report-illegal" hidden>
           <label class="report-check"><input type="checkbox" id="report-illegal-toggle" name="illegal"> <span data-i18n="dsaReports.reason">it's illegal</span></label>
           <p class="muted" data-i18n="dsaReports.reasonDesc">report content you believe violates the law. please explain why and identify the relevant law or country if you can.</p>
@@ -553,26 +417,22 @@
         <label for="report-reason" data-i18n="shell.reportReason">reason</label>
         <textarea id="report-reason" name="reason" rows="4" maxlength="500" required></textarea>
         <div class="form-actions">
-          <button class="button button-secondary" type="button" data-action="close-report" data-i18n="common.cancel">cancel</button>
-          <button class="button button-danger" type="submit" data-i18n="shell.reportSend">send report</button>
+          <button class="button button-secondary" type="button" data-action="close-report" data-icon="x" data-i18n="common.cancel">cancel</button>
+          <button class="button button-danger" type="submit" data-i18n="shell.reportSend" data-icon="flag">send report</button>
         </div>
       </form>
     </dialog>
-    <!-- Click-to-expand attachments (micro-batch): a chrome-free native dialog
-         that app.js fills with the same uncapped attachment URL. Escape and a
-         click on the dialog or backdrop close it. -->
     <dialog id="gif-picker" aria-labelledby="gif-picker-title">
       <div class="gif-picker-head">
-        <h2 id="gif-picker-title" data-i18n="shell.galleryTitle">gallery</h2>
-        <button class="button button-quiet" type="button" data-action="cancel-gif-picker" data-i18n="common.close">close</button>
+        <h2 id="gif-picker-title" data-icon="images" data-i18n="shell.galleryTitle">gallery</h2>
+        <button class="button button-quiet" type="button" data-action="cancel-gif-picker" data-icon="x" data-i18n="common.close">close</button>
       </div>
       <p class="gif-picker-note" data-i18n="shell.galleryNote">community uploads get moderated before they show up here. pick up to your spare image slots.</p>
       <div class="gif-upload-row">
         <input id="gif-marketplace-file" type="file" accept="image/gif,image/jpeg,image/png,image/webp" hidden data-composer-input="gif-marketplace">
-        <button class="button button-secondary" type="button" data-action="choose-gif-upload" data-i18n="shell.galleryUpload">upload an image for review</button>
+        <button class="button button-secondary" type="button" data-action="choose-gif-upload" data-icon="cloud-upload" data-i18n="shell.galleryUpload">upload an image for review</button>
         <span class="form-note" data-i18n="shell.galleryFormats">GIF, JPEG, PNG, or WebP, up to 10 MiB.</span>
       </div>
-      <!-- Wave 21: sort + this account's recently used images (local-only). -->
       <label class="gif-sort-label"><span data-i18n="shell.gallerySort">sort</span>
         <select id="gif-sort">
           <option value="newest" data-i18n="shell.gallerySortNewest">newest</option>
@@ -583,28 +443,25 @@
       <div id="gif-recents" class="gif-grid gif-recents" role="group" aria-labelledby="gif-recents-title" hidden></div>
       <div id="gif-grid" class="gif-grid" role="group" aria-label="gallery uploads" data-i18n-aria-label="shell.galleryUploads"></div>
       <div class="gif-picker-foot">
-        <button class="button" type="button" data-action="confirm-gif-picker" data-i18n="shell.galleryInsert">insert selected</button>
+        <button class="button button-primary" type="button" data-action="confirm-gif-picker" data-icon="check" data-i18n="shell.galleryInsert">insert selected</button>
       </div>
     </dialog>
     <dialog id="attachment-lightbox" class="attachment-lightbox" aria-label="full image view" data-i18n-aria-label="shell.lightbox">
       <img id="attachment-lightbox-image" alt="">
     </dialog>
-    <!-- Destructive-action confirmation (v2.4.1 feature): one shared dialog
-         for post and account deletion. app.js fills the title and message from
-         the pending action (textContent only), and the confirm button runs the
-         matching handler; Escape and Cancel close without acting. -->
+    <!-- "Are you sure?", for everything (js/core/dialogs.js). -->
     <dialog id="confirm-dialog" aria-labelledby="confirm-title">
       <h2 id="confirm-title"></h2>
       <p id="confirm-message"></p>
       <div class="form-actions">
-        <button class="button button-secondary" type="button" data-action="confirm-cancel" data-i18n="common.cancel">cancel</button>
-        <button class="button button-danger" id="confirm-delete" type="button" data-action="confirm-delete" data-i18n="common.delete">delete</button>
-        <button class="button button-danger" id="confirm-block" type="button" data-action="confirm-block" data-i18n="common.block">block</button>
+        <button class="button button-secondary" type="button" data-action="confirm-cancel" data-icon="x" data-i18n="common.cancel">cancel</button>
+        <button class="button button-danger" id="confirm-delete" type="button" data-action="confirm-delete" data-icon="trash" data-i18n="common.delete">delete</button>
+        <button class="button button-danger" id="confirm-block" type="button" data-action="confirm-block" data-icon="ban" data-i18n="common.block">block</button>
       </div>
     </dialog>
     <dialog id="poll-dialog" aria-labelledby="poll-dialog-title">
       <form data-form="poll-dialog">
-        <h2 id="poll-dialog-title" data-i18n="shell.pollTitle">add a poll</h2>
+        <h2 id="poll-dialog-title" data-icon="poll" data-i18n="shell.pollTitle">add a poll</h2>
         <p class="gif-picker-note" data-i18n="shell.pollIntro">one poll per post, posted together with your message. people can change their vote.</p>
         <label class="visually-hidden" for="poll-question" data-i18n="shell.pollQuestion">poll question</label>
         <input id="poll-question" type="text" maxlength="200" required placeholder="Ask the forum something" data-i18n-placeholder="shell.pollPlaceholder">
@@ -636,11 +493,14 @@
           </select>
         </div>
         <div class="form-actions">
-          <button class="button button-secondary" type="button" data-action="cancel-poll-dialog" data-i18n="common.cancel">cancel</button>
-          <button class="button button-primary" type="submit" data-action="confirm-poll-dialog" data-i18n="shell.pollAdd">add poll</button>
+          <button class="button button-secondary" type="button" data-action="cancel-poll-dialog" data-icon="x" data-i18n="common.cancel">cancel</button>
+          <button class="button button-primary" type="submit" data-action="confirm-poll-dialog" data-icon="poll" data-i18n="shell.pollAdd">add poll</button>
         </div>
       </form>
     </dialog>
     <noscript><p class="noscript-note">This forum needs JavaScript to load posts and account actions.</p></noscript>
+    <!-- Starts what's in #boot-modules. Keep it last: a plain script waits for
+         the stylesheets above it. -->
+    <script src="/js/boot-loader.js"></script>
   </body>
 </html>

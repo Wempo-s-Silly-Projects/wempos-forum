@@ -1,7 +1,7 @@
 # Git hooks for Wempo's Forum, installed by `pnpm install` (lefthook).
 # Adapted from Discourse's lefthook.yml (https://github.com/discourse/discourse,
 # GPL-2.0-or-later). Discourse's Ruby, prettier, TypeScript and YAML linters
-# have no forum counterpart; ESLint, stylelint, the i18n test and the licence
+# have no forum counterpart; ESLint, Biome (CSS only), the i18n test and the licence
 # check stand in for them.
 #
 # Groups: pre-commit and fix-staged act on staged files; lint-files and
@@ -28,14 +28,14 @@ pre-commit:
     - rebase
   commands:
     eslint:
-      glob: &eslint_glob "**/*.{js,mjs,cjs,ts,mts}"
+      glob: &eslint_glob "**/*.{js,mjs}"
       run: pnpm eslint --max-warnings 0 --no-warn-ignored {staged_files}
-    stylelint:
-      glob: &stylelint_glob
+    biome:
+      glob: &css_glob
         - "public/**/*.css"
         - "plugins/*/assets/**/*.css"
         - "themes/**/*.css"
-      run: pnpm stylelint --allow-empty-input {staged_files}
+      run: pnpm biome lint --no-errors-on-unmatched {staged_files}
       # Off until styles.css's existing cascade-order findings are settled
       # (pnpm lint:css lists them); turn back on with that cleanup.
       skip: true
@@ -43,7 +43,9 @@ pre-commit:
       glob: &i18n_glob
         - "public/locales/*.json"
         - "public/js/**/*.js"
-      run: node --test tests/i18n.test.ts
+      run: node --test tests/i18n.test.js
+      # Back on once the rebuild's i18n phase brings tests/i18n.test.js.
+      skip: true
     licenses:
       glob: &licenses_glob
         - "package.json"
@@ -56,9 +58,9 @@ fix-staged:
     eslint:
       glob: *eslint_glob
       run: pnpm eslint --fix --no-warn-ignored {staged_files}
-    stylelint:
-      glob: *stylelint_glob
-      run: pnpm stylelint --fix --allow-empty-input {staged_files}
+    biome:
+      glob: *css_glob
+      run: pnpm biome lint --write --no-errors-on-unmatched {staged_files}
 
 lint-files:
   parallel: true
@@ -67,10 +69,10 @@ lint-files:
       files: &working_tree_files git ls-files --cached --others --exclude-standard
       glob: *eslint_glob
       run: pnpm eslint --max-warnings 0 --no-warn-ignored {files}
-    stylelint:
+    biome:
       files: *working_tree_files
-      glob: *stylelint_glob
-      run: pnpm stylelint --allow-empty-input {files}
+      glob: *css_glob
+      run: pnpm biome lint --no-errors-on-unmatched {files}
 
 fix-files:
   parallel: false
@@ -79,10 +81,10 @@ fix-files:
       files: *working_tree_files
       glob: *eslint_glob
       run: pnpm eslint --fix --no-warn-ignored {files}
-    stylelint:
+    biome:
       files: *working_tree_files
-      glob: *stylelint_glob
-      run: pnpm stylelint --fix --allow-empty-input {files}
+      glob: *css_glob
+      run: pnpm biome lint --write --no-errors-on-unmatched {files}
 
 fix-all:
   parallel: false
@@ -95,9 +97,11 @@ lints:
   commands:
     eslint:
       run: pnpm lint:js
-    stylelint:
+    biome:
       run: pnpm lint:css
     licenses:
       run: pnpm lint:licenses
     i18n:
-      run: node --test tests/i18n.test.ts
+      run: node --test tests/i18n.test.js
+      # Back on once the rebuild's i18n phase brings tests/i18n.test.js.
+      skip: true

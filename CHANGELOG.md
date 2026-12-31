@@ -10,12 +10,219 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ## [Unreleased]
 
+## [5.3XTENDED] - 2026-12-31
+
 ### Added
 
+- Signed in? The posts you've opened stay readable without a connection now,
+  and a reply you write offline waits and goes out once you're back.
+- You can put the forum on your home screen like an app.
+- The forum's look got tidied up: one set of icons and buttons everywhere,
+  instead of a different style on every page.
+- Polytoria worlds can go in a post and open right there in 3D. Off until the
+  owner turns it on.
+- An API people can build on, with keys and webhooks. Members make their own,
+  once the owner turns it on.
+- People on Mastodon, Lemmy and other fediverse servers can follow the boards
+  and answer. Off, and nothing leaves the forum until the owner turns it on.
+- People on a phone get a banner with a button to the forum's app, once there's
+  an app to get. The owner puts the link in Site settings, one for Android and
+  one for iPhone, and nobody sees the banner until then.
+- The owner can save a locked copy of the site's password pepper, which
+  Cloudflare never shows again. Only the owner's own key opens it
+  ([handover/SECRETS.md](handover/SECRETS.md)).
+- `node scripts/check.js` checks a change by running only the tests it can
+  break. It remembers what every test read when it last passed, and runs
+  everything it isn't sure about.
+- Beta can be locked behind one shared code now. Nobody sees a page, a post, a
+  picture or a feed there until they type it, and changing the code locks
+  everybody out again. The owner sets it at `/site-lock`
+  ([docs/site-lock.md](docs/site-lock.md)). The live site can't be locked.
 - Releases go through a release train now. A new version gets tested before
   anybody sees it, and the old one comes back by itself if the site breaks.
   `GET /api/version/schema` says which migrations the database has. How it
   works is in `docs/release-train.md`.
+
+### Changed
+
+- Links in posts from brand new accounts are plain text for the first 7 days.
+  After that they start working by themselves.
+- The whole forum got rebuilt in plain JavaScript. There's no TypeScript and no
+  build step for our own code anymore: what's in the repo is what runs. It
+  should look and act the same, so if something doesn't, tell me.
+- [GOVERNANCE.md](GOVERNANCE.md) says I've picked who holds the sealed envelope,
+  and the hand-over kit says when it may be opened: after 8 days without word.
+- On a big forum the numbers on the leaderboard, the member list and the about
+  page get counted once in a while instead of every time. They can be up to a
+  day old there. A small forum still sees them within five minutes, and a ban
+  or a hidden profile shows at once everywhere. Posts in an unlisted thread
+  don't count anymore.
+- Who's online can be up to two minutes old.
+- Kid accounts and members who hide their profile aren't on the leaderboard
+  anymore, same as on the member list.
+
+### Removed
+
+- The chat room, private messages and Wempo Chat's links are gone. Messages
+  people already sent are kept, just not shown.
+- Signing in with a Wempo Account is gone. Your forum name and password are all
+  you need.
+
+### Fixed
+
+- Admins aren't offered a "put it back" for a post the owner hid anymore. Only
+  the owner can bring that one back, and the page says so instead of failing.
+- An admin doesn't get the overturn form on a case they made themselves. That
+  was always somebody else's call, so the form could only fail.
+- Setting a second timer on a post right after the first one works. The time
+  you picked got wiped if the list of timers was still loading.
+- With "sign in required" on, an owner whose admin panel session had ended
+  couldn't get back in to turn it off. The panel shows its sign-in button
+  again. The forum's sign-in page also stopped asking for things a visitor
+  can't have.
+- `/users`, `/top`, `/filter` and `/pub/...` say "page not found" while their
+  feature is off, not "something went wrong".
+- The "remove banner" button on the site banner's own post no longer says
+  "make banner" when the post loads faster than the banner does.
+- Going invisible takes you off the who's online list at once again. With the
+  live connection on, it could take a minute or more.
+- Deleting an account works again for members who edited someone else's wiki
+  post. The post keeps its edit history.
+- The composer hides the poll button while polls are switched off, and a
+  refused invite code says why.
+- Making or deleting a bookmark folder and saving the rules show their message
+  again. It used to vanish right away.
+- The leaderboard has its heading again.
+- Lifting a block tells you it worked. The message used to vanish at once.
+- The ban screen counts down again when a ban has an end.
+- Anything marked hidden really is hidden now, on every page. Some boxes with
+  their own layout used to stay on screen.
+- Approving a ban appeal that was already denied doesn't lift the ban anymore.
+  It used to say "already decided" and unban them anyway.
+- Deleting your account deletes your ban appeals too.
+- If you're banned and sign in with your password, you get the ban screen with
+  the reason and the appeal form again, not just a one-line error.
+- The admin desk stays on the page you're on after you handle a report, a ban
+  or a picture. It used to jump back to the overview.
+- Admins don't see the "block their networks" box on a ban anymore. Only the
+  owner can use it, so for admins it always failed.
+- One bad moment at 03:17 UTC counted twice towards the automatic maintenance
+  page, because the minute job and the daily job both check the site then. It
+  counts once now.
+
+## [5.1XTENDED] - 2026-12-20
+
+what's new in 5.1XTENDED! :3
+
+### Added
+
+- **terms of service and privacy policy pages** at /terms and /privacy. the
+  footer and the sign-up boxes link to them now. they're a draft we wrote
+  from how the forum really works (not legal advice yet), english for now.
+- **a quick check for everyone: country, u.s. state and age group.** new
+  members pick them at sign-up, and if you joined before, a bar at the top
+  asks you once. we only keep your age group (like 16–17), never your
+  birthday, and it's never shown to anyone. it's just so the forum can follow
+  the laws where you live.
+- **an age screen at sign-up** (COPPA). if you're under 13 (14 in korea and
+  china), you can't make an account, and we don't keep what you typed.
+- **a copyright page** at /copyright for DMCA takedown requests.
+- **TAKE IT DOWN requests** at /take-it-down: report intimate images shared
+  without consent and they come down within 48 hours.
+- **optional recovery email** so you can reset your password. it's only for
+  resets and security notices, nothing else.
+- **an off switch for AI translations**, plus labels and badges so you always
+  know when something came from an AI.
+- the AI agents' names (and lookalikes) can't be taken as usernames anymore.
+- if someone's age answer locked their posting by mistake, the owner can
+  unlock it right from their profile (pick the age group you checked).
+
+### Fixed
+
+- **way better translations** in all 73 other languages: old, broken and
+  half-english lines got redone. where we couldn't be sure of a line, you see
+  english instead of a bad guess.
+- arabic, hebrew, persian, urdu and dhivehi pages read the right way round.
+- **no more fake "your post didn't go up" errors.** posting with a picture,
+  editing, deleting, deleting your account and a bunch of staff tools could
+  say they failed when they had actually worked. they worked all along, the
+  forum just read the database's answer wrong. now it reads it right.
+- **"which u.s. state?" only shows up if you pick the united states.** it was
+  stuck on screen for every country before.
+- a weird bit of custom profile CSS can't get the server stuck anymore.
+- your profile status isn't squished to two letters a line anymore.
+- on phones, the open section on the admin desk is readable again
+  (it was white on white).
+
+### Changed
+
+- AI bot replies are off for visitors in new york (their AI companion law).
+- password hashes now carry a version number, so we can upgrade how they're
+  stored later without anyone noticing.
+- **no like counts for visitors in australia.** australia's under-16 social
+  media rules count like numbers as "feedback", so if you're browsing from
+  australia (or its islands) you won't see like, dislike, vote, reaction or
+  view numbers. you can still react and vote! everyone else sees no change.
+
+- **the forum font is comic sans again!** if your computer has Comic Sans
+  (most Windows and Mac ones do), the forum uses it, and downloads no font
+  at all. if it doesn't, you get our Comic Neue, tuned to look and measure
+  like Comic Sans, so nothing jumps around. the "standard" font setting still
+  works the same.
+
+- **148 new icons!** fresh, crisp icons for buttons all over the forum. the
+  forum's icon set (SVGKit) filled its gaps from Lucide (ISC licence) on the
+  same 24px grid, served from the forum itself.
+
+### Since 5.0XTENDED (already live in the 5.0XTENDED updates)
+
+- **community emoji!** upload your own custom emoji for everyone to use.
+  admins check them before they show up.
+- **wempo chat is here!** it's the forum's chat now, replacing the old
+  built-in one, and admins can moderate it right from the admin panel.
+- **faster user cards!** they load quicker now.
+- admins and the owner have no length limit on posts and chat.
+
+this is probably the last XTENDED update before Genesis. no dates yet, but
+it's an exciting new chapter! no database migrations this time (production
+already had 0126 and 0127).
+
+thank you for being part of this silly little community 💚
+— wempo :3
+
+## [5.0XTENDED] update - 2026-12-20
+
+### Changed
+
+- **chat moved to Wempo Chat** (chat.wempos-forum.com). the forum's own
+  chatroom and DMs are switched off, and the Chat button on profiles now
+  opens Wempo Chat. old chat and DM messages are kept and still come with
+  your data export.
+- the admin panel's chat page is now **Wempo Chat**: admins and the owner
+  read and close chat reports, remove lobby messages and switch chat
+  accounts off or on, right from admin.wempos-forum.com.
+- new button icons come straight from Iconify (Lucide).
+
+## [5.0XTENDED] - 2026-12-18
+
+production now runs the 6.0 Alpha 3 code from `main` under the name
+5.0XTENDED, instead of hand-backported 5.97.x patches. everything on beta
+comes along: the voice rewrite (all English copy in Wempo's voice),
+moderation v4, Discourse-parity features (off by default), quiet-boards
+tools, the guest edge cache and the 2FA relay for Wempo Accounts.
+production database migrations 0077 (maintenance state), 0100-0102, 0104
+and 0106-0124 were applied before the deploy.
+
+### Added
+
+- **community emoji**: members can upload their own little emoji (PNG, WebP
+  or GIF, up to 128 KiB and 256px) under a `:name:`. admins check them in the
+  desk's Media page first (admins and the owner skip the queue), then anyone
+  can use them in posts, replies and chat. they get their own group in the
+  emoji picker. production migrations 0126 and 0127 were applied before this
+  deploy.
+- admins and the owner have no length limit on posts and chat anymore
+  (members keep theirs).
 
 ### Changed
 
@@ -99,25 +306,6 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 - The **emoji picker** is gone from the post composer and both chat boxes.
   Your keyboard's own emoji picker still works everywhere. Its library
   (picmo) and the emoji data it loaded from jsDelivr are gone too.
-
-### Fixed
-
-- "which U.S. state?" only shows up when you pick the United States now. It
-  used to stay on screen for every country.
-- Anything marked hidden really is hidden now, on every page. Some boxes with
-  their own layout used to stay on screen.
-- Approving a ban appeal that was already denied doesn't lift the ban anymore.
-  It used to say "already decided" and unban them anyway.
-- Deleting your account deletes your ban appeals too.
-- If you're banned and sign in with your password, you get the ban screen with
-  the reason and the appeal form again, not just a one-line error.
-- The admin desk stays on the page you're on after you handle a report, a ban
-  or a picture. It used to jump back to the overview.
-- Admins don't see the "block their networks" box on a ban anymore. Only the
-  owner can use it, so for admins it always failed.
-- One bad moment at 03:17 UTC counted twice towards the automatic maintenance
-  page, because the minute job and the daily job both check the site then. It
-  counts once now.
 
 ## [5.97.7] - 2026-12-16
 

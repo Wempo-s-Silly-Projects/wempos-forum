@@ -48,6 +48,15 @@ INSERT INTO `mybb_attachments` (`aid`, `pid`, `posthash`, `uid`, `filename`, `fi
 -- Table structure for table `mybb_forums`
 --
 
+CREATE TABLE `mybb_forumpermissions` (
+  `pid` int(10) UNSIGNED NOT NULL,
+  `fid` int(10) UNSIGNED NOT NULL DEFAULT 0,
+  `gid` int(10) UNSIGNED NOT NULL DEFAULT 0,
+  `canview` tinyint(1) NOT NULL DEFAULT 0,
+  `canviewthreads` tinyint(1) NOT NULL DEFAULT 0,
+  `canonlyviewownthreads` tinyint(1) NOT NULL DEFAULT 0
+);
+
 CREATE TABLE `mybb_forums` (
   `fid` smallint(5) UNSIGNED NOT NULL,
   `name` varchar(120) NOT NULL DEFAULT '',
@@ -150,6 +159,16 @@ INSERT INTO `mybb_threads` (`tid`, `fid`, `subject`, `uid`, `dateline`, `firstpo
 --
 -- Table structure for table `mybb_users`
 --
+
+CREATE TABLE `mybb_usergroups` (
+  `gid` smallint(5) UNSIGNED NOT NULL,
+  `title` varchar(120) NOT NULL DEFAULT '',
+  `canview` tinyint(1) NOT NULL DEFAULT 0,
+  `canviewthreads` tinyint(1) NOT NULL DEFAULT 0
+);
+INSERT INTO `mybb_usergroups` (`gid`, `title`, `canview`, `canviewthreads`) VALUES
+(1, 'Guests', 1, 1),
+(2, 'Registered', 1, 1);
 
 CREATE TABLE `mybb_users` (
   `uid` int(10) UNSIGNED NOT NULL,

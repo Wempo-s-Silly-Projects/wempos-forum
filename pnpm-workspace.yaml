@@ -6,9 +6,10 @@
 
 # Refuse npm and yarn, and pnpm versions outside package.json "engines".
 engineStrict: true
-publicHoistPattern:
-  - playwright
-  - playwright-core
+# Load only this file, so nothing else can hook into an install and change
+# the settings here.
+pnpmfile:
+  - .pnpmfile.mjs
 autoInstallPeers: false
 ignoreWorkspaceCycles: true
 updateNotifier: false
@@ -19,29 +20,28 @@ strictDepBuilds: true
 # transitive dependency has to come from the registry. pnpm 11+ defaults
 # this on; pinned so a config change can't quietly turn it off.
 blockExoticSubdeps: true
-# Each entry needs a reason; tests/pnpm-policy.test.ts fails without one.
+# Each entry needs a reason; tests/config-guards.test.js fails without one.
 allowBuilds:
   esbuild: true # downloads its platform binary; wrangler bundles the Worker with it
   fsevents: true # macOS-only native file watcher used by dev tooling
   lefthook: true # installs the git hooks in lefthook.yml
   workerd: true # downloads the workerd runtime that wrangler dev and tests run on
-# Verified in CI by the Linting job's
-# `pnpm install --frozen-lockfile --config.trust-lockfile=false`; run the same
-# locally after touching the lockfile.
-trustLockfile: true
+# Hold every package in pnpm-lock.yaml to the age, trust and source rules here
+# on every install, deploys and self-hosted copies included. The repo is public,
+# so a pull request can carry a lockfile made under weaker rules.
+trustLockfile: false
 # Don't resolve versions published less than 7 days ago (minutes).
 minimumReleaseAge: 10080
 # A version whose registry metadata has no publish time fails the install
 # instead of skipping the age check (pnpm's default is to skip it).
 minimumReleaseAgeIgnoreMissingTime: false
 # Keep exceptions few, each pinned to one exact version (no ranges, no bare
-# names); tests/pnpm-policy.test.ts enforces that.
+# names); tests/config-guards.test.js enforces that.
 minimumReleaseAgeExclude:
-  - '@cloudflare/workers-utils@0.64.0'
   - eslint@10.17.0
   - eslint-scope@9.1.3 # comes with eslint 10.17.0
-  - miniflare@5.20261208.1
-  - wrangler@4.173.1
+  - minimatch@11.0.25
+  - '@isaacs/nonrecursive-glob-match@1.1.13'
 # Drop exclusions above once the lockfile no longer uses that version.
 minimumReleaseAgeExcludePrune: false
 # Fail an install if a package's publish trust drops (say it was published
@@ -61,24 +61,31 @@ skills:
   dirs: []
 
 # Discourse-style modules for developers migrating from Discourse. Neither
-# folder exists yet; pnpm skips globs that match nothing.
+# folder exists yet; pnpm skips globs that match nothing. pnpm always counts the
+# root as a project, but Cloudflare's cf only does when "." is listed.
 packages:
+  - "."
   - "plugins/*"
   - "themes/*"
 
-# Security overrides for licensee's npm internals (@npmcli/arborist, pacote,
-# cacache): Dependabot flags tar < 8.0.2, glob <= 14.0.5 and minimatch
-# 7-11.0.7. licensee only reads node_modules (Arborist.loadActual), so these
-# majors are safe; `pnpm lint:licenses` and tests/run-licensee.test.ts
-# exercise it. Drop them once arborist depends on patched versions itself.
+# Keep one range per package: when two overlap, pnpm takes the first one.
 overrides:
-  'tar@<8.0.2': 8.1.5
-  'glob@>=13.0.5 <14.0.6': 14.0.9
-  'minimatch@>=7.0.0 <11.0.8': 11.0.10
+  # miniflare, wrangler's local server, pins ws 8.23.1, which has known holes.
+  # Drop this once it asks for a patched version itself.
+  'ws@>=8.0.0 <8.23.2': ^8.23.2
+  # Only js-yaml's own command line uses argparse, and we never run that. Its
+  # PSF-2.0 licence isn't on our list (scripts/check-licenses.js).
+  'js-yaml>argparse': '-'
+  # These two bring in a CC0-1.0 or CC-BY-4.0 package, which our rule refuses. youch
+  # draws wrangler's error page in the browser; the terminal still shows the
+  # error. browserslist reads browser names, which our core-js test spells out.
+  'miniflare>youch': '-'
+  'core-js-compat>browserslist': '-'
+  # CC0-1.0 too. Only css-tree's value checker reads it; the Worker uses just
+  # the parser, generator and walker (api/profile-css.js).
+  'css-tree>mdn-data': '-'
 
 allowedDeprecatedVersions:
-  # via licensee (npm's own libraries)
-  glob: "*"
   # via bad-words-next
   moize: "*"
   node-domexception: "*"

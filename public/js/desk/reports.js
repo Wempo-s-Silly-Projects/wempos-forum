@@ -18,133 +18,96 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// v4.0 plan 5 (spec step 6), task 1: the moderation desk's report queue (ban/promote forms ride the cards) section
-// builders — bodies moved verbatim out of ../admin.js (now dissolved).
-import { createForm, createInput, addText } from "../forms.js";
-import { createBanForm } from "./bans.js";
-import { createHideRecentForm, createMemberPeekToggle } from "./member-tools.js";
-import { createClaimControl } from "./staff-tools.js";
-import { t } from "../i18n.js";
+// Reports about posts, profiles and private messages, and what AutoMod did.
+import { el } from "../core/dom.js";
+import { t } from "../core/i18n.js";
+import { botChip } from "../core/people.js";
+import { banForm, hideRecentForm, peekToggle, reasonForm } from "./member-tools.js";
+import { actionButton, actions, dateTime, empty, oneButtonForm } from "./parts.js";
+import { deskPart, pickView, viewSwitch } from "./views.js";
 
-                                                        
-                       
-              
-                 
-                                 
-                                                            
- 
-                                                                                                                          
-
-const createReportQueue = (reports                        , document          , currentUser                            = null) => {
-  const list = document.createElement("div");
-  list.className = "report-list";
-  if (!reports.length) {
-    addText(document, list, "p", t("desk.reports.empty"), "empty-state");
-    return list;
+// Whoever claims a report handles it; any other staff member can let it go.
+function claim({ id, claiming, claim: held }) {
+  const press = (action, key, picture) => actionButton(action, t(key), { icon: picture, reportId: id }, "button button-quiet");
+  if (held) {
+    return [el("p", { class: "report-claimed-by", text: t("desk.claim.claimedBy", { username: held.username ?? "" }) }), press("report-release", "desk.claim.release", "undo-2")];
   }
-  // Wave 5.13 F3: open reports per post, so a pile-up reads at a glance.
-  const openPerPost = new Map                 ();
-  for (const report of reports) {
-    openPerPost.set(report.post.id, (openPerPost.get(report.post.id) || 0) + 1);
-  }
-  for (const report of reports) {
-    const card = document.createElement("article");
-    card.className = "report-card";
-    card.dataset.reportId = String(report.id);
-    addText(document, card, "h2", t("desk.reports.title", { id: report.id }));
-    addText(document, card, "p", t("desk.reports.reportedBy", { username: report.reporter.username, reason: report.reason }));
-    // v5.43: who is handling it (Claim / Release).
-    card.append(createClaimControl(document, report));
-    const openCount = openPerPost.get(report.post.id) ?? 0;
-    if (openCount > 1) {
-      const repeat = addText(document, card, "p", t("desk.reports.repeat", { count: openCount }), "report-repeat");
-      repeat.dataset.count = String(openCount);
-    }
-    const postLink = document.createElement("a");
-    postLink.href = `/posts/${report.post.id}`;
-    postLink.textContent = t("desk.reports.postBy", { username: report.post.author.username, body: report.post.body });
-    card.append(postLink);
-    const actions = document.createElement("div");
-    actions.className = "form-actions";
-    for (const [action, label] of [["dismiss", t("desk.reports.dismiss")], ["hide_post", t("desk.reports.hidePost")]]         ) {
-      const form = document.createElement("form");
-      form.dataset.form = "admin-resolve";
-      form.dataset.reportId = String(report.id);
-      form.dataset.action = action;
-      const button = document.createElement("button");
-      button.type = "submit";
-      button.className = action === "hide_post" ? "button button-danger" : "button button-secondary";
-      button.textContent = label;
-      form.append(button);
-      actions.append(form);
-    }
-    const banForm = createBanForm(document, report.post.author.id, report.post.author.username, currentUser);
-    actions.append(banForm);
-    // Wave 2026-11-21-9: hide the author's spam run in one confirmed action.
-    actions.append(createHideRecentForm(document, report.post.author.id, report.post.author.username, report.id));
-    // Role changes are strictly owner-only (v3.1: the report queue itself is
-    // open to admins); target start roles are not known from the payload, so
-    // both forms are offered and the server reports a stale-role 409 if the
-    // target is already in that role.
-    if (currentUser && currentUser.role === "owner") {
-      const promoteForm = createForm(document, "admin-promote", [
-        createInput(document, {
-          id: `promote-reason-${report.id}`,
-          name: "reason",
-          label: t("desk.reports.promoteReason", { username: report.post.author.username }),
-          maxLength: 500,
-        }),
-      ], t("desk.reports.promoteButton"));
-      promoteForm.dataset.userId = String(report.post.author.id);
-      const demoteForm = createForm(document, "admin-demote", [
-        createInput(document, {
-          id: `demote-reason-${report.id}`,
-          name: "reason",
-          label: t("desk.reports.demoteReason", { username: report.post.author.username }),
-          maxLength: 500,
-        }),
-      ], t("desk.reports.demoteButton"));
-      demoteForm.dataset.userId = String(report.post.author.id);
-      actions.append(promoteForm, demoteForm);
-    }
-    card.append(createMemberPeekToggle(document, report.post.author.id, report.id), actions);
-    list.append(card);
-  }
-  return list;
+  if (claiming === "disabled") return [];
+  return [claiming === "required" && el("p", { class: "report-claim-hint", text: t("desk.claim.required") }), press("report-claim", "desk.claim.claim", "user-check")];
 }
 
-// Profile reports (moved from routes/admin.js in v5.92, when the three report
-// queues became one Reports tab). Ban affordance (v3.0.2): the same admin-ban
-// form as the post-report queue lets the mod act on the reported member here;
-// the generic data-form="admin-ban" submit handler picks it up unchanged.
-const createProfileReportQueue = (reports                          , document          , currentUser                            = null) => {
-  const node =                                        (tagName   , className        , text         )                           => {
-    const made = document.createElement(tagName);
-    made.className = className;
-    if (text !== undefined) made.textContent = text;
-    return made;
-  };
-  const container = node("div", "profile-report-queue");
-  if (!reports.length) {
-    addText(document, container, "p", t("admin.noProfileReports"), "empty-state");
-    return container;
-  }
-  for (const report of reports) {
-    const item = node("div", "report-queue-item");
-    const head = node("p", "report-queue-head",
-      t("admin.profileReportHead", { profile: report.profileUsername, reporter: report.reporter }));
-    const reason = node("p", "report-queue-reason", report.reason);
-    const resolve = node("button", "button", t("admin.resolve"));
-    resolve.type = "button";
-    resolve.dataset.action = "resolve-profile-report";
-    resolve.dataset.reportId = String(report.id);
-    const visit = node("a", "button button-quiet", t("admin.viewProfile"));
-    visit.href = "/users/" + encodeURIComponent(report.profileUsername);
-    visit.setAttribute("data-app-link", "");
-    item.append(head, reason, resolve, visit, createBanForm(document, report.profileUserId, report.profileUsername, currentUser));
-    container.append(item);
-  }
-  return container;
+const roleForms = ({ id, username }) => ["promote", "demote"].map((change) =>
+  reasonForm(`admin-${change}`, id, t(`desk.reports.${change}Reason`, { username }), t(`desk.reports.${change}Button`)));
+
+function postReport(report, samePost, viewer) {
+  const { id, reporter, reason, post } = report;
+  const decide = (action, key, look, picture) => oneButtonForm("admin-resolve", t(key), { reportId: id, action }, look, picture);
+  return el("article", { class: "report-card", data: { reportId: id } },
+    el("h2", { icon: "flag", text: t("desk.reports.title", { id }) }),
+    el("p", { text: t("desk.reports.reportedBy", { username: reporter.username, reason }) }),
+    el("div", { class: "report-claim" }, claim(report)),
+    samePost > 1 && el("p", { class: "report-repeat", data: { count: samePost }, text: t("desk.reports.repeat", { count: samePost }) }),
+    el("a", { href: `/posts/${post.id}`, text: t("desk.reports.postBy", { username: post.author.username, body: post.body }) }),
+    peekToggle(post.author.id),
+    actions(
+      decide("dismiss", "desk.reports.dismiss", "button button-secondary", "check"),
+      decide("hide_post", "desk.reports.hidePost", "button button-danger", "eye-off"),
+      banForm(post.author, viewer), hideRecentForm(post.author),
+      // The list doesn't say what role they have; the server refuses the wrong one.
+      viewer.role === "owner" && roleForms(post.author)));
+}
+
+function postReports(all, viewer) {
+  const perPost = Map.groupBy(all, (report) => report.post.id);
+  return el("div", { class: "report-list" },
+    all.length ? all.map((report) => postReport(report, perPost.get(report.post.id).length, viewer)) : empty("desk.reports.empty"));
+}
+
+const queueItem = (head, reason, ...rest) => el("div", { class: "report-queue-item" },
+  el("p", { class: "report-queue-head", text: head }), el("p", { class: "report-queue-reason", text: reason }), ...rest);
+
+const profileReports = (all, viewer) => el("div", { class: "profile-report-queue" },
+  all.length ? all.map(({ id, profileUsername, profileUserId, reporter, reason }) => queueItem(
+    t("admin.profileReportHead", { profile: profileUsername, reporter }), reason,
+    actionButton("resolve-profile-report", t("admin.resolve"), { icon: "check", reportId: id }),
+    el("a", { class: "button button-quiet", icon: "person", href: `/users/${encodeURIComponent(profileUsername)}`, text: t("admin.viewProfile") }),
+    banForm({ id: profileUserId, username: profileUsername }, viewer))) : empty("admin.noProfileReports"));
+
+const PARTS = Object.freeze({
+  posts: { path: "/api/admin/reports", field: "reports", name: "reports", list: postReports },
+  profiles: { path: "/api/admin/profile-reports", field: "profileReports", name: "profileReports", list: profileReports },
+});
+const VIEWS = Object.freeze([["all", "desk.reports.all"], ...Object.entries(PARTS).map(([id, { name }]) => [id, `admin.section.${name}`])]);
+
+export const reports = {
+  load: async (ask, asked) => {
+    const view = pickView(VIEWS, asked);
+    const shown = view === "all" ? Object.values(PARTS) : [PARTS[view]];
+    return { view, parts: await Promise.all(shown.map(async (part) => ({ ...part, items: (await ask(part.path))[part.field] }))) };
+  },
+  build: ({ view, parts }, viewer) => [
+    viewSwitch("/admin/reports", VIEWS, view),
+    ...parts.map(({ name, list, items }) => deskPart(`admin.section.${name}`, `admin.lede.${name}`, list(items, viewer))),
+  ],
 };
 
-export { createProfileReportQueue, createReportQueue };
+// The AI helpers sign their reports: "WempoGPT first pass ...".
+const AI_HELPER = /^(WemposClaude|WempoGPT)\b/;
+export const byAiHelper = (reason) => AI_HELPER.test(reason ?? "");
+
+function autoModHead({ action, target, banHours }) {
+  const user = target?.username || "?";
+  if (action === "hide") return t("admin.automodHid", { user });
+  return action === "ban" ? t("admin.automodBanned", { user, hours: banHours ?? "" }) : t("admin.automodReported", { user });
+}
+
+const autoModEntry = (entry) => el("div", { class: "report-queue-item automod-entry" },
+  el("p", { class: "report-queue-head" }, autoModHead(entry), byAiHelper(entry.reason) && [" ", botChip()]),
+  el("p", { class: "report-queue-reason", text: entry.reason }),
+  el("p", { class: "hidden-post-when", text: dateTime(entry.createdAt) }),
+  entry.action === "hide" && entry.stillHidden && actionButton("post-restore", t("admin.restore"), { icon: "undo-2", postId: entry.targetId }));
+
+export const automod = {
+  load: (ask) => ask("/api/admin/automod"),
+  build: ({ actions: log }) => el("div", { class: "automod-log" }, log.length ? log.map(autoModEntry) : empty("admin.noAutomod")),
+};

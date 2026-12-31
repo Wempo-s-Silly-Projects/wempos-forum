@@ -39,7 +39,7 @@
      44px+ touch targets; the bar steps aside while the keyboard is up.
 
    Wide-content rule: nothing ever scrolls the page sideways — long code,
-   tables, and DM previews scroll inside their own boxes. */
+   and tables scroll inside their own boxes. */
 
 /* ---- all widths: never scroll the page sideways ---- */
 html,
@@ -61,8 +61,7 @@ video {
 
 pre,
 table,
-.css-queue-preview,
-.chat-messages {
+.css-queue-preview {
   overflow-x: auto;
 }
 
@@ -278,12 +277,12 @@ table,
   .mobile-bar .nav-menu-panel .shortcut-sheet > summary { min-height: 2.75rem; }
 
   /* Keyboard up: the bar yields. A text field is the only way to type
-     (search, chat, composer, reports), so :has() on focus is exact. */
+     (search, composer, reports), so :has() on focus is exact. */
   body:has(
      input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):focus,
      textarea:focus,
      [contenteditable]:focus
-   ) .mobile-bar {
+   ) :is(.mobile-bar, .app-banner) {
       display: none;
    }
 
@@ -292,6 +291,14 @@ table,
   body {
     padding-bottom: calc(4.2rem + env(safe-area-inset-bottom));
   }
+  /* "get the app" sits on top of the bar, however tall its words make it. The
+     first line is for browsers that can't measure that. */
+  .mobile-bar { anchor-name: --mobile-bar; }
+  .app-banner {
+    bottom: calc(5.9rem + env(safe-area-inset-bottom));
+    bottom: calc(anchor(--mobile-bar top) + 0.6rem);
+  }
+  body:has(.app-banner) { padding-bottom: calc(9.4rem + env(safe-area-inset-bottom)); }
 
   /* ---- touch ergonomics: primary controls get 44px+ targets ---- */
    .mobile-bar-item,
@@ -324,6 +331,7 @@ table,
   }
 
   .icon-button {
+    padding: 0;
     min-width: 2.75rem;
     min-height: 2.75rem;
   }
@@ -357,12 +365,6 @@ table,
 
   .auth-grid {
     grid-template-columns: 1fr;
-  }
-
-  /* Chat: the room stream gets viewport-fitting height instead of a fixed
-     26rem that can overrun small landscape phones. */
-  .chat-messages {
-    height: min(26rem, 55vh);
   }
 
   /* Dialogs stay on the page: the fixed dialogs cap to the viewport so

@@ -18,104 +18,61 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Apply a saved theme before styles.css paints. This same-origin script is
-// allowed by the forum's strict script-src Content Security Policy.
-let storedTheme = null;
-try {
-  storedTheme = localStorage.getItem("forum-theme");
-} catch {
-  // Storage can be blocked; CSS prefers-color-scheme remains the fallback.
-}
-if (storedTheme === "dark" || storedTheme === "light") {
-  document.documentElement.dataset.theme = storedTheme;
-}
-// Reader text size (wave 2026-11-21-4): same early apply, same fallback.
-let storedTextSize = null;
-try {
-  storedTextSize = localStorage.getItem("forum-text-size");
-} catch {
-  // Blocked storage: the default size.
-}
-if (storedTextSize === "large" || storedTextSize === "larger") {
-  document.documentElement.dataset.textSize = storedTextSize;
-}
-// An explicit "default" beats the site's default_text_size (G15), which the
-// worker stamped on <html> for devices that never chose.
-if (storedTextSize === "default") delete document.documentElement.dataset.textSize;
-// Reading comfort + high contrast (wave 5.27): painted here, before first
-// paint, like the text size. Normal spacing and links-as-styled need no
-// attribute; data-contrast always records the mode (default Auto).
+// Puts this device's look on the page before the first paint: theme, text
+// size, spacing, contrast and font. A classic script in <head>, so the page
+// never flashes. Storage can be blocked; then the defaults hold.
 {
-  const readPref = (key        )                => {
+  const root = document.documentElement;
+  const stored = (key) => {
     try {
       return localStorage.getItem(key);
     } catch {
-      return null; // Blocked storage: the default.
+      return null;
     }
   };
-  const storedLineSpacing = readPref("forum-line-spacing");
-  if (storedLineSpacing === "relaxed" || storedLineSpacing === "spacious") {
-    document.documentElement.dataset.lineSpacing = storedLineSpacing;
-  }
-  if (readPref("forum-link-underline") === "on") {
-    document.documentElement.dataset.linkUnderline = "on";
-  }
-  // Forum font (2026-12-16, Comic Sans first 2026-12-20): "standard" swaps
-  // --forum-font for the device's sans serif and downloads no font file. The
-  // default uses the reader's own Comic Sans; only readers without it get the
-  // preload for our Comic Neue stand-in.
-  if (readPref("forum-font") === "standard") {
-    document.documentElement.dataset.font = "standard";
-  } else {
-    // Is Comic Sans MS installed? Text measured in it differs from the same
-    // text in a generic family when it is. Any failure (no canvas, blocked)
-    // says no, which only means the stand-in font gets preloaded.
-    let hasComicSans = false;
+  const oneOf = (key, values) => {
+    const value = stored(key);
+    return values.includes(value) ? value : null;
+  };
+  const mark = (name, value) => { if (value) root.dataset[name] = value; };
+
+  mark("theme", oneOf("forum-theme", ["dark", "light"]));
+  mark("textSize", oneOf("forum-text-size", ["large", "larger"]));
+  // The server writes the owner's size on <html>; the reader's own "default" wins.
+  if (stored("forum-text-size") === "default") delete root.dataset.textSize;
+  mark("lineSpacing", oneOf("forum-line-spacing", ["relaxed", "spacious"]));
+  mark("linkUnderline", oneOf("forum-link-underline", ["on"]));
+  root.classList.toggle("easy-reading", stored("forum-easy-reading") === "on");
+
+  // Text drawn in Comic Sans is another width than the plain font when the
+  // device has it. When we can't tell, our own stand-in is fetched early.
+  const hasComicSans = () => {
     try {
-      const context = document.createElement("canvas").getContext("2d");
-      if (context) {
-        const sample = "mmmmmmmmmmlli 0123456789"; // i18n-ignore
-        hasComicSans = ["monospace", "serif"].some((generic) => {
-          context.font = "72px " + generic; // i18n-ignore
-          const plain = context.measureText(sample).width;
-          context.font = '72px "Comic Sans MS", ' + generic; // i18n-ignore
-          return context.measureText(sample).width !== plain;
-        });
-      }
+      const pen = document.createElement("canvas").getContext("2d");
+      const widthIn = (font) => {
+        pen.font = `72px ${font}`;
+        return pen.measureText("mmmmmmmmmmlli 0123456789").width; // i18n-ignore
+      };
+      return ["monospace", "serif"].some((plain) => widthIn(plain) !== widthIn(`"Comic Sans MS", ${plain}`));
     } catch {
-      // No canvas: treat Comic Sans as missing.
+      return false;
     }
-    if (!hasComicSans) {
-      try {
-        const preload = document.createElement("link");
-        preload.rel = "preload";
-        preload.href = "/fonts/forum/comic-neue-bold.woff2";
-        preload.as = "font";
-        preload.type = "font/woff2";
-        preload.crossOrigin = "anonymous";
-        document.head?.append(preload);
-      } catch {
-        // No preload: the font still loads from forum-font.css, a little later.
-      }
-    }
-  }
-  // Easy-reading spacing (v5.40.0): a class, only for an exact "on".
-  if (readPref("forum-easy-reading") === "on") {
-    document.documentElement.classList.add("easy-reading");
-  }
-  let moreContrastQuery = null;
-  try {
-    moreContrastQuery = typeof matchMedia === "function" ? matchMedia("(prefers-contrast: more)") : null; // i18n-ignore
-  } catch {
-    // No media queries: Auto means off.
-  }
-  const paintContrast = (deviceWantsMore         )       => {
-    const stored = readPref("forum-contrast");
-    const mode = stored === "on" || stored === "off" ? stored : "auto";
-    document.documentElement.dataset.contrast = mode;
-    const on = mode === "on" || (mode === "auto" && deviceWantsMore);
-    document.documentElement.classList.toggle("high-contrast", on);
   };
-  paintContrast(Boolean(moreContrastQuery?.matches));
-  moreContrastQuery?.addEventListener?.("change", (event) => paintContrast(Boolean(event.matches)));
+  if (stored("forum-font") === "standard") root.dataset.font = "standard";
+  else if (!hasComicSans()) {
+    const font = Object.assign(document.createElement("link"), {
+      rel: "preload", as: "font", type: "font/woff2", crossOrigin: "anonymous", href: "/fonts/forum/comic-neue-bold.woff2",
+    });
+    document.head.append(font);
+  }
+
+  // Auto follows the device, also when it changes later.
+  const wantsMore = matchMedia("(prefers-contrast: more)");
+  const paint = () => {
+    const now = oneOf("forum-contrast", ["on", "off"]) ?? "auto";
+    root.dataset.contrast = now;
+    root.classList.toggle("high-contrast", now === "on" || (now === "auto" && wantsMore.matches));
+  };
+  paint();
+  wantsMore.addEventListener("change", paint);
 }

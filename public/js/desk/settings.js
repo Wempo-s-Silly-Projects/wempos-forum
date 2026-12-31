@@ -18,266 +18,113 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// The desk's owner-only Site settings page (docs/site-settings.md), modelled
-// on Discourse's admin site settings: categories down the side, a search
-// box, "only show what I changed", and one row per setting with its label,
-// its key, a description, its default and "reset to default". Module
-// switches and typed settings share the list (GET /api/admin/settings) and
-// save through PUT. Everything is painted with textContent.
-import { api, fieldOf } from "../api.js";
-                                            
-import { t } from "../i18n.js";
-import { createInviteCodesPanel } from "./invite-codes.js";
-import { createPermalinksPanel } from "./permalinks.js";
-import { createScreenedUrlsPanel } from "./screened-urls.js";
-import { createCannedRepliesPanel } from "./canned-replies.js";
-import { createBoardTemplatesPanel } from "./board-templates.js";
-import { createDsaReportsPanel } from "./dsa-reports.js";
+// The owner's Site settings: categories at the side, a search box, "only what
+// I changed", and one row per setting.
+import { api } from "../core/api.js";
+import { el } from "../core/dom.js";
+import { t } from "../core/i18n.js";
+import { button, errorText, list, muted, picker, statusLine, tick, whileBusy } from "./parts.js";
+import { SETTING_PANELS } from "./setting-panels.js";
 
+const PATH = "/api/admin/settings";
 const ALL = "all";
-
-                             
-              
-                   
-                         
-                
-                  
-                    
-                    
-                   
-                    
-                                     
-                
-                
-                     
-                                  
-                                        
- 
-
-                           
-             
-                   
- 
-
-                               
-                                                 
-                                          
- 
-
-                           
-                                         
-                                  
- 
-
-                    
-              
-                  
-                  
- 
-
-                                                 
-                                                                                
-                                                                  
-
-const listOf =    (value         )               => (Array.isArray(value) ? value : []);
-
-const readPayload = (value         )                  => ({
-  categories: listOf                 (fieldOf(value, "categories")),
-  settings: listOf            (fieldOf(value, "settings")),
+const CATEGORY_ICONS = Object.freeze({
+  all: "list", basic: "home", posting: "pen", users: "users", onebox: "link", search: "magnifier", spam: "shield-alert", ai: "sparkles", localization: "languages", dashboard: "chart-line",
 });
+const isNumber = (row) => row.type === "int" || row.type === "float";
 
-const shown = (row            , value         )         => {
+function shownValue(row, value) {
   if (row.type === "bool") return t(value ? "readingComfort.contrastOn" : "readingComfort.contrastOff");
   return value === "" ? t("siteSettings.blank") : String(value);
-};
-
-function text                                       (document          , tag   , value        , className         )                           {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  node.textContent = value;
-  return node;
 }
 
-function labelOf(rows                       , key        )         {
-  const row = rows.find((candidate) => candidate.key === key);
-  return row ? t(row.labelKey) : key;
+export function settingMatches(row, query) {
+  const about = [t(row.labelKey), t(row.descriptionKey), row.key].join(" ").toLowerCase();
+  return query.toLowerCase().split(/\s+/).every((word) => about.includes(word));
 }
 
-// The control for one row; commit(value) saves it.
-function control(document          , row            , commit                                         )              {
+function valueInput(row) {
+  if (row.type === "enum") return picker(list(row.choices).map((choice) => [choice, choice]), { value: row.value, disabled: row.locked === true });
+  const limits = isNumber(row) ? { type: "number", min: row.min, max: row.max, step: row.type === "int" ? 1 : "any" } : { type: "text", maxlength: row.maxLength || null };
+  return el("input", { ...limits, value: String(row.value), disabled: row.locked === true });
+}
+
+function head(row, save) {
+  const words = [el("span", { class: "desk-setting-label", text: t(row.labelKey) }), el("code", { class: "desk-setting-key", text: row.key })];
   if (row.type === "bool") {
-    const input = document.createElement("input");
-    input.type = "checkbox";
-    input.checked = row.value === true;
-    input.disabled = row.locked === true;
-    input.addEventListener("change", () => commit(input.checked, input));
-    return input;
+    const box = el("input", { type: "checkbox", checked: row.value === true, disabled: row.locked === true });
+    box.addEventListener("change", () => save({ value: box.checked }, box));
+    return [el("label", { class: "desk-setting-head" }, box, words), muted(t(row.descriptionKey))];
   }
-  const wrap = document.createElement("span");
-  wrap.className = "desk-setting-edit";
-  let input                                      ;
-  if (row.type === "enum") {
-    input = document.createElement("select");
-    for (const choice of row.choices || []) {
-      const option = text(document, "option", choice);
-      option.value = choice;
-      option.selected = choice === row.value;
-      input.append(option);
-    }
-  } else {
-    input = document.createElement("input");
-    const numeric = row.type === "int" || row.type === "float";
-    input.type = numeric ? "number" : "text";
-    if (numeric) {
-      Object.assign(input, { min: String(row.min), max: String(row.max), step: row.type === "int" ? "1" : "any" });
-    }
-    if (row.maxLength) input.maxLength = row.maxLength;
-    input.value = String(row.value);
-  }
-  input.disabled = row.locked === true;
-  const save = text(document, "button", t("common.save"), "button");
-  save.type = "button";
-  save.disabled = row.locked === true;
-  const read = () => (row.type === "int" || row.type === "float" ? Number(input.value) : input.value);
-  save.addEventListener("click", () => commit(read(), save));
-  wrap.append(input, save);
-  return wrap;
+  const input = valueInput(row);
+  const saver = button(t("common.save"), "save", () => save({ value: isNumber(row) ? Number(input.value) : input.value }, saver));
+  saver.disabled = row.locked === true;
+  input.id = `setting-${row.key}`;
+  return [el("label", { class: "desk-setting-head", for: input.id }, words), muted(t(row.descriptionKey)),
+    el("span", { class: "desk-setting-edit" }, input, saver)];
 }
 
-function settingRow(document          , row            , rows                       , onSave             , request                  = api)              {
-  const item = document.createElement("li");
-  item.className = "desk-setting" + (row.changed ? " is-changed" : "");
-  item.dataset.key = row.key;
-  const head = document.createElement("label");
-  head.className = "desk-setting-head";
-  const commit = (value         , busy      ) => onSave({ key: row.key, value }, busy);
-  const edit = control(document, row, commit);
-  if (row.type === "bool") head.append(edit);
-  head.append(text(document, "span", t(row.labelKey), "desk-setting-label"));
-  head.append(text(document, "code", row.key, "desk-setting-key"));
-  item.append(head);
-  item.append(text(document, "p", t(row.descriptionKey), "muted"));
-  if (row.type !== "bool") item.append(edit);
-  const meta = document.createElement("p");
-  meta.className = "desk-setting-meta";
-  meta.append(text(document, "span", t("siteSettings.default", { value: shown(row, row.default) })));
-  if (row.changed && !row.locked) {
-    const reset = text(document, "button", t("siteSettings.reset"), "button-link");
-    reset.type = "button";
-    reset.addEventListener("click", () => onSave({ key: row.key, reset: true }, reset));
-    meta.append(reset);
-  }
-  item.append(meta);
-  if (row.locked) item.append(text(document, "p", t("modules.locked"), "desk-module-note"));
-  // invite_only (E2): its codes live right under the switch.
-  if (row.key === "invite_only" && row.value === true) item.append(createInviteCodesPanel(document, request));
-  // permalinks (G6): the mappings live right under the switch.
-  if (row.key === "permalinks" && row.value === true) item.append(createPermalinksPanel(document, request));
-  // screened links (F7): the list lives right under the switch.
-  if (row.key === "screened-urls" && row.value === true) item.append(createScreenedUrlsPanel(document, request));
-  // canned replies (C6): the library lives right under the switch.
-  if (row.key === "discourse-templates" && row.value === true) item.append(createCannedRepliesPanel(document, request));
-  // post templates (A12): one box per board under the switch.
-  if (row.key === "topic-templates" && row.value === true) item.append(createBoardTemplatesPanel(document, request));
-  // illegal-content reports (F9): the staff-only audit trail under the switch.
-  if (row.key === "dsa-reporting" && row.value === true) item.append(createDsaReportsPanel(document, request));
-  if (row.deps?.length) {
-    const list = row.deps.map((key) => labelOf(rows, key)).join(", ");
-    item.append(text(document, "p", t("modules.needs", { list }), "desk-module-note"));
-  }
-  if (row.value === true && row.dependents?.length) {
-    const list = row.dependents.map((key) => labelOf(rows, key)).join(", ");
-    item.append(text(document, "p", t("modules.alsoOff", { list }), "desk-module-note"));
-  }
-  return item;
+function settingRow(row, labels, saveSetting) {
+  const save = (change, control) => saveSetting({ key: row.key, ...change }, control);
+  const note = (text) => el("p", { class: "desk-module-note", text });
+  const names = (keys) => ({ list: keys.map((key) => labels.get(key) ?? key).join(", ") });
+  const reset = row.changed && !row.locked && button(t("siteSettings.reset"), "undo-2", (event) => save({ reset: true }, event.currentTarget), "button-link");
+  return el("li", { class: `desk-setting${row.changed ? " is-changed" : ""}`, data: { key: row.key } },
+    head(row, save),
+    el("p", { class: "desk-setting-meta" }, el("span", { text: t("siteSettings.default", { value: shownValue(row, row.default) }) }), reset),
+    row.locked && note(t("modules.locked")),
+    row.value === true && SETTING_PANELS[row.key]?.(),
+    list(row.deps).length > 0 && note(t("modules.needs", names(row.deps))),
+    row.value === true && list(row.dependents).length > 0 && note(t("modules.alsoOff", names(row.dependents))));
 }
 
-const matches = (row            , query        )          => {
-  if (!query) return true;
-  const haystack = [t(row.labelKey), t(row.descriptionKey), row.key].join(" ").toLowerCase();
-  return query.toLowerCase().split(/\s+/).filter(Boolean).every((word) => haystack.includes(word));
-};
+function settingsPage(first) {
+  let { categories, settings } = first;
+  let [category, query, onlyChanged] = [ALL, "", false];
+  const status = statusLine("desk-settings-status");
+  const rail = el("nav", { class: "desk-settings-rail", "aria-label": t("admin.section.siteSettings") });
+  const rows = el("ul", { class: "desk-setting-list" });
 
-// createSettingsPanel(data, document, request) -> the page body. Each save
-// repaints from the server's answer, keeping the category, search and filter.
-export function createSettingsPanel(data                                 , document          , request                  = api)              {
-  const view = { category: ALL, query: "", onlyChanged: false };
-  let payload                  = { categories: data?.categories || [], settings: data?.settings || [] };
-  const panel = text(document, "div", "", "desk-settings");
-  const status = text(document, "p", "", "desk-settings-status");
-  status.setAttribute("role", "status");
-
-  const tools = text(document, "div", "", "desk-settings-tools");
-  const searchLabel = text(document, "label", "", "desk-settings-search");
-  const search = document.createElement("input");
-  search.type = "search";
-  search.setAttribute("aria-label", t("settings.filterLabel"));
-  search.placeholder = t("settings.filterLabel");
-  searchLabel.append(search);
-  const changedLabel = text(document, "label", "", "desk-settings-changed");
-  const changed = document.createElement("input");
-  changed.type = "checkbox";
-  changedLabel.append(changed, text(document, "span", t("siteSettings.onlyChanged")));
-  tools.append(searchLabel, changedLabel);
-
-  const layout = text(document, "div", "", "desk-settings-layout");
-  const rail = document.createElement("nav");
-  rail.className = "desk-settings-rail";
-  rail.setAttribute("aria-label", t("admin.section.siteSettings"));
-  const list = text(document, "ul", "", "desk-setting-list");
-  layout.append(rail, list);
-
-  const visible = (row            )          => (view.category === ALL || row.category === view.category)
-    && (!view.onlyChanged || row.changed === true) && matches(row, view.query);
-
-  function paintRail() {
-    const entries                    = [{ id: ALL, labelKey: "desk.reports.all" }, ...payload.categories];
-    rail.replaceChildren(...entries.map((category) => {
-      const count = payload.settings.filter((row) => (category.id === ALL || row.category === category.id)
-        && (!view.onlyChanged || row.changed) && matches(row, view.query)).length;
-      const button = text(document, "button", t(category.labelKey) + " (" + count + ")", "desk-settings-cat");
-      button.type = "button";
-      button.dataset.category = category.id;
-      if (category.id === view.category) button.setAttribute("aria-current", "true");
-      button.addEventListener("click", () => {
-        view.category = category.id;
-        paint();
-      });
-      return button;
-    }));
-  }
-
-  function paint() {
+  const shown = (id) => settings.filter((row) => (id === ALL || row.category === id) && (!onlyChanged || row.changed) && settingMatches(row, query));
+  const paintRail = () => rail.replaceChildren(...[{ id: ALL, labelKey: "desk.reports.all" }, ...categories].map(({ id, labelKey }) => {
+    const pick = button(`${t(labelKey)} (${shown(id).length})`, CATEGORY_ICONS[id], () => {
+      category = id;
+      paint();
+      rail.querySelector("[aria-current]").focus();
+    }, "desk-settings-cat");
+    if (id === category) pick.setAttribute("aria-current", "true");
+    return pick;
+  }));
+  const paint = () => {
     paintRail();
-    const rows = payload.settings.filter(visible);
-    list.replaceChildren(...(rows.length
-      ? rows.map((row) => settingRow(document, row, payload.settings, save, request))
-      : [text(document, "li", t("siteSettings.empty"), "muted")]));
-  }
-
-  async function save(body          , busy             )                {
-    if (busy) busy.disabled = true;
+    const labels = new Map(settings.map((row) => [row.key, t(row.labelKey)]));
+    const found = shown(category);
+    rows.replaceChildren(...(found.length ? found.map((row) => settingRow(row, labels, save)) : [el("li", { class: "muted", text: t("siteSettings.empty") })]));
+  };
+  async function save(change, control) {
     try {
-      const result = await request("/api/admin/settings", { method: "PUT", body });
-      payload = readPayload(result);
-      paint();
+      ({ categories, settings } = await whileBusy(control, () => api(PATH, { method: "PUT", body: change })));
       status.textContent = t("feed.bookmarkSaved");
-    } catch (error         ) {
-      paint();
-      const message = fieldOf(error, "message");
-      status.textContent = typeof message === "string" && message ? message : t("api.requestFailed", { status: 0 });
+    } catch (error) {
+      status.textContent = errorText(error);
     }
+    paint();
+    rows.querySelector(`[data-key="${CSS.escape(change.key)}"] :is(input, select)`)?.focus();
   }
 
-  search.addEventListener("input", () => {
-    view.query = search.value.trim();
+  const search = el("input", { type: "search", "aria-label": t("settings.filterLabel"), placeholder: t("settings.filterLabel"), on: { input: () => {
+    query = search.value.trim();
     paint();
-  });
-  changed.addEventListener("change", () => {
-    view.onlyChanged = changed.checked;
+  } } });
+  const { box, label } = tick("desk-settings-changed", t("siteSettings.onlyChanged"), { on: { change: () => {
+    onlyChanged = box.checked;
     paint();
-  });
+  } } });
   paint();
-  panel.append(tools, status, layout);
-  return panel;
+  return el("div", { class: "desk-settings" },
+    el("div", { class: "desk-settings-tools" }, el("label", { class: "desk-settings-search" }, search), label,
+      typeof first.siteLockUrl === "string" && el("a", { class: "button button-secondary", icon: "open", href: first.siteLockUrl, text: t("siteLock.link") })),
+    status, el("div", { class: "desk-settings-layout" }, rail, rows));
 }
+
+export const settings = { load: (ask) => ask(PATH), build: settingsPage };
