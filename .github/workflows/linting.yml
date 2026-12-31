@@ -51,7 +51,7 @@ jobs:
 
       # Report-only until styles.css's existing cascade-order findings are
       # settled; drop continue-on-error with that cleanup.
-      - name: Stylelint
+      - name: Biome (CSS)
         if: ${{ !cancelled() }}
         continue-on-error: true
         run: pnpm lint:css

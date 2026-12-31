@@ -24,6 +24,8 @@
 // Wempo's rule (2026-12-31):
 // - OSI approved, and the FSF calls it free or says nothing: yes.
 // - Neither the OSI nor the FSF approves it: no.
+// - CC0-1.0 and CC-BY-4.0: no. The FSF calls them free, but the OSI hasn't
+//   approved them.
 // - The FSF rejects it: no, even when the OSI approves it.
 // - It must also work together with AGPL-3.0, the forum's own licence.
 // Before adding one, look it up on https://spdx.org/licenses/ (OSI) and
@@ -42,9 +44,6 @@ const ALLOWED = new Set([
   // OSI approved, not on the FSF's list at all. It only asks you to pass on its
   // text or a link, so nothing in it clashes with AGPLv3.
   "BlueOak-1.0.0",
-  // Free per the FSF, which advises against both for software, and not OSI
-  // approved. The rule doesn't cover these; kept for now.
-  "CC0-1.0", "CC-BY-4.0",
 ]);
 
 // Reads an SPDX expression. AND binds tighter than OR; anything it can't read,

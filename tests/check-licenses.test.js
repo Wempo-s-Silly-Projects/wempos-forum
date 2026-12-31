@@ -22,12 +22,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { findProblems, isAllowed } from "../scripts/check-licenses.js";
 
-test("Wempo's licence rule: OSI approved or on the FSF's free list, never rejected by the FSF", () => {
-  for (const ok of ["MIT", "Apache-2.0", "AGPL-3.0-or-later", "BlueOak-1.0.0", "MIT-0", "0BSD", "CC0-1.0", "CC-BY-4.0"]) {
+test("Wempo's licence rule: OSI approved, never rejected by the FSF", () => {
+  for (const ok of ["MIT", "Apache-2.0", "AGPL-3.0-or-later", "BlueOak-1.0.0", "MIT-0", "0BSD"]) {
     assert.equal(isAllowed(ok), true, ok);
   }
-  // No approval from either; Artistic-1.0 and NASA-1.3 are OSI approved but the FSF says nonfree.
-  for (const bad of ["CC-BY-3.0", "PSF-2.0", "Artistic-1.0", "NASA-1.3", "BUSL-1.1", "Unknown", "", undefined]) {
+  // The OSI approves none of these except Artistic-1.0 and NASA-1.3, which the FSF calls nonfree.
+  for (const bad of ["CC0-1.0", "CC-BY-4.0", "CC-BY-3.0", "PSF-2.0", "Artistic-1.0", "NASA-1.3", "BUSL-1.1", "Unknown", "", undefined]) {
     assert.equal(isAllowed(bad), false, String(bad));
   }
 });

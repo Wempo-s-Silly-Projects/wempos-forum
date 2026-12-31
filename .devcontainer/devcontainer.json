@@ -29,7 +29,7 @@
     "vscode": {
       "extensions": [
         "dbaeumer.vscode-eslint",
-        "stylelint.vscode-stylelint",
+        "biomejs.biome",
         "EditorConfig.EditorConfig"
       ]
     }

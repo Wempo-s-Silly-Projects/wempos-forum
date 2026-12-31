@@ -74,11 +74,14 @@ overrides:
   # Only js-yaml's own command line uses argparse, and we never run that. Its
   # PSF-2.0 licence isn't on our list (scripts/check-licenses.js).
   'js-yaml>argparse': '-'
-  # Both bring in a CC0-1.0 or CC-BY-4.0 package, which our rule refuses. youch
+  # These two bring in a CC0-1.0 or CC-BY-4.0 package, which our rule refuses. youch
   # draws wrangler's error page in the browser; the terminal still shows the
   # error. browserslist reads browser names, which our core-js test spells out.
   'miniflare>youch': '-'
   'core-js-compat>browserslist': '-'
+  # CC0-1.0 too. Only css-tree's value checker reads it; the Worker uses just
+  # the parser, generator and walker (api/profile-css.js).
+  'css-tree>mdn-data': '-'
 
 allowedDeprecatedVersions:
   # via bad-words-next

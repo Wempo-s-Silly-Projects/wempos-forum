@@ -5,7 +5,7 @@
   // Glimmer or SCSS formatters.
   "eslint.validate": ["javascript", "html"],
 
-  // eslint and stylelint fix on save
+  // eslint fixes on save
   "editor.codeActionsOnSave": {
     "source.fixAll": "explicit"
   },
@@ -13,8 +13,8 @@
   "task.autoDetect": "off",
   "eslint.debug": false,
 
-  // stylelint checks the CSS
-  "stylelint.validate": ["css"],
+  // Biome checks the CSS, with its own defaults (no config file)
+  "biome.requireConfiguration": false,
 
   // disable other stylesheet linters
   "css.validate": false,
