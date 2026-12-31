@@ -298,6 +298,23 @@ test("positions still hold after a topic wakes", async () => {
   assert.equal(await visit("/viewtopic.php?t=12&start=2"), 404);
 });
 
+test("old addresses that sat on the front page still work, and ours stays ours", async () => {
+  const [wordpress, smf, invision] = [await world("bbpress", { 7: [{}, {}] }), await world("smf", { 7: [{}, {}] }), await world("invision", { 7: [{}, {}] })];
+  const { first, visit } = wordpress;
+  assert.deepEqual([await visit("/?p=700"), await visit("/?post_type=reply&p=701"), await visit("/?p=9999")], [`/posts/${first}`, `/posts/${first}#reply-${first + 1}`, 200]);
+  assert.equal(await smf.visit("/?topic=7.msg701"), `/posts/${smf.first}#reply-${smf.first + 1}`);
+  assert.equal(await invision.visit("/?showtopic=7"), `/posts/${invision.first}`);
+  for (const path of ["/", "/?q=p&p=700", "/?settings=security&p=700", "/?view=new&p=700", "/?utm_source=x"]) assert.equal(await visit(path), 200, path);
+});
+
+test("vBulletin's archive without slashes, and a Discourse topic whose title is 0", async () => {
+  const old = await world("vbulletin", { 7: [{}, {}] });
+  for (const path of ["/archive/index.php?t-7.html", "/forums/archive/index.php?t-7-p-1.html", "/forums/archive/index.php/t-7.html"]) assert.equal(await old.visit(path), `/posts/${old.first}`, path);
+  assert.equal(await old.visit("/forums/archive/index.php?f-3.html"), "/tag/chatter");
+  const discourse = await world("discourse", { 7: [{}, {}] });
+  assert.equal(await discourse.visit("/t/0/7?page=1"), `/posts/${discourse.first}`);
+});
+
 test("an old address never takes a page of ours", async () => {
   const { visit } = await world("discourse", { 12: flat(2) }, { slugs: ["general"] });
   for (const path of ["/", "/c/general", "/users/ann", "/top", "/search?q=x"]) assert.equal(typeof await visit(path), "number", path);

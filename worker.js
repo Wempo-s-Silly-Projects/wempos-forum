@@ -110,7 +110,7 @@ import { handleTagRoutes } from "./api/tags.js";
 import { handleSuggestedPostRoutes } from "./api/suggested-posts.js";
 import { handlePostListRoutes } from "./api/post-lists.js";
 import { handlePublishedPageRoutes } from "./api/published-pages.js";
-import { handlePermalinkRoutes, permalinkRedirect } from "./api/permalinks.js";
+import { handlePermalinkRoutes, isOldFront, permalinkRedirect } from "./api/permalinks.js";
 import { handleBookmarkFolderRoutes } from "./api/bookmark-folders.js";
 import { handleBookmarkReminderRoutes } from "./api/bookmark-reminders.js";
 import { handleReportRoutes } from "./api/reports.js";
@@ -224,7 +224,7 @@ async function serveStatic(request, env, ctx) {
     const file = honestStatus(await env.ASSETS.fetch(unconditional(request)), url);
     const page = await stampPage(file, env, request, url, (read) => answerRequest(read, env, ctx));
     // An old address may have moved; only a 404 is looked up.
-    const moved = page.status === 404 ? await permalinkRedirect(request, env, url) : null;
+    const moved = page.status === 404 || isOldFront(url) ? await permalinkRedirect(request, env, url) : null;
     if (moved) await page.body?.cancel();
     else countPageView(request, env, url, page, ctx);
     return moved ? secureResponse(moved) : markAdminHost(withDiscoveryHeaders(secureResponse(page), url.pathname), env, url);
