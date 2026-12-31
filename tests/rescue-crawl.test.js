@@ -200,6 +200,11 @@ test("each software's boards, topics and pictures may be asked for, in one shape
     ["invision", "index.php?showtopic=12&st=20", ["topic", "12", "20", "index.php?showtopic=12&st=20"]],
     ["xenforo", "threads/nice-cup.12/page-2?order=x", ["topic", "12", "2", "threads/nice-cup.12/page-2"]],
     ["xenforo", "index.php?threads/nice-cup.12/", ["topic", "12", "", "index.php?threads/nice-cup.12/"]],
+    ["vanilla", "discussion/12/nice-cup?utm=x", ["topic", "12", "", "discussion/12/nice-cup"]],
+    ["vanilla", "discussion/12/nice-cup/p1", ["topic", "12", "", "discussion/12/nice-cup"]],
+    ["vanilla", "discussion/12/nice-cup/p3#latest", ["topic", "12", "3", "discussion/12/nice-cup/p3"]],
+    ["vanilla", "categories/tea-cups/p2", ["board", "tea-cups", "2", "categories/tea-cups/p2"]],
+    ["vanilla", "categories/p1", ["board", "p1", "", "categories/p1"]],
     ["xenforo", "forums/calendar/", ["board", "calendar", "", "forums/calendar/"]],
     ["mybb", "thread-12-page-1.html", ["topic", "12", "", "thread-12.html"]],
     ["mybb", "Thread-nice-cup?page=2", ["topic", "nice-cup", "2", "Thread-nice-cup?page=2"]],
@@ -228,6 +233,7 @@ test("signing in, posting, searching, profiles, messages and 'mark read' are nev
     "login/", "profile/5-pip/", "messenger/", "search/?q=tea", "topic/12-x/?do=reportComment&comment=3", "forum/3-x/?do=markRead", "index.php?app=core&module=global&section=login", "register/",
     "login/login", "threads/nice-cup.12/reply", "threads/nice-cup.12/add-reply", "threads/nice-cup.12/latest", "threads/nice-cup.12/watch", "members/pip.5/", "conversations/", "whats-new/", "forums/-/mark-read", "account/", "posts/99/",
     "showthread.php?tid=5&action=lastpost", "showthread.php?tid=5&action=threaded", "thread-5-lastpost.html", "private.php?action=read", "usercp2.php?action=addsubscription",
+    "discussion/bookmark/12/abc", "discussion/comment/5", "discussion/12/cup/p2/x", "categories/markread/tea/x", "categories/tea?action=x", "entry/signin", "entry/signout/abc", "messages/inbox", "post/discussion", "post/comment/12",
     "sub%2f..%2fviewtopic.php?t=5", "wp-login.php", "config.php", "avatars/pip.png",
   ];
   for (const engine of CRAWL_ENGINES) for (const path of never) assert.equal(crawlable(BASE + path, engine, BASE), false, `${engine} ${path}`);

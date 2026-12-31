@@ -26,7 +26,7 @@
 // The browser (crawl.js) reads links with it and the Worker (api/import/crawl.js)
 // checks every address and every redirect with it again.
 
-export const CRAWL_ENGINES = Object.freeze(["phpbb", "vbulletin", "smf", "invision", "xenforo", "mybb", "generic"]);
+export const CRAWL_ENGINES = Object.freeze(["phpbb", "vbulletin", "smf", "invision", "xenforo", "mybb", "vanilla", "generic"]);
 /** What robots.txt calls us. */
 export const CRAWLER_NAME = "WemposForumRescue";
 export const MAX_PAGES_PER_CALL = 6;
@@ -108,6 +108,11 @@ const RULES = {
     board(/^Forum-(?<id>[^/?]+)$/, { keep: PAGE, add: EVERY_AGE.mybb }),
     image(/^attachment\.php$/, { need: { aid: NUM } }),
   ],
+  vanilla: [ // bookmarking, closing and the like have a word where the number goes
+    topic(/^discussion\/(?<id>\d{1,10})(?:\/(?!p\d+\/?$)[^/?]*)?(?:\/p(?<page>\d+))?\/?$/),
+    board(/^categories\/(?<id>(?!(?:all|followed)(?:\/|$))[^/?]+)(?:\/p(?<page>\d+))?\/?$/),
+    index(/^categories\/?$/),
+  ],
 };
 // Forums we have no reader for: every shape above that says what it is, and a few more.
 RULES.generic = [
@@ -171,7 +176,7 @@ function describe(rule, groups, path, kept) {
     isFirst = Number(value) <= (["start", "st"].includes(name) ? 0 : 1);
     return !isFirst;
   });
-  const shown = isFirst ? path.replace(/\/page-?\/?[01]\/?$|\/page__st__0\/?$/, "/").replace(/-page-[01](?=\.html$)|-0(?=\.html$)/, "") : path;
+  const shown = isFirst ? path.replace(/\/page-?\/?[01]\/?$|\/page__st__0\/?$/, "/").replace(/\/p[01]\/?$/, "").replace(/-page-[01](?=\.html$)|-0(?=\.html$)/, "") : path;
   const search = [...params, ...Object.entries(rule.add ?? {})].map(([name, value]) => (value === "" ? name : `${name}=${value}`)).join(rule.kind === "image" ? ";" : "&");
   return { id, place: isFirst || place === undefined ? "" : whole(place), address: shown + (search && (shown.includes("?") ? "&" : "?") + search) };
 }
