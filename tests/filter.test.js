@@ -41,6 +41,34 @@ test("scramble and stitching catch spaced and one-letter-off spellings", () => {
   assert.equal(applyWordFilter("is land", "island"), "is land");
 });
 
+test("pattern entries see words spelled out in pieces", () => {
+  const pattern = "/(?<![\\p{L}\\p{N}])[\\p{L}\\p{N}]*badger[\\p{L}\\p{N}]*(?![\\p{L}\\p{N}])/u";
+  assert.equal(applyWordFilter("you b a d g e r", pattern), "you ###########");
+  assert.equal(applyWordFilter("you ba dg er s ok bye", pattern), "you ######## s ok bye");
+  assert.equal(applyWordFilter("b a d g e is fine", pattern), "b a d g e is fine");
+  assert.equal(applyWordFilter("it is so, as so it is", "/asso/,/isso/"), "it is so, as so it is");
+});
+
+test("q and @ standing in for g are read as g", () => {
+  const list = "/bigger/,stagger";
+  for (const text of ["bi@@er", "biqqer", "bigqer", "BiQ@er", "b i q q e r", "bi @@ er", "sta@@er", "st4qqer"]) {
+    assert.equal(applyWordFilter(text, list), "#".repeat(text.length), text);
+  }
+  for (const text of ["bi@gger.com", "hi @gger", "big @er", "biqer", "faq"]) {
+    assert.equal(applyWordFilter(text, "/bigger/,stagger,fag"), text);
+  }
+  assert.equal(containsFilteredWord("xbiqqerx", list), true);
+});
+
+test("a long spelled-out text stays cheap", () => {
+  const text = "b a d g e ".repeat(5000);
+  applyWordFilter(text, BUILTIN_FILTER_WORDS);
+  const started = performance.now();
+  applyWordFilter(text, BUILTIN_FILTER_WORDS);
+  applyWordFilter("a@@ q q ".repeat(5000), BUILTIN_FILTER_WORDS);
+  assert.ok(performance.now() - started < 1500, String(performance.now() - started));
+});
+
 test("regex and glob entries mask; slow patterns are dropped", () => {
   assert.equal(applyWordFilter("badwords coolscrub", "/badwords?/,*scrub*"), "######## #########");
   assert.equal(isPatternTooSlow("(a+)+"), true);
