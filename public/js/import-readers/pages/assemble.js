@@ -209,7 +209,8 @@ function takeTopicPage(all, facts, page, save, member) {
     if (id && name && (all.names.get(id)?.at ?? -1) <= (page.at ?? 0)) all.names.set(id, { name, at: page.at ?? 0, joined: post.author.joined, ownZone: zone, member, pageAt: page.at });
   }
   topic.views ??= [];
-  topic.views.push({ at: page.at ?? 0, page: facts.topic.page ?? 1, ids });
+  // Answers sorted under each other, or by votes: a page is no stretch of ids then.
+  if (!facts.topic.unordered) topic.views.push({ at: page.at ?? 0, page: facts.topic.page ?? 1, ids });
 }
 
 /** Posts an earlier save had and a later one of the same stretch doesn't: taken down. */
@@ -218,7 +219,7 @@ export function takenDown(topic, posts) {
   const views = (topic.views ?? []).filter(({ at, ids }) => at > 0 && ids.length > 1);
   for (const late of views) {
     // A topic's opening post can have an id of its own kind ("d-12"), and then the page starts at the start.
-    const isStart = late.ids.some((id) => id.startsWith("d-"));
+    const isStart = late.page === 1 && late.ids.some((id) => id.startsWith("d-"));
     const numbers = late.ids.map(Number).filter(Number.isFinite);
     const [low, high] = [isStart ? 0 : Math.min(...numbers), Math.max(...numbers)];
     const there = new Set(late.ids);
@@ -442,10 +443,12 @@ const OLD_PATHS = {
   smf: [(t) => `/index.php?topic=${t}.0`, (p) => `/index.php?msg=${p}`],
   invision: [(t) => `/index.php?showtopic=${t}`, (p) => `/index.php?act=findpost&pid=${p}`],
   xenforo: [(t) => `/threads/${t}/`, (p) => `/posts/${p}/`],
+  vanilla: [(t) => `/discussion/${t}`, (p) => (p.startsWith("d-") ? "" : `/discussion/comment/${p}`)], // the opening post's address is the topic's
 };
 const oldPath = (engine, kind, id) => {
   const make = OLD_PATHS[engine]?.[kind];
-  return make ? { oldPaths: [make(id)] } : {};
+  const path = make?.(id);
+  return path ? { oldPaths: [path] } : {};
 };
 
 const WHY = {

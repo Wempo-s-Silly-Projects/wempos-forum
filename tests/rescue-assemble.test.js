@@ -101,14 +101,16 @@ test("the forum's name is what most pages say, not a theme's word for its front 
 });
 
 test("a taken-down post is noticed on a page whose first post has no plain number for an id", () => {
-  const goneFrom = (early, late) => {
+  const goneFrom = (early, late, page = 1) => {
     const posts = new Map([...early.map((id) => [id, { pageAt: 10 }]), ...late.map((id) => [id, { pageAt: 20 }])]);
-    return [...takenDown({ views: [{ at: 10, ids: early }, { at: 20, ids: late }] }, posts)];
+    return [...takenDown({ views: [{ at: 10, page: 1, ids: early }, { at: 20, page, ids: late }] }, posts)];
   };
   assert.deepEqual(goneFrom(["101", "102", "103"], ["101", "103"]), ["102"]);
   assert.deepEqual(goneFrom(["d-12", "34", "35", "36"], ["d-12", "34", "36"]), ["35"]);
   // The opening post shows that the page starts at the start, so the first reply counts too.
   assert.deepEqual(goneFrom(["d-12", "34", "35", "36"], ["d-12", "35", "36"]), ["34"]);
+  // Some pages repeat it on top of page two.
+  assert.deepEqual(goneFrom(["d-12", "34", "35", "36"], ["d-12", "35", "36"], 2), []);
   // A shorter save says nothing about what comes after it.
   assert.deepEqual(goneFrom(["d-12", "34", "35", "36"], ["d-12", "34"]), []);
   assert.deepEqual(goneFrom(["9n1", "9n2", "9n3"], ["9n1", "9n3"]), []);

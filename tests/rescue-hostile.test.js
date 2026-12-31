@@ -21,7 +21,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { PAGE_ENGINES } from "../public/js/import-readers/sources.js";
+import { ENGINES } from "../public/js/import-readers/pages/engines/index.js";
 import { parseHtml } from "../public/js/import-readers/pages/html-tree.js";
 
 /** Pages made to keep a reader busy for minutes: 200 KB of one piece, never closed. */
@@ -33,6 +33,9 @@ const PIECES = {
   spans: '<span class="x y z">a',
   lists: "<ul><li>",
   dates: "2018-01-02 10:11 ",
+  comments: '</div><li id="Comment_2" class="Item"><a href="/discussion/1/a"><div class="Message">',
+  embeds: '<blockquote rel="a"><div data-embedjson="{&quot;embedType&quot;:&quot;quote&quot;,&quot;body&quot;:&quot;a&quot;}">',
+  scripts: "<script>window['vanillaInitialLayout'] = {\"a\":[{</script>",
 };
 const PAGES = {
   phpbb: ["viewtopic.php?t=1", '<body id="phpbb" class="viewtopic"><div id="page-body">'],
@@ -41,12 +44,13 @@ const PAGES = {
   invision: ["index.php?showtopic=1", '<body id="ipboard_body"><div class="ipsLayout">'],
   xenforo: ["threads/a.1/", '<html id="XF" data-template="thread_view"><body>'],
   mybb: ["showthread.php?tid=1", '<div id="posts">'],
+  vanilla: ["discussion/1/a", '<body id="vanilla_discussion_index" class="Vanilla"><ul class="MessageList"><li id="Comment_1" class="Item"><div class="Message">'],
 };
 
-for (const engine of PAGE_ENGINES.filter((name) => name in PAGES)) {
-  test(`${engine}: a page made to stall the reader is over in seconds`, async () => {
+for (const reader of ENGINES) {
+  const engine = reader.id;
+  test(`${engine}: a page made to stall the reader is over in seconds`, () => {
     const [path, start] = PAGES[engine];
-    const reader = await import(`../public/js/import-readers/pages/engines/${engine}.js`);
     for (const [name, piece] of Object.entries(PIECES)) {
       const html = start + piece.repeat(200_000 / piece.length);
       const before = process.cpuUsage();
