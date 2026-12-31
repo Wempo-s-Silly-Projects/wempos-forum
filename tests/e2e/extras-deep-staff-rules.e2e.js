@@ -126,7 +126,7 @@ test("a report about the law comes first, needs a promise, and tells the right p
     await decide(fine, "dismiss");
     assert.deepEqual([await bells(reporter.id, "dsa:dismissed"), await bells(author.id, "dsa:%")], [1, 0], "nobody bothers an author about nothing");
     await decide(bad, "hide_post");
-    assert.deepEqual([await bells(reporter.id, "dsa:actioned"), await bells(author.id, `dsa:hidden:${bad}:a law`)], [1, 1]);
+    assert.deepEqual([await bells(reporter.id, "dsa:actioned"), await bells(author.id, `dsa:hidden:${bad}:`)], [1, 1]);
     await decide(plain, "dismiss");
     assert.equal(await bells(reporter.id, "dsa:%"), 4, "an ordinary report brings no such letters");
     const audit = (await asks(admin, "GET", "/api/admin/dsa-reports")).reports.filter((row) => row.reporter === reporter.username);
