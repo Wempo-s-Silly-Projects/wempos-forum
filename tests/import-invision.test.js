@@ -334,13 +334,13 @@ test("Invision: banned and waiting members don't sign in with their old password
   const start = (members) => [oldPost(1, 1, { new_topic: 1 }), ...members.map((m) => oldPost(m.member_id, 1, { author_id: m.member_id }))];
   const old = cast([
     ["ann"], ["banned", { member_banned: 1 }], ["suspended", { temp_ban: `${EARLIER - 99}:${LATER}:1:d` }], ["suspension ran out", { temp_ban: `1:${EARLIER}:1:d` }], ["waiting"], ["lost the password"],
-    ["group that sees nothing", { member_group_id: 5 }],
+    ["group that sees nothing", { member_group_id: 5 }], ["second group sees", { member_group_id: 5, mgroup_others: ",3," }],
   ]);
   const id = (members, name) => members.find((m) => m.name === name).member_id;
   const three = { ...IPB3, ibf_groups: [...IPB3.ibf_groups, { g_id: 5, g_view_board: 0, g_perm_id: "3", g_other_topics: 1 }], ibf_members: old, ibf_posts: start(old) };
   const validating = [{ vid: "a", member_id: id(old, "waiting"), new_reg: 1, lost_pass: 0 }, { vid: "b", member_id: id(old, "lost the password"), new_reg: 0, lost_pass: 1 }];
   const r = await read({ ...three, ibf_validating: validating }, { now: NOW * 1000 });
-  assert.deepEqual(canSignIn(r), ["ann", "lost the password", "suspension ran out"]);
+  assert.deepEqual(canSignIn(r), ["ann", "lost the password", "second group sees", "suspension ran out"]);
   assert.ok(old.every((m) => r.post(String(m.member_id)) && r.members.some((known) => known.displayName === m.name)));
   assert.ok(canSignIn(await read(three, { now: NOW * 1000 })).includes("waiting"), "no such table, nobody waiting");
 

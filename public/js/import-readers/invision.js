@@ -175,7 +175,7 @@ const COLLECT = {
   members(c, row) {
     c.members.set(str(row.member_id ?? row.id), {
       name: str(row.name), shown: str(row.members_display_name), joinedAt: num(row.joined), hash: str(row.members_pass_hash), salt: str(row.members_pass_salt),
-      isBanned: num(row.member_banned) === 1, tempBan: str(row.temp_ban), group: str(row.member_group_id ?? row.mgroup),
+      isBanned: num(row.member_banned) === 1, tempBan: str(row.temp_ban), groups: [str(row.member_group_id ?? row.mgroup), ...str(row.mgroup_others).split(",").filter(Boolean)],
     });
   },
   validating(c, row) {
@@ -363,8 +363,8 @@ function isSuspended(tempBan, now) {
 }
 
 /** Whom Invision let see no more than a visitor. */
-const isKeptOut = ({ waiting, guest }, id, { isBanned, tempBan, group }, now) =>
-  isBanned || isSuspended(tempBan, now) || waiting.has(id) || guest.groups.get(group)?.mayLook === false;
+const isKeptOut = ({ waiting, guest }, id, { isBanned, tempBan, groups }, now) =>
+  isBanned || isSuspended(tempBan, now) || waiting.has(id) || groups.every((group) => guest.groups.get(group)?.mayLook === false);
 
 /** The members, taken out of `data` one by one: a million twice is a lot. */
 function memberBook(ctx, now) {
