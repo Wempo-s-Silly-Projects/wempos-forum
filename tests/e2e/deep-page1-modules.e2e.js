@@ -60,13 +60,17 @@ test("reactions and votes: an old one can't be picked, a second press takes your
   await row.nth(1).click();
   await eventually("moved to the other one", async () => JSON.stringify(await shown()) === JSON.stringify([["BUTTON", "👍 1", "false"], ["BUTTON", "🎉 1", "true"], ["SPAN", "🦖 1", null]]));
   await eventually("sent", () => sent.length === 1);
-  await row.nth(1).click();
-  await eventually("taken back", () => sent.length === 2);
+  // A click does nothing while the last one is still being saved, so it's tried until it counts.
+  const clickAfter = (count, index) => async () => {
+    if (sent.length === count) await row.nth(index).click();
+    return sent.length === count + 1;
+  };
+  await eventually("taken back", clickAfter(1, 1));
   assert.deepEqual(sent, [["PUT", { emoji: "🎉" }], ["DELETE", null]]);
   assert.deepEqual((await shown())[1], ["BUTTON", "🎉", "false"]);
   person.allow({ method: "PUT", path: /^\/api\/post-reactions$/, status: 500 });
-  await row.nth(0).click();
-  await eventually("a no puts it back", async () => sent.length === 3 && (await shown())[0][1] === "👍 1");
+  await eventually("tried again", clickAfter(2, 0));
+  await eventually("a no puts it back", async () => (await shown())[0][1] === "👍 1");
 
   const votes = [];
   let mine = null;
