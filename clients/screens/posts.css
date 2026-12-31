@@ -169,6 +169,14 @@
 .panel { display: flex; flex-direction: column; align-items: flex-start; gap: 1.15rem; padding: 1.45rem; background: var(--paper); border: 2px solid var(--line); border-radius: 0.65rem 1rem 0.6rem 0.9rem; box-shadow: 3px 4px 0 var(--shadow); }
 .panel-narrow { gap: 1rem; padding: 1.05rem; }
 .panel-wide { align-items: stretch; gap: 0.8rem; }
+.tools { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.tool { width: 2.3rem; min-height: 2.3rem; padding: 0; }
+.tool-touch { width: 2.75rem; min-height: 2.75rem; }
+.tool-words { min-height: 2.3rem; padding: 0 0.7rem; font-size: 0.9rem; }
+.tool-words-touch { min-height: 2.75rem; }
+.format-help { display: flex; flex-direction: column; gap: 0.3rem; padding: 0.6rem 0.8rem; background: var(--soft-green); border: 1.5px solid var(--quiet-line); border-radius: 0.45rem 0.65rem 0.4rem 0.55rem; color: var(--green-ink); line-height: 1.45; }
+.format-line { display: flex; align-items: center; gap: 0.75rem; }
+.format-typed { width: 8.5rem; font-family: monospace; font-size: 0.9rem; }
 .write-box { justify-content: flex-start; min-height: 7rem; }
 .too-long { color: var(--error-ink); font-weight: 700; }
 .answering { display: flex; align-items: center; gap: 0.5rem; }
@@ -371,3 +379,12 @@
 .sheet { position: absolute; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; max-height: 34rem; padding: 1.5rem 0.8rem 1.2rem 0.8rem; background: var(--paper); border-top: 2px solid var(--ink); border-radius: 1.6rem 1.2rem 0 0; }
 .sheet-title { padding: 0 0 0.5rem 0; font-size: 1.2rem; font-weight: 700; }
 .sheet-list { display: flex; flex-direction: column; overflow-y: auto; }
+
+/* What happened since you were here. */
+.day { padding: 0.5rem 0 0; color: var(--muted); font-size: 0.95rem; font-weight: 700; }
+.notice { display: flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; padding: 0.5rem 0.7rem; border: 1.5px solid var(--quiet-line); border-radius: 0.45rem 0.65rem 0.4rem 0.55rem; text-align: start; }
+.notice:hover { background: var(--quiet-hover); }
+.notice:focus-visible { outline: 3px solid var(--focus); }
+.notice-new { border: 1.5px solid var(--green); background: var(--soft-green); }
+.badge { padding: 0 0.45rem; border-radius: 0.6rem; background: var(--coral-dark); color: var(--white); font-size: 0.8rem; font-weight: 700; text-align: center; }
+.bar-bell { display: flex; align-items: center; gap: 0.2rem; }

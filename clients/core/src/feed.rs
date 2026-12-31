@@ -33,6 +33,7 @@ use crate::error::ForumError;
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FeedPage {
+    #[serde(alias = "bookmarks")]
     pub posts: Vec<Value>,
     /// Older forums send a number.
     #[serde(default, deserialize_with = "cursor")]
@@ -47,24 +48,36 @@ fn cursor<'de, D: Deserializer<'de>>(from: D) -> Result<Option<String>, D::Error
     })
 }
 
+/// A list that's the member's own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Own {
+    /// What they wrote.
+    Mine,
+    /// What they saved, posts and replies.
+    Saved,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct FeedRequest {
     board: Option<String>,
     newest: bool,
-    mine: bool,
+    own: Option<Own>,
     before: Option<String>,
     turn: u64,
 }
 
 impl FeedRequest {
-    /// Adds `/api/posts` and what to ask for to the forum's address.
+    /// Adds where the list is and what to ask for to the forum's address.
     pub(crate) fn url(&self, origin: &Url) -> Result<Url, ForumError> {
         let mut url = origin
-            .join("/api/posts")
+            .join(match self.own {
+                Some(Own::Saved) => "/api/me/bookmarks",
+                _ => "/api/posts",
+            })
             .map_err(|error| ForumError::Network(error.to_string()))?;
         let asked = [
             ("board", self.board.as_deref()),
-            ("mine", self.mine.then_some("1")),
+            ("mine", (self.own == Some(Own::Mine)).then_some("1")),
             ("sort", self.newest.then_some("new")),
             ("before", self.before.as_deref()),
         ];
@@ -101,8 +114,7 @@ pub struct Feed {
     pub board: Option<String>,
     /// The newest first, instead of where something last happened.
     pub newest: bool,
-    /// Only the member's own posts.
-    pub mine: bool,
+    pub own: Option<Own>,
     pub posts: Vec<Value>,
     next: Option<String>,
     pub status: Status,
@@ -126,16 +138,16 @@ impl Feed {
     }
 
     pub fn reload(&mut self) -> FeedRequest {
-        let mine = self.mine;
+        let own = self.own;
         self.open(self.board.clone(), self.newest);
-        self.mine = mine;
+        self.own = own;
         self.request(None)
     }
 
-    /// The member's own posts.
-    pub fn open_mine(&mut self) -> FeedRequest {
+    /// The member's own posts, or the ones they saved.
+    pub fn open_own(&mut self, own: Own) -> FeedRequest {
         self.open(None, false);
-        self.mine = true;
+        self.own = Some(own);
         self.request(None)
     }
 
@@ -191,7 +203,7 @@ impl Feed {
         FeedRequest {
             board: self.board.clone(),
             newest: self.newest,
-            mine: self.mine,
+            own: self.own,
             before,
             turn: self.turn,
         }

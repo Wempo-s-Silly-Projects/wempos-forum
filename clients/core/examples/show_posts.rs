@@ -83,6 +83,7 @@ impl Forum {
                     }
                     Answer::Search(found)
                 }
+                Ask::Bell => Answer::Bell(list("notifications")),
                 Ask::Check(address) => Answer::Server(server(address, "Moss Forum", "1.0.0")),
                 Ask::Suggested(_) => Answer::Suggested(list("suggested").into()),
                 Ask::Who => Answer::Member(self.me.clone()),
@@ -395,6 +396,37 @@ fn main() -> Outcome<()> {
             ],
             big,
         )?,
+    );
+
+    let bell = ("openLink", json!(["/notifications"]));
+    let seen = [
+        bell.clone(),
+        ("openNotice", json!([31])),
+        ("back", json!([])),
+    ];
+    for (name, language, acts, window) in [
+        ("bell", "en", &seen[..1], phone),
+        ("bigBell", "en", &seen[..2], big),
+        ("arabicBell", "ar", &seen[..], desk),
+    ] {
+        states.insert(name.into(), member.after(language, acts, window)?);
+    }
+    let own = ("openMenu", json!([3]));
+    states.insert("own".into(), member.after("en", &[own], phone)?);
+    let edit = [
+        ("edit", json!([3])),
+        typed("edit-3", "it is NOT about stairs"),
+        ("goBack", json!([])),
+    ];
+    states.insert("editing".into(), member.after("en", &edit[..2], phone)?);
+    states.insert("discarding".into(), member.after("en", &edit, big)?);
+    states.insert(
+        "deleting".into(),
+        member.after("en", &[("delete", json!([3]))], phone)?,
+    );
+    states.insert(
+        "reporting".into(),
+        member.after("en", &[("report", json!([2]))], desk)?,
     );
 
     let mut gone = first.app("en")?;

@@ -21,8 +21,10 @@
 import android.app.Application
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -34,6 +36,8 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextInputSelection
+import androidx.compose.ui.text.TextRange
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.wemposforum.app.ForumActivity
@@ -69,7 +73,7 @@ class ForumOnAForum {
     assumeTrue("only ever on this computer", forum!!.startsWith("http://localhost:"))
     Security.addProvider(PretendKeystore)
     val app = ApplicationProvider.getApplicationContext<Application>()
-    Vault(app.noBackupFilesDir.resolve("kept")).write("""{"app":{"forum":"$forum"}}""")
+    check(Vault(app.noBackupFilesDir.resolve("kept")).write("""{"app":{"forum":"$forum"}}""")) { "nothing can be kept" }
   }
 
   private fun waitFor(text: String) = screen.waitUntil(PATIENCE_MS) { screen.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
@@ -82,19 +86,23 @@ class ForumOnAForum {
     folder.resolve("$name.png").outputStream().use { screen.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
   }
 
+  private fun signIn(before: String, door: String) {
+    picture(before)
+    tap("sign in")
+    waitFor("password")
+    box("username").assertIsFocused()
+    box("username").performTextInput(member)
+    box("password").performTextInput(PASSWORD)
+    picture(door)
+    tap("sign in")
+    screen.waitUntil(PATIENCE_MS) { screen.onAllNodes(hasSetTextAction() and hasContentDescription("password")).fetchSemanticsNodes().isEmpty() }
+  }
+
   @Test fun signsInRepliesAndStaysSignedIn() {
     val said = "hi from a phone ${System.currentTimeMillis()}"
     ActivityScenario.launch(ForumActivity::class.java).use {
       waitFor("plants?")
-      picture("1-list")
-      tap("sign in")
-      waitFor("password")
-      box("username").assertIsFocused()
-      box("username").performTextInput(member)
-      box("password").performTextInput(PASSWORD)
-      picture("2-door")
-      tap("sign in")
-      screen.waitUntil(PATIENCE_MS) { screen.onAllNodes(hasSetTextAction() and hasContentDescription("password")).fetchSemanticsNodes().isEmpty() }
+      signIn("1-list", "2-door")
       picture("3-member")
       screen.onAllNodesWithText("plants?").onFirst().performScrollTo().performClick()
       // A post with a few replies has a box to look through them as well; the one to write in comes last.
@@ -115,6 +123,45 @@ class ForumOnAForum {
     ActivityScenario.launch(ForumActivity::class.java).use {
       waitFor("plants?")
       picture("8-next-start")
+    }
+  }
+
+  @Test fun changesAndDeletesItsOwnPost() {
+    val said = "a post 🐸 ${System.currentTimeMillis()}"
+    ActivityScenario.launch(ForumActivity::class.java).use {
+      waitFor("plants?")
+      signIn("10-list", "11-door")
+      tap("start a conversation")
+      waitFor("category")
+      box("what's on your mind?").assertIsFocused().performTextInput(said)
+      box("what's on your mind?").performTextInputSelection(TextRange(2, 6))
+      // The button writes around the words and leaves them picked, so a second one goes around them too.
+      screen.onNode(hasContentDescription("bold")).performScrollTo().performClick()
+      screen.onNode(hasContentDescription("italic")).performScrollTo().performClick()
+      box("what's on your mind?").assertTextEquals(said.replace("post", "***post***"))
+      picture("12-bold")
+      screen.onAllNodesWithText("post message").onLast().performScrollTo().performClick()
+      waitFor("your post is live!")
+      picture("13-live")
+      screen.onAllNodes(hasContentDescription("more")).onFirst().performClick()
+      waitFor("edit this post")
+      picture("14-menu")
+      tap("edit this post")
+      box("edit post").assertIsFocused().performTextInput(" and more")
+      tap("save")
+      waitFor("edit saved!")
+      waitFor("and more")
+      picture("15-edited")
+      screen.onAllNodes(hasContentDescription("more")).onFirst().performClick()
+      tap("delete this post")
+      waitFor("you can't undo this")
+      picture("16-question")
+      tap("delete")
+      waitFor("post deleted")
+      screen.onAllNodesWithText(said.substringAfter("🐸 "), substring = true).assertCountEquals(0)
+      tap("alerts")
+      waitFor("mark all read")
+      picture("17-alerts")
     }
   }
 

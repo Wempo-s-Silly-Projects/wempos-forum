@@ -115,12 +115,17 @@ impl ForumClient {
         good(status, answer)
     }
 
-    /// Who is signed in, or null.
+    /// Who is signed in, and how much they didn't read yet; or null.
     pub async fn who(&self) -> Result<Value, ForumError> {
         let (status, answer) = self.look("/api/session").await?;
         let mut answer = good(status, answer)?;
         self.remember_token(&answer);
-        Ok(answer["user"].take())
+        let unread = answer["unreadNotifications"].take();
+        let mut user = answer["user"].take();
+        if user.is_object() {
+            user["unreadNotifications"] = unread;
+        }
+        Ok(user)
     }
 
     /// The password step.

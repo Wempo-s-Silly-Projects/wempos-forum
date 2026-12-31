@@ -41,7 +41,9 @@ const ICONS = {
   calendar: "\ue16e", sort: "\ue16f", chats: "\ue170", people: "\ue171", newspaper: "\ue172", hourglass: "\ue173", warning: "\ue174",
   inbox: "\ue176", loader: "\ue177", puzzle: "\ue178", palette: "\ue179", question: "\ue17a", megaphone: "\ue17b",
   hash: "\ue17c", code: "\ue17d", page: "\ue17e", scale: "\ue17f", globe: "\ue180", sparkles: "\ue181", keyboard: "\ue182", funnel: "\ue183",
-  pen: "\ue11b", key: "\ue19d", newPerson: "\ue1a9", undo: "\ue1a5",
+  pen: "\ue11b", key: "\ue19d", newPerson: "\ue1a9", undo: "\ue1a5", trash: "\ue11c", bookmark: "\ue118", bookmarks: "\ue119", quietBell: "\ue134",
+  mute: "\ue1aa", readAll: "\ue19f",
+  bold: "\ue1ab", italic: "\ue1ac", strike: "\ue1ad", textQuote: "\ue1ae", title: "\ue1af", codeBlock: "\ue1b0", eyeOff: "\ue190",
 };
 const TAG_ICONS = [ICONS.globe, ICONS.palette, ICONS.tag, ICONS.image, ICONS.sparkles];
 const TAG_LOOKS = ["", "tag-red", "tag-yellow"];
@@ -50,6 +52,8 @@ const STRIPS = ["strip-green", "strip-orange", "strip-blue"];
 const CROWN = "art:crown";
 const HOME = "/";
 const SIGN_IN = "/signin";
+const BELL = "/notifications";
+const SAVED = "/bookmarks";
 const PLACES = [
   { icon: ICONS.trophy, word: "nav.leaderboard", href: "/leaderboard", needs: "leaderboard" },
   { icon: ICONS.scroll, word: "nav.rules", href: "/rules", needs: "rules" },
@@ -266,7 +270,7 @@ function slip(post, index, { words, thread, copied }) {
       post.poll && el("span", { class: "icon slip-icon", text: ICONS.poll }),
       post.decided && el("span", { class: `chip decided-${post.decided}`, text: words[post.decided === "resolved" ? "render.resolved" : "render.declined"] }),
       post.likes !== null && slipCount(ICONS.thumbUp, words["render.like"], post.likes),
-      slipCount(ICONS.chat, words["render.replies"], post.replies),
+      post.replies !== null && slipCount(ICONS.chat, words["render.replies"], post.replies),
       copied === post.id && el("span", { class: "said" }, countIcon(ICONS.check), words["render.linkCopied"])));
 }
 
@@ -365,14 +369,58 @@ function conversation(state) {
   ];
 }
 
+/** In the website's order (public/js/write/format.js), with what you can type yourself instead. */
+const FORMATS = [
+  { kind: "bold", icon: ICONS.bold, word: "format.bold", typed: "**…**" },
+  { kind: "italic", icon: ICONS.italic, word: "format.italic", typed: "*…*" },
+  { kind: "strike", icon: ICONS.strike, word: "format.strike", typed: "~~…~~" },
+  { kind: "code", icon: ICONS.code, word: "format.code", typed: "`…`" },
+  { kind: "spoiler", icon: ICONS.eyeOff, word: "format.spoiler", typed: "||…||" },
+  { kind: "link", icon: ICONS.link, word: "format.link", typed: "[…](https://…)" },
+  { kind: "quote", icon: ICONS.textQuote, word: "format.quote", typed: "> …" },
+  { kind: "list", icon: ICONS.list, word: "format.list", typed: "- …" },
+  { kind: "heading", icon: ICONS.title, word: "format.heading", typed: "# …" },
+  { kind: "codeBlock", icon: ICONS.codeBlock, word: "format.codeBlock", typed: "```" },
+];
+const formatHelp = (words) => el("div", { class: "format-help" },
+  FORMATS.map((one) => el("div", { class: "format-line" }, el("span", { class: "format-typed", text: one.typed }), el("span", { class: "small grow", text: words[one.word] }))),
+  el("p", { class: "muted small", text: words["format.note"] }));
+const toolbar = (name, { words, touch, formatHelp: helping }) => [
+  el("div", { class: "tools", role: "toolbar", "aria-label": words["composer.toolbarLabel"] },
+    FORMATS.map((one) => el("button", { class: touch ? "button quiet tool tool-touch" : "button quiet tool", "aria-label": words[one.word], title: words[one.word], on: { click: () => act.format(name, one.kind) } }, icon(one.icon))),
+    el("button", { class: touch ? "button quiet tool-words tool-words-touch" : "button quiet tool-words", "aria-expanded": helping, on: { click: () => act.formatHelp() } }, countIcon(ICONS.question), words["format.summary"])),
+  helping && formatHelp(words),
+];
+
 /** The text, how long it is, and what went wrong with it. `label` says what belongs in it. */
-const writeBox = ({ name, text, count, full, trouble: why }, label, { words, wide, touch }) => [
+const writeBox = ({ name, text, count, full, trouble: why, report }, label, state) => [
+  !report && toolbar(name, state),
   el("textarea", { class: "box write-box", name, "aria-label": label, placeholder: label, value: text, on: { input: () => act.typed(name), enter: () => act.send(name) } }),
   el("p", { class: full ? "small too-long" : "muted small", text: count }),
-  wide && !touch && el("p", { class: "muted small", text: words["composer.sendShortcut"] }),
+  state.wide && !state.touch && el("p", { class: "muted small", text: state.words["composer.sendShortcut"] }),
   why && note(ICONS.warning, why, "note-red"),
 ];
 const sendButton = ({ name, empty, full, busy }, letter, label, words) => el("button", { class: "button primary", disabled: empty || full || busy, on: { click: () => act.send(name) } }, countIcon(busy ? ICONS.loader : letter), busy ? words["common.loading"] : label);
+
+/** Changing your own post, or telling the admins about somebody's. */
+const writingAbout = (state) => {
+  const { words, about, wide } = state;
+  return el("div", { class: wide ? "forums forums-wide" : "forums" },
+    about.report && el("p", { class: "muted", text: words["shell.reportIntro"] }),
+    writeBox(about, words[about.report ? "shell.reportReason" : "render.editPostLabel"], state),
+    el("div", { class: "buttons" }, sendButton(about, about.report ? ICONS.flag : ICONS.check, words[about.report ? "shell.reportSend" : "common.save"], words),
+      el("button", { class: "button quiet", on: { click: () => act.goBack() } }, countIcon(ICONS.cross), words["common.cancel"])),
+    about.report && el("button", { class: "menu-item", on: { click: () => act.openOutside(about.removal) } }, icon(ICONS.shield), el("p", { class: "small grow", text: words["shell.reportTakeItDown"] })),
+    about.report && about.illegal && el("button", { class: "menu-item", on: { click: () => act.openOutside(about.illegal) } }, icon(ICONS.scale), el("p", { class: "small grow", text: words["dsaReports.reason"] })));
+};
+
+/** Before something that can't be undone. */
+const question = ({ words, asking }) => el("div", { class: "cover" }, el("section", { class: "panel warning", "aria-label": asking.title },
+  heading(ICONS.warning, asking.title, "panel-title"),
+  asking.body && el("p", { text: asking.body }),
+  el("div", { class: "buttons" },
+    el("button", { class: "button danger", on: { click: () => act.yes() } }, countIcon(ICONS.trash), asking.yes),
+    el("button", { class: "button quiet", on: { click: () => act.goBack() } }, countIcon(ICONS.cross), words["common.cancel"]))));
 
 /** The forum has questions for this member before the first post, and the website asks them. */
 const questions = ({ words }) => el("div", { class: "forums" }, el("p", { class: "bold", text: words["facts.title"] }), el("p", { class: "muted", text: words["facts.lede"] }),
@@ -475,6 +523,33 @@ function results(state) {
   ];
 }
 
+// ---- What happened since you were here
+
+const notice = ({ id, day, text, kind, unread, ago, full }, words) => [
+  day && el("h3", { class: "day", text: day }),
+  el("button", { class: unread ? "notice notice-new" : "notice", "aria-label": unread ? `${words["bell.unreadTag"]}, ${text}` : text, on: { click: () => act.openNotice(id) } },
+    icon(kind === "reply" ? ICONS.reply : ICONS.megaphone),
+    el("div", { class: "found-text grow" }, el("p", { class: unread ? "words bold" : "words", text }), ago && el("span", { class: "time", title: full, text: ago }))),
+];
+
+function notices(state) {
+  const { words, bell } = state;
+  if (bell.status === "loading") return nothing(ICONS.loader, words["common.loading"]);
+  if (bell.status === "failed") {
+    return el("div", { class: "empty" }, el("span", { class: "icon empty-icon", text: ICONS.warning }), el("p", { class: "center", text: bell.message }),
+      el("button", { class: "button secondary", on: { click: () => act.reload("list") } }, countIcon(ICONS.refresh), words["common.retry"]));
+  }
+  if (!bell.any) return nothing(ICONS.bell, words["bell.empty"]);
+  return [
+    el("div", { class: "views" },
+      el("button", { class: "check", "aria-pressed": bell.unreadOnly, on: { click: () => act.switchUnread() } }, el("div", { class: bell.unreadOnly ? "check-box check-on" : "check-box" }, bell.unreadOnly && icon(ICONS.check)), words["bell.unreadOnly"]),
+      state.unread && el("button", { class: "button quiet small-button", on: { click: () => act.readAll() } }, countIcon(ICONS.readAll), words["bell.markAllRead"])),
+    bell.rows.length === 0 && nothing(ICONS.check, words["bell.noUnread"]),
+    bell.rows.map((row) => notice(row, words)),
+  ];
+}
+const bellTitle = ({ words }, look) => heading(ICONS.bell, words["bell.label"], look);
+
 // ---- Below and beside
 
 function online({ words, online: here }) {
@@ -499,6 +574,7 @@ const happened = ({ said, trouble }) => [said && note(ICONS.check, said, ""), tr
 function listName(state) {
   const here = boardOf(state);
   if (here) return { letter: boardIcon(here.id), label: here.label };
+  if (state.saved) return { letter: ICONS.bookmarks, label: state.words["nav.savedPosts"] };
   return state.mine ? { letter: ICONS.list, label: state.words["feed.myPosts"] } : { letter: ICONS.activity, label: state.words["feed.recentActivity"] };
 }
 
@@ -507,14 +583,16 @@ function content(state) {
   const { board, wide } = state;
   if (state.thread) return el("div", { class: "column" }, happened(state), page(state), footer(state));
   if (state.search) return el("div", { class: "column" }, happened(state), !wide && findBox(state), results(state), footer(state));
+  if (state.bell) return el("div", { class: "column" }, happened(state), wide && bellTitle(state, "heading"), notices(state), footer(state));
   const here = boardOf(state);
   const { letter, label } = listName(state);
+  const own = state.mine || state.saved;
   return el("div", { class: "column" },
     happened(state),
     here && note(boardIcon(here.id), here.blurb, ""),
-    !here && !state.mine && el("div", { class: "opening" }, introduction(state), wide && door(state)),
+    !here && !own && el("div", { class: "opening" }, introduction(state), wide && door(state)),
     !wide && newPost(state, ""),
-    el("div", { class: "list-top" }, inRow(heading(letter, label, wide ? "heading" : "pile-title")), !state.mine && board !== "suggestions" && views(state)),
+    el("div", { class: "list-top" }, inRow(heading(letter, label, wide ? "heading" : "pile-title")), !own && board !== "suggestions" && views(state)),
     posts_(state),
     footer(state));
 }
@@ -522,6 +600,8 @@ function content(state) {
 // ---- The desktop: the boards, and next to the open post the list it's from
 
 const sideItem = (letter, label, picked, href) => el("button", { class: picked ? "side-item side-picked" : "side-item", on: { click: () => act.openLink(href) } }, el("span", { class: "icon side-icon", text: letter }), el("span", { class: "grow", text: label }));
+const sideBell = ({ words, unread }, picked) => el("button", { class: picked ? "side-item side-picked" : "side-item", "aria-label": unread ? unread.label : words["bell.label"], on: { click: () => act.openLink(BELL) } },
+  el("span", { class: "icon side-icon", text: ICONS.bell }), el("span", { class: "grow", text: words["shell.alertsShort"] }), unread && el("span", { class: "badge", text: unread.count }));
 const scrap = (id, index) => el("div", { class: `scrap ${SCRAPS[index % SCRAPS.length]}` }, el("span", { class: "icon scrap-icon", text: boardIcon(id) }));
 const sideBoard = ({ id, label, blurb }, index, picked) => el("button", { class: picked ? "side-item side-picked" : "side-item", title: blurb, on: { click: () => act.openBoard(id) } },
   scrap(id, index), el("span", { class: "grow", text: label }));
@@ -536,14 +616,15 @@ function theme({ words, dark }) {
 }
 
 function sidebar(state) {
-  const { words, boards, board, search, thread, room, can, mine, me, menu } = state;
-  const inFront = !search && (room === "three" || !thread);
+  const { words, boards, board, search, thread, room, can, mine, saved, me, menu, bell } = state;
+  const inFront = !search && !bell && (room === "three" || !thread);
   return el("div", { class: "side" },
     el("div", { class: "side-top" }, brand(state), findBox(state), newPost(state, "")),
     el("nav", { class: "side-list", "aria-label": words["nav.browse"] },
-      sideItem(ICONS.home, words["feed.recentActivity"], inFront && board === null && !mine, HOME),
+      sideItem(ICONS.home, words["feed.recentActivity"], inFront && board === null && !mine && !saved, HOME),
       can.mine && sideItem(ICONS.list, words["shell.myPosts"], inFront && mine, "/mine"),
-      can.alerts && sideItem(ICONS.bell, words["shell.alertsShort"], false, "/notifications"),
+      me && can.saved && sideItem(ICONS.bookmarks, words["nav.savedPosts"], inFront && saved, SAVED),
+      can.alerts && sideBell(state, bell && (room === "three" || !thread)),
       boards.length > 0 && el("p", { class: "side-title", text: words["nav.boards"] }),
       boards.map((one, index) => sideBoard(one, index, inFront && board === one.id)),
       places(state).length > 0 && el("p", { class: "side-title", text: words["nav.browse"] }),
@@ -561,9 +642,10 @@ function pile(state) {
   const here = boardOf(state);
   const { letter, label } = listName(state);
   if (search) return el("div", { class: "pile" }, el("div", { class: "pile-list", "data-place": state.listPlace }, results(state)));
+  if (state.bell) return el("div", { class: "pile" }, el("div", { class: "pile-top" }, bellTitle(state, "pile-title")), el("div", { class: "pile-list", "data-place": state.listPlace }, notices(state)));
   return el("div", { class: "pile" },
     el("div", { class: "pile-top" },
-      el("div", { class: "list-top" }, inRow(heading(letter, label, "pile-title")), !state.mine && board !== "suggestions" && views(state)),
+      el("div", { class: "list-top" }, inRow(heading(letter, label, "pile-title")), !state.mine && !state.saved && board !== "suggestions" && views(state)),
       here && el("p", { class: "muted small", text: here.blurb })),
     el("div", { class: "pile-list", "data-place": state.listPlace }, posts_(state)));
 }
@@ -579,35 +661,41 @@ function desk(state) {
 // ---- The phone: a bar at both ends, and sheets from below
 
 function phoneTop(state) {
-  const { words, thread, search, rightToLeft } = state;
-  if (!thread && !search) {
+  const { words, thread, search, rightToLeft, bell } = state;
+  if (!thread && !search && !bell) {
     return el("header", { class: "phone-top" }, brand(state),
       el("div", { class: "grow" }),
       el("button", { class: "top-button", "aria-label": words["shell.search"], on: { click: () => act.startSearch() } }, el("span", { class: "icon top-icon", text: ICONS.magnifier })));
   }
   return el("header", { class: "phone-top" },
     el("button", { class: "top-button", "aria-label": words["common.back"], on: { click: () => act.back() } }, el("span", { class: "icon top-icon", text: rightToLeft ? ICONS.forward : ICONS.back })),
-    el("h2", { class: "phone-title grow", text: words[thread ? "post.conversationTitle" : "shell.search"] }),
+    el("h2", { class: "phone-title grow", text: words[thread ? "post.conversationTitle" : bell ? "bell.label" : "shell.search"] }),
     thread && thread.post && el("button", { class: "top-button", "aria-label": words["threadActions.more"], on: { click: () => act.openMenu(thread.post.id) } }, el("span", { class: "icon top-icon", text: ICONS.dots })));
 }
 
 const chip = (letter, label, picked, id) => el("button", { class: picked ? "tab picked" : "tab", on: { click: () => act.openBoard(id) } }, countIcon(letter), label);
-const strip = ({ words, boards, board, mine }) => el("nav", { class: "strip", "data-place": "boards", "aria-label": words["nav.boards"] },
-  chip(ICONS.activity, words["feed.recentActivity"], board === null && !mine, null), boards.map(({ id, label }) => chip(boardIcon(id), label, id === board, id)));
+const strip = ({ words, boards, board, mine, saved }) => el("nav", { class: "strip", "data-place": "boards", "aria-label": words["nav.boards"] },
+  chip(ICONS.activity, words["feed.recentActivity"], board === null && !mine && !saved, null), boards.map(({ id, label }) => chip(boardIcon(id), label, id === board, id)));
 
 const barItem = (letter, label, picked, href) => el("button", { class: picked ? "bar-item bar-picked" : "bar-item", on: { click: () => act.openLink(href) } },
   el("div", { class: picked ? "bar-mark bar-mark-picked" : "bar-mark" }), el("span", { class: "icon bar-icon", text: letter }), label);
 const barMenu = (letter, label, open, name) => el("button", { class: "bar-item", on: { click: () => act.toggleMenu(name) } }, el("div", { class: open ? "bar-mark bar-mark-picked" : "bar-mark" }), el("span", { class: "icon bar-icon", text: letter }), label);
-const bar = ({ words, board, thread, search, menu, can, me, mine }) => el("nav", { class: "bar", "aria-label": words["shell.mobileNav"] },
-  barItem(ICONS.home, words["shell.home"], board === null && !mine && !thread && !search, HOME),
+const barBell = ({ words, unread, bell, thread }) => el("button", { class: bell && !thread ? "bar-item bar-picked" : "bar-item", "aria-label": unread ? unread.label : words["bell.label"], on: { click: () => act.openLink(BELL) } },
+  el("div", { class: bell && !thread ? "bar-mark bar-mark-picked" : "bar-mark" }),
+  el("div", { class: "bar-bell" }, el("span", { class: "icon bar-icon", text: ICONS.bell }), unread && el("span", { class: "badge", text: unread.count })), words["shell.alertsShort"]);
+const bar = (state) => {
+  const { words, board, thread, search, menu, can, me, mine, saved, bell } = state;
+  return el("nav", { class: "bar", "aria-label": words["shell.mobileNav"] },
+  barItem(ICONS.home, words["shell.home"], board === null && !mine && !saved && !thread && !search && !bell, HOME),
   el("button", { class: search ? "bar-item bar-picked" : "bar-item", on: { click: () => act.startSearch() } }, el("div", { class: search ? "bar-mark bar-mark-picked" : "bar-mark" }), el("span", { class: "icon bar-icon", text: ICONS.magnifier }), words["shell.search"]),
-  can.alerts && barItem(ICONS.bell, words["shell.alertsShort"], false, "/notifications"),
+  can.alerts && barBell(state),
   me ? barMenu(ICONS.person, el("span", { class: "bar-name", text: me.name }), menu === "me", "me") : barItem(ICONS.person, words["shell.signIn"], false, SIGN_IN),
   barMenu(ICONS.dots, words["nav.more"], menu === "more", "more"));
+};
 
 const phone = (state) => [
   phoneTop(state),
-  !state.thread && !state.search && state.boards.length > 0 && strip(state),
+  !state.thread && !state.search && !state.bell && state.boards.length > 0 && strip(state),
   el("main", { class: "page page-narrow", "data-place": state.thread ? state.pagePlace : state.listPlace }, content(state)),
   bar(state),
 ];
@@ -615,11 +703,18 @@ const phone = (state) => [
 // ---- The menus: beside the mouse on a desktop, a sheet on a phone
 
 const menuLink = (letter, label, href) => el("button", { class: "menu-item", on: { click: () => act.openLink(href) } }, icon(letter), label);
+const heldMark = (held, letter, label, name) => el("button", { class: "menu-item", on: { click: () => act.mark(held.id, name) } }, icon(letter), label);
 const heldItems = ({ words, held, room }) => [
   !held.open && (room === "three" && !held.reply
     ? el("button", { class: "menu-item", on: { click: () => act.pick(held.id) } }, icon(ICONS.open), words["render.openPost"])
     : menuLink(ICONS.open, words["render.openPost"], held.href)),
   el("button", { class: "menu-item", on: { click: () => act.copyLink(held.id) } }, icon(ICONS.link), words[held.reply ? "render.copyReplyLink" : "render.copyLink"]),
+  held.saved !== null && heldMark(held, held.saved ? ICONS.bookmarks : ICONS.bookmark, words[held.saved ? "render.unsavePost" : "render.savePost"], "save"),
+  held.follows !== null && heldMark(held, held.follows ? ICONS.quietBell : ICONS.bell, words[held.follows ? "render.unsubscribe" : "render.subscribe"], "follow"),
+  held.muted !== null && heldMark(held, ICONS.mute, words[held.muted ? "render.unmuteThread" : "render.muteThread"], "mute"),
+  held.edits && el("button", { class: "menu-item", on: { click: () => act.edit(held.id) } }, icon(ICONS.pen), words["render.editPost"]),
+  held.deletes && el("button", { class: "menu-item", on: { click: () => act.delete(held.id) } }, icon(ICONS.trash), words[held.reply ? "render.deleteReply" : "render.deleteThread"]),
+  held.reports && el("button", { class: "menu-item", on: { click: () => act.report(held.id) } }, icon(ICONS.flag), words["render.reportPost"]),
   held.profile && menuLink(ICONS.person, `${words["userCard.viewProfile"]} (${held.name})`, held.profile),
 ];
 const languages = ({ languages: all, language }) => all.map(({ code, name }) => el("button", { class: code === language ? "menu-item picked" : "menu-item", on: { click: () => act.setLanguage(code) } }, el("span", { class: "icon side-icon", text: code === language ? ICONS.check : "" }), name));
@@ -632,6 +727,7 @@ const more = (state) => {
   return [
     el("button", { class: "menu-item", on: { click: () => act.showForums() } }, icon(ICONS.globe), words["forums.title"]),
     can.mine && menuLink(ICONS.list, words["shell.myPosts"], "/mine"),
+    state.me && can.saved && menuLink(ICONS.bookmarks, words["nav.savedPosts"], SAVED),
     places(state).map(({ icon: letter, word, href }) => menuLink(letter, words[word], href)),
     settings(state),
     state.online && online(state),
@@ -642,6 +738,7 @@ const more = (state) => {
 const own = ({ words, me, can, wide, dark }) => [
   menuLink(ICONS.person, words["userCard.viewProfile"], me.href),
   can.mine && menuLink(ICONS.list, words["shell.myPosts"], "/mine"),
+  can.saved && menuLink(ICONS.bookmarks, words["nav.savedPosts"], SAVED),
   wide && settings({ words, dark }),
   el("button", { class: "menu-item", on: { click: () => act.signOut() } }, icon(ICONS.logout), words["common.signOut"]),
 ];
@@ -757,6 +854,8 @@ export function posts(state) {
     state.leaving && warning(state),
     state.forums && onTop(ICONS.globe, state.words["forums.title"], forumList(state), state),
     state.writing && onTop(state.writing.idea ? ICONS.lightbulb : ICONS.pen, state.words[state.writing.idea ? "composer.shareSuggestion" : "composer.startConversation"], writingPost(state), state),
+    state.about && onTop(state.about.report ? ICONS.flag : ICONS.pen, state.words[state.about.report ? "reports.titlePost" : "render.editPost"], writingAbout(state), state),
+    state.asking && question(state),
     state.door && onTop(ICONS.signIn, state.words[state.door.code ? "auth.totpTitle" : "common.signIn"], signingIn(state), state),
     state.help && shortcuts(state),
     state.picture && lightbox(state));

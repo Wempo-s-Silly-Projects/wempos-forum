@@ -27,6 +27,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::runtime::{Handle, Runtime};
 use wempos_forum_core::app::{self, App, Kept, Room, Step, Window};
+use wempos_forum_core::format;
 use wempos_forum_core::session::ForumClient;
 use wempos_forum_core::Timestamp;
 
@@ -55,10 +56,54 @@ pub trait MemberPhone: Send + Sync {
     fn show(&self, id: String, spot: Spot);
     /// Put the cursor in the text box with this name.
     fn focus(&self, name: String);
+    /// Do what `format_change` says for `kind` to the text box with this name.
+    fn format(&self, name: String, kind: String);
     /// What's behind an address `Forum::picture` asked for.
     fn picture(&self, address: String, picture: Vec<u8>);
     /// Another forum is open. It can have other pictures at the same addresses.
     fn moved(&self);
+}
+
+/// What a formatting button does: put `text` over `start..end`, then select
+/// `from..to`. Phones count in UTF-16.
+#[derive(Debug, PartialEq, Eq, uniffi::Record)]
+pub struct Rewrite {
+    pub start: u32,
+    pub end: u32,
+    pub text: String,
+    pub from: u32,
+    pub to: u32,
+}
+
+#[uniffi::export]
+pub fn format_change(kind: String, value: String, start: u32, end: u32) -> Option<Rewrite> {
+    let picked = bytes(&value, start)?..bytes(&value, end)?;
+    let change = format::change(&kind, &value, picked)?;
+    let mut after = value.clone();
+    after.replace_range(change.place.clone(), &change.text);
+    Some(Rewrite {
+        start: units(&value, change.place.start),
+        end: units(&value, change.place.end),
+        from: units(&after, change.select.start),
+        to: units(&after, change.select.end),
+        text: change.text,
+    })
+}
+
+/// The place in bytes for one in UTF-16; None: that's in the middle of a letter.
+fn bytes(text: &str, place: u32) -> Option<usize> {
+    let mut passed = 0;
+    for (at, letter) in text.char_indices() {
+        if passed >= place {
+            return (passed == place).then_some(at);
+        }
+        passed += letter.len_utf16() as u32;
+    }
+    (passed == place).then_some(text.len())
+}
+
+fn units(text: &str, place: usize) -> u32 {
+    text[..place].encode_utf16().count() as u32
 }
 
 /// Everything that stays between two starts.
@@ -292,6 +337,7 @@ fn run(
             // Only keys do that.
             Step::Scroll { .. } => {}
             Step::Focus(name) => phone.focus(name),
+            Step::Format { name, kind } => phone.format(name, kind),
             Step::Session(member) => {
                 let origin = inside.client.origin().to_string();
                 match member.and(inside.client.kept_session()) {
@@ -356,6 +402,9 @@ mod tests {
         fn focus(&self, name: String) {
             self.note("focus", name);
         }
+        fn format(&self, name: String, kind: String) {
+            self.note("format", format!("{name} {kind}"));
+        }
         fn picture(&self, address: String, _: Vec<u8>) {
             self.note("picture", address);
         }
@@ -375,6 +424,26 @@ mod tests {
             paper.clone(),
         );
         (forum, paper)
+    }
+
+    #[test]
+    fn a_formatting_button_counts_like_the_phone() {
+        let bold = |text: &str, start, end| format_change("bold".into(), text.into(), start, end);
+        let change = bold("🐸 ü!", 3, 4).unwrap();
+        let whole = ("**ü**", 3, 4, 5, 6);
+        assert_eq!(
+            whole,
+            (
+                &*change.text,
+                change.start,
+                change.end,
+                change.from,
+                change.to
+            )
+        );
+        assert_eq!(bold("🐸", 1, 2), None, "half a frog");
+        assert_eq!(bold("a", 0, 5), None);
+        assert_eq!(bold("a", 1, 1).unwrap().from, 3);
     }
 
     #[test]

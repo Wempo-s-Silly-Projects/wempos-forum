@@ -43,6 +43,7 @@ use gpui::{
 use tokio::runtime::Runtime;
 use wempiler::Value;
 use wempiler_gpui::{Entered, Face, Screen, Show, Spot, TextBoxes, Touched};
+use wempos_forum_core::format;
 use wempos_forum_core::session::ForumClient;
 use wempos_forum_core::{Ask, ForumError, Frame, Kept, Room, Step, Timestamp};
 
@@ -305,6 +306,15 @@ impl Forum {
                 Step::Focus(name) => {
                     focus_box(self.boxes.clone(), name, FRAMES, window, cx);
                 }
+                Step::Format { name, kind } => {
+                    if let Some(text_box) = self.boxes.borrow().get(&name) {
+                        let how = |text: &str, picked| {
+                            let change = format::change(&kind, text, picked)?;
+                            Some((change.place, change.text, change.select))
+                        };
+                        text_box.rewrite(how, window, cx);
+                    }
+                }
                 Step::Keep => self.write_down(),
                 Step::Session(member) => self.keep_session(member, cx),
             }
@@ -542,15 +552,16 @@ impl Render for Forum {
                 let typing = this
                     .boxes
                     .borrow()
-                    .values()
-                    .any(|text_box| text_box.is_focused(window, cx));
+                    .iter()
+                    .find(|(_, text_box)| text_box.is_focused(window, cx))
+                    .map(|(name, _)| name.clone());
                 if held.alt {
                     let back = if this.app.right_to_left() {
                         "right"
                     } else {
                         "left"
                     };
-                    if key.key == back && !typing {
+                    if key.key == back && typing.is_none() {
                         this.act("back", &[], window, cx);
                     }
                     return;
@@ -560,7 +571,12 @@ impl Render for Forum {
                     match key.key.as_str() {
                         "q" => cx.quit(),
                         "w" if !this.app.is_reading() => window.remove_window(),
-                        name => this.act("held", &[Value::Text(name.into())], window, cx),
+                        name => {
+                            let with = [Some(name.into()), typing].into_iter().flatten();
+                            let with: Vec<_> =
+                                with.map(|text: String| Value::Text(text.into())).collect();
+                            this.act("held", &with, window, cx);
+                        }
                     }
                     return;
                 }
@@ -571,7 +587,7 @@ impl Render for Forum {
                 if held.control || held.platform || (event.is_held && !steady) {
                     return;
                 }
-                if typing {
+                if typing.is_some() {
                     if key.key == "escape" {
                         window.focus(&this.focus, cx);
                     }

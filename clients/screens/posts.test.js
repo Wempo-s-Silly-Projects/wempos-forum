@@ -111,6 +111,18 @@ it("signing in, and what a member gets", () => {
   assert.equal(looks(drawn.thread, "write-box").length, 0, "guests can't answer");
 });
 
+it("the bell, and what you can do with a post", () => {
+  assert.match(said.bell, /mark all read.*today.*2 new replies on your post\. latest: the stairs are too steep.*yesterday.*picked as the answer.*earlier.*welcome to the forum.* 2 +alerts/s);
+  assert.match(said.bigBell, /notifications.*yesterday.*conversation/s, "the post opens beside the list");
+  assert.match(said.arabicBell, /اليوم/);
+  assert.match(said.own, /save this post.*edit this post.*delete this post.*report this post/s);
+  assert.doesNotMatch(said.bigPost, /save this post|edit this post|delete this post|report this post/, "a guest can't");
+  assert.match(said.editing, /edit this post.*save.*cancel/s);
+  assert.match(said.discarding, /throw away your changes/);
+  assert.match(said.deleting, /delete this post\?.*including other people's replies.*delete/s);
+  assert.match(said.reporting, /tell the admins what needs a look.*0 \/ 500.*send report.*without their consent/s);
+});
+
 it("every button has an icon", () => {
   const styled = ["button", "view", "tab", "menu-item", "side-item", "bar-item", "post-tag", "footer-link"];
   for (const [name, tree] of Object.entries(drawn)) {

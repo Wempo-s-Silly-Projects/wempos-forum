@@ -29,6 +29,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.AndroidViewModel
 import com.wemposforum.shell.Vault
 import com.wemposforum.shell.useThePhonesCertificates
@@ -36,8 +38,16 @@ import java.util.concurrent.Executors
 import uniffi.wempos_forum_phone.Forum
 import uniffi.wempos_forum_phone.MemberPhone
 import uniffi.wempos_forum_phone.Spot
+import uniffi.wempos_forum_phone.formatChange
 import wempiler.Places
 import wempiler.Value
+
+/** What a formatting button does to a text box; null: nothing. */
+internal fun formatted(kind: String, box: TextFieldValue): TextFieldValue? {
+  val change = formatChange(kind, box.text, box.selection.min.toUInt(), box.selection.max.toUInt()) ?: return null
+  val text = box.text.replaceRange(change.start.toInt(), change.end.toInt(), change.text)
+  return TextFieldValue(text, TextRange(change.from.toInt(), change.to.toInt()))
+}
 
 /** The Rust side and what it drew last. It lives on when the phone is turned around. */
 class ForumModel(app: Application) : AndroidViewModel(app) {
@@ -82,6 +92,7 @@ class ForumModel(app: Application) : AndroidViewModel(app) {
         window.post { places.show(id, where) }
       }
       override fun focus(name: String) { window.post { places.focus(name) } }
+      override fun format(name: String, kind: String) { window.post { places.rewrite(name) { formatted(kind, it) } } }
       override fun picture(address: String, picture: ByteArray) {
         val drawn = Pictures.read(picture) ?: return
         window.post { pictures.put(address, drawn) }

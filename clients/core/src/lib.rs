@@ -32,10 +32,12 @@
 
 pub mod altcha;
 pub mod app;
+pub mod bell;
 pub mod card;
 pub mod drawing;
 pub mod error;
 pub mod feed;
+pub mod format;
 pub mod keys;
 pub mod live;
 pub mod member;

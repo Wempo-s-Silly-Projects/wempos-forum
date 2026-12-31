@@ -49,7 +49,7 @@ class DeskPicture {
       Font("wempos-forum-text-bold.ttf", assets, FontWeight.Bold),
     )
     val icons = FontFamily(Font("wempos-forum-icons.ttf", assets))
-    Screen(STYLES, dark, mapOf("Wempos Forum Icons" to icons), { ImageBitmap(1, 1) }, true, { _, _ -> })
+    Screen(STYLES, dark, mapOf("Wempos Forum Icons" to icons), { ImageBitmap(1, 1) }, true, onAct = { _, _ -> })
       .Draw(desk(example.field(name)), TextStyle(fontFamily = text))
   }
 

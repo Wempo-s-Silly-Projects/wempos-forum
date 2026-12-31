@@ -141,6 +141,7 @@ class Places {
   private val parts = mutableMapOf<String, Part>()
   internal var wanted by mutableStateOf<Wanted?>(null)
   internal var box by mutableStateOf<String?>(null)
+  internal var rewrite by mutableStateOf<Pair<String, (TextFieldValue) -> TextFieldValue?>?>(null)
 
   internal fun part(place: String) = parts.getOrPut(place) { Part() }
 
@@ -153,11 +154,15 @@ class Places {
   /** Puts the cursor in the text box with this name, as soon as it's there. */
   fun focus(name: String) { box = name }
 
+  /** Changes the text and what's selected in the text box with this name; [how] answers null to leave it. */
+  fun rewrite(name: String, how: (TextFieldValue) -> TextFieldValue?) { rewrite = name to how }
+
   /** Something else is in here now, with the same names for its places. */
   fun clear() {
     parts.keys.forEach(::top)
     wanted = null
     box = null
+    rewrite = null
   }
 }
 
@@ -373,6 +378,16 @@ class Screen(
       places.box = null
     }
     val say = { name: String -> run(piece.field("on").field(name).items(), Value.Text(typed.text)) }
+    val rewrite = places.rewrite?.takeIf { it.first == props.field("name").asText() }
+    LaunchedEffect(rewrite) {
+      if (rewrite == null) return@LaunchedEffect
+      places.rewrite = null
+      val next = rewrite.second(typed) ?: return@LaunchedEffect
+      typed = next
+      underway.addLast(next.text)
+      say("input")
+      cursor.requestFocus()
+    }
     val most = props.field("maxlength").asText()?.toIntOrNull() ?: (props.field("maxlength") as? Value.Number)?.number?.toInt() ?: Int.MAX_VALUE
     val one = piece.field("tag").asText() == "input"
     val type = props.field("type").asText()

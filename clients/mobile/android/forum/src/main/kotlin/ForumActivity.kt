@@ -39,6 +39,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.wemposforum.shell.ForumScreen
 import kotlinx.coroutines.delay
 import wempiler.screens.posts.STYLES
@@ -51,7 +53,8 @@ class ForumActivity : ComponentActivity() {
   // --desk in clients/screens/posts.css, light and dark.
   private val table = Color(0xfff7efdc) to Color(0xff131b27)
 
-  private val model: ForumModel by viewModels()
+  // With this app, not the first one Android's own factory ever saw: tests start several.
+  private val model: ForumModel by viewModels { viewModelFactory { initializer { ForumModel(application) } } }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)

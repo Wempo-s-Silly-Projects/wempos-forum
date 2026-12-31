@@ -51,6 +51,55 @@ pub enum To {
     Reply { to: i64, page: i64 },
 }
 
+/// A member's own mark on a post. Only they see it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mark {
+    Save,
+    Follow,
+    Mute,
+}
+
+impl Mark {
+    pub fn named(name: &str) -> Option<Self> {
+        match name {
+            "save" => Some(Self::Save),
+            "follow" => Some(Self::Follow),
+            "mute" => Some(Self::Mute),
+            _ => None,
+        }
+    }
+
+    /// Where the post says whether it's on.
+    pub fn field(self) -> &'static str {
+        match self {
+            Self::Save => "viewerBookmarked",
+            Self::Follow => "subscribed",
+            Self::Mute => "viewerMuted",
+        }
+    }
+
+    /// The text for after it's done.
+    pub fn done(self, on: bool) -> &'static str {
+        match (self, on) {
+            (Self::Save, true) => "feed.bookmarkSaved",
+            (Self::Save, false) => "feed.bookmarkRemoved",
+            (Self::Follow, true) => "feed.subscribed",
+            (Self::Follow, false) => "feed.unsubscribed",
+            (Self::Mute, true) => "feed.threadMuted",
+            (Self::Mute, false) => "feed.threadUnmuted",
+        }
+    }
+}
+
+/// Which notifications are read now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Seen {
+    One(i64),
+    /// All replies to this post.
+    Thread(i64),
+    All,
+}
+
 /// Something a member changes on the forum.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Change {
@@ -63,6 +112,21 @@ pub enum Change {
         post: i64,
         option: Option<i64>,
     },
+    Mark {
+        post: i64,
+        mark: Mark,
+        on: bool,
+    },
+    Edit {
+        post: i64,
+        body: String,
+    },
+    Delete(i64),
+    Report {
+        post: i64,
+        reason: String,
+    },
+    Seen(Seen),
     Write {
         to: To,
         body: String,
@@ -88,6 +152,34 @@ impl Change {
                     Some(option) => (Method::PUT, path, Some(json!({ "optionId": option }))),
                     None => (Method::DELETE, path, None),
                 }
+            }
+            Self::Mark { post, mark, on } => {
+                let (method, path) = match mark {
+                    Mark::Save => (Method::PUT, "bookmark"),
+                    Mark::Follow => (Method::POST, "subscribe"),
+                    Mark::Mute => (Method::PUT, "mute"),
+                };
+                let method = if *on { method } else { Method::DELETE };
+                (method, format!("/api/posts/{post}/{path}"), None)
+            }
+            Self::Edit { post, body } => (
+                Method::PATCH,
+                format!("/api/posts/{post}"),
+                Some(json!({ "body": body })),
+            ),
+            Self::Delete(post) => (Method::DELETE, format!("/api/posts/{post}"), None),
+            Self::Report { post, reason } => (
+                Method::POST,
+                format!("/api/posts/{post}/reports"),
+                Some(json!({ "reason": reason })),
+            ),
+            Self::Seen(seen) => {
+                let what = match seen {
+                    Seen::One(id) => format!("{id}/read"),
+                    Seen::Thread(post) => format!("read-thread/{post}"),
+                    Seen::All => "read-all".into(),
+                };
+                (Method::POST, format!("/api/me/notifications/{what}"), None)
             }
             Self::Write { to, body, .. } => match to {
                 To::Board(board) => {
@@ -127,6 +219,13 @@ pub fn length(text: &str, member: &Value) -> (usize, usize) {
         MOST
     };
     (text.encode_utf16().count(), most)
+}
+
+/// Switches a mark. Answers how it was.
+pub fn mark(post: &mut Value, mark: Mark, on: bool) -> bool {
+    let before = post[mark.field()] == true;
+    post[mark.field()] = json!(on);
+    before
 }
 
 /// A count the forum leaves out stays out.

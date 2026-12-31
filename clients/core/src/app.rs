@@ -32,11 +32,13 @@ use reqwest::Url;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+use crate::bell::Bell;
 use crate::card::{board_label, card, member, Look, BOARDS};
 use crate::error::ForumError;
-use crate::feed::{Feed, FeedPage, FeedRequest, Status};
+use crate::feed::{Feed, FeedPage, FeedRequest, Own, Status};
+use crate::format;
 use crate::keys::Keys;
-use crate::member::{is_staff, length, react, vote, Change, Secret, To};
+use crate::member::{is_staff, length, mark, react, vote, Change, Mark, Secret, Seen, To};
 use crate::search::{Search, SearchRequest};
 use crate::server::{clean_origin, one_line, version_in_page, Server, HOME};
 use crate::site::Site;
@@ -60,6 +62,12 @@ const FEED: &str = "feed";
 /// of what it answers.
 const NEW: &str = "new";
 const REPLY: &str = "reply-";
+/// The ones for changing a post and for reporting it, with its number.
+const EDIT: &str = "edit-";
+const REPORT: &str = "report-";
+const REASON_MOST: usize = 500;
+/// So many minutes between two looks at the count on the bell.
+const BELL_MINUTES: u32 = 5;
 /// Boards only the forum's team starts posts on.
 const TEAM_BOARDS: [&str; 2] = ["updates", "polls"];
 /// How far a key scrolls, in heights of what's scrolled.
@@ -98,6 +106,8 @@ pub enum Ask {
     },
     SignOut,
     Change(Change),
+    /// The member's notifications.
+    Bell,
 }
 
 pub enum Answer {
@@ -116,6 +126,7 @@ pub enum Answer {
     /// The password was right; what to send the code with.
     Code(Secret),
     Changed(Value),
+    Bell(Vec<Value>),
 }
 
 /// Something only the window can do.
@@ -143,6 +154,11 @@ pub enum Step {
     },
     /// Put the cursor in the text box with this name.
     Focus(String),
+    /// Do to the text box with this name what `format::change` says for `kind`.
+    Format {
+        name: String,
+        kind: String,
+    },
     /// Put the session away where the computer or phone keeps passwords, under
     /// this forum's address and this member's name; None: forget it.
     Session(Option<String>),
@@ -281,6 +297,18 @@ pub struct Window {
 enum Page {
     Post(Box<Thread>),
     Search(Search),
+    Bell(Bell),
+}
+
+/// A question before something that can't be undone.
+#[derive(Clone)]
+enum Asking {
+    Delete {
+        post: i64,
+        reply: bool,
+    },
+    /// Throw away what's in this text box.
+    Discard(String),
 }
 
 /// The list of forums while it's open, and the one being added.
@@ -319,6 +347,7 @@ struct Sending {
 enum Before {
     Reaction(Option<&'static str>),
     Vote(Option<i64>),
+    Mark(Mark, bool),
 }
 
 pub struct App {
@@ -338,6 +367,8 @@ pub struct App {
     keys: Keys,
     /// The list of shortcuts is open.
     help: bool,
+    /// What to type for bold and the others is open, under the box.
+    format_help: bool,
     forums: Option<Forums>,
     /// The list of all replies to jump to is open.
     jumping: bool,
@@ -362,6 +393,10 @@ pub struct App {
     door: Option<Door>,
     /// A new post is being written, for this board.
     writing: Option<String>,
+    /// The text box for changing or reporting a post, while it's open.
+    about: Option<String>,
+    asking: Option<Asking>,
+    minutes: u32,
     sending: HashMap<String, Sending>,
     changing: HashMap<i64, Before>,
 }
@@ -391,6 +426,7 @@ impl App {
             wanted: String::new(),
             keys: Keys::default(),
             help: false,
+            format_help: false,
             forums: None,
             jumping: false,
             online: None,
@@ -407,6 +443,9 @@ impl App {
             unsure: true,
             door: None,
             writing: None,
+            about: None,
+            asking: None,
+            minutes: 0,
             sending: HashMap::new(),
             changing: HashMap::new(),
         }
@@ -533,11 +572,14 @@ impl App {
         steps
     }
 
-    /// Once a minute while the window is in use: who's online now?
-    pub fn minute(&self) -> Vec<Step> {
+    /// Once a minute while the window is in use: who's online now, and now and
+    /// then if there's something new for the member.
+    pub fn minute(&mut self) -> Vec<Step> {
+        self.minutes += 1;
+        let bell = self.me.is_some() && self.minutes.is_multiple_of(BELL_MINUTES);
         let has = self.server().has("GET /api/presence");
         // The answers to its questions are given on the website.
-        let who = self.unsure || self.owes_answers();
+        let who = self.unsure || bell || self.owes_answers();
         let asks = [who.then_some(Ask::Who), has.then_some(Ask::Online)];
         asks.into_iter().flatten().map(Step::Ask).collect()
     }
@@ -567,14 +609,20 @@ impl App {
 
     /// "close" has something to close. Without it, a phone's back button leaves the app.
     pub fn can_go_back(&self) -> bool {
+        self.is_covered() || self.menu.is_some() || self.is_reading()
+    }
+
+    /// Something lies over the whole window, so the keys for what's behind it
+    /// have to wait.
+    fn is_covered(&self) -> bool {
         self.leaving.is_some()
             || self.door.is_some()
+            || self.asking.is_some()
+            || self.about.is_some()
             || self.writing.is_some()
             || self.forums.is_some()
             || self.picture.is_some()
             || self.help
-            || self.menu.is_some()
-            || self.is_reading()
     }
 
     /// Somebody is signed in, or on their way in.
@@ -658,8 +706,22 @@ impl App {
             ("toEnd", ..) => self.scroll(window.room, f32::INFINITY),
             ("toStart", ..) => self.scroll(window.room, f32::NEG_INFINITY),
             // A key together with Ctrl or Command.
+            ("format", Some(name), _) => self.format(name, with.get(1).and_then(Value::as_str)),
+            ("formatHelp", ..) => {
+                self.format_help = !self.format_help;
+                vec![]
+            }
             ("held", Some(key), _) => {
                 self.menu = menu;
+                // In a box to write in, Ctrl and a letter is about the text.
+                let writing = with.get(1).and_then(Value::as_str);
+                let steps = writing.map(|name| self.format(name, format::for_key(key)));
+                if let Some(steps) = steps.filter(|steps| !steps.is_empty()) {
+                    return steps;
+                }
+                if self.is_covered() {
+                    return vec![];
+                }
                 match key {
                     "f" | "k" => vec![Step::Focus("search".into())],
                     "n" => self.start_post(),
@@ -686,6 +748,26 @@ impl App {
                 let option = with.get(1).and_then(Value::as_f64);
                 self.vote(id, option.map(|option| option as i64))
             }
+            ("mark", _, Some(id)) => {
+                let mark = with.get(1).and_then(Value::as_str).and_then(Mark::named);
+                mark.map_or_else(Vec::new, |mark| self.mark(id, mark))
+            }
+            ("edit", _, Some(id)) => self.edit(id),
+            ("report", _, Some(id)) => self.write_about(REPORT, id),
+            ("delete", _, Some(post)) => {
+                let reply = self.copies(post).any(|post| post["parent"].is_object());
+                self.asking = Some(Asking::Delete { post, reply });
+                vec![]
+            }
+            ("yes", ..) => self.go_ahead(),
+            ("openNotice", _, Some(id)) => self.open_notice(id),
+            ("readAll", ..) => self.read_all(),
+            ("switchUnread", ..) => {
+                if let Some(bell) = self.bell_mut() {
+                    bell.unread_only = !bell.unread_only;
+                }
+                vec![]
+            }
             ("startPost", ..) => self.start_post(),
             ("pickBoard", Some(board), _) => {
                 self.writing = Some(board.to_owned());
@@ -704,7 +786,7 @@ impl App {
                 vec![]
             }
             ("closeSearch", ..) => {
-                self.pages.retain(|page| matches!(page, Page::Post(_)));
+                self.pages.retain(|page| !matches!(page, Page::Search(_)));
                 self.wanted.clear();
                 vec![]
             }
@@ -717,6 +799,8 @@ impl App {
             ("close", ..) if self.door.is_some() && self.leaving.is_none() => self.shut(),
             ("close", ..) => {
                 let open = self.leaving.take().is_some()
+                    || self.asking.take().is_some()
+                    || self.put_down()
                     || self.writing.take().is_some()
                     || self.forums.take().is_some()
                     || self.picture.take().is_some()
@@ -727,6 +811,7 @@ impl App {
                 }
                 vec![]
             }
+            ("goBack", ..) if self.asking.take().is_some() || self.put_down() => vec![],
             ("goBack", ..) => {
                 self.leaving = None;
                 self.picture = None;
@@ -781,6 +866,7 @@ impl App {
             }
             ("search", ..) => self.follow(&self.search_address()),
             ("key", Some(key), _) => match self.keys.read(key, window.now, !self.kept.no_keys) {
+                Some(act) if act != "close" && self.is_covered() => vec![],
                 Some("home") => self.follow("/"),
                 Some("search") => vec![Step::Focus("search".into())],
                 Some("help") => {
@@ -804,7 +890,7 @@ impl App {
             ("loadMore", ..) => {
                 let search = self.pages.iter_mut().rev().find_map(|page| match page {
                     Page::Search(page) => Some(page),
-                    Page::Post(_) => None,
+                    _ => None,
                 });
                 if let Some(page) = search {
                     let more = page.load_more().map(Ask::Search);
@@ -844,15 +930,34 @@ impl App {
     fn post(&self, room: Room) -> Option<&Thread> {
         self.seen(room).find_map(|page| match page {
             Page::Post(page) => Some(&**page),
-            Page::Search(_) => None,
+            _ => None,
         })
+    }
+
+    /// What's there instead of the list of posts.
+    fn aside(&self, room: Room) -> Option<&Page> {
+        self.seen(room).find(|page| !matches!(page, Page::Post(_)))
     }
 
     /// The search that is open.
     fn search(&self, room: Room) -> Option<&Search> {
-        self.seen(room).find_map(|page| match page {
+        match self.aside(room)? {
             Page::Search(page) => Some(page),
-            Page::Post(_) => None,
+            _ => None,
+        }
+    }
+
+    fn bell(&self, room: Room) -> Option<&Bell> {
+        match self.aside(room)? {
+            Page::Bell(page) => Some(page),
+            _ => None,
+        }
+    }
+
+    fn bell_mut(&mut self) -> Option<&mut Bell> {
+        self.pages.iter_mut().rev().find_map(|page| match page {
+            Page::Bell(page) => Some(page),
+            _ => None,
         })
     }
 
@@ -860,6 +965,9 @@ impl App {
     fn list(&self, room: Room) -> Option<Vec<&Value>> {
         if let Some(search) = self.search(room) {
             return Some(search.posts().collect());
+        }
+        if self.bell(room).is_some() {
+            return Some(vec![]);
         }
         (room == Room::Three || self.pages.is_empty()).then(|| self.feed.posts.iter().collect())
     }
@@ -936,9 +1044,18 @@ impl App {
 
     fn reload_list(&mut self) -> Vec<Step> {
         for page in self.pages.iter_mut().rev() {
-            if let Page::Search(page) = page {
-                let asked = page.start().map(Ask::Search);
-                return asked.into_iter().map(Step::Ask).collect();
+            match page {
+                Page::Search(page) => {
+                    let asked = page.start().map(Ask::Search);
+                    return asked.into_iter().map(Step::Ask).collect();
+                }
+                Page::Bell(bell) => {
+                    if matches!(bell.status, Status::Failed(_)) {
+                        bell.status = Status::Loading;
+                    }
+                    return vec![Step::Ask(Ask::Bell)];
+                }
+                Page::Post(_) => {}
             }
         }
         vec![Step::Ask(Ask::Posts(self.feed.reload()))]
@@ -955,6 +1072,18 @@ impl App {
         steps
     }
 
+    /// A formatting button. Only the window knows what's selected in the box.
+    fn format(&self, name: &str, kind: Option<&str>) -> Vec<Step> {
+        let is_post = name == NEW || name.starts_with(REPLY) || name.starts_with(EDIT);
+        let Some(kind) = kind.filter(|_| is_post) else {
+            return vec![];
+        };
+        vec![Step::Format {
+            name: name.to_owned(),
+            kind: kind.to_owned(),
+        }]
+    }
+
     /// Somebody typed in a text box: which one, and what's in it now.
     fn typed(&mut self, name: Option<&str>, text: Option<&str>) {
         let text = text.unwrap_or_default().to_owned();
@@ -969,7 +1098,12 @@ impl App {
                     }
                 }
             }
-            (Some(draft), _) if draft == NEW || draft.starts_with(REPLY) => {
+            (Some(draft), _)
+                if draft == NEW
+                    || [REPLY, EDIT, REPORT]
+                        .iter()
+                        .any(|kind| draft.starts_with(kind)) =>
+            {
                 let draft = draft.to_owned();
                 if let Some(place) = self.place_mut() {
                     if text.is_empty() {
@@ -1059,6 +1193,9 @@ impl App {
     /// The name of the list for the window, which keeps each part of the
     /// screen scrolled where it was.
     fn list_place(&self, room: Room) -> String {
+        if self.bell(room).is_some() {
+            return "bell".into();
+        }
         let search = self.search(room);
         search.map_or_else(
             || FEED.to_owned(),
@@ -1130,7 +1267,7 @@ impl App {
     fn posts(&mut self) -> impl Iterator<Item = &mut Thread> {
         self.pages.iter_mut().rev().filter_map(|page| match page {
             Page::Post(page) => Some(&mut **page),
-            Page::Search(_) => None,
+            _ => None,
         })
     }
 
@@ -1213,10 +1350,33 @@ impl App {
                 let Some(member) = member else {
                     return vec![Step::Session(None)];
                 };
+                if self.me.as_ref().map(id_of) == Some(id_of(&member)) {
+                    let news = self.unread() < unread_of(&member);
+                    self.me = Some(member);
+                    let bell = self.bell_mut().filter(|_| news);
+                    return bell.map(|_| Step::Ask(Ask::Bell)).into_iter().collect();
+                }
                 return self.welcome(member);
             }
             (Ask::SignOut, Ok(_)) => return self.leave(None),
             (Ask::SignOut, Err(error)) => self.trouble = Some(error.message()),
+            (Ask::Bell, answer) => {
+                let items = answer.and_then(|answer| match answer {
+                    Answer::Bell(items) => Ok(items),
+                    _ => Err(ForumError::Json("not a list of notifications".into())),
+                });
+                let unread = items.as_ref().ok().map(|items| {
+                    let unread = items.iter().filter(|item| item["read"] != true);
+                    unread.count() as u64
+                });
+                let Some(bell) = self.bell_mut() else {
+                    return vec![];
+                };
+                self.trouble = bell.receive(items).or(self.trouble.take());
+                if let Some(unread) = unread {
+                    self.set_unread(unread);
+                }
+            }
             (Ask::Change(change), answer) => return self.receive_change(change, answer),
             (_, Ok(Answer::Online(online))) => self.online = Some(online),
             (Ask::Edits(id), Ok(Answer::Edits(edits))) => {
@@ -1322,6 +1482,8 @@ impl App {
     fn leave(&mut self, why: Option<String>) -> Vec<Step> {
         self.me = None;
         self.writing = None;
+        self.about = None;
+        self.asking = None;
         self.sending.clear();
         self.changing.clear();
         self.close_all();
@@ -1336,7 +1498,7 @@ impl App {
                 place.tries.clear();
             }
         }
-        let list = if self.feed.mine {
+        let list = if self.feed.own.is_some() {
             self.feed.open(None, false)
         } else {
             self.feed.reload()
@@ -1366,6 +1528,7 @@ impl App {
             let ask = match page {
                 Page::Post(page) => Some(Ask::Thread(page.id)),
                 Page::Search(page) => page.start().map(Ask::Search),
+                Page::Bell(_) => Some(Ask::Bell),
             };
             ask.map(Step::Ask)
         }));
@@ -1390,6 +1553,7 @@ impl App {
         let open = self.pages.iter_mut().flat_map(|page| match page {
             Page::Post(page) => page.cards_mut().collect::<Vec<_>>(),
             Page::Search(page) => page.posts_mut().collect(),
+            Page::Bell(_) => vec![],
         });
         let all = self.feed.posts.iter_mut().chain(open);
         all.filter(move |post| id_of(post) == id)
@@ -1432,6 +1596,7 @@ impl App {
         let change = match wanted {
             Before::Reaction(value) => Change::React { post: id, value },
             Before::Vote(option) => Change::Vote { post: id, option },
+            Before::Mark(mark, on) => Change::Mark { post: id, mark, on },
         };
         vec![Step::Ask(Ask::Change(change))]
     }
@@ -1441,8 +1606,137 @@ impl App {
         let copies = self.copies(id).map(|post| match wanted {
             Before::Reaction(value) => Before::Reaction(react(post, value)),
             Before::Vote(option) => Before::Vote(vote(post, option)),
+            Before::Mark(which, on) => Before::Mark(which, mark(post, which, on)),
         });
         copies.last()
+    }
+
+    /// Saves, follows or mutes a post; the same again takes it back.
+    fn mark(&mut self, id: i64, which: Mark) -> Vec<Step> {
+        if self.me.is_none() {
+            return self.knock();
+        }
+        let is_on = self.copies(id).any(|post| post[which.field()] == true);
+        self.change(id, Before::Mark(which, !is_on))
+    }
+
+    /// Opens the box to change one of the member's own posts.
+    fn edit(&mut self, id: i64) -> Vec<Step> {
+        let Some(body) = self.body_of(id) else {
+            return vec![];
+        };
+        let name = format!("{EDIT}{id}");
+        if let Some(place) = self.place_mut() {
+            place.drafts.entry(name).or_insert(body);
+        }
+        self.write_about(EDIT, id)
+    }
+
+    fn write_about(&mut self, kind: &str, id: i64) -> Vec<Step> {
+        if self.me.is_none() {
+            return self.knock();
+        }
+        let name = format!("{kind}{id}");
+        self.about = Some(name.clone());
+        vec![Step::Focus(name)]
+    }
+
+    fn body_of(&mut self, id: i64) -> Option<String> {
+        let mut bodies = self.copies(id).filter_map(|post| post["body"].as_str());
+        bodies.next().map(str::to_owned)
+    }
+
+    /// Closes the box for changing or reporting, or asks first when that would
+    /// lose what's in it. False: there was none.
+    fn put_down(&mut self) -> bool {
+        let Some(name) = self.about.clone() else {
+            return false;
+        };
+        if name.starts_with(REPORT) {
+            // As on the website, it's still there when you come back.
+            self.about = None;
+            return true;
+        }
+        let post = name.strip_prefix(EDIT).and_then(|id| id.parse().ok());
+        let before = post.and_then(|id| self.body_of(id));
+        let is_busy = self.sending.get(&name).is_some_and(|sending| sending.busy);
+        let now = self.draft(&name);
+        let is_same =
+            now.trim().is_empty() || before.is_some_and(|before| before.trim() == now.trim());
+        if is_busy {
+            self.about = None;
+        } else if is_same {
+            self.discard(&name);
+        } else {
+            self.asking = Some(Asking::Discard(name));
+        }
+        true
+    }
+
+    fn discard(&mut self, name: &str) {
+        self.about = None;
+        self.sending.remove(name);
+        if let Some(place) = self.place_mut() {
+            place.drafts.remove(name);
+        }
+    }
+
+    /// The answer to the question is yes.
+    fn go_ahead(&mut self) -> Vec<Step> {
+        match self.asking.take() {
+            Some(Asking::Delete { post, .. }) => vec![Step::Ask(Ask::Change(Change::Delete(post)))],
+            Some(Asking::Discard(name)) => {
+                self.discard(&name);
+                vec![Step::Keep]
+            }
+            None => vec![],
+        }
+    }
+
+    fn unread(&self) -> u64 {
+        self.me.as_ref().map(unread_of).unwrap_or_default()
+    }
+
+    fn set_unread(&mut self, count: u64) {
+        if let Some(me) = &mut self.me {
+            me["unreadNotifications"] = json!(count);
+        }
+    }
+
+    fn open_bell(&mut self) -> Vec<Step> {
+        if self.me.is_none() {
+            return self.knock();
+        }
+        self.close_all();
+        self.pages.push(Page::Bell(Bell::default()));
+        vec![Step::Top("bell".into()), Step::Ask(Ask::Bell)]
+    }
+
+    /// Reads a notification and opens the post it's about.
+    fn open_notice(&mut self, id: i64) -> Vec<Step> {
+        let Some(opened) = self.bell_mut().and_then(|bell| bell.open(id)) else {
+            return vec![];
+        };
+        self.set_unread(self.unread().saturating_sub(opened.count));
+        let seen = opened
+            .seen
+            .map(|seen| Step::Ask(Ask::Change(Change::Seen(seen))));
+        let mut steps: Vec<Step> = seen.into_iter().collect();
+        if let Some((post, reply)) = opened.post {
+            while matches!(self.pages.last(), Some(Page::Post(_))) {
+                self.pages.pop();
+            }
+            steps.extend(self.open_post(post, reply));
+        }
+        steps
+    }
+
+    fn read_all(&mut self) -> Vec<Step> {
+        if let Some(bell) = self.bell_mut() {
+            bell.read_all();
+        }
+        self.set_unread(0);
+        vec![Step::Ask(Ask::Change(Change::Seen(Seen::All)))]
     }
 
     /// The boards this member may start a post on.
@@ -1471,6 +1765,11 @@ impl App {
         let body = self.draft(name).trim().to_owned();
         if body.is_empty() || self.me.is_none() {
             return vec![];
+        }
+        for kind in [EDIT, REPORT] {
+            if let Some(Ok(post)) = name.strip_prefix(kind).map(str::parse) {
+                return self.send_about(kind, name, post, body);
+            }
         }
         let to = match name.strip_prefix(REPLY).map(str::parse) {
             Some(Ok(to)) => {
@@ -1508,6 +1807,62 @@ impl App {
         vec![Step::Keep, Step::Ask(Ask::Change(change))]
     }
 
+    /// Sends a changed post or a report.
+    fn send_about(&mut self, kind: &str, name: &str, post: i64, body: String) -> Vec<Step> {
+        let before = self.body_of(post);
+        let is_same = before.is_some_and(|before| before.trim() == body);
+        if kind == EDIT && is_same {
+            self.discard(name);
+            return vec![Step::Keep];
+        }
+        let sending = self.sending.entry(name.to_owned()).or_default();
+        if sending.busy {
+            return vec![];
+        }
+        *sending = Sending {
+            busy: true,
+            ..Sending::default()
+        };
+        let change = if kind == EDIT {
+            Change::Edit { post, body }
+        } else {
+            Change::Report { post, reason: body }
+        };
+        vec![Step::Keep, Step::Ask(Ask::Change(change))]
+    }
+
+    /// The forum took it: the box closes, unless something new is in it by now.
+    fn taken(&mut self, name: &str, body: &str, key: &str) -> Vec<Step> {
+        self.sending.remove(name);
+        if self.draft(name).trim() == body {
+            let is_open = self.about.as_deref() == Some(name);
+            let other = self.about.take().filter(|_| !is_open);
+            self.discard(name);
+            self.about = other;
+        }
+        self.said = Some(self.words.fill(key, &[]));
+        vec![Step::Keep]
+    }
+
+    fn not_sent(&mut self, name: String, error: &ForumError) -> Vec<Step> {
+        let sending = self.sending.entry(name).or_default();
+        sending.busy = false;
+        sending.trouble = Some(error.message());
+        vec![Step::Keep]
+    }
+
+    /// A post is gone, with everything that hung on it.
+    fn deleted(&mut self, id: i64) -> Vec<Step> {
+        self.pages
+            .retain(|page| !matches!(page, Page::Post(page) if page.id == id));
+        self.feed.posts.retain(|post| id_of(post) != id);
+        for page in self.posts() {
+            page.remove(id);
+        }
+        self.said = Some(self.words.fill("profile.postDeleted", &[]));
+        self.everything()
+    }
+
     fn receive_change(&mut self, change: &Change, answer: Result<Answer, ForumError>) -> Vec<Step> {
         let answer = answer.and_then(|answer| match answer {
             Answer::Changed(answer) => Ok(answer),
@@ -1517,14 +1872,59 @@ impl App {
             return self.leave(Some(why.clone()));
         }
         match change {
-            Change::React { post, .. } | Change::Vote { post, .. } => {
+            Change::React { post, .. } | Change::Vote { post, .. } | Change::Mark { post, .. } => {
                 let before = self.changing.remove(post);
-                if let (Err(error), Some(before)) = (answer, before) {
-                    self.put(*post, before);
-                    self.trouble = Some(error.message());
+                match (answer, before, change) {
+                    (Err(error), Some(before), _) => {
+                        self.put(*post, before);
+                        self.trouble = Some(error.message());
+                    }
+                    (Ok(_), _, Change::Mark { mark, on, .. }) => {
+                        self.said = Some(self.words.fill(mark.done(*on), &[]));
+                        if self.feed.own == Some(Own::Saved) && *mark == Mark::Save && !on {
+                            self.feed.posts.retain(|saved| id_of(saved) != *post);
+                        }
+                    }
+                    _ => {}
                 }
                 vec![]
             }
+            Change::Edit { post, body } => {
+                let name = format!("{EDIT}{post}");
+                match answer {
+                    Ok(answer) => {
+                        self.edits.remove(post);
+                        for copy in self.copies(*post) {
+                            copy["body"] = json!(body);
+                            copy["editedAt"] = answer["editedAt"].clone();
+                        }
+                        self.taken(&name, body, "post.editSaved")
+                    }
+                    Err(error) => self.not_sent(name, &error),
+                }
+            }
+            Change::Report { post, reason } => {
+                let name = format!("{REPORT}{post}");
+                match answer {
+                    Ok(_) => self.taken(&name, reason, "reports.sent"),
+                    Err(error) => self.not_sent(name, &error),
+                }
+            }
+            Change::Delete(post) => match answer {
+                Ok(_) => self.deleted(*post),
+                Err(error) => {
+                    self.trouble = Some(error.message());
+                    vec![]
+                }
+            },
+            // The bell tells the truth again.
+            Change::Seen(_) => match answer {
+                Ok(_) => vec![],
+                Err(error) => {
+                    self.trouble = Some(error.message());
+                    vec![Step::Ask(Ask::Bell)]
+                }
+            },
             Change::Write { to, body, .. } => {
                 let name = match to {
                     To::Board(_) => NEW.to_owned(),
@@ -1540,10 +1940,7 @@ impl App {
                                 place.tries.remove(&name);
                             }
                         }
-                        let sending = self.sending.entry(name).or_default();
-                        sending.busy = false;
-                        sending.trouble = Some(error.message());
-                        vec![Step::Keep]
+                        self.not_sent(name, &error)
                     }
                 }
             }
@@ -1640,12 +2037,9 @@ impl App {
         match url.path() {
             "/signin" if self.me.is_none() => self.knock(),
             "/posts/new" => self.start_post(),
-            "/mine" if self.me.is_none() => self.knock(),
-            "/mine" => {
-                self.close_all();
-                let mine = self.feed.open_mine();
-                vec![Step::Top(FEED.into()), Step::Ask(Ask::Posts(mine))]
-            }
+            "/mine" => self.open_own(Own::Mine),
+            "/bookmarks" if url.query().is_none() => self.open_own(Own::Saved),
+            "/notifications" => self.open_bell(),
             "/" if !words.is_empty() => {
                 self.look_for(&words, false, &asked("since"), &asked("sort"))
             }
@@ -1661,6 +2055,15 @@ impl App {
                 _ => vec![Step::Browse(url)],
             },
         }
+    }
+
+    fn open_own(&mut self, own: Own) -> Vec<Step> {
+        if self.me.is_none() {
+            return self.knock();
+        }
+        self.close_all();
+        let list = self.feed.open_own(own);
+        vec![Step::Top(FEED.into()), Step::Ask(Ask::Posts(list))]
     }
 
     fn open_post(&mut self, id: i64, reply: Option<i64>) -> Vec<Step> {
@@ -1843,6 +2246,11 @@ impl App {
         let text = self.draft(name);
         let sending = self.sending.get(name);
         let (long, most) = length(text, self.me.as_ref().unwrap_or(&Value::Null));
+        let most = if name.starts_with(REPORT) {
+            REASON_MOST
+        } else {
+            most
+        };
         json!({
             "name": name,
             "text": text,
@@ -1867,6 +2275,36 @@ impl App {
         write
     }
 
+    /// The box for changing or reporting a post.
+    fn write_box(&self, name: &str) -> Value {
+        let mut write = self.text_box(name);
+        let id = name.rsplit('-').next().unwrap_or_default();
+        write["report"] = json!(name.starts_with(REPORT));
+        // Both are answered on the website: they ask for more.
+        write["removal"] = json!(format!("/take-it-down?post={id}"));
+        let illegal = self.site.opted_in("dsa-reporting");
+        write["illegal"] = json!(illegal.then(|| format!("/posts/{id}")));
+        write
+    }
+
+    fn question(&self, asking: &Asking) -> Value {
+        let (title, body, yes) = match asking {
+            Asking::Delete { reply: true, .. } => (
+                "profile.deleteReplyTitle",
+                Some("profile.deleteReplyBody"),
+                "common.delete",
+            ),
+            Asking::Delete { .. } => (
+                "profile.deleteThreadTitle",
+                Some("profile.deleteThreadBody"),
+                "common.delete",
+            ),
+            Asking::Discard(_) => ("render.discardEditConfirm", None, "drafts.discard"),
+        };
+        let say = |key: &str| self.words.fill(key, &[]);
+        json!({ "title": say(title), "body": body.map(say), "yes": say(yes) })
+    }
+
     pub fn view(&self, window: &Window) -> Value {
         let (status, message) = self.feed.status.said();
         let page = self.post(window.room);
@@ -1882,11 +2320,14 @@ impl App {
             .feed
             .posts
             .iter()
-            .filter(|_| search.is_none() && (page.is_none() || window.room == Room::Three))
+            .filter(|_| {
+                self.aside(window.room).is_none() && (page.is_none() || window.room == Room::Three)
+            })
             .enumerate()
             .map(|(index, post)| self.draw(post, window, ideas.then_some(index + 1), None))
             .collect();
         let empty = match board {
+            _ if self.feed.own == Some(Own::Saved) => self.words.fill("feed.bookmarksEmpty", &[]),
             None => self.words.fill("render.noPosts", &[]),
             Some(IDEAS) => self.words.fill("feed.suggestionsEmpty", &[]),
             Some(slug) => {
@@ -1934,11 +2375,13 @@ impl App {
             "ended": self.feed.ended,
             "posts": posts,
             "thread": page.map(|page| self.thread(page, window)),
+            "bell": self.bell(window.room).map(|bell| bell.view(&self.words, window.now)),
             "wanted": self.wanted,
             "search": search.map(|search| search.view(&self.words)),
             "foundPosts": found,
             "help": self.help.then(|| SHORTCUTS.map(|key| shortcut(&self.words.fill(key, &[])))),
             "keysOn": !self.kept.no_keys,
+            "formatHelp": self.format_help,
             "can": self.can(),
             "forums": self.forums.as_ref().map(|forums| self.list_forums(forums)),
         });
@@ -1949,7 +2392,7 @@ impl App {
     }
 
     /// Who's signed in, and what only they can do.
-    fn membership(&self) -> [(&'static str, Value); 5] {
+    fn membership(&self) -> [(&'static str, Value); 9] {
         let door = self.door.as_ref().map(|door| {
             json!({
                 "code": door.challenge.is_some(),
@@ -1959,12 +2402,22 @@ impl App {
             })
         });
         let writing = self.writing.as_deref().map(|board| self.new_post(board));
+        let about = self.about.as_deref().map(|name| self.write_box(name));
+        let asking = self.asking.as_ref().map(|asking| self.question(asking));
+        let unread = Some(self.unread()).filter(|count| *count > 0).map(|count| {
+            let count = count.to_string();
+            json!({ "count": count, "label": self.words.fill("bell.labelUnread", &[("count", &count)]) })
+        });
         [
             (
                 "me",
                 self.me.as_ref().map(|me| member(me, &self.words)).into(),
             ),
-            ("mine", self.feed.mine.into()),
+            ("mine", (self.feed.own == Some(Own::Mine)).into()),
+            ("saved", (self.feed.own == Some(Own::Saved)).into()),
+            ("about", about.into()),
+            ("asking", asking.into()),
+            ("unread", unread.into()),
             ("asked", self.owes_answers().into()),
             ("door", door.into()),
             ("writing", writing.into()),
@@ -1978,6 +2431,7 @@ impl App {
             "sort": server.takes("GET /api/posts", "sort"),
             "mine": server.takes("GET /api/posts", "mine"),
             "alerts": server.has("GET /api/me/notifications"),
+            "saved": server.has("GET /api/me/bookmarks"),
             "leaderboard": server.has("GET /api/leaderboard"),
             "rules": server.has("GET /api/rules"),
             "tags": server.has("GET /api/tags"),
@@ -2030,7 +2484,23 @@ impl App {
             return Value::Null;
         };
         let name = post["author"]["username"].as_str();
+        let server = self.server();
+        let me = self.me.as_ref().map(id_of);
+        let own = me.is_some() && post["author"]["id"].as_i64() == me;
+        // Only a post's own page knows whether it's muted.
+        let mark = |mark: Mark, address: &str| {
+            let is_known = mark == Mark::Save || post[mark.field()].is_boolean();
+            let root = mark == Mark::Save || !post["parent"].is_object();
+            let offered = me.is_some() && is_known && root && server.has(address);
+            offered.then(|| post[mark.field()] == true)
+        };
         json!({
+            "saved": mark(Mark::Save, "PUT /api/posts/{post}/bookmark"),
+            "follows": mark(Mark::Follow, "POST /api/posts/{post}/subscribe"),
+            "muted": mark(Mark::Mute, "PUT /api/posts/{post}/mute"),
+            "edits": own && server.has("PATCH /api/posts/{post}"),
+            "deletes": own && server.has("DELETE /api/posts/{post}"),
+            "reports": me.is_some() && post["visibility"] != "hidden" && server.has("POST /api/posts/{post}/reports"),
             "id": id,
             "href": format!("/posts/{id}"),
             "reply": !post["parent"].is_null(),
@@ -2078,6 +2548,10 @@ impl App {
         });
         json!({ "count": people.len(), "groups": groups, "more": more })
     }
+}
+
+fn unread_of(member: &Value) -> u64 {
+    member["unreadNotifications"].as_u64().unwrap_or_default()
 }
 
 fn name_of(member: &Value) -> Option<String> {
@@ -2959,6 +3433,231 @@ mod tests {
             assert_eq!(act(&mut app, close, json!([]))[0], Step::Forget);
             assert!(app.view(&WINDOW)["door"].is_null());
         }
+    }
+
+    #[test]
+    fn the_bell_opens_reads_and_counts() {
+        let mut app = with_posts(&[5]);
+        assert_eq!(
+            act(&mut app, "openLink", json!(["/notifications"])),
+            [Step::Focus("username".into())]
+        );
+        act(&mut app, "goBack", json!([]));
+        let moss = |unread: u64| {
+            let moss = json!({ "id": 7, "username": "Moss", "unreadNotifications": unread });
+            Ok(Answer::Member(Some(moss)))
+        };
+        app.receive(&Ask::Who, moss(1));
+        assert_eq!(app.view(&WINDOW)["unread"]["count"], "1");
+        let steps = act(&mut app, "openLink", json!(["/notifications"]));
+        assert!(steps.contains(&Step::Ask(Ask::Bell)));
+        let items = vec![
+            json!({ "id": 9, "targetPostId": 5, "replyId": 8, "label": null, "read": false, "postPreview": "hi" }),
+            json!({ "id": 3, "targetPostId": null, "label": "hello", "read": false }),
+        ];
+        app.receive(&Ask::Bell, Ok(Answer::Bell(items)));
+        let view = app.view(&WINDOW);
+        assert_eq!(view["unread"]["count"], "2");
+        assert_eq!(
+            view["bell"]["rows"][0]["text"],
+            "new reply on your post: hi"
+        );
+        assert_eq!(view["posts"], json!([]), "instead of the list");
+
+        let steps = act(&mut app, "openNotice", json!([9]));
+        let seen = Ask::Change(Change::Seen(Seen::One(9)));
+        assert_eq!(steps[0], Step::Ask(seen));
+        assert!(steps.contains(&Step::Ask(Ask::Thread(5))));
+        assert_eq!(app.view(&WINDOW)["unread"]["count"], "1");
+        act(&mut app, "back", json!([]));
+        act(&mut app, "readAll", json!([]));
+        let view = app.view(&WINDOW);
+        assert!(view["unread"].is_null());
+        assert_eq!(view["bell"]["rows"][1]["unread"], false);
+
+        let steps = app.receive(&Ask::Who, moss(1));
+        assert_eq!(
+            steps,
+            [Step::Ask(Ask::Bell)],
+            "something new for the open list"
+        );
+        assert_eq!(app.receive(&Ask::Who, moss(1)), []);
+        let asked = (0..BELL_MINUTES).filter(|_| app.minute().contains(&Step::Ask(Ask::Who)));
+        assert_eq!(asked.count(), 1, "not every minute");
+    }
+
+    /// Moss is signed in and wrote post 5.
+    fn with_own_post() -> App {
+        let mut app = with_posts(&[4, 5]);
+        member(&mut app);
+        let own = &mut app.feed.posts[1];
+        own["author"] = json!({ "id": 7, "username": "Moss" });
+        own["body"] = json!("so many frogs");
+        app
+    }
+
+    #[test]
+    fn formatting_is_for_a_box_to_write_in() {
+        let mut app = with_own_post();
+        let bold = |name: &str| Step::Format {
+            name: name.into(),
+            kind: "bold".into(),
+        };
+        let mut press = |name, with| act(&mut app, name, with);
+        assert_eq!(press("format", json!(["edit-5", "bold"])), [bold("edit-5")]);
+        assert_eq!(press("format", json!(["report-4", "bold"])), []);
+        assert_eq!(press("held", json!(["b", "new"])), [bold("new")]);
+        assert_eq!(press("held", json!(["b"])), []);
+        let search = [Step::Focus("search".into())];
+        assert_eq!(press("held", json!(["k", "search"])), search);
+        assert_ne!(press("held", json!(["k", "reply-4"])), search, "a link");
+        press("formatHelp", json!([]));
+        assert_eq!(app.view(&WINDOW)["formatHelp"], true);
+    }
+
+    #[test]
+    fn keys_leave_what_is_behind_a_dialog_alone() {
+        let mut app = with_own_post();
+        act(&mut app, "edit", json!([5]));
+        for key in ["space", "/", "?", "j"] {
+            assert_eq!(act(&mut app, "key", json!([key])), [], "{key}");
+        }
+        for key in ["k", "n", "r", "w", "2"] {
+            assert_eq!(act(&mut app, "held", json!([key])), [], "{key}");
+        }
+        let view = app.view(&WINDOW);
+        assert_eq!(
+            (&view["help"], &view["writing"]),
+            (&json!(null), &json!(null))
+        );
+        act(&mut app, "key", json!(["escape"]));
+        assert!(app.view(&WINDOW)["about"].is_null());
+        assert_ne!(act(&mut app, "key", json!(["space"])), []);
+    }
+
+    #[test]
+    fn only_your_own_post_can_be_changed() {
+        let mut app = with_own_post();
+        let held = |app: &mut App, id: i64| {
+            act(app, "openMenu", json!([id]));
+            app.view(&WINDOW)["held"].clone()
+        };
+        let other = held(&mut app, 4);
+        assert_eq!(
+            (&other["edits"], &other["deletes"], &other["reports"]),
+            (&json!(false), &json!(false), &json!(true))
+        );
+        assert_eq!(other["saved"], false);
+        assert!(other["muted"].is_null(), "the list doesn't know");
+        assert_eq!(held(&mut app, 5)["edits"], true);
+
+        assert_eq!(
+            act(&mut app, "edit", json!([5])),
+            [Step::Focus("edit-5".into())]
+        );
+        assert_eq!(app.view(&WINDOW)["about"]["text"], "so many frogs");
+        act(&mut app, "close", json!([]));
+        assert!(
+            app.view(&WINDOW)["about"].is_null(),
+            "nothing changed, nothing to ask"
+        );
+
+        act(&mut app, "edit", json!([5]));
+        act(&mut app, "typed", json!(["edit-5", "so many toads"]));
+        act(&mut app, "goBack", json!([]));
+        assert_eq!(
+            app.view(&WINDOW)["asking"]["title"],
+            "throw away your changes to this post?"
+        );
+        act(&mut app, "goBack", json!([]));
+        assert_eq!(app.view(&WINDOW)["about"]["text"], "so many toads", "kept");
+        let steps = act(&mut app, "send", json!(["edit-5"]));
+        let body = "so many toads".to_owned();
+        let ask = Ask::Change(Change::Edit { post: 5, body });
+        assert_eq!(steps[1], Step::Ask(ask.clone()));
+        app.receive(&ask, Err(ForumError::Http(403, "too old".into())));
+        assert_eq!(app.view(&WINDOW)["about"]["trouble"], "too old");
+        act(&mut app, "send", json!(["edit-5"]));
+        let changed = json!({ "id": 5, "editedAt": "2026-12-30T12:00:00Z" });
+        app.receive(&ask, Ok(Answer::Changed(changed)));
+        let view = app.view(&WINDOW);
+        assert!(view["about"].is_null());
+        assert_eq!(
+            (&view["posts"][1]["gist"], &view["posts"][1]["edited"]),
+            (&json!("so many toads"), &json!(true))
+        );
+        assert_eq!(app.draft("edit-5"), "");
+
+        act(&mut app, "edit", json!([5]));
+        act(&mut app, "typed", json!(["edit-5", "newts"]));
+        act(&mut app, "close", json!([]));
+        act(&mut app, "yes", json!([]));
+        assert!(app.view(&WINDOW)["about"].is_null());
+        assert_eq!(app.draft("edit-5"), "", "thrown away");
+    }
+
+    #[test]
+    fn deleting_asks_first_and_closes_the_post() {
+        let mut app = with_own_post();
+        open(&mut app, "/posts/5", post(5, &[]));
+        assert_eq!(act(&mut app, "delete", json!([5])), []);
+        assert_eq!(app.view(&WINDOW)["asking"]["title"], "delete this post?");
+        act(&mut app, "goBack", json!([]));
+        assert_eq!(act(&mut app, "yes", json!([])), [], "it said no");
+        act(&mut app, "delete", json!([5]));
+        let ask = Ask::Change(Change::Delete(5));
+        assert_eq!(act(&mut app, "yes", json!([])), [Step::Ask(ask.clone())]);
+        app.receive(&ask, Ok(Answer::Changed(json!({ "ok": true }))));
+        let view = app.view(&WINDOW);
+        assert!(view["thread"].is_null());
+        assert_eq!(view["said"], "post deleted.");
+        assert!(app.feed.posts.iter().all(|post| id_of(post) != 5));
+    }
+
+    #[test]
+    fn a_saved_post_leaves_the_saved_list_when_you_take_it_out() {
+        let mut app = with_posts(&[]);
+        member(&mut app);
+        let steps = act(&mut app, "openLink", json!(["/bookmarks"]));
+        let Some(Step::Ask(list @ Ask::Posts(_))) = steps.last() else {
+            panic!("{steps:?}");
+        };
+        let page =
+            json!({ "bookmarks": [{ "id": 5, "viewerBookmarked": true }], "nextBefore": null });
+        let page = serde_json::from_value(page).expect("a page");
+        app.receive(list, Ok(Answer::Posts(page)));
+        assert_eq!(app.view(&WINDOW)["saved"], true);
+        let steps = act(&mut app, "mark", json!([5, "save"]));
+        let change = Change::Mark {
+            post: 5,
+            mark: Mark::Save,
+            on: false,
+        };
+        let ask = Ask::Change(change);
+        assert_eq!(steps, [Step::Ask(ask.clone())]);
+        app.receive(&ask, Ok(Answer::Changed(json!({ "ok": true }))));
+        let view = app.view(&WINDOW);
+        assert_eq!(view["posts"], json!([]));
+        assert_eq!(view["said"], "removed from your saved posts.");
+    }
+
+    #[test]
+    fn a_report_goes_to_the_admins_with_a_reason() {
+        let mut app = with_own_post();
+        act(&mut app, "report", json!([4]));
+        act(&mut app, "typed", json!(["report-4", " spam "]));
+        let about = app.view(&WINDOW)["about"].clone();
+        assert_eq!(
+            (&about["report"], &about["count"]),
+            (&json!(true), &json!("6 / 500"))
+        );
+        let steps = act(&mut app, "send", json!(["report-4"]));
+        let reason = "spam".to_owned();
+        let ask = Ask::Change(Change::Report { post: 4, reason });
+        assert_eq!(steps[1], Step::Ask(ask.clone()));
+        app.receive(&ask, Ok(Answer::Changed(json!({ "ok": true }))));
+        assert!(app.view(&WINDOW)["about"].is_null());
+        assert_eq!(app.draft("report-4"), "");
     }
 
     #[test]

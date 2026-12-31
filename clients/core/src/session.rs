@@ -293,6 +293,13 @@ impl ForumClient {
                 self.sign_out().await?;
                 Answer::Member(None)
             }
+            Ask::Bell => {
+                let mut body = self.get(self.url("/api/me/notifications")?).await?;
+                Answer::Bell(match body["notifications"].take() {
+                    Value::Array(items) => items,
+                    _ => vec![],
+                })
+            }
             Ask::Change(change) => Answer::Changed(self.change(change).await?),
             Ask::Suggested(id) => {
                 let mut body = self

@@ -355,7 +355,8 @@ pub fn card(post: &Value, look: &Look) -> Value {
         "dislikes": dislikes,
         "views": views,
         "viewHeat": heat(views.unwrap_or_default() as f64, "topic_views", look.site),
-        "replies": whole(&post["replyCount"]),
+        // Not every list counts them (/api/me/bookmarks).
+        "replies": post.get("replyCount").map(whole),
     })
 }
 

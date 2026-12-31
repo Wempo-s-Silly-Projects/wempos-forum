@@ -273,6 +273,17 @@ impl Words {
         }
     }
 
+    /// Which heading a time goes under, by the reader's own midnight.
+    pub fn day(&self, then: Timestamp, now: Timestamp) -> &'static str {
+        let date = |time: Timestamp| time.to_zoned(self.zone.clone()).date();
+        let (then, today) = (date(then), date(now));
+        match today.yesterday() {
+            _ if then >= today => "bell.dayToday",
+            Ok(yesterday) if then == yesterday => "bell.dayYesterday",
+            _ => "bell.dayEarlier",
+        }
+    }
+
     /// "5 minutes", or nothing for a pause slow mode doesn't have.
     pub fn pause(&self, seconds: u64) -> Option<&str> {
         let pauses = &self.language.times.pauses;

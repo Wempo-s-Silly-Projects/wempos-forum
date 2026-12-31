@@ -167,6 +167,16 @@ impl Thread {
         self.under.entry(id).or_default().open = true;
     }
 
+    /// A reply that was deleted.
+    pub fn remove(&mut self, id: i64) {
+        self.replies.retain(|reply| id_of(reply) != id);
+        for under in self.under.values_mut() {
+            if let Some(replies) = &mut under.replies {
+                replies.retain(|reply| id_of(reply) != id);
+            }
+        }
+    }
+
     /// The post, its replies and theirs.
     pub fn cards_mut(&mut self) -> impl Iterator<Item = &mut Value> {
         let under = self.under.values_mut();

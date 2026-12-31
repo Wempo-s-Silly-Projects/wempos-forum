@@ -1,6 +1,6 @@
 {
   "about": "Made-up posts that use everything a card can show. clients/core/examples/show_posts.rs turns them into posts.example.json.",
-  "me": { "id": 9, "username": "pixelpickle", "role": "admin", "avatarUrl": null },
+  "me": { "id": 9, "username": "pixelpickle", "role": "admin", "avatarUrl": null, "unreadNotifications": 2 },
   "now": "2026-12-30T23:30:00Z",
   "facts": {
     "app-build": "5.3XTENDED@1a2b3c4",
@@ -22,6 +22,12 @@
       "username": "snaccoon",
       "role": "member"
     }
+  ],
+  "notifications": [
+    { "id": 34, "targetPostId": 3, "replyId": 40, "createdAt": "2026-12-30T23:10:00.000Z", "read": false, "postPreview": "the **stairs** are too steep", "label": null },
+    { "id": 33, "targetPostId": 3, "replyId": 39, "createdAt": "2026-12-30T22:50:00.000Z", "read": true, "postPreview": "wow", "label": null },
+    { "id": 31, "targetPostId": 2, "replyId": 12, "createdAt": "2026-12-29T18:00:00.000Z", "read": false, "postPreview": "soup", "label": "solved:answer" },
+    { "id": 30, "targetPostId": null, "replyId": null, "createdAt": "2026-12-20T18:00:00.000Z", "read": true, "postPreview": "", "label": "welcome:" }
   ],
   "edits": [
     {
@@ -135,6 +141,7 @@
       "createdAt": "2026-12-25T18:37:01.000Z",
       "editedAt": null,
       "author": {
+        "id": 9,
         "username": "pixelpickle",
         "role": "admin",
         "flair": null,

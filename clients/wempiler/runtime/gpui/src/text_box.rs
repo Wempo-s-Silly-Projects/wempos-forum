@@ -23,6 +23,7 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::ops::Range;
 use std::rc::Rc;
 
 use gpui::{
@@ -79,14 +80,34 @@ impl TextBox {
         self.focus_handle(cx).is_focused(window)
     }
 
-    /// Puts the cursor in it, with everything selected.
+    /// Writes over a part of the text and selects another, as one step to undo.
+    /// `how` gets the text and what's selected (in bytes), and answers what to
+    /// write over, with what, and what to select then.
+    pub fn rewrite(
+        &self,
+        how: impl FnOnce(&str, Range<usize>) -> Option<(Range<usize>, String, Range<usize>)>,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        match &self.kind {
+            Kind::Line(state) => rewrite(state, how, window, cx),
+            Kind::Page(state) => rewrite(state, how, window, cx),
+        }
+    }
+
+    /// Puts the cursor in it: with everything selected in a line, and behind
+    /// the text where there's more of it.
     pub fn focus(&self, window: &mut Window, cx: &mut App) {
         match &self.kind {
             Kind::Line(state) => state.update(cx, |state, cx| {
                 state.focus(window, cx);
                 state.select_all(window, cx);
             }),
-            Kind::Page(state) => state.update(cx, |state, cx| state.focus(window, cx)),
+            Kind::Page(state) => state.update(cx, |state, cx| {
+                let end = state.text().len();
+                state.set_selected_range(end..end, cx);
+                state.focus(window, cx);
+            }),
         }
     }
 
@@ -122,6 +143,23 @@ impl TextBox {
             _heard: heard,
         }
     }
+}
+
+fn rewrite<M: InputModeKind>(
+    state: &Entity<InputBaseState<M>>,
+    how: impl FnOnce(&str, Range<usize>) -> Option<(Range<usize>, String, Range<usize>)>,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    state.update(cx, |state, cx| {
+        let Some((place, text, select)) = how(&state.value(), state.selected_range()) else {
+            return;
+        };
+        state.set_selected_range(place, cx);
+        state.replace(text, window, cx);
+        state.set_selected_range(select, cx);
+        state.focus(window, cx);
+    });
 }
 
 fn hear<M: InputModeKind>(
