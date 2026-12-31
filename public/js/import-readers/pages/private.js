@@ -149,6 +149,9 @@ export class VisitorView {
     return VisitorView.#open(this.#boards.get(id));
   }
 
+  /** Did the owner say so in so many words? */
+  isTicked(id) { return this.#owner.get(id) === true; }
+
   /** May this topic's posts come? A post saved signed out always may, unless
    *  its board or topic closed later. */
   topic(id, boardId) {

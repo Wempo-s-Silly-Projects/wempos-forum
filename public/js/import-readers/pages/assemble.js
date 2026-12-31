@@ -344,13 +344,16 @@ function settle(all, { leaveOut = {}, keepTakenDown = false, zone = null }) {
     const gone = keepTakenDown ? new Set() : takenDown(topic, all.posts);
     const boardId = topic.boardId ?? UNSORTED;
     const open = all.view.topic(topic.id, topic.boardId);
+    // The reader of last resort doesn't know the boxes only members see, so a
+    // member's copy of a post needs the owner's word even on an open board.
+    const isBlind = all.engine === "generic" && !all.view.isTicked(boardId);
     topic.order = inOrder([...topic.posts.values()]);
     spread(topic.order);
     for (const post of topic.order) {
       if (post.gone || gone.has(post.id)) post.why = "taken-down";
       else if (asked.has(post.id) || people.has(post.authorId) || names.has((post.author?.name ?? "").trim().toLowerCase())) post.why = "asked";
       else if (open === false || post.hidden) post.why = "closed";
-      else if (open === null) post.why = "not-shown";
+      else if (open === null || (isBlind && post.member === true)) post.why = "not-shown";
       else post.why = null;
     }
     topic.placeId = boardId;
