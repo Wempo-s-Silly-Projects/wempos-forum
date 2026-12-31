@@ -129,6 +129,8 @@ const JOBS = Object.freeze([
   // A minute later than the round ones, which have enough to do.
   { name: "member counts", when: every(MEMBER_COUNTS_MINUTES, 1), run: (env) => refreshMemberCounts(env) },
   { name: "automod catch-up", when: nightly, run: (env) => reviewMissed(env) },
+  // Once more, for what the jobs above hid or posted.
+  { name: "ready pages after the jobs", when: minuteOnly, run: (env) => checkReady(env) },
   // Last: the heaviest work, and it can always wait a minute.
   { name: "removal picture search", when: minuteOnly, run: drillOrPictureSearch },
 ]);

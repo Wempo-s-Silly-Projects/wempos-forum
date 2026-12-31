@@ -33,6 +33,7 @@ import { clientAddress, proxyCheck, send, toRequest } from "./http.js";
 import { makeLimiter, readLimitRules, requireLimiters } from "./limiter.js";
 import { applyMigrations } from "./migrate.js";
 import { readyFolder } from "./ready-folder.js";
+import { readyObjects } from "./ready-object.js";
 import { SqliteD1 } from "./sqlite-d1.js";
 
 // The [triggers] in wrangler.toml: every minute, and 03:17 UTC every day.
@@ -195,15 +196,16 @@ export async function startForum(appDir) {
   installCaches();
   mkdirSync(config.dataDir, { recursive: true });
   const limiters = await openLimiters(appDir);
-  const { default: worker, AnubisRuntime } = await import(pathToFileURL(join(appDir, "worker.js")));
+  const { default: worker, AnubisRuntime, ReadyPublisher } = await import(pathToFileURL(join(appDir, "worker.js")));
   const databases = {
     FORUM_DB: openDatabase(config, "forum.sqlite", "migrations"),
     SEARCH_DB: openDatabase(config, "search.sqlite", "migrations-search"),
   };
   const ready = readyFolder(join(config.dataDir, "ready"), config.vars.ADMIN_ORIGIN);
-  const env = makeEnv(config, { ...limiters, ...databases, ASSETS: makeAssets(join(appDir, "public")), READY_TARGET: ready }, AnubisRuntime);
-  const guard = makeGuard(readFloodSettings(config.vars));
   const background = backgroundWork();
+  const objects = readyObjects(ReadyPublisher, () => env, background.track);
+  const env = makeEnv(config, { ...limiters, ...databases, ASSETS: makeAssets(join(appDir, "public")), READY_TARGET: ready, READY: objects.binding }, AnubisRuntime);
+  const guard = makeGuard(readFloodSettings(config.vars));
 
   const server = createServer(requestListener({ config, worker, env, ready, guard, background }));
   server.headersTimeout = 20_000;
@@ -220,8 +222,10 @@ export async function startForum(appDir) {
     /** Finishes the open requests and background work, then stops. */
     async close() {
       stopClock();
+      objects.stop();
       await new Promise((resolve) => server.close(resolve));
       await background.settle();
+      objects.close();
       for (const database of Object.values(databases)) database.close();
     },
   };

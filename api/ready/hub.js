@@ -159,7 +159,7 @@ export function readyPublisher(answerRequest, targetOf) {
       let wait;
       try {
         const publisher = this.#open();
-        const { again } = await publisher.look();
+        const { again } = await publisher.look(); 
         await this.ctx.storage.put("done", { seen: publisher.seen, at: Date.now() });
         this.#failures = 0;
         wait = again;

@@ -55,6 +55,11 @@ export function forumSource(env, stamp) {
       return { head: head ? { gen: Number(head.gen), id: Number(head.id) } : null, changes: found.results, isOpen, stamp };
     },
 
+    /** Whether something waits that could take a file away. */
+    async hasRemovals(seen) {
+      return Boolean(await database.prepare("SELECT 1 FROM page_changes WHERE id > ? AND kind NOT IN ('fresh', 'presence') LIMIT 1").bind(seen ?? 0).first());
+    },
+
     /** false once ready.js has begun to take everything away without us. */
     async isStillOurs(seen) {
       return !(await database.prepare("SELECT 1 FROM page_changes WHERE id > ? AND kind IN ('losing', 'lost') LIMIT 1").bind(seen ?? 0).first());

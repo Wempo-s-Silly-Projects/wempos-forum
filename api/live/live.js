@@ -114,11 +114,13 @@ const ROSTER_PATH = /^\/api\/(?:admin\/|users\/[0-9]+\/block$)/;
 // Called with every finished request: a write that went through tells the hub
 // to look for news, after the answer, so it can never fail the write.
 export function pokeAfterWrite(request, response, env, ctx) {
-  if (READING.has(request.method) || response.status >= 400) return;
+  const wentThrough = response.status < 400;
+  // One that broke halfway may have hidden something already.
+  if (READING.has(request.method) || (!wentThrough && response.status < 500)) return;
   const { pathname } = new URL(request.url);
   const canChangeSomething = pathname.startsWith("/api/") || pathname === "/mcp";
   if (!canChangeSomething || QUIET_PATHS.has(pathname)) return;
-  for (const poke of [pokeLiveHub(env, ROSTER_PATH.test(pathname)), pokeReady(env)]) if (poke) ctx?.waitUntil?.(poke);
+  for (const poke of [wentThrough && pokeLiveHub(env, ROSTER_PATH.test(pathname)), pokeReady(env)]) if (poke) ctx?.waitUntil?.(poke);
 }
 
 // A promise that never rejects, or null when there's no hub to tell.

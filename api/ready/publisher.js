@@ -264,8 +264,11 @@ export class Publisher {
     }
     const changed = new Set();
     const batch = state.wanted.slice(0, this.pagesPerLook);
-    for (let from = 0; from < batch.length; from += this.atOnce) {
-      const together = batch.slice(from, from + this.atOnce);
+    let done = 0;
+    // Something to take away doesn't wait for the rest of the pages.
+    while (done < batch.length && !(done && await this.source.hasRemovals(state.seen))) {
+      const together = batch.slice(done, done + this.atOnce);
+      done += together.length;
       const made = await Promise.allSettled(together.map((address) => this.build.page(address)));
       for (const [index, address] of together.entries()) {
         try {
@@ -276,7 +279,7 @@ export class Publisher {
         }
       }
     }
-    state.wanted = state.wanted.slice(batch.length);
+    state.wanted = state.wanted.slice(done);
     // Something may have been hidden while these were made.
     const second = await this.#catchUp();
     for (const path of second.gone) changed.add(path);
@@ -288,6 +291,6 @@ export class Publisher {
     }
     if (changed.size) await this.#publish(changed);
     else await this.store.save(state, this.#files, changed);
-    return { again: state.wanted.length ? 0 : null, removed: first.gone.size + second.gone.size, made: batch.length };
+    return { again: state.wanted.length ? 0 : null, removed: first.gone.size + second.gone.size, made: done };
   }
 }

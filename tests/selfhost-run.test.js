@@ -287,7 +287,7 @@ test("a damaged or changed backup is refused, and nothing changes", () => {
   };
   const edit = (dir) => {
     const db = new DatabaseSync(join(dir, "forum.sqlite"));
-    db.exec("INSERT INTO site_settings (key, value, updated_at) VALUES ('intruder', 'x', 1)");
+    db.exec("INSERT INTO site_settings (key, value, updated_at) VALUES ('fediverse.intruder', 'x', 1)");
     db.close();
   };
   const withManifest = (dir, change) => {

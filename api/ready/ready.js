@@ -23,7 +23,8 @@
 // removal really went through (docs/ready-pages.md).
 //
 // All of it is off until READY, FILES_ACCOUNT_ID, FILES_SCRIPT and the secret
-// FILES_TOKEN are there.
+// FILES_TOKEN are there. A self-hosted forum has a folder instead of the last
+// three (READY_TARGET, deploy/host/) and switches it on with READY_PAGES=on.
 import { db, nowSeconds } from "../core/db.js";
 import { cloudflareTarget } from "./cloudflare-target.js";
 
@@ -33,13 +34,14 @@ export const TOO_LATE_SECONDS = 40;
 const ASK_TIMEOUT_MS = 10_000;
 const LOOK = "https://ready.internal/look";
 
-export const isReadyOn = (env) => Boolean(env.READY && env.FILES_ACCOUNT_ID && env.FILES_SCRIPT && env.FILES_TOKEN);
+export const isReadyOn = (env) => Boolean(env.READY && (env.READY_TARGET ? env.READY_PAGES === "on" : env.FILES_ACCOUNT_ID && env.FILES_SCRIPT && env.FILES_TOKEN));
 
 // A removal waits for the upload that's running, so none may take long. What
 // didn't fit goes up with the next one.
 const UPLOAD_LIMIT_MS = 25_000;
 
 export function readyTarget(env) {
+  if (env.READY_TARGET) return env.READY_TARGET;
   const place = cloudflareTarget({ accountId: env.FILES_ACCOUNT_ID, scriptName: env.FILES_SCRIPT, token: env.FILES_TOKEN });
   return { publish: (files, readBody, options) => place.publish(files, readBody, { ...options, timeLimitMs: UPLOAD_LIMIT_MS }) };
 }
