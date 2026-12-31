@@ -39,7 +39,6 @@ path = [
   ".worktreeinclude",
   ".gitattributes",
   ".ignore",
-  ".licensee.json",
   ".devcontainer/**",
   ".vscode/**",
   ".zed/**",

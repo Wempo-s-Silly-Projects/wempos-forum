@@ -40,7 +40,6 @@ minimumReleaseAgeIgnoreMissingTime: false
 minimumReleaseAgeExclude:
   - eslint@10.17.0
   - eslint-scope@9.1.3 # comes with eslint 10.17.0
-  - tar@8.2.2
   - minimatch@11.0.25
   - '@isaacs/nonrecursive-glob-match@1.1.13'
 # Drop exclusions above once the lockfile no longer uses that version.
@@ -67,22 +66,16 @@ packages:
   - "plugins/*"
   - "themes/*"
 
-# Security overrides for licensee's npm internals (@npmcli/arborist, pacote,
-# cacache): old tar, glob and minimatch versions have known holes (`pnpm
-# audit`). licensee only reads node_modules (Arborist.loadActual), so these
-# majors are safe; `pnpm lint:licenses` and tests/run-licensee.test.js
-# exercise it. miniflare, wrangler's local server, pins ws 8.23.1. Drop each
-# one once its package asks for a patched version itself. Keep one range per
-# package: when two overlap, pnpm takes the first one.
+# Keep one range per package: when two overlap, pnpm takes the first one.
 overrides:
-  'tar@<8.2.2': ^8.2.2
-  'glob@>=10.4.0 <15.0.5': ^15.0.5
-  'minimatch@>=7.0.0 <11.0.25': ^11.0.25
+  # miniflare, wrangler's local server, pins ws 8.23.1, which has known holes.
+  # Drop this once it asks for a patched version itself.
   'ws@>=8.0.0 <8.23.2': ^8.23.2
+  # Only js-yaml's own command line uses argparse, and we never run that. Its
+  # PSF-2.0 licence isn't on our list (scripts/check-licenses.js).
+  'js-yaml>argparse': '-'
 
 allowedDeprecatedVersions:
-  # via licensee (npm's own libraries)
-  glob: "*"
   # via bad-words-next
   moize: "*"
   node-domexception: "*"
