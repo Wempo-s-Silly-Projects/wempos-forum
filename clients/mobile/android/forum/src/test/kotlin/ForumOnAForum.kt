@@ -27,6 +27,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -46,6 +47,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
@@ -99,7 +102,8 @@ class ForumOnAForum {
   private fun fromMenu(text: String) {
     screen.onAllNodes(hasContentDescription("more")).onFirst().performClick()
     waitFor(text)
-    tap(text)
+    // A forum with much switched on has a menu that's longer than the phone.
+    screen.onAllNodesWithText(text).onLast().performScrollTo().performClick()
   }
 
   /** From the menu in the bar below. */
@@ -278,6 +282,14 @@ class ForumOnAForum {
       tap("start a conversation")
       waitFor("category")
       val words = "what's on your mind?"
+      // What was copied from a web page keeps its looks.
+      it.onActivity { activity ->
+        val phone = activity.getSystemService(ClipboardManager::class.java)
+        phone.setPrimaryClip(ClipData.newHtmlText("", "very good", "<b>very</b> <a href=\"https://moss.example/soup\">good</a>"))
+      }
+      box(words).performSemanticsAction(SemanticsActions.PasteText)
+      waitFor("**very** [good](https://moss.example/soup)")
+      box(words).performTextClearance()
       box(words).performTextInput("WHY IS THERE SO MUCH SOUP")
       waitFor("lower the caps")
       picture("32-loud")
@@ -347,6 +359,7 @@ class ForumOnAForum {
       screen.onAllNodesWithText("post to wall").onLast().performScrollTo().performClick()
       waitFor(said)
       waitFor("posted to the wall!")
+      waitFor(said)
       screen.onAllNodesWithText(said).onLast().performScrollTo()
       picture("44-wall")
       screen.onNode(hasContentDescription("back")).performClick()

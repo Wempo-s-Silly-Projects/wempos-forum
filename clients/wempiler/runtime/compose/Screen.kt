@@ -58,6 +58,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -97,8 +98,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -183,6 +186,8 @@ class Screen(
   private val picture: (String) -> ImageBitmap?,
   /** The file behind an address whose picture moves. */
   private val moving: (String) -> ByteArray? = { null },
+  /** What a copied web page becomes in a text box with `data-paste: "page"`. */
+  private val pasted: ((String) -> String?)? = null,
   /** For a picture of the screen: nothing moves, everything is where it ends up. */
   private val still: Boolean = false,
   private val places: Places = Places(),
@@ -198,6 +203,7 @@ class Screen(
   }
 
   /** What a piece takes over from the ones around it: how text looks, and the part it scrolls in. */
+  @Immutable
   private data class Words(val style: TextStyle, val lines: Int, val part: Places.Part? = null)
 
   @Composable
@@ -284,10 +290,18 @@ class Screen(
   /** Which sizes a piece got from its parent. Without one, a child that fills it would push it as big as the phone. */
   private data class Room(val wide: Boolean, val tall: Boolean)
 
+  /** A piece that says it never changes, so Compose leaves alone what looks the same as before: after a tap most of the screen does. */
+  @Immutable
+  private data class Same(val piece: Value)
+
   @Composable
-  private fun Piece(piece: Value, given: Modifier, around: Words, room: Room) {
+  private fun Piece(piece: Value, given: Modifier, around: Words, room: Room) = Piece(Same(piece), given, around, room)
+
+  @Composable
+  private fun Piece(same: Same, given: Modifier, around: Words, room: Room) {
+    val piece = same.piece
     piece.asText()?.let { text ->
-      BasicText(text, given, around.style.forText(text), overflow = TextOverflow.Ellipsis, maxLines = around.lines)
+      BasicText(text, if (isSign(text)) given.clearAndSetSemantics {} else given, around.style.forText(text), overflow = TextOverflow.Ellipsis, maxLines = around.lines)
       return
     }
     val touch = remember { MutableInteractionSource() }
@@ -407,7 +421,9 @@ class Screen(
     val one = piece.field("tag").asText() == "input"
     val type = props.field("type").asText()
     val inside = Modifier.padding((style.paddingLeft ?: 0f).dp, (style.paddingTop ?: 0f).dp, (style.paddingRight ?: 0f).dp, (style.paddingBottom ?: 0f).dp)
-    BasicTextField(
+    val phone = LocalClipboard.current
+    val clipboard = remember(phone) { pasted?.takeIf { props.field("data-paste").asText() == "page" }?.let { PagesAsText(phone, it) } ?: phone }
+    CompositionLocalProvider(LocalClipboard provides clipboard) { BasicTextField(
       typed,
       { next ->
         val changed = next.text != typed.text
@@ -435,7 +451,7 @@ class Screen(
           field()
         }
       },
-    )
+    ) }
   }
 
   /**
@@ -568,6 +584,9 @@ class Screen(
     }
     return Modifier.onGloballyPositioned { here[0] = it }
   }
+
+  /** Only letters of an icon font: nothing to read out loud. */
+  private fun isSign(text: String) = text.isNotEmpty() && text.all { it in '\uE000'..'\uF8FF' }
 
   /** Everything about a piece except its children and the room around them. The order counts: what comes first is drawn around the rest. */
   @Composable

@@ -120,3 +120,10 @@ test("a pepper is only ever made for a forum with no members", () => {
 test("spots a database that is newer than the code", () => {
   assert.deepEqual(unknownMigrations(["0001.sql", "0003.sql"], ["0001.sql", "0002.sql"]), ["0003.sql"]);
 });
+
+// Copies built on 2026-12-29 ran these two, and no version has them anymore.
+test("a copy that ran a dropped migration can still update", () => {
+  const ran = ["0001.sql", "0133_auth_epoch.sql", "0260_owner_tools.sql"];
+  assert.deepEqual(unknownMigrations(ran, ["0001.sql"]), []);
+  assert.deepEqual(unknownMigrations([...ran, "9999_newer.sql"], ["0001.sql"]), ["9999_newer.sql"]);
+});

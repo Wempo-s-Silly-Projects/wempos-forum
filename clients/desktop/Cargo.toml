@@ -6,6 +6,7 @@ version = "0.1.0"
 edition.workspace = true
 
 [dependencies]
+arboard = { version = "3.6", default-features = false, features = ["wayland-data-control"] }
 dirs = "6"
 gpui = "0.3.0"
 gpui_platform = "0.3.0"

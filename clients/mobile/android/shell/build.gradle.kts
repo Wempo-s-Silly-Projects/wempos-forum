@@ -35,7 +35,7 @@ val oldest = 26
 
 android {
   namespace = "com.wemposforum.shell"
-  compileSdk = 37
+  compileSdk { version = release(37) { minorApiLevel = 1 } }
   ndkVersion = ndk
   defaultConfig { minSdk = oldest }
   buildFeatures { compose = true }

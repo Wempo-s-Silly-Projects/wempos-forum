@@ -385,6 +385,7 @@ impl App {
             }
             (Change::Block { member, name }, _) => {
                 self.said = Some(self.words.fill("profile.blocked", &[("name", name)]));
+                self.close_pages_by(*member);
                 let copies = self.drop_copies_by(*member);
                 self.everything().into_iter().chain(copies).collect()
             }

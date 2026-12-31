@@ -15,7 +15,9 @@
     "door.inBrowser": "sign in with your browser",
     "door.browserNote": "your browser opens. sign in there and you come right back.",
     "door.startOver": "that sign-in didn't finish. press the button again.",
-    "door.ended": "you got signed out. sign in again."
+    "door.ended": "you got signed out. sign in again.",
+    "appSignIn.done": "all done! go back to the app, you can close this tab.",
+    "appSignIn.denied": "okay, the app didn't get in. you can close this tab."
   },
   "es": {
     "forums.title": "foros",

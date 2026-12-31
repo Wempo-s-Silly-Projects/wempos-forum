@@ -115,6 +115,8 @@ clients/screens/posts.js + posts.css
   the desktop app does. `TEST_FORUM=http://localhost:8787 gradle :forum:testDebugUnitTest`
   signs in on a local forum as `TEST_MEMBER`, who needs an alert to read, and posts,
   replies and shares. It leaves pictures in `/tmp/forum`.
+  The browser brings a sign-in back to `wempos-forum://app-signin`, which any app on the
+  phone can claim, so a release needs the checked https link here too.
   It has not been on a real phone yet.
 - iOS: the translated Swift is compiled and tested on Linux, but SwiftUI needs
   a Mac, so `runtime/swiftui` has never been built or seen on a screen.
@@ -168,6 +170,12 @@ for a session. The try's secret (PKCE) and state stay in memory, so an app that
 was closed in the meantime starts over. `has_browser_sign_in` says whether a
 forum can do it. An app without a session hears 401 "captcha required" from a
 forum with Anubis, on every address: that means signed out, not broken.
+
+`src/app/browser.rs` is the member app around it: the password boxes only show on a
+forum that can't do this. The desktop waits for the answer on a port of its own
+(`src/listen.rs`, only this computer can reach it, for a few minutes), the phone app
+gets opened with the address. Everything the website doesn't let an app session do
+(the password, two-step, passkeys, API keys, deleting the account) opens there.
 
 ## The Altcha flow (desktop instead of Anubis)
 

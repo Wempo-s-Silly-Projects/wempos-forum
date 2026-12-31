@@ -25,7 +25,7 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { say } from "./account-kit.js";
-import { closeBrowser } from "./browser.js";
+import { closeBrowser, Person } from "./browser.js";
 import { newMember, putPosts } from "./deep-read-kit.js";
 import { aPost, canBeReached, onAPage, showCard, sidewaysRoom, styleOf } from "./deep-page1-kit.js";
 import { card, eventually } from "./kit.js";
@@ -155,6 +155,33 @@ test("settings on a phone: the row of tabs slides, the page stays, and every tab
       const wide = await stickingOut(page, '[role="tabpanel"]:not([hidden]) input, [role="tabpanel"]:not([hidden]) select, [role="tabpanel"]:not([hidden]) button, [role="tabpanel"]:not([hidden]) textarea');
       assert.deepEqual(wide, [], `${await tab.textContent()}: something runs off the screen`);
     }
+  });
+});
+
+// Wempo, 2026-12-31: the box was 30px wide in a window of 900.
+test("the search box is wide enough to type in at every width, signed in and out, also in languages with longer words", async () => {
+  // Every 20px, and both sides of each step in the styles.
+  const WIDTHS = [...Array.from({ length: 55 }, (_, step) => 320 + step * 20), 641, 899, 1159].sort((a, b) => a - b);
+  const measure = async (person, who) => {
+    const { page } = person;
+    for (const language of ["en", "bg", "fil"]) {
+      await page.evaluate((code) => localStorage.setItem("wempo-locale", code), language);
+      await person.goto("/leaderboard");
+      assert.equal(await page.evaluate(() => document.documentElement.lang), language);
+      for (const width of WIDTHS) {
+        await page.setViewportSize({ width, height: 700 });
+        const wide = await page.locator("#search-query").evaluate((node) => node.getBoundingClientRect().width);
+        assert.ok(wide >= 200, `${who}, ${language}: ${Math.round(wide)}px wide in a window of ${width}`);
+        assert.deepEqual(await stickingOut(page, ".site-header *"), [], `${who}, ${language}: the header sticks out at ${width}`);
+      }
+    }
+  };
+  const { person } = await newMember("searchwidth");
+  await person.run("page1-search-width", () => measure(person, "signed in"));
+  const guest = await Person.open("searchguest");
+  await guest.run("page1-search-width-guest", async () => {
+    await guest.goto("/leaderboard");
+    await measure(guest, "signed out");
   });
 });
 

@@ -25,10 +25,10 @@ sealed class Value {
   object Missing : Value()
   object Null : Value()
   data class Bool(val yes: Boolean) : Value()
-  class Number(val number: Double) : Value()
+  data class Number(val number: Double) : Value()
   data class Text(val text: String) : Value()
-  class List(val list: kotlin.collections.List<Value>) : Value()
-  class Object(val fields: Map<String, Value>) : Value()
+  data class List(val list: kotlin.collections.List<Value>) : Value()
+  data class Object(val fields: Map<String, Value>) : Value()
 
   fun truthy(): Boolean = when (this) {
     Missing, Null -> false

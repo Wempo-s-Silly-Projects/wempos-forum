@@ -256,6 +256,12 @@ impl App {
         })
     }
 
+    /// Whoever signed in through the browser does this one on the website: the
+    /// app has no password to give, and the forum takes none from it.
+    fn on_website(&self, group: &str, label: &str) -> Value {
+        json!({ "kind": "outside", "href": format!("/?settings={group}"), "label": self.say(label) })
+    }
+
     /// The panel is there, and its list is on its way or didn't come.
     fn waiting(&self, source: &str) -> Vec<Value> {
         match self.settings.failed.get(source) {
@@ -667,7 +673,9 @@ impl App {
             (true, false) => self.words.fill("accountsV2.panelNote", &day),
         };
         let mut items = vec![];
-        if is_old {
+        if is_old && self.came_by_browser() {
+            items.push(self.on_website("account", "accountsV2.upgradeButton"));
+        } else if is_old {
             if !passed {
                 let text = self.words.fill("accountsV2.perkBadge", &day);
                 items.push(json!({ "kind": "step", "text": text, "done": true }));
@@ -741,24 +749,32 @@ impl App {
         self.server().has("POST /api/me/delete").then_some(())?;
         let mut last = button("delete-account", self.say("feed.deleteAccount"), "trash");
         last["look"] = "danger".into();
-        let items = vec![
-            self.password_line("delete-password", "feed.currentPassword", "delete-account"),
-            buttons(vec![last]),
-        ];
+        let items = if self.came_by_browser() {
+            vec![self.on_website("account", "feed.deleteAccount")]
+        } else {
+            vec![
+                self.password_line("delete-password", "feed.currentPassword", "delete-account"),
+                buttons(vec![last]),
+            ]
+        };
         let note = Some("feed.deleteAccountNote");
         self.panel("delete", "trash", "feed.deleteAccountTitle", note, items)
     }
 
     fn password_panel(&self) -> Option<Panel> {
-        let items = vec![
-            self.password_line("password-password", "feed.currentPassword", "password"),
-            self.password_line("password-new", "feed.newPassword", "password"),
-            buttons(vec![main_button(
-                "password",
-                self.say("feed.updatePassword"),
-                "key",
-            )]),
-        ];
+        let items = if self.came_by_browser() {
+            vec![self.on_website("security", "feed.updatePassword")]
+        } else {
+            vec![
+                self.password_line("password-password", "feed.currentPassword", "password"),
+                self.password_line("password-new", "feed.newPassword", "password"),
+                buttons(vec![main_button(
+                    "password",
+                    self.say("feed.updatePassword"),
+                    "key",
+                )]),
+            ]
+        };
         let note = Some("feed.changePasswordNote");
         self.panel("password", "key", "feed.changePasswordTitle", note, items)
     }
@@ -775,13 +791,15 @@ impl App {
                 if others == 0 {
                     vec![plain(self.say("account.sessionsNone"))]
                 } else {
+                    let out = if self.came_by_browser() {
+                        self.on_website("security", "account.sessionsSignOut")
+                    } else {
+                        let label = self.say("account.sessionsSignOut");
+                        buttons(vec![button("devices", label, "logout")])
+                    };
                     vec![
                         plain(self.words.fill("account.sessionsCount", &values)),
-                        buttons(vec![button(
-                            "devices",
-                            self.say("account.sessionsSignOut"),
-                            "logout",
-                        )]),
+                        out,
                     ]
                 }
             }
@@ -834,18 +852,22 @@ impl App {
             items.push(plain(self.say("apiKeys.once")));
             items.push(to_copy(self.say("apiKeys.title"), token));
         }
-        let line = Line {
-            name: "key-name",
-            label: self.say("apiKeys.name"),
-            kind: "line",
-            most: 40,
-            help: None,
-            sends: "key",
-        };
-        items.push(self.line(&line, ""));
-        items.extend(self.ticks("scope", &known["scopes"], &SCOPES));
-        let make = main_button("key", self.say("apiKeys.create"), "plus");
-        items.push(buttons(vec![make]));
+        if self.came_by_browser() {
+            items.push(self.on_website("security", "apiKeys.create"));
+        } else {
+            let line = Line {
+                name: "key-name",
+                label: self.say("apiKeys.name"),
+                kind: "line",
+                most: 40,
+                help: None,
+                sends: "key",
+            };
+            items.push(self.line(&line, ""));
+            items.extend(self.ticks("scope", &known["scopes"], &SCOPES));
+            let make = main_button("key", self.say("apiKeys.create"), "plus");
+            items.push(buttons(vec![make]));
+        }
         let reads = array(&known["scopes"]).any(|scope| scope == "read");
         let note = if reads {
             "apiKeys.introFull"
@@ -899,7 +921,10 @@ impl App {
             items.push(to_copy(self.say("twofa.secret"), secret));
         }
         let most = known["max"].as_u64().unwrap_or(u64::MAX);
-        if (all.count() as u64) < most {
+        let room = (all.count() as u64) < most;
+        if room && self.came_by_browser() {
+            items.push(self.on_website("security", "modules.label.webhooks"));
+        } else if room {
             let line = Line {
                 name: "hook-url",
                 label: self.say("webhooks.address"),
@@ -924,7 +949,10 @@ impl App {
     fn two_step_panel(&self) -> Option<Panel> {
         self.server().has("POST /api/me/totp/setup").then_some(())?;
         let on = self.has_two_steps();
-        let items = if let Some(once) = self.settings.once.get("two-step") {
+        let items = if self.came_by_browser() {
+            let label = if on { "twofa.disable" } else { "twofa.enable" };
+            vec![self.on_website("twofactor", label)]
+        } else if let Some(once) = self.settings.once.get("two-step") {
             let picture = self.settings.code.as_ref();
             vec![
                 plain(self.say("twofa.setupNote")),
@@ -993,6 +1021,9 @@ impl App {
             items.push(plain(text));
         }
         match self.settings.once.get("codes") {
+            _ if self.came_by_browser() => {
+                items.push(self.on_website("twofactor", "twofa.generateAsk"));
+            }
             None => items.push(buttons(vec![main_button(
                 "ask-codes",
                 self.say("twofa.generateAsk"),
@@ -1036,10 +1067,14 @@ impl App {
                     any = true;
                     let day = self.day_of(&key["createdAt"]).unwrap_or_default();
                     let id = format!("drop-passkey:{}", number_of(&key["id"]));
+                    let mut buttons = vec![];
+                    if !self.came_by_browser() {
+                        buttons.push(button(&id, self.say("security.passkeyRemove"), "trash"));
+                    }
                     items.push(json!({
                         "kind": "row", "icon": "fingerprint", "title": key["name"],
                         "about": self.words.fill("security.passkeyAddedOn", &[("date", &day)]),
-                        "buttons": [button(&id, self.say("security.passkeyRemove"), "trash")],
+                        "buttons": buttons,
                     }));
                 }
                 if !any {

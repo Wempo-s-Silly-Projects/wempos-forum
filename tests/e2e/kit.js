@@ -26,7 +26,7 @@ import { randomBytes, randomInt } from "node:crypto";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { crc32, deflateSync } from "node:zlib";
-import { applyWordFilter } from "../../api/filter.js";
+import { applyWordFilter, containsFilteredWord } from "../../api/filter.js";
 import { BUILTIN_FILTER_WORDS } from "../../api/filterstore.js";
 import { ADMIN_URL, Person, STEP_MS } from "./browser.js";
 import { callAs, signUp } from "./people.js";
@@ -35,15 +35,22 @@ import { ROOT } from "./server.js";
 export const PICTURE = join(ROOT, "tests", "e2e", "files", "pic.png");
 
 // No digits: seven in a row look like a phone number, which a post may not have.
-const TAG_LETTERS = "bcdfghjklmnpqrvwxz";
+// No b or c: those two alone can spell a word the filter refuses, and a spec that cuts
+// or glues a name does it after the look below.
+const TAG_LETTERS = "dfghjklmnpqrvwxz";
 const TAG_LENGTH = 10;
+const HARMLESS_TAG = "dfdfdfdfdf";
 
 // A username or body tag that no other spec (or rerun) will pick. Random letters
 // are a swear to the word filter now and then, and then sign-up says no: draw again.
+// Tags get the stricter look (a word anywhere inside), so the random part may not add
+// one. A prefix it refuses with any ending ("shared pass") is only used where that's fine.
 export function unique(prefix) {
   const tag = Array.from({ length: TAG_LENGTH }, () => TAG_LETTERS[randomInt(TAG_LETTERS.length)]).join("");
   const name = `${prefix}_${tag}`;
-  return applyWordFilter(name, BUILTIN_FILTER_WORDS) === name ? name : unique(prefix);
+  const refused = (text) => containsFilteredWord(text, BUILTIN_FILTER_WORDS);
+  const fine = applyWordFilter(name, BUILTIN_FILTER_WORDS) === name && (!refused(name) || refused(`${prefix}_${HARMLESS_TAG}`));
+  return fine ? name : unique(prefix);
 }
 
 // A brand-new member, signed up through the real form, for anything whose
@@ -90,6 +97,24 @@ export async function statusAt(address) {
 
 export function card(person, postId) {
   return person.page.locator(`article.post-card[data-post-id="${postId}"]`).first();
+}
+
+// Opens a list of posts and says whether this one is in it. Other specs post at
+// the same time and a page holds twenty, so it loads older posts until a whole
+// page is older than this one: then a "no" is a real no. (One old post further up
+// doesn't count, a new reply lifts those.)
+export async function isListed(person, postId, path = "/") {
+  await person.goto(path);
+  const cards = person.page.locator("article.post-card");
+  const older = person.page.locator('[data-action="load-more"]');
+  for (let seen = 0; ;) {
+    await cards.nth(seen).waitFor();
+    const ids = await cards.evaluateAll((all) => all.map((one) => Number(one.dataset.postId)));
+    if (ids.includes(postId)) return true;
+    if (ids.slice(seen).every((id) => id < postId) || await older.count() === 0) return false;
+    seen = ids.length;
+    await older.click();
+  }
 }
 
 // A control on a card: in sight, or tucked into the card's More menu (the

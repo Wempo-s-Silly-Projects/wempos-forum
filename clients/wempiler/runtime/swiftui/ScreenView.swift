@@ -101,7 +101,9 @@ private struct PieceView: View {
 
   var body: some View {
     if let text = piece.asText {
+      // A letter from an icon font says nothing, so a screen reader skips it.
       written(self.text(text, words), words)
+        .accessibilityHidden(!text.isEmpty && text.unicodeScalars.allSatisfy { (0xE000...0xF8FF).contains($0.value) })
     } else if piece.field("tag").asText == "img" {
       dressed(AnyView(picture))
     } else if ["input", "textarea"].contains(piece.field("tag").asText ?? "") {

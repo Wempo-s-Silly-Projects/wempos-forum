@@ -27,6 +27,7 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -155,7 +156,7 @@ class ForumModel(app: Application) : AndroidViewModel(app) {
     val setup = app.resources.configuration
     val languages = List(setup.locales.size()) { setup.locales[it].toLanguageTag() }
     val dark = setup.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-    forum = Forum(vault.read(), copies.read(), languages, dark, setup.screenWidthDp.toFloat(), object : MemberPhone {
+    forum = Forum(vault.read(), copies.read(), languages, Build.MODEL.orEmpty(), dark, setup.screenWidthDp.toFloat(), object : MemberPhone {
       override fun draw(screen: String) {
         val state = Value.fromJson(screen)
         window.post { pictures.keepOwn(screen); show(state) }
@@ -266,6 +267,9 @@ class ForumModel(app: Application) : AndroidViewModel(app) {
     lastMinute = now
     forum.minute()
   }
+
+  /** The browser opened the app with this address. Whether it means anything is for the Rust side to say. */
+  fun returned(address: String) = forum.cameBack(address)
 
   /** Out of sight: what was typed is put away. */
   fun leave() = forum.leave()

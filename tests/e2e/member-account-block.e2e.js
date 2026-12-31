@@ -24,7 +24,7 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { openSettings, say, seenBy, userId } from "./account-kit.js";
 import { closeBrowser } from "./browser.js";
-import { expectStatus, freshMember, postAs, refused, saves } from "./kit.js";
+import { expectStatus, freshMember, isListed, postAs, refused, saves } from "./kit.js";
 import { callAs } from "./people.js";
 
 after(closeBrowser);
@@ -41,9 +41,7 @@ test("blocking hides two members from each other, and unblocking undoes it", asy
     const shyId = await userId(person, username);
     const shyThread = await postAs(person, `a quiet thread ${username}`);
     const pestThread = await postAs(other, `a loud thread ${pest.username}`);
-    const feedRow = (who, id) => who.page.locator(`article.post-card[data-post-id="${id}"]`);
-    await person.goto("/");
-    await feedRow(person, pestThread).waitFor();
+    assert.equal(await isListed(person, pestThread), true, "a member's thread is in the feed before the block");
 
     await other.goto(`/users/${username}`);
     await saves(other, "following before the block", "POST", /\/follow$/, () => other.page.click(FOLLOW));
@@ -55,16 +53,14 @@ test("blocking hides two members from each other, and unblocking undoes it", asy
     await expectStatus(person, say("profile.blocked", { name: pest.username }));
     await page.locator("h1", { hasText: say("profile.unavailableTitle") }).waitFor();
 
-    await person.goto("/");
-    await feedRow(person, shyThread).waitFor();
-    assert.equal(await feedRow(person, pestThread).count(), 0, "a blocked member's thread is still in the feed");
+    assert.equal(await isListed(person, shyThread), true, "their own thread left the feed");
+    assert.equal(await isListed(person, pestThread), false, "a blocked member's thread is still in the feed");
     await person.expectClean("the feed after blocking");
 
     await other.goto(`/users/${username}`);
     await other.page.locator("h1", { hasText: say("profile.unavailableTitle") }).waitFor();
-    await other.goto("/");
-    await feedRow(other, pestThread).waitFor();
-    assert.equal(await feedRow(other, shyThread).count(), 0, "the member who blocked them is still in their feed");
+    assert.equal(await isListed(other, pestThread), true, "the blocked member's own thread left their feed");
+    assert.equal(await isListed(other, shyThread), false, "the member who blocked them is still in their feed");
     await refused(other, "writing on their wall", "POST", `/api/users/${shyId}/wall`, { body: "let me in" }, 403);
     await refused(other, "following them", "POST", `/api/users/${username}/follow`, {}, 404);
     await openSettings(other, "people");
@@ -84,8 +80,7 @@ test("blocking hides two members from each other, and unblocking undoes it", asy
     await saves(person, "unblocking", "DELETE", new RegExp(`^/api/users/${pestId}/block$`), () => page.click("#confirm-delete"));
     await openSettings(person, "people");
     assert.equal(await page.locator(".blocked-row").count(), 0, "the lifted block is still listed");
-    await person.goto("/");
-    await feedRow(person, pestThread).waitFor();
+    assert.equal(await isListed(person, pestThread), true, "the thread isn't back after the block");
     await other.goto(`/users/${username}`);
     await other.page.locator("h1", { hasText: username }).first().waitFor();
     await other.expectClean("a profile after the block is gone");

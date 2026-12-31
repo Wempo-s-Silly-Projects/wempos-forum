@@ -23,11 +23,15 @@ import android.app.Application
 import android.content.ComponentName
 import android.os.Looper
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
@@ -134,6 +138,21 @@ class MovingTest {
     draw(Value.fromJson("""{"tag":"div","props":{"class":"desk"},"on":{},"children":[$list]}"""))
     screen.onNode(hasContentDescription("soup")).performScrollTo()
     turnsBlue()
+  }
+
+  /** A tap draws the whole screen again, and on a slow phone that takes long. */
+  @Test fun whatStaysTheSameIsntDrawnAgain() {
+    fun page(words: String) = Value.fromJson("""{"tag":"div","props":{},"on":{},"children":[${inAPost.toJson()},"$words"]}""")
+    var asked = 0
+    var tree by mutableStateOf(page("one"))
+    pictures.put("/a", checkNotNull(Pictures.read(gif)))
+    val picture = { address: String -> asked++; pictures.at(address) }
+    screen.setContent { ForumScreen(tree, STYLES, false, Color.White, picture) { _, _ -> } }
+    screen.onNodeWithText("one").assertExists()
+    val before = asked
+    tree = page("two")
+    screen.onNodeWithText("two").assertExists()
+    assertEquals("only the words changed", before, asked)
   }
 
   @Test fun onlyPicturesThatMoveAreKeptAsFiles() {

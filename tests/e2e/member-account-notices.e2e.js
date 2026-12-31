@@ -25,7 +25,7 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { openSettings, say, seenBy } from "./account-kit.js";
 import { closeBrowser } from "./browser.js";
-import { freshMember, postAs, refused, saves } from "./kit.js";
+import { freshMember, isListed, postAs, refused, saves } from "./kit.js";
 import { callAs } from "./people.js";
 
 after(closeBrowser);
@@ -103,14 +103,12 @@ test("a member sees what was removed, appeals it, and gets the thread back", asy
       });
     });
     const feedHas = async () => {
-      let count = 0;
+      let listed = false;
       await seenBy(null, "removal-feed", async (visitor) => {
-        await visitor.goto("/");
-        await visitor.page.locator("article.post-card").first().waitFor();
-        count = await visitor.page.locator(`article.post-card[data-post-id="${threadId}"]`).count();
+        listed = await isListed(visitor, threadId);
         await visitor.expectClean("the feed around a removal");
       });
-      return count > 0;
+      return listed;
     };
     assert.equal(await feedHas(), false, "the removed thread is still in the feed");
 

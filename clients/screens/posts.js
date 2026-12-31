@@ -608,7 +608,7 @@ const hintNote = ({ post, text, urgent }, words) => aside(urgent ? ICONS.warning
 const writeBox = ({ name, text, count, full, trouble: why, report, plain, attached, names, caps, hint, template, emoji, saved, restored }, label, state) => [
   hint && hintNote(hint, state.words),
   !report && !plain && toolbar({ name, emoji, saved }, state),
-  el("textarea", { class: "box write-box", name, "aria-label": label, placeholder: label, value: text, on: { input: () => act.typed(name), enter: () => act.send(name) } }),
+  el("textarea", { class: "box write-box", name, "aria-label": label, placeholder: label, "data-paste": report || plain ? "" : "page", value: text, on: { input: () => act.typed(name), enter: () => act.send(name) } }),
   names.length > 0 && nameList(name, names, state),
   restored && el("div", { class: "answering" }, countIcon(ICONS.history), el("span", { class: "muted small grow", text: restored }), el("button", { class: "button quiet small-button", on: { click: () => act.tossDraft(name) } }, countIcon(ICONS.trash), state.words["drafts.discard"])),
   el("p", { class: full ? "small too-long" : "muted small", text: count }),
@@ -1446,7 +1446,17 @@ const closeButton = (label) => el("button", { class: "button quiet", on: { click
 const field = (name, label, type, value) => el("div", { class: "filter" }, el("span", { class: "bold", text: label }),
   el("input", { class: "box", name, type, "aria-label": label, maxlength: 200, value, on: { input: () => act.typed(name), enter: () => act.signIn() } }));
 
-const signingIn = ({ words, door: { code, typed, busy, trouble }, wide }) => el("div", { class: wide ? "forums forums-wide" : "forums" },
+const signingIn = ({ words, door: { code, typed, busy, trouble, way, waiting } }) => (way === "" ? [
+  el("p", { class: "muted", text: words["common.loading"] }),
+  el("div", { class: "buttons" }, closeButton(words["common.close"])),
+] : way === "browser" ? [
+  el("p", { class: "muted", text: words["door.browserNote"] }),
+  trouble && note(ICONS.warning, trouble, "note-red"),
+  el("div", { class: "buttons" },
+    el("button", { class: "button primary", disabled: busy, on: { click: () => act.signIn() } }, countIcon(busy || waiting ? ICONS.loader : ICONS.signIn), words[busy ? "common.loading" : "door.inBrowser"]),
+    waiting && el("button", { class: "button quiet", on: { click: () => act.copySignIn() } }, countIcon(ICONS.link), words["render.copyLink"]),
+    closeButton(words["common.close"])),
+] : [
   el("p", { class: "muted", text: words[code ? "errors.codeRequired" : "auth.signInBody"] }),
   !code && field("username", words["auth.username"], "text", typed.username),
   !code && field("password", words["auth.password"], "password", typed.password),
@@ -1457,7 +1467,8 @@ const signingIn = ({ words, door: { code, typed, busy, trouble }, wide }) => el(
     closeButton(words["common.close"])),
   !code && el("div", { class: "buttons" },
     el("button", { class: "button quiet small-button", on: { click: () => act.openOutside(SIGN_IN) } }, countIcon(ICONS.newPerson), words["auth.signUpTitle"]),
-    el("button", { class: "button quiet small-button", on: { click: () => act.openOutside(SIGN_IN) } }, countIcon(ICONS.key), words["auth.forgotLink"])));
+    el("button", { class: "button quiet small-button", on: { click: () => act.openOutside(SIGN_IN) } }, countIcon(ICONS.key), words["auth.forgotLink"])),
+]);
 
 /** Instead of the sign-in: why this account is banned, until when, and the appeal. */
 const bannedWindow = ({ words, door: { ban, typed, busy, trouble }, wide }) => el("div", { class: wide ? "forums forums-wide" : "forums" },
@@ -1686,7 +1697,7 @@ export function posts(state) {
     state.tour && onTop(ICONS.compass, state.words["newcomer.tourStart"], tourWindow(state), state),
     state.asking && question(state),
     state.door && state.door.ban && onTop(ICONS.gavel, state.words["banned.heading"], bannedWindow(state), state),
-    state.door && !state.door.ban && onTop(ICONS.signIn, state.words[state.door.code ? "auth.totpTitle" : "common.signIn"], signingIn(state), state),
+    state.door && !state.door.ban && onTop(ICONS.signIn, state.words[state.door.code ? "auth.totpTitle" : "common.signIn"], el("div", { class: state.wide ? "forums forums-wide" : "forums" }, signingIn(state)), state),
     state.help && shortcuts(state),
     state.picture && lightbox(state),
     state.fun.toy && onTop(ICONS.sparkles, state.words["fun.toyTitle"], toyWindow(state), state),
