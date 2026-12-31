@@ -33,6 +33,7 @@
 import { KeyMap, listRows } from "../shared/packed-rows.js";
 import { lineOf, numberThread, PackWriter, tallyOf } from "../shared/thread-pack.js";
 import { composeBody, quoteLine } from "./compose.js";
+import { MAX_PICTURES_PER_POST, PictureLines } from "./pack-pictures.js";
 import { plainUsername, usernameCandidate, withSuffix } from "./names.js";
 import { TopicPiles } from "./topic-piles.js";
 import { gzipBytes } from "./upload-format.js";
@@ -141,6 +142,10 @@ export function composeThread(posts, { nameOf, placeName }) {
   return { posts: out, missing, away };
 }
 
+const extraPictures = (images, place) => images.slice(MAX_PICTURES_PER_POST).map(({ sourceId }) => ({
+  kind: "image", reason: "unsupported", sourceId: String(sourceId ?? ""), place, detail: `more than ${MAX_PICTURES_PER_POST} pictures in one post`,
+}));
+
 /** Collects rows for one table and sends them in requests of a good size. */
 class RowSender {
   static LIMIT = 1_700_000;
@@ -198,7 +203,8 @@ export async function readForum(batches, onProgress = () => {}) {
 
 /**
  * Packs a forum that was read. `server` is { names(names), reserve({ posts,
- * members, places }), rows(table, jsonText) }. Answers the counts, and the ids
+ * members, places }), rows(table, jsonText), files?(paths) }, where files sends
+ * the pictures inside the backup and answers where they are (pack-pictures.js). Answers the counts, and the ids
  * of pinned topics.
  */
 export async function packForum(forum, server, { onProgress = () => {}, now = Math.floor(Date.now() / 1000), width = 4 } = {}) {
@@ -208,7 +214,7 @@ export async function packForum(forum, server, { onProgress = () => {}, now = Ma
   const { firstPost, firstMember, places } = await server.reserve({ posts: total, members: members.list.length, places: [...forum.places.values()] });
   const rows = new RowSender((table, body) => server.rows(table, body), width);
   const sendPacks = async (table, packs) => {
-    for (const { first, last, bytes } of packs) await rows.add(table, [first, last, toHex(bytes)]);
+    for await (const { first, last, bytes } of packs) await rows.add(table, [first, last, toHex(bytes)]);
   };
   const [threads, cards] = [new PackWriter(), new PackWriter()];
   const links = { post: new KeyMap(), topic: new KeyMap(), member: new KeyMap() };
@@ -225,6 +231,7 @@ export async function packForum(forum, server, { onProgress = () => {}, now = Ma
   const missing = [...forum.missing];
   const away = [];
   const pinned = [];
+  const pictures = new PictureLines();
   const placeName = (post) => forum.places.get(String(post.placeId))?.name;
   const memberIndex = (post) => members.byOldId.get(String(post.authorId));
   const nameOf = (post) => members.list[memberIndex(post)]?.name ?? null;
@@ -239,14 +246,19 @@ export async function packForum(forum, server, { onProgress = () => {}, now = Ma
     const source = thread.posts[0].post;
     const place = places[String(source.placeId)] ?? { board: "general", tagId: null };
     const names = {};
-    const posts = numberThread(thread.posts.map(({ key, parentKey, body, post }) => {
+    const numbered = numberThread(thread.posts.map(({ key, parentKey, body, post }) => {
       const index = memberIndex(post);
       const authorId = firstMember + index;
       members.list[index].posts += 1;
       names[authorId] = members.list[index].name;
       const createdAt = seconds(post.createdAt) ?? now;
-      return { key, parentKey, body, authorId, createdAt, editedAt: post.editedAt ? seconds(post.editedAt) : null };
+      return { key, parentKey, body, authorId, createdAt, editedAt: post.editedAt ? seconds(post.editedAt) : null, images: post.images };
     }), nextId);
+    const posts = [];
+    for (const { images, ...post } of numbered) {
+      if (images?.length > MAX_PICTURES_PER_POST) missing.push(...extraPictures(images, placeName(source)));
+      posts.push({ ...post, pictures: await pictures.add(post, nextId, images) });
+    }
     nextId += posts.length;
     topics += 1;
     const [root] = posts;
@@ -292,11 +304,13 @@ export async function packForum(forum, server, { onProgress = () => {}, now = Ma
     const lines = missing.slice(at, at + MISSING_PER_ROW).map((item) => JSON.stringify(item)).join("\n");
     await rows.add("missing", [at / MISSING_PER_ROW + 1, toHex(await gzipBytes(new TextEncoder().encode(lines)))]);
   }
+  const sent = pictures.paths.size && server.files ? await server.files(pictures.paths) : new Map();
+  await sendPacks("pictures", pictures.packs(sent));
   await rows.finish();
   const reasons = {};
   for (const { reason } of missing) reasons[reason] = (reasons[reason] ?? 0) + 1;
   return {
-    pinned,
+    pinned, pictures: pictures.count,
     summary: { posts: nextId - firstPost, topics, members: members.list.length, places: forum.places.size, images: forum.images, missing: reasons },
   };
 }

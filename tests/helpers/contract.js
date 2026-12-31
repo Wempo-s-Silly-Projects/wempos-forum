@@ -27,7 +27,7 @@ import { SCHEMAS } from "../../api/public-api/shapes.js";
 
 // Guests reach these too, and they stay out of the document on purpose:
 // they bring a secret of their own, or don't speak JSON (docs/api.md).
-const NOT_PUBLIC = [/^\/api\/relay\//, /^\/api\/automod\//, /^\/api\/admin\/import\/upload\//, /^\/api\/live$/];
+const NOT_PUBLIC = [/^\/api\/relay\//, /^\/api\/automod\//, /^\/api\/admin\/import\/(?:upload|packed)\//, /^\/api\/live$/];
 
 const DATE = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/;
 const kindOf = (value) => {

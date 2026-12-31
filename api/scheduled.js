@@ -36,6 +36,7 @@ import { pruneOrphanPrints } from "./image-copies.js";
 import { scanStoredPictures } from "./image-scan-job.js";
 import { RUNNABLE_JOBS_SQL } from "./import/jobs.js";
 import { runImportTick } from "./import/tick.js";
+import { PACKED_PICTURES_SQL, runPackedPictureTick } from "./packed/picture-job.js";
 import { pruneKidRequests } from "./kids/index.js";
 import { runLookoutJob } from "./lookout/own-run.js";
 import { runMediaTick } from "./media-tick.js";
@@ -122,6 +123,7 @@ const JOBS = Object.freeze([
   { name: "lookout", when: everyMinute, run: (env) => runLookoutJob(env) },
   { name: "pictures in R2", when: everyMinute, run: (env, answerApi, cron, now) => runMediaTick(env, now) },
   { name: "community import", when: everyMinute, run: (env) => runImportTick(env) },
+  { name: "old forum pictures", when: everyMinute, run: (env) => runPackedPictureTick(env) },
   { name: "fediverse", when: everyMinute, run: (env) => sweepFediverse(env) },
   { name: "turso usage guard", when: every(USAGE_GUARD_MINUTES), run: (env) => runTursoUsageGuard(env) },
   // A minute later than the round ones, which have enough to do.
@@ -138,6 +140,7 @@ const WAITING = Object.freeze({
   "bookmark reminders": DUE_REMINDERS_SQL,
   lookout: LOOKOUT_ON_SQL,
   "community import": RUNNABLE_JOBS_SQL,
+  "old forum pictures": PACKED_PICTURES_SQL,
   fediverse: FEDIVERSE_ON_SQL,
   webhooks: WEBHOOKS_ON_SQL,
 });

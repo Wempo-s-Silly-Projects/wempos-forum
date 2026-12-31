@@ -304,6 +304,8 @@ export const EFFECTS = Object.freeze({
   "POST /api/admin/import/upload/attach": ["changed import_jobs settings_json"],
   "POST /api/admin/import/upload/go": ["changed import_jobs status, settings_json"],
   "POST /api/admin/import/packed/attach": ["changed packed_forums file_bytes"],
+  "PUT /api/admin/import/packed/files?id&seq": ["added packed_picture_files", "added staff_actions"],
+  "PUT /api/admin/import/packed/files?id&seq | with the import key": ["added packed_picture_files"],
   "POST /api/admin/import/packed/names": ["added staff_actions"],
   "POST /api/admin/import/packed/open": ["added staff_actions", "changed packed_forums status, opened_at, summary_json"],
   "POST /api/admin/import/packed/open | with the import key": ["changed packed_forums status, opened_at, summary_json, key_json"],

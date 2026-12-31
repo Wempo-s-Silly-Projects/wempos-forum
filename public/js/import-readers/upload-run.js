@@ -36,6 +36,7 @@ import { BACKUP_FILE_PREFIX, readDiscourse } from "./discourse.js";
 import { readFlarum } from "./flarum.js";
 import { readMybb } from "./mybb.js";
 import { packForum, readForum } from "./pack-forum.js";
+import { sendPictureFiles } from "./pack-pictures.js";
 import { readPhpbb } from "./phpbb.js";
 import { SampleNeededError, SamplePicker } from "./sample.js";
 import { gunzipIfNeeded, readTar } from "./tar.js";
@@ -248,20 +249,23 @@ async function refusedNames(names, ask) {
  * is { source, communityName, oldSiteUrl, consent, fileBytes, packedId?,
  * approve?(summary) }: `approve` is asked right before it opens, and a no
  * leaves everything there, closed. Answers { id, summary, isOpen }.
+ * `entries()` reads the files in a backup that carries its pictures.
  */
-export async function sendForum(forum, request, io, onProgress = () => {}) {
+export async function sendForum(forum, request, io, onProgress = () => {}, entries = null) {
   const ask = (path, body) => withRetry(io, () => io.json(`${PACKED}/${path}`, body));
   const id = request.packedId ?? (await io.json(`${PACKED}/start`, {
     source: request.source, communityName: request.communityName, oldSiteUrl: request.oldSiteUrl ?? "", fileBytes: request.fileBytes, consent: request.consent,
   })).id;
-  const { summary, pinned } = await packForum(forum, {
+  const { summary, pinned, pictures } = await packForum(forum, {
     names: (names) => refusedNames(names, ask),
     reserve: (counts) => ask("reserve", { id, ...counts }),
     rows: (table, text) => withRetry(io, () => io.put(`${PACKED}/rows?id=${id}&table=${table}`, new TextEncoder().encode(text))),
+    files: entries && ((paths) => sendPictureFiles(paths, entries(),
+      async (seq, bytes) => (await withRetry(io, () => io.put(`${PACKED}/files?id=${id}&seq=${seq}`, bytes))).full !== true)),
   }, { onProgress });
   if (request.approve && !(await request.approve(summary))) return { id, summary, isOpen: false };
   onProgress({ step: "open" });
-  await ask("open", { id, summary, pinned });
+  await ask("open", { id, summary, pinned, pictures });
   return { id, summary, isOpen: true };
 }
 
@@ -279,7 +283,7 @@ export async function runPackedUpload(file, request, io, onProgress = () => {}) 
   };
   await needSample(request, reopen, () => report({ step: "sample" }));
   const forum = await readForum(guarded(readerFor(request, reopen)), report);
-  return sendForum(forum, { ...request, fileBytes: file.size }, io, report);
+  return sendForum(forum, { ...request, fileBytes: file.size }, io, report, () => guarded(readTar(gunzipIfNeeded(reopen()))));
 }
 
 /** Start (or carry on) an upload, send everything, and say it's done.

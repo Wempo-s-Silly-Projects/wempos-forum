@@ -27,7 +27,8 @@
 //   POST /api/admin/import/packed/names    { names }          the ones that can't be had, and `unchecked` to ask again
 //   POST /api/admin/import/packed/reserve  { id, posts, members, places }
 //   PUT  /api/admin/import/packed/rows?id=&table=              [[...], ...]
-//   POST /api/admin/import/packed/open     { id, summary, pinned }
+//   PUT  /api/admin/import/packed/files?id=&seq=               pictures out of a Discourse backup, one after another
+//   POST /api/admin/import/packed/open     { id, summary, pinned, pictures }
 //   POST /api/admin/import/packed/remove   { id }             again until left is false
 //   GET  /api/admin/import/packed/status
 //   GET  /api/admin/import/packed/missing?id=&after=           what couldn't come, gzipped lines
@@ -37,6 +38,7 @@
 //   POST /api/admin/import/packed/attach   { fileBytes }
 import { tagLabel, tagSlug } from "../../public/js/import-readers/names.js";
 import { BACKUPS } from "../../public/js/import-readers/sources.js";
+import { MAX_UPLOAD_PIECE_BYTES } from "../../public/js/import-readers/upload-format.js";
 import { assertNotBanned, requireAdmin } from "../core/auth.js";
 import { db, nowSeconds, parsedRow, rows, wroteRow } from "../core/db.js";
 import { dropGuestCopies } from "../core/edge-cache.js";
@@ -48,7 +50,7 @@ import { startOwnerWrite } from "../import/owner.js";
 import { refuse, refuseActive, refuseState, refuseSummary } from "../import/refusals.js";
 import { listOf } from "../import/source.js";
 import { hasImportKey, keyOpens, newImportKey, refuseKey } from "../import/upload-key.js";
-import { readStart } from "../import/uploads.js";
+import { MAX_DATABASE_WHILE_UPLOADING, readStart } from "../import/uploads.js";
 import { namesInPacks } from "./members.js";
 import { bytesFromHex, forgetPackedForums } from "./store.js";
 import { sealSecrets } from "./secrets.js";
@@ -63,6 +65,7 @@ const MOST_MEMBERS = 5_000_000;
 const MAX_OPEN_BYTES = 1024 * 1024;
 const MAX_PINNED = 10; // each wakes up, and that costs writes
 const REMOVE_PER_CALL = 200;
+const MOST_FILE_PIECES = 100_000;
 
 const isCount = (value, most) => Number.isSafeInteger(value) && value >= 0 && value <= most;
 
@@ -190,6 +193,7 @@ const TABLES = Object.freeze({
   links: keyed("packed_links", ["kind", "first_key"]),
   names: keyed("packed_names", ["first_key"]),
   missing: keyed("packed_missing", ["seq"]),
+  pictures: keyed("packed_picture_sources", ["first_n", "last_n"]),
 });
 
 async function sealed(env, text) {
@@ -222,6 +226,30 @@ async function takeRows(request, env) {
   return json({ ok: true });
 }
 
+/** Pictures a backup carries. `full` says the free database has no room for more: the import goes on without the rest. */
+async function takeFiles(request, env) {
+  await ownerOnly(request, env);
+  const { searchParams } = new URL(request.url);
+  const [id, seq] = ["id", "seq"].map((name) => Number(searchParams.get(name)));
+  if (!isCount(id, Number.MAX_SAFE_INTEGER) || !isCount(seq, MOST_FILE_PIECES) || !seq) refuse(400, "import_piece", "that piece doesn't fit. reload the page and pick the file again.");
+  const bytes = await readLimitedBody(request, MAX_UPLOAD_PIECE_BYTES);
+  const database = db(env);
+  const written = await database.prepare("INSERT OR REPLACE INTO packed_picture_files (forum_id, seq, data) SELECT id, ?, ? FROM packed_forums WHERE id = ? AND status = 'filling'")
+    .bind(seq, bytes, id).run();
+  if (!wroteRow(written)) refuseState();
+  if (await databaseBytes(database, sizeAfter([written])) <= MAX_DATABASE_WHILE_UPLOADING) return json({ ok: true });
+  await database.prepare("DELETE FROM packed_picture_files WHERE forum_id = ? AND seq = ?").bind(id, seq).run();
+  return json({ ok: true, full: true });
+}
+
+/** How many rows say where this import's pictures come from. All of them have to be here. */
+async function picturePieces(database, id, wanted) {
+  if (!wanted) return 0;
+  const here = await database.prepare("SELECT COUNT(*) AS pieces, COALESCE(SUM(last_n - first_n + 1), 0) AS pictures FROM packed_picture_sources WHERE forum_id = ?").bind(id).first();
+  if (Number(here.pictures) !== wanted) refuse(409, "import_pieces_missing", "some pieces didn't arrive. keep this page open and try again.");
+  return Number(here.pieces);
+}
+
 const COUNTS = ["posts", "topics", "members", "places", "images"];
 
 /** The counts the browser made, checked field by field. */
@@ -241,6 +269,14 @@ async function open(request, env) {
   const here = await database.prepare("SELECT COALESCE(SUM(last_id - first_id + 1), 0) AS posts FROM packed_threads WHERE first_id BETWEEN ? AND ?")
     .bind(forum.first_post, forum.last_post).first();
   if (Number(here.posts) !== summary.posts) refuse(409, "import_pieces_missing", "some pieces didn't arrive. keep this page open and try again.");
+  const pictures = isCount(body.pictures, MOST_POSTS) ? body.pictures : 0;
+  const pieces = await picturePieces(database, forum.id, pictures);
+  // Before it opens, so an open forum never lacks it. The job only looks at open ones.
+  if (pictures) {
+    await database.prepare(
+      "INSERT OR REPLACE INTO packed_picture_jobs (forum_id, total, day, used) SELECT ?1, ?2, ?3, ?4 + (SELECT COUNT(*) FROM packed_picture_files WHERE forum_id = ?1) + 1",
+    ).bind(forum.id, pictures, new Date().toISOString().slice(0, 10), pieces).run();
+  }
   const opened = await database.prepare("UPDATE packed_forums SET status = 'open', opened_at = ?, summary_json = ?, key_json = '{}' WHERE id = ? AND status = 'filling'")
     .bind(nowSeconds(), JSON.stringify(summary), forum.id).run();
   if (!wroteRow(opened)) refuseState();
@@ -253,6 +289,7 @@ async function open(request, env) {
 
 const REMOVALS = [
   ["packed_threads", "first_id", "post"], ["packed_cards", "first_id", "post"], ["packed_members", "first_id", "member"], ["packed_secrets", "first_id", "member"],
+  ["packed_pictures", "post_id", "post"],
 ];
 
 async function remove(request, env) {
@@ -268,19 +305,26 @@ async function remove(request, env) {
     ...REMOVALS.map(([table, column, kind]) => database.prepare(
       `DELETE FROM ${table} WHERE ${column} IN (SELECT ${column} FROM ${table} WHERE ${column} BETWEEN ? AND ? LIMIT ${REMOVE_PER_CALL})`,
     ).bind(forum[`first_${kind}`] ?? 0, forum[`last_${kind}`] ?? 0)),
-    ...["packed_lists", "packed_links", "packed_names", "packed_missing"].map((table) => database.prepare(`DELETE FROM ${table} WHERE forum_id = ?`).bind(id)),
+    ...["packed_lists", "packed_links", "packed_names", "packed_missing", "packed_picture_sources", "packed_picture_files", "packed_picture_jobs"].map((table) => database.prepare(`DELETE FROM ${table} WHERE forum_id = ?`).bind(id)),
   ]);
   const left = gone.slice(0, REMOVALS.length).some((result) => Number(result.meta?.changes) >= REMOVE_PER_CALL);
   if (!left) await database.prepare("DELETE FROM packed_forums WHERE id = ?").bind(id).run();
   return json({ ok: true, left });
 }
 
+const picturesOf = (job) => job && {
+  total: Number(job.total), tried: Number(job.next_n) - 1, brought: Number(job.brought), missing: parsedRow(job.missing_json),
+  waitingForScanner: Number(job.is_waiting) === 1, done: Number(job.is_done) === 1,
+};
+
 async function status(request, env) {
   await requireAdmin(request, env, false);
   const found = await rows(db(env).prepare("SELECT id, source, name, old_site, status, created_at, opened_at, file_bytes, summary_json FROM packed_forums ORDER BY id DESC LIMIT 20"));
+  const jobs = new Map((await rows(db(env).prepare("SELECT * FROM packed_picture_jobs"))).map((job) => [Number(job.forum_id), job]));
   return json({ forums: found.map((row) => ({
     id: Number(row.id), source: row.source, name: row.name, oldSiteUrl: row.old_site, status: row.status, fileBytes: Number(row.file_bytes),
     createdAt: Number(row.created_at), openedAt: row.opened_at === null ? null : Number(row.opened_at), summary: parsedRow(row.summary_json),
+    pictures: picturesOf(jobs.get(Number(row.id))) ?? null,
   })) });
 }
 
@@ -302,6 +346,7 @@ export const handlePackedUploadRoutes = routesFrom([
   { path: /^\/api\/admin\/import\/packed\/names$/, POST: names },
   { path: /^\/api\/admin\/import\/packed\/reserve$/, POST: reserve },
   { path: /^\/api\/admin\/import\/packed\/rows$/, PUT: takeRows },
+  { path: /^\/api\/admin\/import\/packed\/files$/, PUT: takeFiles },
   { path: /^\/api\/admin\/import\/packed\/open$/, POST: open },
   { path: /^\/api\/admin\/import\/packed\/remove$/, POST: remove },
   { path: /^\/api\/admin\/import\/packed\/status$/, GET: status },

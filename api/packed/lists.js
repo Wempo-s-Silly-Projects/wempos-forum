@@ -23,6 +23,7 @@ import { openLines } from "../../public/js/shared/thread-pack.js";
 import { readPackedRow } from "../../public/js/shared/packed-rows.js";
 import { db, rows } from "../core/db.js";
 import { AUTHOR_COLUMNS_SQL, publicPost } from "../core/shapers.js";
+import { packedAttachments } from "./pictures.js";
 import { AUTHORLESS, packedThread } from "./read.js";
 import { bytesFromHex, isPackedPostId, packedForums, rowsWith } from "./store.js";
 
@@ -108,13 +109,14 @@ export async function packedPosts(env, cards, hidden) {
   const authors = await rows(db(env).prepare(`SELECT u.id, ${AUTHOR_COLUMNS_SQL} FROM users u WHERE u.id IN (SELECT value FROM json_each(?))`)
     .bind(JSON.stringify([...new Set(cards.map(({ author }) => author))])));
   const byId = new Map(authors.map(({ id, ...columns }) => [Number(id), columns]));
+  const pictures = await packedAttachments(env, cards.map(({ id }) => id));
   return new Map(cards.map((card) => [card.id, {
     ...publicPost({
       id: card.id, author_id: card.author, parent_id: null, body: card.body, visibility: "public", created_at: card.at, last_activity_at: card.active,
       edited_at: card.edited || null, board: card.board, locked: card.locked ? 1 : 0,
       ...(byId.get(card.author) ?? { ...AUTHORLESS, author_username: card.name }),
     }, 0),
-    attachments: [], replyCount: tallySum(card.tally, unseen), latestReplies: [],
+    attachments: pictures.get(card.id) ?? [], replyCount: tallySum(card.tally, unseen), latestReplies: [],
   }]));
 }
 

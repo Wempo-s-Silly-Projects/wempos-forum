@@ -175,7 +175,9 @@ const HAS_IDS = { first_post: 1, last_post: 2, first_member: 1, last_member: 1 }
 const packedJob = (body, settings = {}, createdBy = PEOPLE.owner.id) => add("packed_forums", {
   id: 1, source: "phpbb", engine: "phpbb", name: "old place", created_by: createdBy, created_at: now(), key_json: JSON.stringify(settings), ...(body.posts ? {} : HAS_IDS),
 });
-const packedQuery = (body) => (body === PACKED_ROWS ? { query: { id: 1, table: "threads" } } : {});
+const PACKED_FILES = Buffer.from("pictures");
+const PACKED_QUERIES = new Map([[PACKED_ROWS, { query: { id: 1, table: "threads" } }], [PACKED_FILES, { query: { id: 1, seq: 1 } }]]);
+const packedQuery = (body) => PACKED_QUERIES.get(body) ?? {};
 /** An old forum that is coming in as packs, from the import page. */
 const packing = (body) => plain(body, () => { packedJob(body); return packedQuery(body); });
 /** The same from the command, with the key `maker` made for it. */
@@ -547,6 +549,9 @@ export const RECIPES = {
   "PUT /api/admin/import/packed/rows?id&table": packing(PACKED_ROWS),
   "PUT /api/admin/import/packed/rows?id&table | with the import key": keyedPacking(PACKED_ROWS),
   "PUT /api/admin/import/packed/rows?id&table | with a wrong import key": keyedPacking(PACKED_ROWS, { key: "W".repeat(43) }),
+  "PUT /api/admin/import/packed/files?id&seq": packing(PACKED_FILES),
+  "PUT /api/admin/import/packed/files?id&seq | with the import key": keyedPacking(PACKED_FILES),
+  "PUT /api/admin/import/packed/files?id&seq | with a wrong import key": keyedPacking(PACKED_FILES, { key: "W".repeat(43) }),
   "POST /api/admin/import/packed/open": packing({ id: 1, summary: { posts: 0, topics: 0, members: 0, places: 0, images: 0 }, pinned: [] }),
   "POST /api/admin/import/packed/open | with the import key": keyedPacking({ id: 1, summary: { posts: 0, topics: 0, members: 0, places: 0, images: 0 }, pinned: [] }),
   "POST /api/admin/import/packed/open | with a wrong import key": keyedPacking({ id: 1, summary: { posts: 0, topics: 0, members: 0, places: 0, images: 0 }, pinned: [] }, { key: "W".repeat(43) }),
