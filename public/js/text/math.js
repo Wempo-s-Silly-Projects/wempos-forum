@@ -21,6 +21,7 @@
 // Math: $…$ in a line and $$…$$ on its own. Until KaTeX is there, or when it
 // isn't coming, the reader sees what was typed.
 import { el } from "../core/dom.js";
+import { tokenizeInline } from "../shared/markdown-core.js";
 
 export const MAX_MATH = 2000;
 
@@ -53,22 +54,39 @@ function inLineFinder(text) {
   };
 }
 
-/** "so $x^2$ is" -> ["so ", { tex: "x^2", display: false, raw: "$x^2$" }, " is"]. Not in `code`, spoilers or after a backslash. */
+// The page's own reading of the text decides what a spoiler is, never a count of ||.
+const spoilersIn = (text) => (text.includes("||") ? tokenizeInline(text).filter(({ type }) => type === "spoiler") : []);
+
+/**
+ * "so $x^2$ is" -> ["so ", { tex: "x^2", display: false, raw: "$x^2$" }, " is"].
+ * Not in `code`, spoilers or after a backslash. A spoiler is a piece of its
+ * own, so nothing before it can take its cover off.
+ */
 export function splitMath(text) {
   if (!text.includes("$")) return [text];
-  const parts = [];
   const inLine = inLineFinder(text);
-  const marks = /`[^`]+`|\|\||\\[\s\S]|\$\$?/g;
-  let from = 0;
-  let inSpoiler = false;
+  const math = [];
+  const spoilers = spoilersIn(text);
+  let ahead = 0;
+  const marks = /`[^`]+`|\\[\s\S]|\$\$?/g;
   for (let mark = marks.exec(text); mark; mark = marks.exec(text)) {
-    if (mark[0] === "||") inSpoiler = !inSpoiler;
-    if (mark[0][0] !== "$" || inSpoiler) continue;
-    const math = (mark[0] === "$$" ? display : inLine)(text, mark.index);
-    if (!math) continue;
-    if (mark.index > from) parts.push(text.slice(from, mark.index));
-    parts.push(math);
-    from = marks.lastIndex = mark.index + math.raw.length;
+    if (mark[0][0] !== "$") continue;
+    const start = mark.index;
+    while (spoilers[ahead]?.end <= start) ahead += 1;
+    const found = (mark[0] === "$$" ? display : inLine)(text, start);
+    const end = start + (found?.raw.length ?? 0);
+    if (!found || spoilers[ahead]?.start < end) continue;
+    math.push({ start, end, part: found });
+    marks.lastIndex = end;
+  }
+  if (math.length === 0) return [text];
+  const parts = [];
+  let from = 0;
+  const covered = spoilers.map(({ start, end }) => ({ start, end, part: text.slice(start, end) }));
+  for (const { start, end, part } of [...math, ...covered].sort((a, b) => a.start - b.start)) {
+    if (start > from) parts.push(text.slice(from, start));
+    parts.push(part);
+    from = end;
   }
   if (from < text.length) parts.push(text.slice(from));
   return parts;

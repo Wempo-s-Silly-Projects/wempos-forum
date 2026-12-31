@@ -129,6 +129,8 @@ export const RULES = Object.freeze({
   "POST /api/webhooks": can(but(MEMBERS, "kid", "paused-kid", "admin-no-2fa"), "write write"),
   "DELETE /api/webhooks/:id": own(SIGNED_IN, "write"),
   "POST /api/webhooks/:id/test": own(but(MEMBERS, "kid", "paused-kid"), "write write"),
+  // A kid's posts never leave the forum.
+  "PUT /api/me/fediverse": can(but(MEMBERS, "kid", "paused-kid"), "write"),
   "PUT /api/me/auto-translate": can(SIGNED_IN, "write"),
   "PUT /api/me/hide-profile": can(SIGNED_IN, "write"),
   "PUT /api/me/notification-prefs": can(MEMBERS, "write"),
@@ -335,6 +337,17 @@ export const RULES = Object.freeze({
   "POST /api/admin/removal-responders/test": can(OWNER, UNLIMITED),
   // Only where REMOVAL_DRILLS is on, which this forum isn't.
   "POST /api/admin/removal-drills": nobody,
+  // Outside posts and who follows are desk work; taking every post back is the owner's.
+  "POST /api/admin/fediverse/sweep": can(DESK, "write"),
+  "POST /api/admin/fediverse/recall": can(OWNER, "write"),
+  "POST /api/admin/fediverse/remote-posts/:id/approve": can(DESK, "write"),
+  "POST /api/admin/fediverse/remote-posts/:id/hide": can(DESK, "write"),
+  "POST /api/admin/fediverse/remote-posts/:id/restore": can(DESK, "write"),
+  "POST /api/admin/fediverse/blocks": can(DESK, "write"),
+  "DELETE /api/admin/fediverse/blocks/:id": can(DESK, "write"),
+  "DELETE /api/admin/fediverse/followers/:id": can(DESK, "write"),
+  // The inboxes are for other servers, which sign what they send (tests/fediverse.test.js). No member can post there.
+  "POST /ap/:anything": nobody,
   "POST /api/admin/legal-holds": can(OWNER, UNLIMITED),
   "DELETE /api/admin/legal-holds/:id": can(OWNER, UNLIMITED),
 

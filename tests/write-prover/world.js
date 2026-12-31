@@ -201,7 +201,7 @@ pushKeys.setPrivateKey(createHash("sha256").update("push").digest());
 function envFor(heard, limitersRefuse) {
   const limiter = (name) => ({ limit: async () => { heard.limits.push(name.replace("_RATE_LIMITER", "").toLowerCase().replaceAll("_", "-")); return { success: !limitersRefuse }; } });
   const env = testEnv({
-    FORUM_DB: forumDb, SEARCH_DB: searchDb, REMOVAL_CLOCK: "on", PASSWORD_PEPPER: PEPPER, RELAY_TOKEN: SECRETS.relay, AUTOMOD_ENABLED: "true", AUTOMOD_KEY: SECRETS.automod,
+    SITE_ORIGIN: ORIGIN, FORUM_DB: forumDb, SEARCH_DB: searchDb, REMOVAL_CLOCK: "on", PASSWORD_PEPPER: PEPPER, RELAY_TOKEN: SECRETS.relay, AUTOMOD_ENABLED: "true", AUTOMOD_KEY: SECRETS.automod,
     ACCOUNTS_ORIGIN: "https://accounts.example.test", RESEND_API_KEY: "made up", MAIL_FROM: "forum@example.test",
     SETUP_SECRET: SECRETS.setup, OWNER_RECOVERY_KEY: SECRETS.recovery, AGENT_TOKENS: JSON.stringify(agentTokens), EXPERIMENTS: "on", __experimentRegistry: EXPERIMENTS,
     VAPID_PUBLIC_KEY: pushKeys.getPublicKey("base64url"), VAPID_PRIVATE_KEY: pushKeys.getPrivateKey("base64url"), VAPID_SUBJECT: "mailto:forum@example.test",

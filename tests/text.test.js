@@ -34,6 +34,7 @@ import { stepTo } from "../public/js/text/lightbox.js";
 import { looksFake } from "../public/js/text/link-warning.js";
 import { checklistMarks, nicer, readDate, splitDetails, takeFootnotes, tick } from "../public/js/text/markup.js";
 import { MAX_MATH, splitMath } from "../public/js/text/math.js";
+import { tokenizeInline } from "../public/js/shared/markdown-core.js";
 import { MODEL_VIEWER, fetchFromHere, plyrOptions, youtubeFrameUrl } from "../public/js/text/players.js";
 import { CLEAN_IN_PLACE, CLEAN_SVG, CLEAN_TERMINAL, KATEX, mermaidSettings } from "../public/js/text/rich.js";
 
@@ -49,6 +50,26 @@ test("math is between dollar signs, prices aren't", () => {
   assert.deepEqual(kinds("`$a$` then $b$"), ["`$a$` then ", ["b", false]]);
   assert.deepEqual(kinds("$x `y$` z$"), [["x `y$` z", false]]);
   assert.equal(kinds(`$${"x".repeat(MAX_MATH + 1)}$`).length, 1);
+});
+
+test("math never takes the cover off a spoiler", () => {
+  const strings = (text) => splitMath(text).map((part) => (typeof part === "string" ? part : part.raw));
+  assert.deepEqual(strings("||||secret $x$||"), ["||||secret $x$||"], "the first two marks hold nothing, so they aren't a spoiler");
+  assert.deepEqual(strings("||a $x$ b|| and $y$"), ["||a $x$ b||", " and ", "$y$"]);
+  assert.deepEqual(strings("**a $x$ b** ||s** t||"), ["**a ", "$x$", " b** ", "||s** t||"]);
+  assert.deepEqual(strings("this || that $x$"), ["this || that ", "$x$"], "one lone mark covers nothing");
+
+  const pieces = ["||", "|", "$x$", "$$y$$", "$", "`", "**", "*", "~~", "a", " ", "\\", "[", "](/b)", "\n"];
+  let seed = 7;
+  const pick = () => pieces[(seed = (seed * 48271) % 2147483647) % pieces.length];
+  for (let round = 0; round < 20000; round += 1) {
+    const text = Array.from({ length: 12 }, pick).join("");
+    const parts = splitMath(text);
+    assert.equal(strings(text).join(""), text);
+    const covered = (value) => tokenizeInline(value).filter((token) => token.type === "spoiler").map((token) => token.text);
+    const shown = parts.flatMap((part) => (typeof part === "string" ? covered(part) : []));
+    for (const secret of covered(text)) assert.ok(shown.includes(secret), JSON.stringify(text));
+  }
 });
 
 test("[details] can sit in each other, and one that never ends is just text", () => {

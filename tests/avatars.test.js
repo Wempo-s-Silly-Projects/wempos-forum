@@ -71,14 +71,14 @@ function jpeg() {
   );
 }
 
-function webp() {
+function webp(extra = "EXIF") {
   const chunk = (tag, data) => {
     const head = new Uint8Array(8);
     head.set(new TextEncoder().encode(tag));
     new DataView(head.buffer).setUint32(4, data.length, true);
     return concat(head, data, data.length % 2 ? new Uint8Array(1) : new Uint8Array());
   };
-  const body = concat(new TextEncoder().encode("WEBP"), chunk("VP8L", new Uint8Array([0x2f, 0, 0, 0, 0])), chunk("EXIF", new TextEncoder().encode("secret")));
+  const body = concat(new TextEncoder().encode("WEBP"), chunk("VP8L", new Uint8Array([0x2f, 0, 0, 0, 0])), chunk(extra, new TextEncoder().encode("secret")));
   const head = new Uint8Array(8);
   head.set(new TextEncoder().encode("RIFF"));
   new DataView(head.buffer).setUint32(4, body.length, true);
@@ -86,6 +86,30 @@ function webp() {
 }
 
 const hasText = (bytes, text) => Buffer.from(bytes).includes(text);
+
+test("images: only the parts a picture needs are kept, so unknown ones can't carry a note", () => {
+  const bytesOf = (text) => new TextEncoder().encode(text);
+  const app = (name, data) => concat(new Uint8Array([0x21, 0xff, 11]), bytesOf(name), new Uint8Array([data.length]), data, new Uint8Array([0]));
+  const head = concat(bytesOf("GIF89a"), new Uint8Array([1, 0, 1, 0, 0, 0, 0]));
+  const loop = app("NETSCAPE2.0", new Uint8Array([1, 0, 0]));
+  const timing = new Uint8Array([0x21, 0xf9, 4, 0, 10, 0, 0, 0]);
+  const frame = new Uint8Array([0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 1, 0, 0]);
+  const end = new Uint8Array([0x3b]);
+  const clean = concat(head, loop, timing, frame, end);
+  const withNotes = concat(head, loop, app("XMP DataXMP", bytesOf("secret place")), new Uint8Array([0x21, 0x99, 2, 65, 66, 0]), timing, frame, end);
+  assert.deepEqual(sanitizeImage(withNotes).bytes, clean, "the loop and the timing stay, the notes go");
+  assert.deepEqual(sanitizeImage(clean).bytes, clean);
+
+  const parts = png();
+  const afterHeader = 8 + 25;
+  const withPngPart = concat(parts.subarray(0, afterHeader), pngChunk("gAMA", new Uint8Array([0, 0, 177, 143])),
+    pngChunk("noTe", bytesOf("secret place")), parts.subarray(afterHeader));
+  const cleanPng = sanitizeImage(withPngPart).bytes;
+  assert.ok(!hasText(cleanPng, "secret place") && hasText(cleanPng, "gAMA"));
+
+  const cleanWebp = sanitizeImage(webp("NOTE")).bytes;
+  assert.ok(!hasText(cleanWebp, "secret") && hasText(cleanWebp, "VP8L"));
+});
 
 test("images: sniffing and metadata stripping", async () => {
   assert.equal(sniffImageMime(png()), "image/png");
