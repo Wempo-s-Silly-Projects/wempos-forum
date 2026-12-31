@@ -452,8 +452,13 @@ class Kind {
   pickName(cover) {
     let best = null;
     let top = 0;
+    const beside = new Map(); // place -> the most that anything in it was there
+    for (const [spot, { n }] of this.names) { const place = spot.slice(0, spot.lastIndexOf(">")); beside.set(place, Math.max(n, beside.get(place) ?? 0)); }
     for (const [spot, name] of this.names) {
-      if (cover(name) < 0.5) continue;
+      // Links to people that only some pages have: visitors may see the bare name, members the link.
+      const isPeople = name.member > name.n * 0.9 && name.links === name.n && cover(name) >= 0.25;
+      const there = isPeople ? cover({ n: beside.get(spot.slice(0, spot.lastIndexOf(">"))) }) : cover(name);
+      if (there < 0.5) continue;
       const differ = name.texts.size;
       if (differ === 1 && name.n > 3 && name.member === 0) continue;
       let score = 1 + 3 * (name.member / name.n);
@@ -465,7 +470,7 @@ class Kind {
       if (letters / total < 2) score *= 0.3;
       if (odd > total * 0.5) score *= 0.2;
       if (differ > total * 0.95 && total > 20) score *= 0.5;
-      score *= cover(name);
+      score *= there;
       if (score > top * 1.01) { top = score; best = spot; }
     }
     return top >= 1.5 ? best : null;

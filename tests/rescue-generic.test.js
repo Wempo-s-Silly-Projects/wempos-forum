@@ -117,6 +117,14 @@ test("a guest has a name and no number", () => {
   assert.deepEqual(guest.author, { name: "Pim", guest: true });
 });
 
+test("a name that is a link for members and bare for visitors is still the name, not the heading above it", () => {
+  const view = (who, door) => forum({ door, post: (p) => nested(p).replace('<div class="who">', `<div class="top"><h1>${TITLES[Math.floor((p.id - 501) / 3)]} (Tins)</h1></div><div class="who">`).replace(/<a href="\/member[^>]*>([^<]*)<\/a>/, `by ${who} <i>(${p.id * 7} days ago)</i>`) });
+  const visitor = view("<b>$1</b>", LOGIN);
+  const pages = [...visitor, ...visitor, ...view("$&", '<a href="/enter.php?do=logout">Log out</a>')];
+  const site = learned(pages);
+  for (const page of [pages[4], pages[22]]) assert.deepEqual(read(page, site).posts.map(({ author }) => author.name), ["Mossby", "Old Gable", "Pim"]);
+});
+
 test("a signature and the line about an edit are set apart from the text", () => {
   const pages = forum({ post: (p) => nested(p).replace(/<\/div><\/div>$/, `${p.id === 502 ? `<p>Last edited by ${NAMES[p.who]} on 9 March 2009, 18:00</p>` : ""}${p.who === 0 ? '<div class="signature">Tilda was here</div>' : ""}</div></div>`) });
   const site = learned(pages);
