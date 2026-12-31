@@ -116,6 +116,8 @@ object Js {
 
   private fun identical(left: Value, right: Value): Boolean = when {
     left is Value.Number && right is Value.Number -> left.number == right.number
+    // As in JavaScript, two lists with the same things in them are still two lists.
+    left is Value.List || left is Value.Object -> left === right
     else -> left == right
   }
   fun same(left: Value, right: Value): Value = Value.Bool(identical(left, right))

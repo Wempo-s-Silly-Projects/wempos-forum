@@ -58,6 +58,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -202,6 +203,7 @@ class Screen(
   }
 
   /** What a piece takes over from the ones around it: how text looks, and the part it scrolls in. */
+  @Immutable
   private data class Words(val style: TextStyle, val lines: Int, val part: Places.Part? = null)
 
   @Composable
@@ -288,8 +290,16 @@ class Screen(
   /** Which sizes a piece got from its parent. Without one, a child that fills it would push it as big as the phone. */
   private data class Room(val wide: Boolean, val tall: Boolean)
 
+  /** A piece that says it never changes, so Compose leaves alone what looks the same as before: after a tap most of the screen does. */
+  @Immutable
+  private data class Same(val piece: Value)
+
   @Composable
-  private fun Piece(piece: Value, given: Modifier, around: Words, room: Room) {
+  private fun Piece(piece: Value, given: Modifier, around: Words, room: Room) = Piece(Same(piece), given, around, room)
+
+  @Composable
+  private fun Piece(same: Same, given: Modifier, around: Words, room: Room) {
+    val piece = same.piece
     piece.asText()?.let { text ->
       BasicText(text, if (isSign(text)) given.clearAndSetSemantics {} else given, around.style.forText(text), overflow = TextOverflow.Ellipsis, maxLines = around.lines)
       return
