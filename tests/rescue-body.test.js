@@ -315,3 +315,8 @@ test("hostile pages take time in step with their size", () => {
   const spent = process.cpuUsage(start).user / 1000;
   assert.ok(spent < 12000, `${spent} ms`);
 });
+
+test("XMB's code box: the label's cell has the code's class", () => {
+  const html = '<table class="code"><tr><td class="code">Code:</td></tr><tr><td class="codemessage"><code>go(1);\n    stop();</code></td></tr></table>after';
+  assert.equal(text(html), "```\ngo(1);\n    stop();\n```\n\nafter");
+});

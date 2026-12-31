@@ -413,7 +413,10 @@ function codeText(box) {
       }
     }
   };
-  visit(core, inPre !== null && (inPre === core || box.contains(inPre) || inPre.contains(core)));
+  // Lines in a bare <code>, with no <br> to say so: a style sheet kept them apart.
+  const code = core.name === "code" ? core : core.first("code");
+  const isRaw = code !== null && !core.first("br") && code.kids.some((kid) => !isEl(kid) && /\S[ \t]*\r?\n\s*\S/.test(kid));
+  visit(core, isRaw || (inPre !== null && (inPre === core || box.contains(inPre) || inPre.contains(core))));
   const lang = near(box, (el) => langOf(el) !== "");
   return { text: out.replace(/^(?:[ \t]*\n)+/, "").trimEnd(), lang: lang ? langOf(lang) : "" };
 }
@@ -666,7 +669,8 @@ function boxedTable(table, ctx) {
   if (rows.length === 0 || rows.length > 3) return null;
   const cells = rows.map(cellsOf);
   if (cells.some((row) => row.length !== 1)) return null;
-  const at = cells.findIndex(([cell]) => isQuoteBox(cell, ctx) || some(cell, /^code$/i) || cell.id === "CODE");
+  const isLabel = (cell, i) => i < cells.length - 1 && /[:：]$/.test(brief(cell, 40) ?? "");
+  const at = cells.findIndex(([cell], i) => !(isLabel(cell, i) && near(cells[i + 1][0], isCodeEl)) && (isQuoteBox(cell, ctx) || some(cell, /^code$/i) || cell.id === "CODE" || cell.hasClass("codemessage")));
   if (at >= 0) return { box: cells[at][0], label: at > 0 ? cells[at - 1][0] : null, code: !isQuoteBox(cells[at][0], ctx) };
   const label = brief(cells[0][0], 150);
   return cells.length === 2 && label && /[:：]$/.test(label) && whoSaid(label, false) !== "" ? { box: cells[1][0], label: cells[0][0], code: false } : null;
