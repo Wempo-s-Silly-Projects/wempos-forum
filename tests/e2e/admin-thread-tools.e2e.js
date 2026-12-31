@@ -25,7 +25,7 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { closeBrowser, Person } from "./browser.js";
 import { deskGo, openAdminDesk, say, seeNotification, seeStatus, staffControl } from "./admin-kit.js";
-import { answering, card, freshMember, postAs, refused, replyInThread, saves, unique } from "./kit.js";
+import { answering, card, freshMember, isListed, postAs, refused, replyInThread, saves, unique } from "./kit.js";
 
 after(closeBrowser);
 
@@ -109,8 +109,7 @@ test("moving a post to another board tells its writer and lands in the log", asy
       await pick.selectOption(target);
       await saves(admin, "moving a post", "POST", /^\/api\/admin\/move-board$/, () => admin.page.locator(".move-board-go").first().click());
       await admin.page.locator(".move-board-status", { hasText: say("boardHint.moved", { board: name }) }).waitFor();
-      await author.goto(`/c/${target}`);
-      await author.page.locator(`article.post-card[data-post-id="${id}"]`).first().waitFor();
+      assert.equal(await isListed(author, id, `/c/${target}`), true, "the post isn't on its new board");
       await author.expectClean("finding the post in its new board");
       await seeNotification(author, name);
       await deskLog(admin, id);
