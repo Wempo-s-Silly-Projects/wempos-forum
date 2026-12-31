@@ -146,6 +146,9 @@ showing it right away, and then deletes its posts, members, old password hashes
 and pictures. Keep the page open until it is done. If it stops, press "carry on
 taking it out".
 
+If a post or a member of that old forum is on legal hold, nothing is deleted
+until the owner lifts the hold.
+
 **There is no undo.** What stays:
 
 - topics somebody already replied to here, and the pinned ones: those are

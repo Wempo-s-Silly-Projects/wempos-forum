@@ -254,25 +254,26 @@ const DIGITS = /^\d{1,15}$/;
 const NAME = /^[A-Za-z0-9_]{3,24}$/;
 const NAMED = /user|member|target|name|who/i;
 const POSTED = /post|repl|thread|topic|parent/i;
+const EITHER = /target/i;
 
 /**
  * Every number and name in a request that may stand for a post or a member. A
  * post and a member can have the same number, so where it stands decides; only
- * a place that says neither, such as "ids", counts as both.
+ * a place that says neither, such as "ids" or "target", counts as both.
  */
 function mentionsIn(url, body) {
   const postIds = new Set();
   const memberIds = new Set();
   const names = new Set();
   const number = (value, key) => {
-    if (POSTED.test(key) || !NAMED.test(key)) postIds.add(value);
+    if (POSTED.test(key) || EITHER.test(key) || !NAMED.test(key)) postIds.add(value);
     if (NAMED.test(key) || !POSTED.test(key)) memberIds.add(value);
   };
   const take = (value, key) => {
     if (Array.isArray(value)) value.slice(0, 100).forEach((item) => take(item, key));
     else if (Number.isSafeInteger(value)) number(value, key);
     else if (typeof value === "string" && value.length < 2000 && value.split(",").every((part) => DIGITS.test(part.trim()))) value.split(",").forEach((part) => number(Number(part), key));
-    else if (typeof value === "string" && NAMED.test(key) && NAME.test(value.trim())) names.add(value.trim());
+    else if (typeof value === "string" && NAMED.test(key) && NAME.test(value.trim().replace(/^@/, ""))) names.add(value.trim().replace(/^@/, ""));
   };
   const segments = url.pathname.split("/").slice(2);
   segments.forEach((segment, index) => take(segment, segments[index - 1] ?? ""));
