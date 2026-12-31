@@ -94,6 +94,8 @@ two kinds of row share the list:
 | `site_description` | basic | string (500) | empty | one line about the forum, shown on the about page (the `about` module). same name as Discourse's. not public: it only rides `GET /api/about` |
 | `enable_welcome_banner` | basic | bool | on | guests and new members see a welcome banner on top of home (the `welcome` module). same name as Discourse's. not public: the banner rides `GET /api/welcome` |
 | `welcome_banner_text` | basic | string (280) | empty | one line of plain text for the welcome banner; empty uses the built-in, translated welcome |
+| `android_app_url` | basic | link | empty | where people get the Android app: an `https://` link or a path on this site. Android phones and tablets then get a banner at the bottom of the screen with a button to it; closing it keeps it closed on that device. it stays away on computers, in the installed forum and on the admin host. empty means no banner. not a Discourse setting (Discourse has `native_app_install_banner_android` for its own app). public |
+| `ios_app_url` | basic | link | empty | the same for iPhones and iPads. public |
 | `welcome_banner_new_member_days` | basic | int (0-365) | 7 | members see the welcome banner this many days after joining; 0 shows it to guests only |
 | `send_welcome_message` | users | bool | on | new members get one welcome notification right after sign-up (the `welcome` module). same name as Discourse's |
 | `welcome_message_text` | users | string (200) | empty | one line of plain text for the welcome notification; empty uses the built-in, translated one |

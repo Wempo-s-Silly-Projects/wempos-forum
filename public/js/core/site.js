@@ -58,6 +58,8 @@ export const SETTING_DEFAULTS = Object.freeze({
   tos_url: "/terms",
   privacy_policy_url: "/privacy",
   faq_url: "",
+  android_app_url: "",
+  ios_app_url: "",
   min_password_length: 12,
   min_username_length: 3,
   max_username_length: 24,

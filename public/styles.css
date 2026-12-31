@@ -3649,7 +3649,7 @@ mark.search-hit {
 @media print {
   *, *::before, *::after { background: transparent !important; color: #000 !important; box-shadow: none !important; text-shadow: none !important; }
   body { color: #000 !important; background: #fff !important; }
-  .site-header, .mobile-bar, .status-bar, .skip-link, nav, form, button, dialog, .who-online, .post-actions, .reading-progress, #version-tag, .beta-banner { display: none !important; }
+  .site-header, .mobile-bar, .status-bar, .skip-link, nav, form, button, dialog, .who-online, .post-actions, .reading-progress, #version-tag, .beta-banner, .app-banner { display: none !important; }
   .site-footer p { visibility: hidden; }
   .site-footer [data-source-link] { visibility: visible; }
   .post-card { break-inside: avoid; border: 1px solid #000; }
@@ -4568,6 +4568,41 @@ form[data-form] .form-field textarea[name="body"] {
   white-space: pre-line;
 }
 .site-banner-link { font-weight: 600; }
+/* "get the app" on a phone (public/js/members/app-banner.js). It floats at the
+   bottom, so it doesn't push the page down when it comes. */
+.app-banner {
+  position: fixed;
+  inset: auto 0.6rem calc(0.6rem + env(safe-area-inset-bottom));
+  z-index: 5;
+  max-width: 32rem;
+  margin-inline: auto;
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.5rem 0.75rem;
+  background: var(--soft-green);
+  border: 1.5px solid var(--line);
+  border-radius: var(--button-radius);
+  color: var(--green-ink);
+  font-size: 0.9rem;
+}
+.app-banner-text {
+  flex: 1;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.app-banner .icon-button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+body:has(.app-banner) { padding-bottom: 5.5rem; }
 /* Welcome banner (opt-in module "welcome", public/js/welcome-banner.js):
    a friendly card on top of home for guests and new members. */
 .welcome-banner {

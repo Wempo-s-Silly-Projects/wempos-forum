@@ -282,7 +282,7 @@ table,
      input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):focus,
      textarea:focus,
      [contenteditable]:focus
-   ) .mobile-bar {
+   ) :is(.mobile-bar, .app-banner) {
       display: none;
    }
 
@@ -291,6 +291,14 @@ table,
   body {
     padding-bottom: calc(4.2rem + env(safe-area-inset-bottom));
   }
+  /* "get the app" sits on top of the bar, however tall its words make it. The
+     first line is for browsers that can't measure that. */
+  .mobile-bar { anchor-name: --mobile-bar; }
+  .app-banner {
+    bottom: calc(5.9rem + env(safe-area-inset-bottom));
+    bottom: calc(anchor(--mobile-bar top) + 0.6rem);
+  }
+  body:has(.app-banner) { padding-bottom: calc(9.4rem + env(safe-area-inset-bottom)); }
 
   /* ---- touch ergonomics: primary controls get 44px+ targets ---- */
    .mobile-bar-item,
