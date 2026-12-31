@@ -67,8 +67,7 @@ test("counts leave out who you blocked, a preview counts its own answers, and a 
     ]);
     await putPosts([{ by: me.id, body: "an answer to the reply", under: seen, age: age - 3 }, { by: me.id, body: "another one", under: seen, age: age - 4 }, { by: friend.id, body: "to the one you don't see", under: hidden, age: age - 5 }]);
     const cardFor = async (person) => {
-      const { posts } = await asks(person, "GET", `/api/posts?author=${me.username}`);
-      const card = posts.find(({ id }) => id === thread) ?? (await asks(person, "GET", "/api/posts?sort=new")).posts.find(({ id }) => id === thread);
+      const card = (await asks(person, "GET", "/api/posts?mine=1")).posts.find(({ id }) => id === thread);
       return { replies: card.replyCount, latest: card.latestReplies.map(({ id, subReplyCount }) => [id, subReplyCount]) };
     };
     assert.deepEqual(await cardFor(me.person), { replies: 5, latest: [[hidden, 1], [seen, 2]] });

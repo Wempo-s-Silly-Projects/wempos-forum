@@ -32,8 +32,19 @@ import { changeRows } from "./rows.js";
 
 after(closeBrowser);
 
+const MOST_MINUTES = 40;
 const MINUTE = `${BASE_URL}/cdn-cgi/handler/scheduled?cron=*+*+*+*+*`;
 const tick = async () => assert.equal((await firstAnswer(MINUTE)).status, 200);
+
+/** Lets Lookout read all that was posted before this check: it takes a few dozen a minute, the oldest first. */
+async function lookoutCatchesUp() {
+  for (let minute = 0; minute < MOST_MINUTES; minute += 1) {
+    await tick();
+    const [{ behind }] = await look("SELECT COUNT(*) AS behind FROM posts WHERE id > (SELECT CAST(value AS INTEGER) FROM site_settings WHERE key = 'lookout.cursor')");
+    if (behind === 0) return;
+  }
+  assert.fail(`Lookout still wasn't through with the older posts after ${MOST_MINUTES} minutes`);
+}
 
 /** Runs a check with one optional module on, and puts it back. */
 async function withModule(owner, id, body) {
@@ -50,6 +61,7 @@ async function withModule(owner, id, body) {
 test("Lookout tells staff what kind of details a post has, with the details themselves blanked out", async () => {
   const [owner, member] = [await openOwner(), await newMember("careless")];
   await withPeople("pick-lookout", [owner, member.person], () => withModule(owner, "lookout", async () => {
+    await lookoutCatchesUp();
     // Made-up numbers: the usual example IBAN, a test card and an address kept for examples.
     const [bank, card, fine] = await putPosts([
       { by: member.id, body: `${unique("pay")} me at DE89 3704 0044 0532 0130 00, the ip is 203.0.113.45` },
