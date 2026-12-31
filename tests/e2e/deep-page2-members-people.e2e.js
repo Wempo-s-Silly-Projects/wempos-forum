@@ -541,6 +541,8 @@ test("editing your profile: what's sent, handles that make no sense, colours nob
     await eventually("a darker one that can", async () => await noteOf(0).evaluate((node) => node.hidden) && /^#[0-9a-f]{6}$/.test(await banner.inputValue()) && await banner.inputValue() !== "#ffff00");
     await accent.fill("#1d2836");
     await eventually("dark on dark paper", async () => (await noteOf(1).locator("span").textContent()) === say("profile2.contrastDark", { ratio: "1" }));
+    // Back to what it was, or leaving the field saves the dark one at the same moment as the click saves the other.
+    await accent.fill("#3f8a63");
     await box.locator('[data-accent="#d05f4c"]').click();
     await eventually("the accent", () => lastSent(asked)[1]?.profileAccent === "#d05f4c");
     await show();
