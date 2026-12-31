@@ -59,7 +59,7 @@ export async function openToy() {
   const [Matter, cursorEffects] = await Promise.all([vendorScript("Matter", "matter.min.js"), vendorScript("cursoreffects", "cursor-effects.browser.js")]);
   funStyles();
   const canvas = el("canvas", { class: "fun-toy-canvas", width: WIDTH, height: HEIGHT, "aria-hidden": "true" });
-  const close = el("button", { type: "button", class: "button button-secondary fun-toy-close", text: t("common.close") });
+  const close = el("button", { type: "button", class: "button button-secondary fun-toy-close", icon: "x", text: t("common.close") });
   const box = el("section", { class: "fun-toy", "aria-label": t("fun.toyTitle") }, canvas, close);
   document.body.append(box);
   const stopBalls = dropBalls(Matter, canvas);

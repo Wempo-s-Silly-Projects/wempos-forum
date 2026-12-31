@@ -77,30 +77,30 @@ async function decorate(box, { profileHeader: style, avatarUrl, bannerColor }) {
 const deskForm = (name, userId, ...content) => el("form", { data: { form: name, userId } }, ...content);
 
 const ageHold = (id) => el("section", { class: "profile-age-hold" },
-  el("h3", { text: t("profile.ageHoldTitle") }), el("p", { class: "muted form-help", text: t("profile.ageHoldHelp") }),
+  el("h3", { icon: "cake", text: t("profile.ageHoldTitle") }), el("p", { class: "muted form-help", text: t("profile.ageHoldHelp") }),
   deskForm("admin-age-hold", id,
     el("label", { for: "profile-age-hold-group", text: t("profile.ageHoldGroup") }),
     el("select", { id: "profile-age-hold-group", name: "ageGroup", required: true },
       el("option", { value: "", text: t("profile.ageHoldPick") }), ["13-15", "16-17", "18+"].map((group) => el("option", { value: group, text: group }))),
-    el("button", { type: "submit", class: "button button-secondary", text: t("profile.ageHoldClear") })));
+    el("button", { type: "submit", class: "button button-secondary", icon: "check", text: t("profile.ageHoldClear") })));
 
 const erase = (id) => el("details", { class: "profile-erase" }, el("summary", { text: t("profile.eraseAccount") }),
   deskForm("admin-erase", id,
     el("p", { class: "muted form-help", text: t("profile.eraseHelp") }),
     inputField({ id: "profile-erase-confirm", name: "confirm", label: t("profile.eraseConfirm"), autocomplete: "off", required: true, maxlength: 64 }),
-    el("button", { type: "submit", class: "button button-danger", text: t("profile.eraseAccount") })));
+    el("button", { type: "submit", class: "button button-danger", icon: "trash", text: t("profile.eraseAccount") })));
 
 function ownerTools({ id, role, ageHold: held }) {
   const [name, label] = role === "member" ? ["admin-promote", "profile.promote"] : ["admin-demote", "profile.demote"];
-  return [held && ageHold(id), deskForm(name, id, el("button", { type: "submit", class: "button button-secondary", text: t(label) })), erase(id)];
+  return [held && ageHold(id), deskForm(name, id, el("button", { type: "submit", class: "button button-secondary", icon: role === "member" ? "shield" : "user-minus", text: t(label) })), erase(id)];
 }
 
 // ---- the parts of the page ------------------------------------------------------------------------
 
 const memberButtons = ({ id, username }) => [
-  actionButton("block-user", t("common.block"), "button button-quiet", { profileId: id, username }),
+  actionButton("block-user", t("common.block"), "button button-quiet", { profileId: id, username, icon: "ban" }),
   followButton(username),
-  actionButton("report-profile", t("profile.reportProfile"), "button button-quiet", { profileId: id }),
+  actionButton("report-profile", t("profile.reportProfile"), "button button-quiet", { profileId: id, icon: "flag" }),
 ];
 
 function top(profile, user, own) {
@@ -118,7 +118,7 @@ function top(profile, user, own) {
 
 const pinned = (post, own) => el("div", { class: "pinned-thread" },
   el("p", { class: "pinned-thread-label", text: t("profile.pinnedTitle") }), postLink(post, "pinned-thread-link"),
-  own && actionButton("profile-unpin", t("profile.unpinThread"), "button button-quiet pinned-thread-unpin"));
+  own && actionButton("profile-unpin", t("profile.unpinThread"), "button button-quiet pinned-thread-unpin", { icon: "pin-off" }));
 
 function banLine({ banExpiresAt, banReason }) {
   const text = banExpiresAt ? t("profile.bannedUntil", { time: banTimeLeft(banExpiresAt) ?? "" }) : t("profile.banned");
@@ -126,10 +126,10 @@ function banLine({ banExpiresAt, banReason }) {
 }
 
 function recentPosts({ id, pinnedThread }, own) {
-  const box = panel(t("profile.threadsTitle"));
+  const box = panel({ icon: "newspaper", text: t("profile.threadsTitle") });
   box.classList.add("profile-threads");
   const row = (post) => el("li", { class: "recent-thread" }, postLink(post, "recent-thread-link"),
-    own && Number(post.id) !== Number(pinnedThread?.id) && actionButton("profile-pin", t("profile.pinThread"), "button button-quiet recent-thread-pin", { postId: post.id }));
+    own && Number(post.id) !== Number(pinnedThread?.id) && actionButton("profile-pin", t("profile.pinThread"), "button button-quiet recent-thread-pin", { icon: "pin", postId: post.id }));
   const filled = api(`/api/users/${encodeURIComponent(id)}/threads`).then(({ threads = [] }) => {
     box.append(el("ul", { class: "recent-threads" }, threads.length ? threads.map(row) : empty(t("profile.threadsEmpty"), "li")));
   }).catch(() => box.append(empty(t("profile.threadsLoadFailed"))));
@@ -156,7 +156,7 @@ function summary(username) {
   const slot = el("div", { class: "user-summary-slot" });
   api(`/api/user-summary/${encodeURIComponent(username)}`).then(({ available, stats, topPosts = [], topReplies = [], topBoards = [] }) => {
     if (!available) return slot.remove();
-    return slot.replaceWith(el("section", { class: "user-summary" }, el("h2", { class: "user-summary-title", text: t("userSummary.title") }),
+    return slot.replaceWith(el("section", { class: "user-summary" }, el("h2", { class: "user-summary-title", icon: "chart-column", text: t("userSummary.title") }),
       // Like counts the server keeps to itself have no place here.
       el("dl", { class: "user-summary-stats" }, STATS.filter((name) => stats?.[name] !== undefined).map((name) => el("div", { class: "user-summary-stat" },
         el("dt", { class: "user-summary-stat-label", text: t(`userSummary.${name}`) }), el("dd", { class: "user-summary-stat-value", text: String(stats[name]) })))),

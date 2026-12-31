@@ -43,5 +43,5 @@ export function tagEditor(postId, tags, chosen) {
     el("label", { class: "tag-editor-label", for: `tag-editor-${postId}-${id}`, text: label ?? "" }));
   return el("form", { class: "tag-editor", data: { form: "thread-tags", postId } },
     el("fieldset", { class: "tag-editor-fields" }, el("legend", { class: "tag-editor-legend", text: t("tags.editLabel", { count: MOST_TAGS }) }), shown.map(option)),
-    el("button", { type: "submit", class: "button button-quiet", text: t("common.save") }));
+    el("button", { type: "submit", class: "button button-quiet", icon: "save", text: t("common.save") }));
 }

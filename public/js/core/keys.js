@@ -34,15 +34,15 @@ const rows = (keys) => keys.map((key) => el("li", { text: t(key) }));
 
 /** The folded list of shortcuts, for a menu or a page. */
 export const shortcutSheet = () => el("details", { class: "shortcut-sheet" },
-  el("summary", { text: t("shortcuts.title") }), el("ul", { class: "shortcut-sheet-list" }, rows(PAGE_ROWS)));
+  el("summary", { icon: "list", text: t("shortcuts.title") }), el("ul", { class: "shortcut-sheet-list" }, rows(PAGE_ROWS)));
 
 function helpDialog() {
   const toggle = el("input", { type: "checkbox", class: "shortcut-help-toggle", checked: keysOn(), on: { change: () => device.set(PREF, toggle.checked ? "on" : "off") } });
   const dialog = el("dialog", { class: "shortcut-help", "aria-labelledby": "shortcut-help-title" },
-    el("h2", { id: "shortcut-help-title", text: t("shortcuts.title") }),
+    el("h2", { id: "shortcut-help-title", icon: "list", text: t("shortcuts.title") }),
     el("ul", { class: "shortcut-help-list" }, rows([...GLOBAL_ROWS, ...PAGE_ROWS])),
     el("label", { class: "shortcut-help-switch" }, toggle, " " + t("ux.keysToggle")),
-    el("button", { type: "button", class: "button button-secondary shortcut-help-close", text: t("common.close"), on: { click: () => dialog.close() } }));
+    el("button", { type: "button", class: "button button-secondary shortcut-help-close", icon: "x", text: t("common.close"), on: { click: () => dialog.close() } }));
   return dialog;
 }
 

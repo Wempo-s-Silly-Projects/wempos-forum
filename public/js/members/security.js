@@ -35,7 +35,7 @@ const currentPassword = (id, more = {}) => inputField({
 
 // ---- the password -------------------------------------------------------------------
 
-export const passwordPanel = () => panel(t("feed.changePasswordTitle"), t("feed.changePasswordNote"), form("password", [
+export const passwordPanel = () => panel({ icon: "key-round", text: t("feed.changePasswordTitle") }, t("feed.changePasswordNote"), form("password", [
   currentPassword("current-password", { minlength: 12 }),
   inputField({
     id: "new-password", name: "newPassword", label: t("feed.newPassword"), type: "password", autocomplete: "new-password", required: true,
@@ -85,7 +85,7 @@ async function refreshRecovery(box) {
 }
 
 export function recoveryPanel() {
-  const box = panel(t("recoveryEmail.title"), t("recoveryEmail.note"));
+  const box = panel({ icon: "mail", text: t("recoveryEmail.title") }, t("recoveryEmail.note"));
   box.classList.add("recovery-email-panel");
   // When this can't be read, the title and the note are all there is.
   refreshRecovery(box).catch(() => {});
@@ -110,10 +110,10 @@ async function removeRecovery(sent, text) {
 // ---- signed-in devices ------------------------------------------------------------------
 
 export function devicesPanel() {
-  const box = panel(t("account.sessionsTitle"), t("account.sessionsNote"),
+  const box = panel({ icon: "smartphone", text: t("account.sessionsTitle") }, t("account.sessionsNote"),
     el("div", { class: "sessions-count", role: "status" }),
     el("button", {
-      type: "button", class: "button button-secondary", hidden: true, data: { action: "sessions-sign-out-others" }, text: t("account.sessionsSignOut"),
+      type: "button", class: "button button-secondary", icon: "logout", hidden: true, data: { action: "sessions-sign-out-others" }, text: t("account.sessionsSignOut"),
     }));
   box.classList.add("sessions-panel");
   return box;
@@ -154,7 +154,7 @@ const shownOnce = (note, label, value) => [el("p", { class: "muted", text: note 
 const tickRow = (label, box) => el("label", { class: "api-keys-scope" }, box, " ", el("span", { text: label }));
 
 function keyRow({ id, name, prefix, lastUsedAt, requestsToday }, { perDay, refresh, say }) {
-  const remove = el("button", { type: "button", class: "button button-quiet", text: t("common.delete") });
+  const remove = el("button", { type: "button", class: "button button-quiet", icon: "trash", text: t("common.delete") });
   remove.addEventListener("click", async () => {
     remove.disabled = true;
     try {
@@ -185,7 +185,6 @@ function keyManager(first) {
   const name = el("input", { class: "api-keys-name", type: "text", maxlength: KEY_NAME_CHARS, required: true, "aria-label": t("apiKeys.name"), placeholder: t("apiKeys.name") });
   const scopes = (first.scopes ?? []).map((scope) => ({ scope, box: el("input", { type: "checkbox", checked: TICKED.includes(scope) }) }));
   const make = submitButton(t("apiKeys.create"));
-  make.className = "button";
   const create = async (event) => {
     event.preventDefault();
     make.disabled = true;
@@ -214,7 +213,7 @@ export async function apiKeysPanel() {
   if (!moduleOptedIn("user-api-keys")) return null;
   const answer = await api(KEYS).catch(() => null);
   if (!answer) return null;
-  const box = panel(t("apiKeys.title"), t(answer.scopes?.includes("read") ? "apiKeys.introFull" : "apiKeys.intro"), keyManager(answer));
+  const box = panel({ icon: "key-round", text: t("apiKeys.title") }, t(answer.scopes?.includes("read") ? "apiKeys.introFull" : "apiKeys.intro"), keyManager(answer));
   box.classList.add("api-keys-panel");
   return box;
 }
@@ -227,8 +226,8 @@ const EVENT_LABELS = Object.freeze({ post: "boardWatch.first", reply: "feed.repl
 const eventLabel = (event) => t(EVENT_LABELS[event.split(".")[0]] ?? event);
 
 /** A button that does `work`, and says what went wrong. */
-function rowButton(text, work, say) {
-  const button = el("button", { type: "button", class: "button button-quiet", text });
+function rowButton(picture, text, work, say) {
+  const button = el("button", { type: "button", class: "button button-quiet", icon: picture, text });
   button.addEventListener("click", async () => {
     button.disabled = true;
     try {
@@ -243,12 +242,12 @@ function rowButton(text, work, say) {
 }
 
 function hookRow({ id, url, events, isOff }, { refresh, say }) {
-  const test = rowButton(t("webhooks.test"), async () => {
+  const test = rowButton("send", t("webhooks.test"), async () => {
     const { ok, status } = await api(`${HOOKS}/${id}/test`, { method: "POST", body: {} });
     await refresh();
     say(ok ? t("webhooks.arrived") : t("webhooks.failed", { status }));
   }, say);
-  const remove = rowButton(t("common.delete"), async () => {
+  const remove = rowButton("trash", t("common.delete"), async () => {
     await api(`${HOOKS}/${id}`, { method: "DELETE" });
     await refresh();
   }, say);
@@ -264,7 +263,6 @@ function hookManager(first) {
   const address = el("input", { class: "api-keys-name", type: "url", required: true, "aria-label": t("webhooks.address"), placeholder: t("webhooks.address") });
   const events = first.events.map((event) => ({ event, box: el("input", { type: "checkbox" }) }));
   const save = submitButton(t("common.save"));
-  save.className = "button";
   const create = async (event) => {
     event.preventDefault();
     save.disabled = true;
@@ -296,7 +294,7 @@ export async function webhooksPanel() {
   if (!moduleOptedIn("webhooks")) return null;
   const answer = await api(HOOKS).catch(() => null);
   if (!answer) return null;
-  const box = panel(t("modules.label.webhooks"), t("webhooks.intro"), hookManager(answer));
+  const box = panel({ icon: "terminal", text: t("modules.label.webhooks") }, t("webhooks.intro"), hookManager(answer));
   box.classList.add("webhooks-panel");
   return box;
 }

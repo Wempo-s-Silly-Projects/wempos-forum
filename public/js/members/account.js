@@ -58,8 +58,8 @@ export function showUpgradeBanner(status) {
     : t("accountsV2.bannerCountdown", { date: lastDay(status.deadline), count: daysLeft(status.deadline) });
   const bar = el("div", { class: "accounts-v2-banner", role: "status" },
     el("span", { text }),
-    el("a", { class: "button button-primary", href: "/?settings", text: t("accountsV2.upgradeButton") }),
-    el("button", { type: "button", class: "button button-secondary", text: t("accountsV2.dismiss"), on: { click: () => bar.remove() } }),
+    el("a", { class: "button button-primary", icon: "sparkles", href: "/?settings", text: t("accountsV2.upgradeButton") }),
+    el("button", { type: "button", class: "button button-secondary", icon: "x", text: t("accountsV2.dismiss"), on: { click: () => bar.remove() } }),
     whatsNew(status));
   document.body.prepend(bar);
 }
@@ -69,7 +69,7 @@ export function upgradePanel(status) {
   const old = isOld(status);
   const note = old ? (isLate(status) ? t("accountsV2.panelNoteLate") : t("accountsV2.panelNote", { date: lastDay(status.deadline) })) : t("accountsV2.panelDone");
   const password = { type: "password", required: true, maxlength: 128 };
-  const box = panel(t("accountsV2.panelTitle"), note, whatsNew(status), old && form("accounts-v2-upgrade", [
+  const box = panel({ icon: "sparkles", text: t("accountsV2.panelTitle") }, note, whatsNew(status), old && form("accounts-v2-upgrade", [
     inputField({ id: "accounts-v2-current", name: "currentPassword", label: t("feed.currentPassword"), autocomplete: "current-password", ...password }),
     inputField({
       id: "accounts-v2-new", name: "newPassword", label: t("feed.newPassword"), autocomplete: "new-password", minlength: setting("min_password_length"), ...password,
@@ -115,8 +115,8 @@ export function exportPictures(data) {
 }
 
 export function exportPanel() {
-  const box = panel(t("settings.dataTitle"), t("data.zipNote"),
-    el("button", { type: "button", class: "button button-secondary", data: { action: "download-my-data" }, text: t("settings.dataDownload") }),
+  const box = panel({ icon: "download", text: t("settings.dataTitle") }, t("data.zipNote"),
+    el("button", { type: "button", class: "button button-secondary", icon: "download", data: { action: "download-my-data" }, text: t("settings.dataDownload") }),
     el("p", { class: "muted", text: t("settings.vitalsNote") }));
   box.classList.add("data-export-panel");
   return box;
@@ -158,10 +158,10 @@ async function takeData(button) {
 
 // ---- deleting it ------------------------------------------------------------------------------
 
-export const deletePanel = () => panel(t("feed.deleteAccountTitle"), t("feed.deleteAccountNote"),
+export const deletePanel = () => panel({ icon: "trash", text: t("feed.deleteAccountTitle") }, t("feed.deleteAccountNote"),
   form("delete-account", [inputField({
     id: "delete-account-password", name: "currentPassword", label: t("feed.currentPassword"), type: "password", autocomplete: "current-password", required: true, maxlength: 128,
-  }), el("button", { type: "submit", class: "button button-danger", text: t("feed.deleteAccount") })]));
+  }), el("button", { type: "submit", class: "button button-danger", icon: "trash", text: t("feed.deleteAccount") })]));
 
 const askToDelete = (_sent, text) => askFirst(t("profile.deleteAccountTitle"), t("profile.deleteAccountBody"), "delete", async () => {
   await api("/api/me/delete", { method: "POST", body: { currentPassword: text("currentPassword") } });

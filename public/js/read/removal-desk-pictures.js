@@ -62,7 +62,7 @@ export function pictureViewer(desk, requestId, picture, number) {
   if (!canShow(picture)) return null;
   const box = node(desk.doc, "div", undefined, "removal-viewer");
   const show = t("takeItDown.showPicture", { number });
-  const button = actionButton(desk, show, `${requestId}:show:${picture.key}`, "quiet", async () => {
+  const button = actionButton(desk, "eye", show, `${requestId}:show:${picture.key}`, "quiet", async () => {
     const open = box.querySelector("img");
     if (open) {
       open.remove();
@@ -129,8 +129,8 @@ export function lateCopy(desk, requestId, copy, number, decide) {
   const box = copyBox(desk, requestId, copy, number);
   const row = node(desk.doc, "div", undefined, "removal-row");
   row.append(
-    confirmButton(desk, t("common.remove"), `${requestId}:copy:${copy.key}`, "danger", () => decide({ remove: [copy.key], keep: [] })),
-    actionButton(desk, t("takeItDown.notACopy"), `${requestId}:keep:${copy.key}`, "quiet", () => decide({ remove: [], keep: [copy.key] })),
+    confirmButton(desk, "trash", t("common.remove"), `${requestId}:copy:${copy.key}`, "danger", () => decide({ remove: [copy.key], keep: [] })),
+    actionButton(desk, "check", t("takeItDown.notACopy"), `${requestId}:keep:${copy.key}`, "quiet", () => decide({ remove: [], keep: [copy.key] })),
   );
   box.append(row);
   return box;

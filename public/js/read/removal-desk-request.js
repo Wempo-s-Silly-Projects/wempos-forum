@@ -48,7 +48,7 @@ function ackLine(desk, request) {
     line.append(node(desk.doc, "p", t("takeItDown.ackBy", { name: request.ackedBy ?? "?", date: when(request.ackedAt) })));
     return line;
   }
-  line.append(node(desk.doc, "p", t("takeItDown.ackNobody")), actionButton(desk, t("takeItDown.ack"), request.id + ":ack", "secondary", async () => {
+  line.append(node(desk.doc, "p", t("takeItDown.ackNobody")), actionButton(desk, "check", t("takeItDown.ack"), request.id + ":ack", "secondary", async () => {
     await desk.tools.send(base(request.id) + "/ack", { method: "POST" });
     await desk.reload();
   }));
@@ -150,12 +150,12 @@ export function removalBody(choices) {
 function decisionButtons(desk, request, choices) {
   const row = node(desk.doc, "div", undefined, "removal-row removal-decide");
   row.append(
-    confirmButton(desk, t("common.remove"), request.id + ":remove", "danger", async () => {
+    confirmButton(desk, "trash", t("common.remove"), request.id + ":remove", "danger", async () => {
       const reply = await desk.tools.send(base(request.id) + "/remove", { method: "POST", body: removalBody(choices) });
       desk.say(t("takeItDown.removedDone", { posts: Number(fieldOf(reply, "posts")) || 0, copies: Number(fieldOf(reply, "copies")) || 0 }));
       await desk.reload();
     }),
-    confirmButton(desk, t("takeItDown.decline"), request.id + ":decline", "quiet", async () => {
+    confirmButton(desk, "x", t("takeItDown.decline"), request.id + ":decline", "quiet", async () => {
       await desk.tools.send(base(request.id) + "/decline", { method: "POST" });
       desk.say("#" + request.id + " · " + t("takeItDown.statusDeclined"));
       await desk.reload();

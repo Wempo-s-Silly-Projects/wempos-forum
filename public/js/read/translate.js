@@ -65,7 +65,7 @@ export function translateSetting() {
     status.textContent = "";
     if (!await setTranslation(box.checked)) status.textContent = t("autoTranslate.saveError");
   });
-  const section = panel(t("autoTranslate.title"), t("autoTranslate.note"), el("label", {}, box, el("span", { text: t("autoTranslate.toggle") })), status);
+  const section = panel({ icon: "languages", text: t("autoTranslate.title") }, t("autoTranslate.note"), el("label", {}, box, el("span", { text: t("autoTranslate.toggle") })), status);
   section.classList.add("auto-translate-panel");
   return section;
 }
@@ -124,13 +124,13 @@ function languageName(code) {
   }
 }
 
-const noteButton = (name, text, click) =>
-  el("button", { type: "button", class: `button button-quiet post-translation-${name}`, on: { click }, text });
+const noteButton = (name, picture, text, click) =>
+  el("button", { type: "button", class: `button button-quiet post-translation-${name}`, icon: picture, on: { click }, text });
 const note = (text, data, ...buttons) => el("p", { class: "post-translation-note", data },
   el("span", { class: "post-translation-label", text }), buttons.map((button) => [" \u00b7 ", button]));
 
 const offNote = (from) => note(t("autoTranslate.offNote", { language: languageName(from) }), { autoTranslate: "off" },
-  noteButton("on", t("autoTranslate.turnOn"), () => setTranslation(true)));
+  noteButton("on", "languages", t("autoTranslate.turnOn"), () => setTranslation(true)));
 
 function translatedNote({ from, onDevice }, originals, translated) {
   const show = (original) => {
@@ -139,10 +139,10 @@ function translatedNote({ from, onDevice }, originals, translated) {
     toggle.setAttribute("aria-pressed", String(original));
     toggle.textContent = t(original ? "render.showTranslation" : "render.showOriginal");
   };
-  const toggle = noteButton("toggle", "", () => show(toggle.getAttribute("aria-pressed") !== "true"));
+  const toggle = noteButton("toggle", "eye", "", () => show(toggle.getAttribute("aria-pressed") !== "true"));
   show(false);
   return note(t(onDevice ? "autoTranslate.translatedOnDevice" : "autoTranslate.translatedByAi", { language: languageName(from) }), {}, toggle,
-    noteButton("off", t("autoTranslate.turnOff"), () => setTranslation(false)));
+    noteButton("off", "x", t("autoTranslate.turnOff"), () => setTranslation(false)));
 }
 
 const cards = new Set();

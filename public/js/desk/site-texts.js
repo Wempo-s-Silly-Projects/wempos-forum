@@ -54,14 +54,14 @@ function textRow(key, original, own, save) {
     }
     for (const each of buttons) each.disabled = false;
   };
-  buttons.push(button(t("siteTexts.save"), () => {
+  buttons.push(button(t("siteTexts.save"), "save", () => {
     const value = box.value.trim();
     if (!value) return;
     const changed = changedBlanks(original, value);
     if (changed.length) status.textContent = t("siteTexts.placeholders", { names: changed.map((name) => `{${name}}`).join(" ") });
     else store(value);
   }, "button site-text-save"));
-  if (own !== undefined) buttons.push(button(t("siteTexts.reset"), () => store(null), "button button-quiet site-text-reset"));
+  if (own !== undefined) buttons.push(button(t("siteTexts.reset"), "undo-2", () => store(null), "button button-quiet site-text-reset"));
   return el("li", { class: "site-text-row" }, el("code", { class: "site-text-key", text: key }),
     el("p", { class: "site-text-original", text: t("siteTexts.original", { text: original }) }), box, buttons, status);
 }
@@ -92,7 +92,7 @@ function siteTextsPage(first) {
   };
   const paintChanged = () => {
     const mine = [...own()];
-    changed.replaceChildren(el("h2", { text: t("siteTexts.overridden") }),
+    changed.replaceChildren(el("h2", { icon: "check", text: t("siteTexts.overridden") }),
       mine.length ? el("ul", {}, mine.map(([key, value]) => row(key, value))) : nothing("p", "siteTexts.none"));
   };
   const loadTexts = async () => {

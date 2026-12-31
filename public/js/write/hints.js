@@ -41,7 +41,7 @@ export function attachHints(form, field, postId) {
     if (!text) return;
     const urgent = answer.message.id === "dont_feed_the_trolls";
     const box = el("div", { class: urgent ? "composer-message composer-message-urgent" : "composer-message", role: "status" },
-      el("p", { text }), el("button", { type: "button", class: "button-link", text: t("composerMessages.dismiss"), on: { click: () => box.remove() } }));
+      el("p", { text }), el("button", { type: "button", class: "button-link", icon: "x", text: t("composerMessages.dismiss"), on: { click: () => box.remove() } }));
     form.before(box);
   }, { once: true });
 }

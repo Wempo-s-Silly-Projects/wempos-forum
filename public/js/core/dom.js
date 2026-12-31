@@ -24,9 +24,11 @@
 const isNode = (value) => value instanceof Node;
 
 /**
- * An element: el("a", { class: "button", href: "/" }, "home").
+ * An element: el("a", { class: "button button-quiet", href: "/" }, "home").
  *   class, text       as they say
  *   data              { postId: 5 } -> data-post-id="5"
+ *   icon              the icon in front of its words, by name (docs/svgkit-icons.md).
+ *                     CSS draws it, so the words can change without losing it.
  *   on                { click: handler }
  *   value, checked, disabled, hidden, selected...  set as properties
  *   anything else     an attribute; null, undefined and false leave it out
@@ -39,6 +41,7 @@ export function el(tag, options = {}, ...children) {
     if (name === "class") node.className = value;
     else if (name === "text") node.textContent = value;
     else if (name === "data") setData(node, value);
+    else if (name === "icon") node.dataset.icon = value;
     else if (name === "on") listen(node, value);
     else if (PROPERTIES.has(name)) node[name] = value;
     else if (value !== false) node.setAttribute(name, value === true ? "" : value);
@@ -67,7 +70,8 @@ export function setMessage(text = "", isError = false) {
   document.querySelector("#error-message").textContent = isError ? text : "";
 }
 
-export const heading = (text, level = 1) => el(`h${level}`, { class: level === 1 ? "page-heading" : null, text });
+/** title: words, or { icon, text }. */
+export const heading = (title, level = 1) => el(`h${level}`, { class: level === 1 ? "page-heading" : null, ...(typeof title === "string" ? { text: title } : title) });
 
 /** A titled box. */
 export const panel = (title, description = "", ...children) => el("section", { class: "panel" },
@@ -113,9 +117,9 @@ export function keepFocus(root) {
 }
 
 /** A button that opens and closes a box. Escape closes it and goes back to the button. */
-export function disclosure({ id, label, wrapClass, toggleClass, panelClass }, ...content) {
+export function disclosure({ id, label, icon, wrapClass, toggleClass, panelClass }, ...content) {
   const box = el("div", { id, class: panelClass, hidden: true }, ...content);
-  const toggle = el("button", { type: "button", class: toggleClass, "aria-controls": id, "aria-expanded": "false" }, label);
+  const toggle = el("button", { type: "button", class: toggleClass, icon, "aria-controls": id, "aria-expanded": "false" }, label);
   const setOpen = (open) => {
     toggle.setAttribute("aria-expanded", String(open));
     box.hidden = !open;

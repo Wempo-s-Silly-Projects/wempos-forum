@@ -34,7 +34,7 @@ function passkeyRow({ id, name, createdAt }) {
   return el("li", { class: "passkey-item" },
     el("span", { class: "passkey-name", text: name }),
     el("span", { class: "muted", text: ` ${t("security.passkeyAddedOn", { date: day(createdAt) })}` }),
-    el("button", { type: "button", class: "button button-quiet", data: { action: "passkey-remove", passkeyId: id }, text: t("security.passkeyRemove") }));
+    el("button", { type: "button", class: "button button-quiet", icon: "trash", data: { action: "passkey-remove", passkeyId: id }, text: t("security.passkeyRemove") }));
 }
 
 async function refresh(box) {
@@ -45,7 +45,7 @@ async function refresh(box) {
 }
 
 export function passkeyPanel() {
-  const box = panel(t("security.passkeysTitle"), t("security.passkeysIntro"),
+  const box = panel({ icon: "fingerprint", text: t("security.passkeysTitle") }, t("security.passkeysIntro"),
     // A new password or signing out everywhere takes passkeys away, so say it first.
     el("p", { class: "form-note passkey-reset-note", text: t("security.passkeysResetNote") }));
   box.dataset.passkeyPanel = "ready";
@@ -86,7 +86,7 @@ async function remove(button) {
 
 /** The guests' button, or null where the browser can't do it. */
 export const passkeySignIn = () => supported() && el("button", {
-  type: "button", class: "button button-quiet passkey-sign-in", data: { action: "passkey-sign-in" }, text: t("security.passkeySignIn"),
+  type: "button", class: "button button-quiet passkey-sign-in", icon: "log-in", data: { action: "passkey-sign-in" }, text: t("security.passkeySignIn"),
 });
 
 async function signIn(button) {

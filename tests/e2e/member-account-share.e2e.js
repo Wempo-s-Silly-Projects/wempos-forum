@@ -26,6 +26,7 @@ import { openSettings, seenBy } from "./account-kit.js";
 import { closeBrowser, Person } from "./browser.js";
 import { alertRow, freshMember, postAs, replyAs, saves, unique } from "./kit.js";
 import { callAs, signUp } from "./people.js";
+import { changeRows } from "./rows.js";
 
 after(closeBrowser);
 
@@ -100,6 +101,9 @@ test("an invisible member isn't on the online list, and comes back when they cho
     const press = (hidden) => page.locator(`[data-action="presence-invisible"][data-invisible="${hidden}"]`);
     await openSettings(person, "people");
     await press("0").and(page.locator('[aria-pressed="true"]')).waitFor();
+    // Visitors share one list for two minutes, and another spec may have asked
+    // for it before this member came. Start a new one.
+    await changeRows(["UPDATE guest_cache_gen SET gen = gen + 1 WHERE id = 1"]);
     assert.equal(await listed(), true, "a member who is here isn't listed as online");
     await saves(person, "going invisible", "POST", /^\/api\/presence$/, () => press("1").click());
     assert.equal(await listed(), false, "an invisible member is listed as online");

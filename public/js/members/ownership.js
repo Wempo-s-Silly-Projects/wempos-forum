@@ -50,13 +50,13 @@ const offerForm = () => [
 
 const waitingOffer = ({ to, expiresAt }) => [
   note(t("ownership.waiting", { name: to.username, date: longDate(expiresAt) })),
-  actionButton("ownership-cancel", t("ownership.takeBack"), "button button-secondary"),
+  actionButton("ownership-cancel", t("ownership.takeBack"), "button button-secondary", { icon: "undo-2" }),
 ];
 
 const invitation = ({ from, expiresAt }) => [
   note(t("ownership.invited", { name: from.username, date: longDate(expiresAt) })),
   form("ownership-accept", proofFields("ownership-accept"), t("ownership.accept")),
-  actionButton("ownership-cancel", t("ownership.decline"), "button button-secondary"),
+  actionButton("ownership-cancel", t("ownership.decline"), "button button-secondary", { icon: "x" }),
 ];
 
 async function content(user) {
@@ -77,7 +77,7 @@ export async function ownershipPanel(user) {
   if (user.role !== "owner" && user.role !== "admin") return null;
   const inside = await content(user);
   if (!inside) return null;
-  const box = panel(t("ownership.title"), "", inside);
+  const box = panel({ icon: "crown", text: t("ownership.title") }, "", inside);
   box.classList.add("ownership-panel");
   return box;
 }
@@ -105,7 +105,7 @@ async function offer(sent, text) {
 // Says the same whether or not this server has a key, and never whose the
 // owner account is. The key only ever goes into the request.
 function recoverPage({ main }) {
-  main.append(heading(t("ownership.recoverTitle")), panel(t("ownership.recoverWhat"), t("ownership.recoverNote"),
+  main.append(heading({ icon: "key-round", text: t("ownership.recoverTitle") }), panel({ icon: "key-round", text: t("ownership.recoverWhat") }, t("ownership.recoverNote"),
     el("p", { text: t("ownership.recoverWarning") }),
     form("owner-recovery", [
       inputField({ id: "recovery-key", name: "key", label: t("ownership.recoveryKey"), type: "password", autocomplete: "off", required: true, maxlength: 512 }),
@@ -118,7 +118,7 @@ async function recover(sent, text) {
   const { username } = await api("/api/auth/owner-recovery", {
     method: "POST", body: { key: text("key").trim(), username: text("username").trim(), password: text("password") },
   });
-  sent.replaceWith(el("p", { text: t("ownership.recoverNext") }), el("a", { class: "button button-primary", href: SIGN_IN_PATH, text: t("common.signIn") }));
+  sent.replaceWith(el("p", { text: t("ownership.recoverNext") }), el("a", { class: "button button-primary", icon: "log-in", href: SIGN_IN_PATH, text: t("common.signIn") }));
   setMessage(t("ownership.recovered", { name: username }));
 }
 

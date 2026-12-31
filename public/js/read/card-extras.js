@@ -138,7 +138,7 @@ function paintWiki(card, { wiki, canEdit, canToggle }) {
   drop(card, ".wiki-badge, .wiki-edit, .wiki-toggle");
   if (isWiki) headerOf(card).append(el("span", { class: "wiki-badge", text: t("wiki.badge") }));
   if (isWiki && canEdit.includes(id)) {
-    rowOf(card).append(el("button", { type: "button", class: "button button-quiet wiki-edit", data: { action: "edit-post", postId: id }, text: t("wiki.edit") }));
+    rowOf(card).append(el("button", { type: "button", class: "button button-quiet wiki-edit", icon: "pen", data: { action: "edit-post", postId: id }, text: t("wiki.edit") }));
   }
   if (!canToggle.includes(id)) return;
   const change = async ({ currentTarget: button }) => {
@@ -153,7 +153,7 @@ function paintWiki(card, { wiki, canEdit, canToggle }) {
       say(card, "wiki-status", t("wiki.failed"));
     }
   };
-  rowOf(card).append(el("button", { type: "button", class: "button button-quiet wiki-toggle", on: { click: change }, text: t(isWiki ? "wiki.unmake" : "wiki.make") }));
+  rowOf(card).append(el("button", { type: "button", class: "button button-quiet wiki-toggle", icon: "users", on: { click: change }, text: t(isWiki ? "wiki.unmake" : "wiki.make") }));
 }
 
 const wikis = (cards) => askAbout(WIKI, cards, (some, answer) => { for (const card of some) paintWiki(card, answer); });

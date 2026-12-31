@@ -89,14 +89,18 @@ test("somebody shows as online for five minutes, but not to members apart", () =
 
   // The forum remembers for 30 seconds who had a page open, so the clock is
   // checked with somebody who never had one.
+  // Visitors share one list for two minutes. A change made right in the
+  // database has to end it, like the forum does when somebody goes invisible.
   const quiet = `quiet_${seen.id}`;
+  const newList = ["UPDATE guest_cache_gen SET gen = gen + 1 WHERE id = 1"];
   await changeRows(
     ["INSERT INTO users (username, username_key, password_salt, password_hash, created_at) SELECT ?, ?, password_salt, password_hash, created_at FROM users WHERE id = ?", quiet, quiet, seen.id],
     ["INSERT INTO presence (user_id, last_seen, invisible) SELECT id, ?, 0 FROM users WHERE username = ?", nowSeconds() - 240, quiet],
+    newList,
   );
   const id = await userId(looker.person, quiet);
   const online = async (who) => (await reads(who, "/api/presence")).online.some((member) => member.id === id);
-  const presence = (secondsAgo, invisible) => changeRows(["UPDATE presence SET last_seen = ?, invisible = ? WHERE user_id = ?", nowSeconds() - secondsAgo, invisible, id]);
+  const presence = (secondsAgo, invisible) => changeRows(["UPDATE presence SET last_seen = ?, invisible = ? WHERE user_id = ?", nowSeconds() - secondsAgo, invisible, id], newList);
   assert.equal(await online(looker.person), true, "somebody seen four minutes ago isn't online");
   await does(looker.person, "POST", `/api/users/${id}/block`);
   assert.equal(await online(looker.person), false, "a member apart shows as online");

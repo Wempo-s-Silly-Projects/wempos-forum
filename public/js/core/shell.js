@@ -31,6 +31,7 @@ const DISMISSED_KEY = "wempo:banner-dismissed";
 const OWNERS_LINKS = [["tos_url", "shell.terms"], ["privacy_policy_url", "shell.privacy"], ["faq_url", "shell.faq"]];
 // The law wants these two on every page, so they aren't a setting.
 const ALWAYS_LINKS = [["/copyright", "shell.copyright"], ["/take-it-down", "shell.takeItDown"]];
+const LINK_ICONS = Object.freeze({ "shell.terms": "file-text", "shell.privacy": "shield", "shell.faq": "circle-help", "shell.copyright": "scale", "shell.takeItDown": "flag" });
 
 const header = () => document.querySelector(".site-header");
 
@@ -54,7 +55,7 @@ export function paintBetaStrip() {
 export function paintLegalLinks() {
   const links = [...OWNERS_LINKS.map(([key, label]) => [safeLegalUrl(setting(key)), label]), ...ALWAYS_LINKS].filter(([href]) => href);
   document.querySelector(".site-footer p").append(el("span", { class: "legal-links" }, links.map(([href, label]) => [
-    " · ", el("a", { href, rel: href.startsWith("/") ? null : "noopener noreferrer", text: t(label) }),
+    " · ", el("a", { icon: LINK_ICONS[label], href, rel: href.startsWith("/") ? null : "noopener noreferrer", text: t(label) }),
   ])));
 }
 
@@ -81,9 +82,9 @@ export async function loadBanner() {
   if (!banner || device.get(DISMISSED_KEY) === id) return;
   const bar = el("aside", { class: "site-banner", "aria-label": t("banner.label") },
     el("p", { class: "site-banner-text", text: banner.excerpt }),
-    el("a", { class: "site-banner-link", href: `/posts/${Number(banner.postId)}`, text: t("banner.readIt") }),
+    el("a", { class: "site-banner-link", icon: "arrow-right", href: `/posts/${Number(banner.postId)}`, text: t("banner.readIt") }),
     el("button", {
-      type: "button", class: "button button-quiet site-banner-dismiss", text: t("banner.dismiss"),
+      type: "button", class: "button button-quiet site-banner-dismiss", icon: "x", text: t("banner.dismiss"),
       on: { click: () => { device.set(DISMISSED_KEY, id); bar.remove(); } },
     }));
   (document.querySelector(".global-notice") ?? header()).after(bar);

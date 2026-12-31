@@ -26,12 +26,15 @@ import { t } from "../core/i18n.js";
 
 /** The tabs, in their order. */
 export const GROUPS = Object.freeze(["profile", "account", "security", "twofactor", "appearance", "fun", "notifications", "people", "moderation"]);
+const ICONS = Object.freeze({
+  profile: "person", account: "database", security: "key-round", twofactor: "shield-check", appearance: "palette", fun: "sparkles", notifications: "bell", people: "users", moderation: "gavel",
+});
 /** The place of the tab an address asks for (/?settings=fun), or the first. */
 export const openGroup = (search) => Math.max(0, GROUPS.indexOf(new URLSearchParams(search).get("settings")));
 
-export const groupTitle = (key) => el("h2", { class: "settings-group-title", id: `settings-group-${key}`, text: t(`settingsGroups.${key}`) });
+export const groupTitle = (key) => el("h2", { class: "settings-group-title", id: `settings-group-${key}`, icon: ICONS[key], text: t(`settingsGroups.${key}`) });
 export const tabButton = (key) => el("button", {
-  type: "button", class: "settings-tab", id: `settings-tab-${key}`, role: "tab", "aria-controls": `settings-pane-${key}`, text: t(`settingsGroups.${key}`),
+  type: "button", class: "settings-tab", id: `settings-tab-${key}`, role: "tab", "aria-controls": `settings-pane-${key}`, icon: ICONS[key], text: t(`settingsGroups.${key}`),
 });
 export const tabRow = (tabs) => el("div", { class: "settings-tabs", role: "tablist", "aria-orientation": "vertical", "aria-label": t("settings.jumpLabel") }, tabs);
 
@@ -39,8 +42,8 @@ const FILTER_ID = "settings-filter-input";
 export const filterInput = () => el("input", { type: "search", id: FILTER_ID, autocomplete: "off" });
 export const filterBox = (input, ...status) => el("div", { class: "settings-filter" }, el("label", { for: FILTER_ID, text: t("settings.filterLabel") }), input, ...status);
 export const hub = (filter, tabs, panes) => el("div", { class: "settings-hub" },
-  heading(t("settings.title")), filter, el("div", { class: "settings-layout" }, tabs, panes));
+  heading({ icon: "settings", text: t("settings.title") }), filter, el("div", { class: "settings-layout" }, tabs, panes));
 
 export const signInFirst = () => el("div", { class: "settings-sign-in" },
-  el("h1", { text: t("settings.title") }), el("p", { class: "muted", text: t("settings.signIn") }),
-  el("a", { class: "button button-secondary", href: "/signin", text: t("common.signIn") }));
+  el("h1", { icon: "settings", text: t("settings.title") }), el("p", { class: "muted", text: t("settings.signIn") }),
+  el("a", { class: "button button-secondary", icon: "log-in", href: "/signin", text: t("common.signIn") }));

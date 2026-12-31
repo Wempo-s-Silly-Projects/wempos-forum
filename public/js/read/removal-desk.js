@@ -152,7 +152,7 @@ function paintDesk(desk, parts, reply, showMore) {
     : [node(doc, "li", t("takeItDown.ownerEmpty"), "muted")]));
   if (reply.next !== null) {
     const item = node(doc, "li");
-    item.append(actionButton(desk, t("longPost.showMore"), "desk:more", "secondary", showMore));
+    item.append(actionButton(desk, "chevron-down", t("longPost.showMore"), "desk:more", "secondary", showMore));
     parts.requests.append(item);
   }
   parts.alerts.replaceChildren(...(reply.alerts && reply.search
