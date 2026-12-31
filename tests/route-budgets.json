@@ -4256,6 +4256,27 @@
         }
       }
     },
+    "page /register": {
+      "path": "/register",
+      "headers": {"Accept":"text/html"},
+      "bootRequests": 1,
+      "budget": {
+        "ci": {
+          "guest": {"statements":7,"rowsRead":104},
+          "member": {"statements":15,"rowsRead":306},
+          "blocker": {"statements":15,"rowsRead":309},
+          "admin": {"statements":15,"rowsRead":209},
+          "owner": {"statements":15,"rowsRead":209}
+        },
+        "prod": {
+          "guest": {"statements":7,"rowsRead":106},
+          "member": {"statements":15,"rowsRead":336},
+          "blocker": {"statements":15,"rowsRead":317},
+          "admin": {"statements":15,"rowsRead":209},
+          "owner": {"statements":15,"rowsRead":209}
+        }
+      }
+    },
     "page /rules": {
       "path": "/rules",
       "headers": {"Accept":"text/html"},

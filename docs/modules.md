@@ -9,6 +9,10 @@ The list lives in one place: `api/core/modules.js`.
 
 ## The modules today
 
+A brand-new forum starts without `fun` and `wall` (`OFF_AT_FIRST`): first-time
+setup writes them down as off, and the owner switches them on from the desk. A
+forum that already has members keeps what it has.
+
 | Module | What it is | Default | Env switch |
 |---|---|---|---|
 | `automod` | Optional local AutoMod runner can read its queue and apply bounded actions. WemposClaude's internal review is report-only and is documented under `wemposclaude`. | on, once set up | `AUTOMOD_ENABLED = "true"` and the `AUTOMOD_KEY` secret |

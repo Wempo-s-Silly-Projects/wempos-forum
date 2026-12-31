@@ -33,8 +33,10 @@ const TABLES = Object.freeze(["page_view_counts", "referrer_counts", "web_vitals
 /** The UTC day as YYYY-MM-DD, `daysAgo` days back. */
 export const utcDay = (daysAgo = 0) => new Date(Date.now() - daysAgo * DAY_MS).toISOString().slice(0, 10);
 
-/** The daily job: drops every total older than the retention time. */
+/** The daily job: drops every total older than the retention time. Each table on its own, so one that fails can't keep the rest. */
 export async function pruneDailyCounts(env) {
   const oldest = utcDay(RETENTION_DAYS - 1);
-  await db(env).batch(TABLES.map((table) => db(env).prepare(`DELETE FROM ${table} WHERE day < ?`).bind(oldest)));
+  const done = await Promise.allSettled(TABLES.map((table) => db(env).prepare(`DELETE FROM ${table} WHERE day < ?`).bind(oldest).run()));
+  const failed = done.find(({ status }) => status === "rejected");
+  if (failed) throw failed.reason;
 }

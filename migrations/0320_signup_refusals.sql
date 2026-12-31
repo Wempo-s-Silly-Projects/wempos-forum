@@ -1,4 +1,4 @@
--- 0300_signup_refusals.sql: why sign-ups were refused, as totals.
+-- 0320_signup_refusals.sql: why sign-ups were refused, as totals.
 -- CREATE-only, no existing table changes.
 --
 -- One row per (UTC day, reason). There is deliberately no column for an IP
