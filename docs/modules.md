@@ -106,6 +106,10 @@ forum stays inside Cloudflare's free 10,000 neurons a day:
   is undocumented and can outlast the 00:00 UTC reset by hours) pauses all
   forum AI. One probe runs at the earlier of 00:10 UTC or 3 hours later; a
   failed probe pauses again. Never a retry loop.
+- **Credit errors.** All AI goes through the AI Gateway called `default`. If
+  that gateway's Workers AI billing is on **Unified billing**, it only takes
+  prepaid credits and refuses with `2021`, `2049` or `2052`. That pauses the AI
+  the same way. Keep it on **Standard billing**: that's the free allowance.
 - **While resting**, nothing breaks: bot replies, AutoMod reviews and Clef
   sorts are skipped before they use a daily cap slot, and translations keep
   showing the original post. Logs say `ai quota:` when it starts and stops.
