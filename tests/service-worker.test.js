@@ -295,6 +295,29 @@ test("the API and other people's sites are left alone, and no page is kept", asy
   }
 });
 
+test("a site in maintenance, or behind a lock, is what an old worker shows too", async () => {
+  const server = fakeServer(OLD);
+  const worker = startWorker(server, fakeCaches(), OLD);
+  await worker.install();
+  await worker.page("a", "/posts/1");
+  await worker.finish("de");
+  // /sw.js and the scripts are files that stay up; every page is the server's word.
+  for (const [status, words] of [[503, "be right back"], [401, "this site is locked"]]) {
+    server.files = (path) => (path.endsWith(".bin") || path.endsWith(".js") ? null : new Response(words, { status, headers: { "Content-Type": "text/html" } }));
+    for (const path of ["/", "/posts/1", "/search?q=river"]) {
+      const reply = await worker.page("b", path);
+      assert.deepEqual([reply.status, await reply.text()], [status, words], path);
+    }
+    const updated = startWorker(server, fakeCaches(), OLD);
+    await updated.install();
+    await updated.finish("de");
+    server.isDown = true;
+    server.files = () => null;
+    await assert.rejects(updated.page("c", "/posts/1"), /offline/, "nothing was kept that could stand in");
+    server.isDown = false;
+  }
+});
+
 test("a library: jsDelivr first, the forum's copy when that's blocked, never changed bytes", async () => {
   const url = "https://cdn.jsdelivr.net/npm/small@1.0.0/index.js";
   const integrity = "sha384-" + createHash("sha384").update("good").digest("base64");
