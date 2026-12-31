@@ -27,7 +27,7 @@ import assert from "node:assert/strict";
 import { crawlBase, showsCode } from "../api/import/crawl.js";
 import { CrawlStopped, crawl, crawlProgress, decodePage, newCrawl, shortTopics } from "../public/js/import-readers/pages/crawl.js";
 import { CRAWL_ENGINES, crawlable, frameHead, readAddress, readFrames, readRobots, robotsAllow } from "../public/js/import-readers/pages/crawl-rules.js";
-import { all, call, count, importWorld, makeEnv, row, seedUser, session, switchImport } from "./helpers/import.js";
+import { ORIGIN, all, call, count, importWorld, makeEnv, row, seedUser, session, switchImport } from "./helpers/import.js";
 
 const HOST = "https://old.example";
 const BASE = `${HOST}/forum/`;
@@ -414,6 +414,46 @@ test("redirects are looked at one by one: never inside, elsewhere, or to a sign-
   assert.equal((await w.pages([T(31)]))[0].error, "moved", "a long chain ends");
   assert.ok(!w.forum.asked.includes(T(35)));
   assert.ok(w.forum.headers.every((headers) => !headers.has("cookie")));
+});
+
+test("no redirect leads inside or to our own forum: not from robots.txt, the front page, the proof file or a page", async (t) => {
+  const ours = { SITE_ORIGIN: "https://new.example", ADMIN_ORIGIN: "https://admin.new.example" };
+  const inside = [
+    "http://127.0.0.1/", "http://10.0.0.8/", "http://192.168.1.1/", "http://169.254.169.254/latest/meta-data/", "http://2130706433/", "http://[::1]/", "http://[::ffff:7f00:1]/", "http://[fd00::1]/",
+    "http://localhost/", "https://db.internal/", "https://nas.local/", `${ORIGIN}/api/me`, "https://new.example/api/me", "https://admin.new.example/admin", "//new.example/forum/viewtopic.php?t=1", `${HOST}:8443/forum/`,
+  ];
+  for (const Location of inside) {
+    await t.test(Location, async (t2) => {
+      const w = await world(t2, fakeForum(BOARDS), ours);
+      const away = () => new Response(null, { status: 302, headers: { Location } });
+      const { code } = await w.start();
+      w.forum.sign = SIGN(code);
+      const verify = async () => w.code(await w.ask("verify"));
+      for (const path of ["/robots.txt", "/forum/"]) {
+        w.forum.special[path] = away;
+        assert.equal(await verify(), "import_crawl_moved", path);
+        delete w.forum.special[path];
+      }
+      w.forum.sign = "";
+      w.forum.special[`/forum/${code}.txt`] = away;
+      assert.equal(await verify(), "import_crawl_no_code");
+      w.forum.sign = SIGN(code);
+      assert.equal((await w.ask("verify")).status, 200);
+      w.forum.special[T(11)] = away;
+      const [head] = await w.pages([T(11)]);
+      assert.ok(["moved", "closed"].includes(head.error), head.error);
+      assert.deepEqual([...new Set(w.forum.asked.map((url) => new URL(url).origin))], [HOST], "only the old forum was ever asked");
+    });
+  }
+});
+
+test("our own forum isn't an old forum: its addresses are refused before anybody is asked", async (t) => {
+  const w = await world(t, fakeForum(BOARDS), { SITE_ORIGIN: "https://new.example", ADMIN_ORIGIN: "https://admin.new.example" });
+  for (const own of [`${ORIGIN}/`, "https://new.example/forum/", "http://NEW.example/", "https://admin.new.example/"]) {
+    assert.equal(await w.code(await w.ask("start", { address: own, consent: CONSENT })), "import_crawl_address", own);
+  }
+  assert.equal((await w.start("https://old.new.example/")).ok, true, "an old forum next door is fine");
+  assert.deepEqual(w.forum.asked, []);
 });
 
 test("a self-hosted forum looks up the name first: a public name for a private machine gets nothing", async (t) => {
