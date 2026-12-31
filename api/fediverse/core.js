@@ -47,9 +47,14 @@ export const MAX_REMOTE_TITLE = 200;
 export const MAX_REMOTE_POSTS_TOTAL = 20000;
 export const MAX_REMOTE_POSTS_PER_DOMAIN_DAY = 300;
 export const MAX_REMOTE_ACTORS = 10000;
-// Handled activities are remembered for two days; more than this many in that
-// time would eat the free plan's 100,000 written rows a day.
-export const MAX_ACTIVITIES_KEPT = 10000;
+// What may come in per day, from one site and from everybody. One activity
+// writes up to about 17 rows, and the free plan has 100,000 a day for the
+// whole forum. Taking something back may go on to twice that.
+export const MAX_ACTIVITIES_SITE_DAY = 500;
+export const MAX_ACTIVITIES_DAY = 2500;
+// Each inbox costs a signed call per post, so the number has an end too.
+export const MAX_FOLLOWERS = 5000;
+export const MAX_INBOXES_PER_SITE = 20;
 export const MAX_INBOUND_BYTES = 256 * 1024;
 export const MAX_FETCH_BYTES = 512 * 1024;
 export const FETCH_TIMEOUT_MS = 8000;
@@ -196,7 +201,7 @@ export async function signedHeaders(
 export function parseSignatureHeader(raw) {
   if (!raw || raw.length > 4096) return null;
   const fields = new Map();
-  for (const match of raw.matchAll(/([a-zA-Z]+)="([^"]*)"/g)) fields.set(String(match[1]).toLowerCase(), String(match[2]));
+  for (const match of raw.matchAll(/([a-zA-Z]{1,20})="([^"]*)"/g)) fields.set(String(match[1]).toLowerCase(), String(match[2]));
   const keyId = fields.get("keyid");
   const signature = fields.get("signature");
   if (!keyId || !signature) return null;
@@ -259,6 +264,15 @@ export const domainOf = (raw) => {
   try { return new URL(raw).hostname.toLowerCase(); } catch { return ""; }
 };
 
+// The site a server belongs to, so that a.example.org and b.example.org count
+// as one sender. Not the full public suffix list: under a short second level
+// (co.uk, com.au) three parts count.
+export function siteOf(domain) {
+  const parts = domain.split(".");
+  const short = parts.length > 2 && parts.at(-1).length === 2 && parts.at(-2).length <= 3;
+  return parts.slice(short ? -3 : -2).join(".");
+}
+
 // The one way out. Workers can't reach a private network; a self-hosted forum
 // can, so there every name is looked up first (like link previews do).
 // Redirects aren't followed: one could point somewhere safeRemoteUrl refuses.
@@ -297,6 +311,10 @@ export const isPublicObject = (object) => [...idsOf(object.to), ...idsOf(object.
 
 export const isOwnAddress = (env, url) => domainOf(url) === domainOf(originOf(env));
 
+// Only what a server says is ActivityPub: a file somebody uploaded there isn't
+// an account of that server.
+const AP_TYPE = /^application\/(?:activity|ld)\+json\s*(?:;|$)/i;
+
 // The object at exactly this id on another server, or null.
 export async function fetchJson(env, url, signAs) {
   const safe = safeRemoteUrl(url);
@@ -306,7 +324,7 @@ export async function fetchJson(env, url, signAs) {
     : new Headers({ Accept: AP_CONTENT_TYPE, "User-Agent": "WemposForum/1.0" });
   try {
     const response = await outsideFetch(env, safe.href, { headers });
-    if (!response.ok) { await response.body?.cancel(); return null; }
+    if (!response.ok || !AP_TYPE.test(response.headers.get("Content-Type") ?? "")) { await response.body?.cancel(); return null; }
     const text = await readCapped(response, MAX_FETCH_BYTES);
     if (text === null) return null;
     const parsed = JSON.parse(text);

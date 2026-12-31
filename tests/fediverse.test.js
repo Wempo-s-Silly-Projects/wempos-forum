@@ -26,6 +26,7 @@ import { createHash, createSign, generateKeyPairSync, randomBytes } from "node:c
 import { test } from "node:test";
 import worker from "../worker.js";
 import { runScheduledJobs } from "../api/scheduled.js";
+import { parseSignatureHeader, siteOf } from "../api/fediverse/core.js";
 import { pruneFediverse, sweepFediverse } from "../api/fediverse/outbox.js";
 import { ADMIN, ANN, BANNED, BOB, NOW, forum } from "./helpers/forum.js";
 
@@ -52,6 +53,7 @@ async function lab(t, { on = true } = {}) {
   l.sent = [];
   l.asked = [];
   l.pages = {};
+  l.plain = [];
   l.answer = 202;
   l.address = "93.184.216.34";
   t.mock.method(globalThis, "fetch", async (address, init = {}) => {
@@ -64,7 +66,7 @@ async function lab(t, { on = true } = {}) {
     }
     l.asked.push(url);
     const found = { [ACTOR]: alice, ...l.pages }[url];
-    return found ? Response.json(found) : new Response("nope", { status: 404 });
+    return found ? Response.json(found, { headers: { "Content-Type": l.plain.includes(url) ? "application/json" : "application/activity+json; charset=utf-8" } }) : new Response("nope", { status: 404 });
   });
   l.row = (sql, ...binds) => l.run(sql, ...binds)[0];
   l.saidYes = (...ids) => ids.forEach((id) => l.run("INSERT INTO fedi_member_prefs (user_id, opt_out, updated_at) VALUES (?, 0, 1)", id));
@@ -216,7 +218,7 @@ test("a post hidden while a sweep is working on it is checked again at once", as
   l.post(100, ANN, { at: NOW - 60 });
   const batch = l.env.FORUM_DB.batch.bind(l.env.FORUM_DB);
   l.env.FORUM_DB.batch = (statements) => {
-    if (statements.some(({ sql }) => sql.includes("UPDATE fedi_sent"))) l.run("UPDATE posts SET visibility = 'hidden' WHERE id = 100");
+    if (statements.some(({ sql }) => sql.includes("UPDATE fedi_ledger"))) l.run("UPDATE posts SET visibility = 'hidden' WHERE id = 100");
     return batch(statements);
   };
   await sweepFediverse(l.env);
@@ -234,7 +236,7 @@ test("after a deleted account its Delete goes out and its number is forgotten", 
   l.run("DELETE FROM posts WHERE id = 100");
   await sweepFediverse(l.env);
   assert.equal(announced(l, "Delete")[0].body.object.actor, `${ORIGIN}/ap/u/${BOB}`);
-  assert.equal(l.row("SELECT author_id FROM fedi_sent WHERE post_id = 100").author_id, null);
+  assert.equal(l.row("SELECT author_id FROM fedi_ledger WHERE post_id = 100").author_id, null);
 });
 
 test("posts from before the switch, imported ones included, are never pushed out", async (t) => {
@@ -528,13 +530,182 @@ test("a stranger can't make the forum fetch over and over", async (t) => {
   assert.equal((await inbox(l, follow)).status, 202, "a changed key is still picked up");
 });
 
-test("an activity needs an id, and a flood of them is told to come back", async (t) => {
+test("an activity needs an id, and one site can't use up the day for everybody", async (t) => {
   const l = await lab(t);
   assert.equal((await inbox(l, { ...follow, id: undefined })).status, 400);
-  l.run("INSERT INTO fedi_seen (rowid, ap_id, seen_at) VALUES (1, 'first', ?1), (10000, 'last', ?1)", NOW);
+  await inbox(l, { type: "Flag", object: BOARD });
+  assert.equal(l.row("SELECT COUNT(*) AS n FROM fedi_budget").n, 0, "a kind we don't handle writes nothing");
+  await inbox(l, follow);
+  assert.deepEqual(l.run("SELECT who, n FROM fedi_budget ORDER BY who"), [{ who: "*", n: 1 }, { who: "lemmy.example", n: 1 }]);
+  l.run("UPDATE fedi_budget SET n = 500 WHERE who = 'lemmy.example'");
   const answer = await inbox(l, follow);
   assert.equal(answer.status, 503);
   assert.ok(Number(answer.headers.get("Retry-After")) > 0);
+  assert.equal((await inbox(l, { type: "Undo", object: { id: REMOTE + "/a/x", type: "Follow", object: BOARD } })).status, 202, "taking something back still works");
+  assert.equal(l.row("SELECT COUNT(*) AS n FROM fedi_followers").n, 0);
+});
+
+test("subdomains count as one site", () => {
+  assert.deepEqual(["a.example.org", "b.a.example.org", "example.org", "x.site.co.uk", "site.co.uk"].map(siteOf),
+    ["example.org", "example.org", "example.org", "site.co.uk", "site.co.uk"]);
+});
+
+test("one site can only add so many inboxes", async (t) => {
+  const l = await lab(t);
+  for (let i = 0; i < 20; i += 1) {
+    l.run("INSERT INTO fedi_followers (board, actor_id, inbox, created_at) VALUES ('general', ?1, ?1 || '/inbox', ?2)", `https://s${i}.lemmy.example`, NOW);
+  }
+  await inbox(l, follow);
+  assert.equal(l.sent.at(-1).body.type, "Reject");
+  assert.equal(l.row("SELECT COUNT(*) AS n FROM fedi_followers").n, 20);
+});
+
+test("asking to follow again and again never fills the queue", async (t) => {
+  const l = await lab(t);
+  l.answer = 500;
+  for (let i = 0; i < 4; i += 1) await inbox(l, follow);
+  await inbox(l, { type: "Follow", object: ORIGIN + "/ap/c/nope" });
+  assert.equal(l.row("SELECT COUNT(*) AS n FROM fedi_deliveries").n, 1);
+});
+
+// Ann's post 100 is in the queue for a server that's down.
+async function waitingPost(t) {
+  const l = await lab(t);
+  await inbox(l, follow);
+  await sweepFediverse(l.env);
+  l.post(100, ANN, { body: "secret plans", at: NOW - 60 });
+  l.answer = 500;
+  await sweepFediverse(l.env);
+  l.run("UPDATE fedi_deliveries SET next_at = 1 WHERE status = 'queued'");
+  l.answer = 202;
+  l.sent.length = 0;
+  return l;
+}
+
+test("a post still waiting for a server that was down doesn't go out once it's hidden", async (t) => {
+  const l = await waitingPost(t);
+  l.run("UPDATE posts SET visibility = 'hidden' WHERE id = 100");
+  await sweepFediverse(l.env);
+  assert.equal(JSON.stringify(l.sent).includes("secret plans"), false);
+  assert.equal(announced(l, "Delete").length, 1);
+  assert.equal(announced(l, "Create").length, 0);
+});
+
+test("a post that was edited while it waited goes out as it is now", async (t) => {
+  const l = await waitingPost(t);
+  l.run("UPDATE posts SET body = 'nicer plans' WHERE id = 100");
+  await sweepFediverse(l.env);
+  assert.equal(announced(l, "Create")[0].body.object.object.name, "nicer plans");
+  assert.equal(JSON.stringify(l.sent).includes("secret plans"), false);
+});
+
+test("a Delete goes ahead of everything that waits", async (t) => {
+  const l = await lab(t);
+  await inbox(l, follow);
+  await sweepFediverse(l.env);
+  l.post(100, ANN, { at: NOW - 60 });
+  await sweepFediverse(l.env);
+  for (let i = 0; i < 10; i += 1) {
+    l.run("INSERT INTO fedi_deliveries (activity, signer, inboxes, status, next_at, created_at) VALUES ('{\"type\":\"Accept\"}', ?, ?, 'queued', 5, 5)", BOARD, JSON.stringify([INBOX]));
+  }
+  l.sent.length = 0;
+  l.run("DELETE FROM posts WHERE id = 100");
+  await sweepFediverse(l.env);
+  assert.equal(l.sent.length, 2, "ten others were waiting, two go per sweep");
+  assert.equal(announced(l, "Delete").length, 1);
+});
+
+test("a post that moved to another board is taken back from the old one's followers too", async (t) => {
+  const l = await lab(t);
+  await inbox(l, follow);
+  await sweepFediverse(l.env);
+  l.post(100, ANN, { at: NOW - 60 });
+  await sweepFediverse(l.env);
+  l.run("UPDATE posts SET board = 'help' WHERE id = 100");
+  await sweepFediverse(l.env);
+  l.sent.length = 0;
+  l.run("UPDATE posts SET visibility = 'hidden' WHERE id = 100");
+  await sweepFediverse(l.env);
+  assert.deepEqual(l.sent.map(({ url, body }) => [url, body.type]), [[INBOX, "Delete"]]);
+});
+
+test("everything that makes a post private flags it and what's under it", async (t) => {
+  const l = await lab(t);
+  l.post(100, ANN);
+  l.post(101, BOB, { parent: 100 });
+  l.post(102, BOB, { parent: 101 });
+  const flagged = () => l.run("SELECT post_id FROM fedi_ledger WHERE checked_at = 0 ORDER BY post_id").map((row) => row.post_id);
+  const after = (sql, ...binds) => {
+    l.run("DELETE FROM fedi_ledger");
+    for (const [id, author] of [[100, ANN], [101, BOB], [102, BOB]]) {
+      l.run("INSERT INTO fedi_ledger (post_id, state, board, author_id, root_id, checked_at) VALUES (?, 'live', 'general', ?, 100, NULL)", id, author);
+    }
+    l.run(sql, ...binds);
+    return flagged();
+  };
+  const all = [100, 101, 102];
+  assert.deepEqual(after("UPDATE posts SET body = 'x', edited_at = 5 WHERE id = 100"), [100], "an edit is only about the post itself");
+  assert.deepEqual(after("UPDATE posts SET visibility = 'public' WHERE id = 100"), [], "nothing changed");
+  assert.deepEqual(after("UPDATE posts SET visibility = 'hidden' WHERE id = 100"), all);
+  assert.deepEqual(after("UPDATE member_facts SET age_bracket = 'under' WHERE user_id = ?", ANN), all);
+  assert.deepEqual(after("UPDATE fedi_member_prefs SET opt_out = 1 WHERE user_id = ?", ANN), all);
+  assert.deepEqual(after("INSERT INTO user_approvals (user_id, status, created_at) VALUES (?, 'pending', 1)", ANN), all);
+  assert.deepEqual(after("UPDATE user_approvals SET status = 'rejected' WHERE user_id = ?", ANN), all);
+  assert.deepEqual(after("INSERT INTO kid_accounts (user_id, parent_email, created_at, updated_at) VALUES (?, 'p@example.com', 1, 1)", ANN), all);
+  assert.deepEqual(after("INSERT INTO bans (user_id, reason, created_by, created_at) VALUES (?, 'x', 1, 1)", BOB), [101, 102]);
+  assert.deepEqual(after("INSERT INTO site_settings (key, value, updated_at) VALUES ('hide_profile.' || ?, '1', 1)", ANN), all);
+  assert.deepEqual(after("INSERT INTO site_settings (key, value, updated_at) VALUES ('unlisted.100', '1', 1)"), all);
+  assert.deepEqual(after("DELETE FROM site_settings WHERE key = 'unlisted.100'"), all);
+  assert.deepEqual(after("INSERT INTO site_settings (key, value, updated_at) VALUES ('setting.allow_users_to_hide_profile', 'true', 1)"), all);
+});
+
+test("a quiet ledger costs nothing: only live posts are looked at again, once a week", async (t) => {
+  const l = await lab(t);
+  await sweepFediverse(l.env);
+  l.post(100, ANN, { at: NOW - 60 });
+  l.post(101, BANNED, { at: NOW - 60 });
+  await sweepFediverse(l.env);
+  const checked = () => l.run("SELECT post_id, state, checked_at IS NULL AS parked FROM fedi_ledger ORDER BY post_id");
+  assert.deepEqual(checked(), [{ post_id: 100, state: "live", parked: 0 }, { post_id: 101, state: "withheld", parked: 1 }]);
+  const before = l.row("SELECT checked_at FROM fedi_ledger WHERE post_id = 100").checked_at;
+  await sweepFediverse(l.env);
+  assert.equal(l.row("SELECT checked_at FROM fedi_ledger WHERE post_id = 100").checked_at, before);
+});
+
+test("an uploaded file isn't an account, and only a signer whose signature fits is kept", async (t) => {
+  const l = await lab(t);
+  const file = REMOTE + "/uploads/admin.json";
+  l.pages[file] = { ...alice, id: file, preferredUsername: "admin" };
+  l.plain = [file];
+  assert.equal((await inbox(l, { ...follow, actor: file }, "/ap/inbox", { signer: file })).status, 401);
+  await inbox(l, follow, "/ap/inbox", { host: "other.example" });
+  assert.equal(l.row("SELECT COUNT(*) AS n FROM fedi_actors").n, 0);
+});
+
+test("made-up accounts can't have us call one server over and over", async (t) => {
+  const l = await lab(t);
+  const hits = new Map();
+  l.env.POST_WRITE_RATE_LIMITER = { limit: async ({ key }) => { hits.set(key, (hits.get(key) ?? 0) + 1); return { success: hits.get(key) <= 20 }; } };
+  const statuses = [];
+  for (let i = 0; i < 25; i += 1) {
+    const name = `${REMOTE}/u/made-up-${i}`;
+    statuses.push((await inbox(l, { ...follow, actor: name }, "/ap/inbox", { signer: name })).status);
+  }
+  assert.equal(l.asked.length, 20);
+  assert.equal(statuses.at(-1), 429);
+});
+
+test("an outside post's address is always a web address", async (t) => {
+  const l = await lab(t);
+  l.post(100, ANN);
+  await inbox(l, { type: "Create", object: note(100, { id: "javascript://lemmy.example/%0Aalert(1)" }) });
+  assert.equal(stored(l), 0);
+});
+
+test("a long broken signature header is cheap to refuse", () => {
+  const started = performance.now();
+  for (let i = 0; i < 50; i += 1) parseSignatureHeader("a".repeat(4096));
+  assert.ok(performance.now() - started < 250);
 });
 
 test("accounts nobody needs any more are forgotten", async (t) => {

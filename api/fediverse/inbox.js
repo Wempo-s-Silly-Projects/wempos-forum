@@ -21,10 +21,10 @@
 // Incoming federation: every inbox (shared, site, board, member) lands here.
 //
 // Order of checks: switch on → not too fast → size cap → Digest matches the
-// body → the activity's actor IS the signer → not too many lately → sender's
+// body → the activity's actor IS the signer → a kind we handle → sender's
 // server and account aren't blocked → the Signature verifies against the
 // sender's published key (cached, fetched again on failure for key rotation) →
-// not already handled. Only then is the activity read. Anything we don't
+// within the day's budget → not already handled. Only then is the activity read. Anything we don't
 // understand or that isn't about us gets a quiet 202 and is dropped.
 //
 // Outside content is stored as plain text only (remote HTML is flattened) after
@@ -32,16 +32,17 @@
 // spam can't fill the free 500 MB database.
 import { isStaffOnlyBoard } from "../core/boards.js";
 import { sha256Hex } from "../core/crypto.js";
-import { boundDb, db, nowSeconds } from "../core/db.js";
+import { boundDb, db, nowSeconds, rows } from "../core/db.js";
 import { rateLimit } from "../core/http.js";
 import { getSetting } from "../core/settings.js";
 import { maskSpoilers } from "../core/spoilers.js";
 import { applyWordFilter } from "../filter.js";
 import { ensureFilterWords, filterWords } from "../filterstore.js";
 import {
-  ACTOR_CACHE_SECONDS, ACTOR_REFRESH_SECONDS, MAX_ACTIVITIES_KEPT, MAX_INBOUND_BYTES, MAX_REMOTE_ACTORS, MAX_REMOTE_POSTS_PER_DOMAIN_DAY, MAX_REMOTE_POSTS_TOTAL, MAX_REMOTE_TEXT, MAX_REMOTE_TITLE,
+  ACTOR_CACHE_SECONDS, ACTOR_REFRESH_SECONDS, MAX_ACTIVITIES_DAY, MAX_ACTIVITIES_SITE_DAY, MAX_FOLLOWERS, MAX_INBOUND_BYTES, MAX_INBOXES_PER_SITE,
+  MAX_REMOTE_ACTORS, MAX_REMOTE_POSTS_PER_DOMAIN_DAY, MAX_REMOTE_POSTS_TOTAL, MAX_REMOTE_TEXT, MAX_REMOTE_TITLE,
   dateFresh, domainOf, federationLive, fetchJson, idOf, idsOf, isPublicObject, originOf, parseSignatureHeader, readCapped,
-  safeRemoteUrl, sha256Base64, verifySignature,
+  safeRemoteUrl, sha256Base64, siteOf, verifySignature,
 } from "./core.js";
 import { blockedDomains, boardAnnounce, boardFollowerInboxes, domainBlocked, enqueueDelivery, postSigned, retryable } from "./outbox.js";
 import {
@@ -50,7 +51,8 @@ import {
 
 const str = (value, cap) => (typeof value === "string" ? value.slice(0, cap) : "");
 
-export async function rememberActor(env, doc) {
+// What we keep of an actor document, or null when it can't be one.
+function actorFrom(doc) {
   const id = idOf(doc);
   const inbox = str(doc.inbox, 500);
   // Inboxes on the account's own server only: with any address allowed, a
@@ -58,15 +60,17 @@ export async function rememberActor(env, doc) {
   const onItsServer = (url) => Boolean(safeRemoteUrl(url)) && domainOf(url) === domainOf(id);
   if (!id || id.length > 500 || !safeRemoteUrl(id) || !onItsServer(inbox)) return null;
   const endpoints = (doc.endpoints && typeof doc.endpoints === "object" ? doc.endpoints : {});
-  const shared = onItsServer(endpoints.sharedInbox) ? str(endpoints.sharedInbox, 500) : null;
   const key = (Array.isArray(doc.publicKey) ? doc.publicKey[0] : doc.publicKey);
   const domain = domainOf(id);
-  const actor = {
-    id, domain, inbox, shared_inbox: shared,
+  return {
+    id, domain, inbox, shared_inbox: onItsServer(endpoints.sharedInbox) ? str(endpoints.sharedInbox, 500) : null,
     handle: (str(doc.preferredUsername, 200).replace(/[@\s]/g, "") || "unknown") + "@" + domain,
     name: str(doc.name, 200) || str(doc.preferredUsername, 200),
     key_id: key ? str(key.id, 600) : "", public_pem: key ? str(key.publicKeyPem, 4000) : "",
   };
+}
+
+async function saveActor(env, actor) {
   await db(env).prepare(
     "INSERT INTO fedi_actors (id, domain, handle, name, inbox, shared_inbox, key_id, public_pem, fetched_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) " +
     "ON CONFLICT(id) DO UPDATE SET domain = excluded.domain, handle = excluded.handle, name = excluded.name, inbox = excluded.inbox, " +
@@ -75,18 +79,13 @@ export async function rememberActor(env, doc) {
   return actor;
 }
 
-// How many rows a table could hold at most, from its first and last number.
-async function rowSpan(env, table) {
-  const row = await db(env).prepare(`SELECT (SELECT MAX(rowid) FROM ${table}) - (SELECT MIN(rowid) FROM ${table}) + 1 AS span`).first();
-  return Number(row?.span) || 0;
-}
-
 // Does this table hold `most` rows? Counting reads every one of them, so only
-// when the numbers say it could, and at most once in ten minutes.
+// when the first and last number say it could, and at most once in ten minutes.
 const COUNT_SECONDS = 600;
 const counted = new WeakMap();
 async function isFull(env, table, most) {
-  if (await rowSpan(env, table) < most) return false;
+  const row = await db(env).prepare(`SELECT (SELECT MAX(rowid) FROM ${table}) - (SELECT MIN(rowid) FROM ${table}) + 1 AS span`).first();
+  if ((Number(row?.span) || 0) < most) return false;
   const known = counted.get(boundDb(env)) ?? new Map();
   counted.set(boundDb(env), known);
   if (!(known.get(table)?.until > nowSeconds())) {
@@ -96,13 +95,52 @@ async function isFull(env, table, most) {
   return known.get(table).full;
 }
 
-export async function remoteActor(env, actorId, maxAge = ACTOR_CACHE_SECONDS) {
-  const cached = await db(env).prepare("SELECT * FROM fedi_actors WHERE id = ?").bind(actorId).first();
-  if (cached && nowSeconds() - Number(cached.fetched_at) < maxAge) return cached;
-  if (!cached && await isFull(env, "fedi_actors", MAX_REMOTE_ACTORS)) return null;
+const knownActor = (env, actorId) => db(env).prepare("SELECT * FROM fedi_actors WHERE id = ?").bind(actorId).first();
+const fresh = (actor, seconds) => actor !== null && nowSeconds() - Number(actor.fetched_at) < seconds;
+
+async function fetchActor(env, actorId) {
   const doc = await fetchJson(env, actorId, siteActorId(originOf(env)));
-  if (!doc || idOf(doc) !== actorId) return null;
-  return rememberActor(env, doc);
+  return doc && idOf(doc) === actorId ? actorFrom(doc) : null;
+}
+
+export async function remoteActor(env, actorId) {
+  const known = await knownActor(env, actorId);
+  if (fresh(known, ACTOR_CACHE_SECONDS)) return known;
+  if (!known && await isFull(env, "fedi_actors", MAX_REMOTE_ACTORS)) return null;
+  const actor = await fetchActor(env, actorId);
+  return actor && saveActor(env, actor);
+}
+
+// Who signed this request: { actor } or { refusal }. An account is kept only
+// once its signature fits, and nobody can have us call a server over and over
+// by naming made-up accounts there.
+async function signerOf(request, env, parsed, actorId, activity) {
+  const known = await knownActor(env, actorId);
+  if (fresh(known, ACTOR_CACHE_SECONDS) && await verifySignature(env, request, parsed, known.public_pem)) return { actor: known };
+  if (fresh(known, ACTOR_REFRESH_SECONDS)) return { refusal: refuse(401, "bad signature") };
+  await rateLimit(request, env, "fediverse-lookup");
+  await rateLimit(request, env, "fediverse-lookup", siteOf(domainOf(actorId)));
+  const actor = await fetchActor(env, actorId);
+  // A Delete of an account that is already gone can't be verified (its key is
+  // gone too); there is nothing of value in it, so drop it quietly.
+  if (!actor) return { refusal: activity.type === "Delete" && actorId === idOf(activity.object) ? accepted() : refuse(401, "unknown signer") };
+  if (!(await verifySignature(env, request, parsed, actor.public_pem))) return { refusal: refuse(401, "bad signature") };
+  if (!known && await isFull(env, "fedi_actors", MAX_REMOTE_ACTORS)) return { refusal: refuse(503, "too much is coming in, try again later") };
+  return { actor: await saveActor(env, actor) };
+}
+
+// Counts one activity for its site and for everybody. False when either has
+// had its day; nothing is written then.
+async function withinBudget(env, domain, type) {
+  const times = type === "Delete" || type === "Undo" ? 2 : 1;
+  const day = Math.floor(nowSeconds() / 86400);
+  for (const [who, most] of [[siteOf(domain), MAX_ACTIVITIES_SITE_DAY], ["*", MAX_ACTIVITIES_DAY]]) {
+    const counted = await db(env).prepare(
+      "INSERT INTO fedi_budget (day, who, n) VALUES (?1, ?2, 1) ON CONFLICT(day, who) DO UPDATE SET n = n + 1 WHERE n < ?3 RETURNING n",
+    ).bind(day, who, most * times).first();
+    if (!counted) return false;
+  }
+  return true;
 }
 
 export async function actorBlocked(env, actorId) {
@@ -198,26 +236,18 @@ export async function handleInbox(request, env) {
   if (!actorId || !safeRemoteUrl(actorId)) return refuse(400, "no actor");
   const activityId = idOf(activity);
   if (!activityId) return refuse(400, "no id");
-  // Both before anything is fetched: a stranger can't have us call others.
   if (parsed.keyId.split("#")[0] !== actorId) return refuse(401, "actor is not the signer");
-  if (await rowSpan(env, "fedi_seen") >= MAX_ACTIVITIES_KEPT) return refuse(503, "too much is coming in, try again later");
-  if (await actorBlocked(env, actorId)) return accepted();
-  // A Delete of an account that is already gone can't be verified (its key is
-  // gone too); there is nothing of value in it, so drop it quietly.
-  let actor = await remoteActor(env, actorId);
-  if (!actor) return activity.type === "Delete" && actorId === idOf(activity.object) ? accepted() : refuse(401, "unknown signer");
-  let ok = actor.public_pem ? await verifySignature(env, request, parsed, actor.public_pem) : false;
-  if (!ok) {
-    actor = await remoteActor(env, actorId, ACTOR_REFRESH_SECONDS);
-    ok = actor ? await verifySignature(env, request, parsed, actor.public_pem) : false;
-  }
-  if (!ok || !actor) return refuse(401, "bad signature");
+  const type = String(activity.type || "");
+  if (!Object.hasOwn(HANDLERS, type) || await actorBlocked(env, actorId)) return accepted();
+  const { actor, refusal } = await signerOf(request, env, parsed, actorId, activity);
+  if (refusal) return refusal;
   if (await accountBlocked(env, actor.id)) return accepted();
+  if (!(await withinBudget(env, actor.domain, type))) return refuse(503, "too much is coming in, try again later");
   const claim = await claimActivity(env, actor.id, activityId);
   if (claim === "handled") return accepted();
   if (claim === "busy") return refuse(503, "still working on that one, send it again in a minute");
   try {
-    await dispatch(env, originOf(env), actor, activity, body);
+    await HANDLERS[type](env, originOf(env), actor, activity, body);
     await claim.done();
   } catch (error) {
     await claim.release();
@@ -227,26 +257,39 @@ export async function handleInbox(request, env) {
   return accepted();
 }
 
-async function dispatch(env, origin, actor, activity, raw) {
-  const type = String(activity.type || "");
-  const object = activity.object;
-  switch (type) {
-    case "Follow": return onFollow(env, origin, actor, activity);
-    case "Undo": return onUndo(env, origin, actor, object);
-    case "Create": return onCreate(env, origin, actor, activity, object, raw);
-    case "Update": return onUpdate(env, origin, actor, object, raw);
-    case "Delete": return onDelete(env, origin, actor, object, raw);
-    case "Like": return onLike(env, origin, actor, activity);
-    case "Block": return onBlock(env, origin, actor, object);
-    case "Announce": return onAnnounce(env, origin, object);
-    default: return;
-  }
+const HANDLERS = Object.freeze({
+  Follow: onFollow, Undo: onUndo, Create: onCreate, Update: onUpdate, Delete: onDelete, Like: onLike, Block: onBlock, Announce: onAnnounce,
+});
+
+// The inboxes posts go to, read at most once in ten minutes per copy of the
+// Worker: a stranger can ask to follow a lot faster than that.
+const inboxLists = new WeakMap();
+async function followerInboxes(env) {
+  const kept = inboxLists.get(boundDb(env));
+  if (kept && kept.until > nowSeconds()) return kept.inboxes;
+  const found = await rows(db(env).prepare("SELECT DISTINCT inbox FROM fedi_followers LIMIT ?").bind(MAX_FOLLOWERS));
+  const inboxes = new Set(found.map((row) => row.inbox));
+  inboxLists.set(boundDb(env), { until: nowSeconds() + COUNT_SECONDS, inboxes });
+  return inboxes;
+}
+
+// Is there room for one more follower with this inbox?
+async function hasRoomFor(env, inbox) {
+  if (await isFull(env, "fedi_followers", MAX_FOLLOWERS)) return false;
+  const inboxes = await followerInboxes(env);
+  if (inboxes.has(inbox)) return true;
+  const site = siteOf(domainOf(inbox));
+  if ([...inboxes].filter((known) => siteOf(domainOf(known)) === site).length >= MAX_INBOXES_PER_SITE) return false;
+  inboxes.add(inbox);
+  return true;
 }
 
 async function onFollow(env, origin, actor, activity) {
   const target = idOf(activity.object);
-  const board = localBoard(origin, target);
+  const asked = localBoard(origin, target);
   const follower = actor.shared_inbox || actor.inbox;
+  const already = asked && await db(env).prepare("SELECT id FROM fedi_followers WHERE board = ? AND actor_id = ?").bind(asked, actor.id).first();
+  const board = already || (asked && await hasRoomFor(env, follower)) ? asked : null;
   const signer = target && board ? boardActorId(origin, board) : target && target.startsWith(origin + "/ap/") ? target : siteActorId(origin);
   const reply = withContext({
     id: activityId(origin, board ? "accept" : "reject", String(Date.now()) + "-" + crypto.randomUUID().slice(0, 8)),
@@ -260,12 +303,13 @@ async function onFollow(env, origin, actor, activity) {
   }
   // Answered right away (one signed call), not through the queue: remote
   // servers show "pending" until the Accept arrives. If their server is down
-  // for a moment, the sweep tries again.
+  // for a moment, the sweep tries again, but only for a new follower: the
+  // queue isn't for whoever asks a thousand times.
   const status = await postSigned(env, signer, actor.inbox, JSON.stringify(reply));
-  if (retryable(status)) await enqueueDelivery(env, reply, signer, [actor.inbox]);
+  if (board && !already && retryable(status)) await enqueueDelivery(env, reply, signer, [actor.inbox]);
 }
 
-async function onUndo(env, origin, actor, object) {
+async function onUndo(env, origin, actor, { object }) {
   const inner = object && typeof object === "object" ? object : null;
   const innerType = inner ? String(inner.type || "") : "";
   const innerId = idOf(object);
@@ -328,11 +372,12 @@ async function announceToBoard(env, origin, board, inner, key) {
 
 const needsReview = (env, isThread) => getSetting(env, isThread ? "fediverse_review_threads" : "fediverse_review_replies");
 
-async function onCreate(env, origin, actor, activity, object, raw) {
+async function onCreate(env, origin, actor, activity, raw) {
+  const { object } = activity;
   if (!object || typeof object !== "object") return;
   const note = object;
   const apId = idOf(note);
-  if (!apId || apId.length > 600 || !NOTE_TYPES.has(String(note.type)) || domainOf(apId) !== actor.domain) return;
+  if (!safeRemoteUrl(apId) || !NOTE_TYPES.has(String(note.type)) || domainOf(apId) !== actor.domain) return;
   // Someone wrote this to a few people, not to the world.
   if (!isPublicObject(note)) return;
   if (idOf(note.attributedTo) && idOf(note.attributedTo) !== actor.id) return;
@@ -388,12 +433,16 @@ async function onCreate(env, origin, actor, activity, object, raw) {
   }
 }
 
-async function onUpdate(env, origin, actor, object, raw) {
+async function onUpdate(env, origin, actor, { object }, raw) {
   if (!object || typeof object !== "object") return;
   const doc = object;
   const apId = idOf(doc);
   if (!apId) return;
-  if (apId === actor.id) { await rememberActor(env, doc); return; }
+  if (apId === actor.id) {
+    const changed = actorFrom(doc);
+    if (changed) await saveActor(env, changed);
+    return;
+  }
   const row = await findRemote(env, apId);
   if (!row || row.actor_id !== actor.id || row.status === "deleted") return;
   const { title, text } = objectText(env, doc);
@@ -406,7 +455,7 @@ async function onUpdate(env, origin, actor, object, raw) {
   if (status === "visible") await announceToBoard(env, origin, row.board, JSON.parse(raw), "u" + row.id + "-" + nowSeconds());
 }
 
-async function onDelete(env, origin, actor, object, raw) {
+async function onDelete(env, origin, actor, { object }, raw) {
   const apId = idOf(object);
   if (!apId) return;
   const database = db(env);
@@ -427,13 +476,13 @@ async function onDelete(env, origin, actor, object, raw) {
 async function onLike(env, origin, actor, activity) {
   const postId = localPostId(origin, idOf(activity.object));
   const likeId = idOf(activity);
-  if (!postId || !likeId || likeId.length > 600) return;
+  if (!postId || !safeRemoteUrl(likeId) || domainOf(likeId) !== actor.domain) return;
   if (!(await loadOneFederatable(env, postId))) return;
   await db(env).prepare("INSERT OR IGNORE INTO fedi_likes (ap_id, post_id, actor_id, created_at) VALUES (?, ?, ?, ?)")
     .bind(likeId, postId, actor.id, nowSeconds()).run();
 }
 
-async function onBlock(env, origin, actor, object) {
+async function onBlock(env, origin, actor, { object }) {
   const target = idOf(object);
   if (!target || !target.startsWith(origin + "/ap/")) return;
   // They blocked one of our actors (a board, a member or the site): stop
@@ -447,7 +496,7 @@ async function onBlock(env, origin, actor, object) {
 // A remote group re-sharing something: only interesting when it is a reply
 // to one of our posts that we didn't get directly. The object is fetched from
 // its own server (never trusted from the wrapper) before it is stored.
-async function onAnnounce(env, origin, object) {
+async function onAnnounce(env, origin, actor, { object }) {
   const inner = object && typeof object === "object" ? object : null;
   const target = inner && NOTE_TYPES.has(String(inner.type)) ? inner : inner && inner.object && typeof inner.object === "object" ? inner.object : null;
   const objectId = target ? idOf(target) : idOf(object);
@@ -460,5 +509,5 @@ async function onAnnounce(env, origin, object) {
   if (!authorId || domainOf(authorId) !== domainOf(objectId) || (await actorBlocked(env, authorId))) return;
   const author = await remoteActor(env, authorId);
   if (!author || (await accountBlocked(env, author.id))) return;
-  await onCreate(env, origin, author, { type: "Create" }, fetched, JSON.stringify({ type: "Create", actor: author.id, object: fetched }));
+  await onCreate(env, origin, author, { type: "Create", object: fetched }, JSON.stringify({ type: "Create", actor: author.id, object: fetched }));
 }

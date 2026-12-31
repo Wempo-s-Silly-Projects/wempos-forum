@@ -117,7 +117,7 @@ const collection = (id, total, items) => apJson({
 
 async function boardOutbox(env, origin, board) {
   const sent = await rows(db(env).prepare(
-    "SELECT post_id FROM fedi_sent WHERE board = ? AND state = 'live' AND post_id = root_id ORDER BY post_id DESC LIMIT ?",
+    "SELECT post_id FROM fedi_ledger WHERE board = ? AND state = 'live' AND post_id = root_id ORDER BY post_id DESC LIMIT ?",
   ).bind(board, OUTBOX_SIZE));
   const live = await loadFederatable(env, sent.map((row) => Number(row.post_id)));
   const items = sent.flatMap((row) => live.get(Number(row.post_id)) ?? []).map((post) => {
@@ -150,7 +150,7 @@ async function postPage(env, origin, postId) {
     const words = { lemmy: "https://join-lemmy.org/ns#", commentsEnabled: "lemmy:commentsEnabled", stickied: "lemmy:stickied" };
     return apJson({ "@context": [AP_CONTEXT, words], ...postObject(origin, post) });
   }
-  const sent = await db(env).prepare("SELECT state FROM fedi_sent WHERE post_id = ?").bind(postId).first();
+  const sent = await db(env).prepare("SELECT state FROM fedi_ledger WHERE post_id = ?").bind(postId).first();
   if (sent?.state !== "deleted") return notFound();
   return apJson({ "@context": AP_CONTEXT, id: postObjectId(origin, postId), type: "Tombstone" }, 410, { "Cache-Control": "no-store" });
 }
