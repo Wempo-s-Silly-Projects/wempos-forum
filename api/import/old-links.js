@@ -30,7 +30,7 @@
 // too. Links to discord.com can't be caught, only the ones in imported posts.
 //
 // Somebody who can't see the post gets the plain 404.
-import { isXenforoPostPath, parseOldPath, wholePaths } from "../../public/js/shared/old-paths.js";
+import { oldPathGuesses } from "../../public/js/shared/old-paths.js";
 import { db } from "../core/db.js";
 import { viewableBySql } from "../core/visibility.js";
 import { packedLinkTarget } from "../packed/links.js";
@@ -53,7 +53,7 @@ const whereIs = (rootId, id) => (rootId === id ? `/posts/${rootId}` : `/posts/${
 
 /** Where an old address leads this viewer now: "/posts/<topic>", with "#reply-<id>" for a reply. Or null. */
 export async function oldLinkLocation(env, url, viewer) {
-  const guesses = [...parseOldPath(url.pathname, url.search), ...(isXenforoPostPath(url.pathname) ? [] : wholePaths(url.pathname, url.search))];
+  const guesses = oldPathGuesses(url.pathname, url.search);
   if (!guesses.length) return null;
   const viewable = viewableBySql("p", viewer);
   const post = await db(env).prepare(`${LOOKUP} ${viewable.sql} ORDER BY hit.n, hit.job DESC LIMIT 1`).bind(JSON.stringify(guesses), ...viewable.binds).first();

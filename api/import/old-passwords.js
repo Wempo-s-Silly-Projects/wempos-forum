@@ -55,6 +55,7 @@ import { createHash, createHmac, hash as digest, pbkdf2Sync } from "node:crypto"
 import { equalConstantTime } from "../core/crypto.js";
 import { isValidPasswordPepper } from "../core/passwords.js";
 import { finishBcrypt, keyWords, readState, runBcrypt, startBcrypt, writeState } from "./bcrypt-steps.js";
+import { withKnownName } from "./old-password-names.js";
 import { runPbkdf2, startPbkdf2 } from "./pbkdf2-steps.js";
 
 // Rounds in one call: about 3 ms each in workerd on a 2.3 GHz Xeon. Cloudflare's
@@ -144,6 +145,19 @@ const nameAndPassword = (name, password, make) => lowerNames(name).flatMap((lowe
 
 const saltedTwice = (forms, salt) => forms.map((form) => md5(md5(salt) + md5(form)));
 
+/** WoltLab 3's: "wcf1e" + m(d5) or s(ha1) + salted or not + salt after or
+ *  before + hashed first or not (public/js/import-readers/burningboard.js). */
+function woltlab3() {
+  const kinds = [["m", 32, md5], ["s", 40, sha1]].flatMap(([letter, length, make]) =>
+    ["0a0", "0a1", "0b0", "0b1", "1a0", "1a1", "1b0", "1b1"].map((rest) => [letter, length, make, rest]));
+  return Object.fromEntries(kinds.map(([letter, length, make, [salted, where, first]]) => [`wcf1e${letter}${salted}${where}${first}`, [length, ({ password, salt }) =>
+    byteForms(password).map((form) => {
+      if (salted === "0") return make(salt + make(form));
+      const word = first === "1" ? make(form) : form;
+      return make(salt + make(where === "b" ? join(salt, word) : join(word, salt)));
+    })]]));
+}
+
 const QUICK = {
   md5: [32, ({ password }) => byteForms(password).map(md5)],
   "phpbb-md5": [32, ({ password }) => [...byteForms(password), ...byteForms(phpbbText(password)), ...phpbb2Forms(password)].map(md5)],
@@ -158,6 +172,16 @@ const QUICK = {
     ...nameAndPassword(name, password, (user, pass) => createHmac("md5", user).update(pass).digest("hex")),
     ...nameAndPassword(name, password, (user, pass) => md5(join(pass, user))),
   ]],
+  // Vanilla's: hashes of the forums that moved to it
+  sha1: [40, ({ password }) => byteForms(password).map(sha1)],
+  "joomla-md5": [32, ({ password, salt }) => byteForms(password).map((form) => md5(join(form, salt)))],
+  "mybb-as-vanilla": [32, ({ password, salt }) => byteForms(password).map((form) => md5(join(md5(salt), form)))],
+  "punbb-sha1": [40, ({ password, salt }) => byteForms(password).map((form) => sha1(salt + sha1(form)))],
+  "django-md5": [32, ({ password, salt }) => byteForms(password).map((form) => md5(join(salt, form)))],
+  "django-sha1": [40, ({ password, salt }) => byteForms(password).map((form) => sha1(join(salt, form)))],
+  "wcf-phpfox3": [32, ({ password, salt }) => byteForms(password).map((form) => md5(md5(form) + md5(salt)))],
+  "xenforo-md5": [32, ({ password, salt }) => byteForms(password).map((form) => md5(md5(form) + salt))],
+  ...woltlab3(),
   "xenforo-sha256": [64, ({ password, salt }) => byteForms(password).map((form) => sha256(sha256(form) + salt))],
   "xenforo-sha1": [40, ({ password, salt }) => byteForms(password).map((form) => sha1(sha1(form) + salt))],
 };
@@ -396,7 +420,7 @@ function work(plan, from) {
 export async function checkOldPassword(stored, password, sealed, env) {
   const { scheme, hash, salt, name } = stored ?? {};
   const text = (value) => (typeof value === "string" ? value : "");
-  const row = { scheme: text(scheme), hash: text(hash), salt: text(salt), name: text(name), password };
+  const row = withKnownName({ scheme: text(scheme), hash: text(hash), salt: text(salt), name: text(name), password });
   const needsLink = { done: true, ok: false, needsLink: true };
   const expired = { done: true, ok: false, expired: true };
   const isNextCall = sealed !== undefined && sealed !== null;

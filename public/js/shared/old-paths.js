@@ -88,6 +88,20 @@ const RULES = {
     // 5 and 6: /forum/board/deeper/12-title, and page 2 or ?p=99 after it.
     { path: at(`/(?:${VB_FOLDER})+${ID}-(?![^/]*\\.html)[^/]*(?:/page\\d+)?`), topic: 1, post: "p" },
   ],
+  vanilla: [
+    { path: at(`/discussion/comment/${ID}`, "(?:/|$)"), post: 1 },
+    { path: at(`/discussion/${ID}`, "(?:/|$)"), topic: 1 }, // a title and /p3 may follow
+    { path: at("/comments\\.php", "$"), topic: "DiscussionID" }, // Vanilla 1
+  ],
+  // Topics go by their title here, those addresses are kept whole (wholePaths).
+  bbpress: [
+    { path: at(`/reply/${ID}(?:/edit)?`), post: 1 },
+    // bbPress 1.x, a program of its own.
+    { path: at("/topic\\.php", "$"), topic: "id" },
+    { path: at(`/topic/${ID}(?:/page/\\d+)?`), topic: 1 },
+    // WordPress' short form, ?post_type=topic&p=12: topics and replies share their numbers.
+    { path: /^\/(?:[^/]+\/)*(?:index\.php)?$/, post: "p" },
+  ],
   burningboard: [
     { path: at("/index\\.php", "$"), topic: "threadID", post: "postID" },
     { path: at(`/(?:index\\.php/)?[Tt]hread/(?:${ID}(?:-[^/]*)?)?`), topic: 1, post: "postID" },
@@ -135,8 +149,8 @@ function decoded(path) {
 /** Everything the address may mean, best guess first: [{ source, kind, id }]. */
 export function parseOldPath(pathname, search) {
   const plain = search.replaceAll("&amp;", "&"); // copied out of a page's source
-  // XenForo and MyBB's archive can hold the path in the query: /index.php?threads/slug.12/, "index.php" or not
-  const [whole, inQuery] = (/(^|\/)(?:index\.php)?$/.test(pathname) && /^\?([a-z][a-z0-9_-]*\/[^&=?]*|thread-[\d-]+\.html)/i.exec(plain)) ||
+  // XenForo and MyBB's archive can hold the path in the query: /index.php?threads/slug.12/, "index.php" or not. Vanilla too: ?p=/discussion/12
+  const [whole, inQuery] = (/(^|\/)(?:index\.php)?$/.test(pathname) && /^\?(?:p=(?:\/|%2F))?([a-z][a-z0-9_-]*(?:\/|%2F)[^&=?]*|thread-[\d-]+\.html)/i.exec(plain)) ||
     // vBulletin 4: /showthread.php?12-title/page2&p=99
     (/\/(?:showthread|printthread)\.php$/.test(pathname) && /^\?(\d{1,15}(?:-[^&=]*)?)(?=&|$)/.exec(plain)) || [""];
   const path = decoded(inQuery ? pathname.replace(/index\.php$/, "").replace(/\.php$/, "$&/") + inQuery : pathname);
@@ -151,19 +165,29 @@ export function parseOldPath(pathname, search) {
   return [...new Map(hits.map((hit) => [`${hit.source}:${hit.kind}:${hit.id}`, hit])).values()];
 }
 
+const LATER_PAGE = /\/(?:page\/\d+|feed)$/;
+
 /**
  * Some topics had other addresses that follow no rule (Discourse permalinks,
- * MyBB's Google SEO), so those are kept whole, without the slashes around them.
+ * MyBB's Google SEO, bbPress), so those are kept whole, without the slashes around them.
  */
-export function wholePaths(pathname, search) {
+function wholePaths(pathname, search) {
   const path = decoded(pathname);
   if (path === null) return [];
   return withoutFolders(path).map((shorter) => shorter.slice(1).replace(/\/$/, ""))
     .flatMap((shorter) => (search ? [shorter + search, shorter] : [shorter]))
     .flatMap((shorter) => [...new Set([shorter, shorter.toLowerCase()])])
     .filter((shorter) => shorter && shorter.length <= MAX_ALIAS)
-    .flatMap((shorter) => ["discourse", "mybb"].map((source) => ({ source, kind: "topic", id: `path:${shorter}` })));
+    .flatMap((shorter) => ["discourse", "mybb", "bbpress"].map((source) => ({ source, kind: "topic", id: `path:${source === "bbpress" ? shorter.replace(LATER_PAGE, "") : shorter}` })));
 }
 
 /** Our own posts never have a slash at the end, XenForo's always do: /posts/99/ may be an old one. */
 export const isXenforoPostPath = (pathname) => /^\/posts\/\d{1,15}\/$/.test(pathname);
+
+/** All an address may have meant on an old forum, best guess first. */
+export function oldPathGuesses(pathname, search) {
+  const whole = isXenforoPostPath(pathname) ? [] : wholePaths(pathname, search);
+  // bbPress: /forums/topic/2026/ is the topic called "2026" before it is number 2026.
+  const isTitle = (hit) => hit.source === "bbpress";
+  return [...whole.filter(isTitle), ...parseOldPath(pathname, search), ...whole.filter((hit) => !isTitle(hit))];
+}

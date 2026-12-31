@@ -24,7 +24,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
-import { parseOldPath } from "../api/import/old-links.js";
+import { parseOldPath } from "../public/js/shared/old-paths.js";
 import { needKnownAddons } from "../public/js/import-readers/addons.js";
 import { bytesToText } from "../public/js/import-readers/sql-dump.js";
 import { convertVbulletinText, NodeTable, readVbulletin, vbulletinPasswordHash } from "../public/js/import-readers/vbulletin.js";

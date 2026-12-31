@@ -291,6 +291,60 @@ test("PBKDF2 at Discourse's counts", async () => {
   await link({ scheme: "pbkdf2", hash: "a".repeat(64), salt: "" });
 });
 
+// ---- Forums that keep the hashes of the one they came from ----
+
+test("the names the backup readers give are all understood", async () => {
+  const pw = "pony & co";
+  const salt = "s4lt";
+  for (const [scheme, hash, more = {}] of [
+    ["vbulletin-md5", md5(md5(pw) + salt)],
+    ["wcf-vb3", md5(md5(pw) + salt)],
+    ["ipb-md5", md5(md5(salt) + md5(pw))],
+    ["mybb-as-vanilla", md5(md5(salt) + pw)],
+    ["joomla-md5", md5(pw + salt)],
+    ["punbb-sha1", sha1(salt + sha1(pw))],
+    ["sha1", sha1(pw)],
+    ["django-md5", md5(salt + pw)],
+    ["django-sha1", sha1(salt + pw)],
+    ["xenforo-md5", md5(md5(pw) + salt)],
+    ["wcf1", sha1(salt + sha1(salt + sha1(pw)))],
+    ["wcf1em1a0", md5(salt + md5(pw + salt))],
+    ["wcf1es0b1", sha1(salt + sha1(pw))],
+    ["wcf-wbb2", md5(pw), { salt: "" }],
+    ["wcf-wbb2", sha1(pw), { salt: "" }],
+    ["wcf-ipb2", md5(md5(pw) + salt)],
+    ["wcf-ipb3", md5(md5(salt) + md5(pw))],
+    ["wcf-mybb1", md5(md5(salt) + md5(pw))],
+    ["wcf-joomla2", md5(pw + salt)],
+    ["wcf-phpfox3", md5(md5(pw) + md5(salt))],
+    ["wcf-smf2", sha1("rosa" + pw), { salt: "Rosa", name: "renamed since" }],
+    ["smf-sha1", sha1("rosa" + pw), { salt: "Rosa", name: "renamed since" }],
+    ["smf-md5-hmac", createHmac("md5", "rosa").update(pw).digest("hex"), { salt: "Rosa", name: "renamed since" }],
+    ["wcf-xf1", sha256(sha256(pw) + salt)],
+    ["wcf-xf1", sha1(sha1(pw) + salt)],
+  ]) {
+    const row = { scheme, hash, salt, name: "Rosa", ...more };
+    await right(row, pw);
+    await wrong(row, pw + "x");
+  }
+  for (const scheme of ["vbulletin-argon2", "wcf-argon2", "wcf-pbkdf2", "crypt", "drupal-sha512", "vanilla-other", "wcf1ec1b1", "wcf-__proto__", "wcf1e"]) await link({ scheme, hash: md5(pw), salt }, pw);
+});
+
+test("and the slow ones among them", needsPhp, async () => {
+  const pw = "pony & co";
+  const slow = (input) => php(`return crypt($in, '$2y$04$abcdefghijklmnopqrstuu');`, input);
+  for (const [scheme, hash, more] of [
+    ["wcf2", php(`$s = '$2y$04$abcdefghijklmnopqrstuu'; return crypt(crypt($in, $s), $s);`, pw), {}],
+    ["wcf-xf12", slow(pw), {}],
+    ["flarum-bcrypt", slow(pw), {}],
+    ["vbulletin5-crypt", slow(md5(pw)), {}],
+    ["wcf-smf21", slow("rosa" + pw), { salt: "Rosa", name: "renamed since" }],
+  ]) {
+    await right({ scheme, hash, ...more }, pw);
+    await wrong({ scheme, hash, ...more }, pw + "x");
+  }
+});
+
 // ---- What we can't or won't do ----
 
 test("argon2 asks for a link", async () => {
