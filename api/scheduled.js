@@ -42,6 +42,8 @@ import { runLookoutJob } from "./lookout/own-run.js";
 import { runMediaTick } from "./media-tick.js";
 import { refreshMemberCounts } from "./member-counts.js";
 import { DUE_TIMERS_SQL, runDueTimers } from "./post-timers.js";
+import { checkReady } from "./ready/ready.js";
+import { prunePageChanges } from "./ready/source.js";
 import { pruneEmailTokens } from "./recovery-email.js";
 import { isClockReady, runPictureSearch, runRemovalClock } from "./removal-clock.js";
 import { runRemovalDrills } from "./removal-drill.js";
@@ -106,6 +108,7 @@ async function checkHealth(env, answerApi, cron) {
 const JOBS = Object.freeze([
   // First: whatever runs later can't cost anybody an alert.
   { name: "removal clock", when: minuteOnly, run: (env) => runRemovalClock(env) },
+  { name: "ready pages", when: minuteOnly, run: (env) => checkReady(env) },
   { name: "recovery email clean-up", when: daily, run: pruneEmailTokens },
   { name: "kid account clean-up", when: daily, run: pruneKidRequests },
   { name: "take-it-down contacts clean-up", when: daily, run: clearOldTakeItDownContacts },
@@ -113,6 +116,7 @@ const JOBS = Object.freeze([
   { name: "sealing old 2FA secrets", when: daily, run: sealLegacyTotpSecrets },
   { name: "staff action log clean-up", when: daily, run: pruneStaffActions },
   { name: "fediverse clean-up", when: daily, run: pruneFediverse },
+  { name: "page change log clean-up", when: daily, run: prunePageChanges },
   { name: "saving counts", when: always, run: (env) => flushCounts(env) },
   { name: "daily counts clean-up", when: daily, run: pruneDailyCounts },
   { name: "API key counts clean-up", when: daily, run: (env) => pruneKeyUsage(env) },
@@ -131,6 +135,8 @@ const JOBS = Object.freeze([
   { name: "member counts", when: every(MEMBER_COUNTS_MINUTES, 1), run: (env) => refreshMemberCounts(env) },
   { name: "automod catch-up", when: nightly, run: (env) => reviewMissed(env) },
   { name: "packed forum clean-up", when: everyMinute, run: cleanPacks },
+  // Once more, for what the jobs above hid or posted.
+  { name: "ready pages after the jobs", when: minuteOnly, run: (env) => checkReady(env) },
   // Last: the heaviest work, and it can always wait a minute.
   { name: "removal picture search", when: minuteOnly, run: drillOrPictureSearch },
 ]);

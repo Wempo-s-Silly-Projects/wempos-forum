@@ -41,6 +41,7 @@ export const SECRETS = [
   { name: "RESEND_API_KEY", what: "sends recovery emails (Resend)", ifLost: "make a new key in the Resend dashboard" },
   { name: "OWNER_RECOVERY_KEY", what: "lets the owner's account be recovered or handed over", ifLost: "make a new one" },
   { name: "IMAGE_SCAN_PASSWORD", what: "the password of the picture scanner's account (if the scanner is in use)", ifLost: "make a new one with the scanner's provider" },
+  { name: "FILES_TOKEN", what: "lets the forum put ready-made pages on Cloudflare (if they are in use)", ifLost: "make a new API token that can only edit the files Worker" },
   { name: "TURSO_AUTH_TOKEN", what: "Turso database token (if Turso is in use)", ifLost: "make a new one in Turso" },
   { name: "TURSO_PLATFORM_TOKEN", what: "Turso platform API token (if Turso is in use)", ifLost: "make a new one in Turso" },
   { name: "TENOR_API_KEY", what: "GIF search key (Tenor); the code no longer reads it, keep it only if it is still set on the Worker", ifLost: "nothing today" },

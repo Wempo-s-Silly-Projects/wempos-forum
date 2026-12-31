@@ -2788,5 +2788,6 @@
   "import.nodebb.scanning": "reading your old forum first, nothing is copied yet ({done} of {total} boards counted)…",
   "import.nodebb.found": "done reading! about {posts} posts. people and pictures get counted as they come over.",
   "import.claim.help": "Přiveď zpátky staré členy: najdi jméno, zkopíruj odkaz a pošli ho soukromě jen tomu člověku. Funguje jednou, po dobu 14 dní, a dá se přes něj nastavit nové heslo.",
-  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on."
+  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on.",
+  "ready.busy": "na fóru je teď strašně plno, takže přihlašování si dává pauzu. tady je zatím veřejná verze téhle stránky a tvůj účet je v pořádku :3"
 }

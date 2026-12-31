@@ -138,6 +138,8 @@ import { handleRulesRoutes } from "./api/rules.js";
 import { handleAboutRoutes } from "./api/about.js";
 import { handleLegalRoutes } from "./api/legal.js";
 import { LIVE_PATH, openLiveConnection, pokeAfterWrite } from "./api/live/live.js";
+import { readyPublisher } from "./api/ready/hub.js";
+import { readyTarget } from "./api/ready/ready.js";
 import { runScheduledJobs } from "./api/scheduled.js";
 import { handleAvatarRoutes } from "./api/avatars.js";
 import { handleNotificationsRoutes } from "./api/notifications.js";
@@ -172,6 +174,7 @@ import { handleVitalsRoutes } from "./api/vitals.js";
 // holds the open tabs' live connections.
 export { AnubisRuntime } from "./api/core/anubis.js";
 export { LiveHub } from "./api/live/hub.js";
+export const ReadyPublisher = readyPublisher(answerRequest, readyTarget);
 
 const API_HANDLERS = [
   handleVersionRoutes, handleAuthRoutes, handleAccountsV2Routes, handleAccountSecurityRoutes, handleTotpRoutes, handlePasskeyRoutes, handleBrandingRoutes, handleNotificationsRoutes, handlePushRoutes,
