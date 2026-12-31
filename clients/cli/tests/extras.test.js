@@ -252,8 +252,7 @@ test("programs that save at the same time don't lose each other's", { skip: Bool
   assert.equal(Object.keys(kept("sessions.json")).length, 4);
   // One that crashed while it was saving doesn't stop the rest for good.
   const lock = join(home, "wempos-forum", "lock");
-  assert.ok(!existsSync(lock));
-  writeFileSync(lock, "");
+  writeFileSync(lock, "", { flag: "wx" });
   utimesSync(lock, new Date(0), new Date(0));
   await save("e");
   assert.equal(kept("sessions.json")["https://e.example"].cookie, "e");

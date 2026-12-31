@@ -417,7 +417,7 @@ export class Cli {
     const type = (reply.headers.get("Content-Type") ?? "").split(";")[0];
     if (values.out === "-") {
       if (!process.stdout.isTTY) return void process.stdout.write(reply.bytes);
-      if (!/^text\/|json$/.test(type)) throw new Oops("that isn't text, so it doesn't go to your terminal. save it with: --out <file>");
+      if (!type.startsWith("text/") && !type.endsWith("json")) throw new Oops("that isn't text, so it doesn't go to your terminal. save it with: --out <file>");
       return say(cleanText(reply.bytes.toString("utf8")).trimEnd());
     }
     if (!values.out && process.stdout.isTTY && type.startsWith("image/") && await showPicture(reply.bytes)) return whisper("save it with: --out <file>");
