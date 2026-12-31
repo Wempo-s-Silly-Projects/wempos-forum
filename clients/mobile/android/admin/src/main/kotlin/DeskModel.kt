@@ -22,6 +22,7 @@ package com.wemposforum.admin
 
 import android.app.Application
 import android.content.res.Configuration
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.getValue
@@ -56,7 +57,7 @@ class DeskModel(app: Application) : AndroidViewModel(app) {
     val setup = app.resources.configuration
     val languages = List(setup.locales.size()) { setup.locales[it].toLanguageTag() }
     val dark = setup.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-    desk = Desk(vault.read(), languages, dark, object : Phone {
+    desk = Desk(vault.read(), languages, Build.MODEL.orEmpty(), dark, object : Phone {
       override fun draw(screen: String) {
         val state = Value.fromJson(screen)
         window.post { show(state) }
@@ -72,6 +73,8 @@ class DeskModel(app: Application) : AndroidViewModel(app) {
   fun act(name: String, with: List<Value>) = desk.act(name, Value.List(with).toJson())
   fun phoneIsDark(dark: Boolean) = desk.setDark(dark)
   fun left() { leaving = null }
+  /** The browser opened the app with this address. Whether it means anything is for the Rust side to say. */
+  fun returned(address: String) = act("returned", listOf(Value.Text(address)))
 
   override fun onCleared() {
     // The Rust side stops first, so nothing new comes; then what it left for the window goes too:

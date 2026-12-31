@@ -142,14 +142,30 @@ The desk (`/admin`) is an app of its own for phones, built from the same parts:
 - `clients/mobile/android/admin/` is the app: `gradle :admin:assembleDebug`, with
   the Rust targets `aarch64-linux-android` and `x86_64-linux-android`.
 - Media, shared drafts, site texts, user fields, experiments, the import and the
-  settings open on the website. Signing in needs a forum whose captcha an app can
-  solve: Anubis only lets browsers through, so today that's `CAPTCHA=altcha`.
+  settings open on the website.
+- Signing in happens in the reader's browser when the forum has that switched on
+  (see below), and with a password and a code in the app when it doesn't. The
+  password way needs a forum whose captcha an app can solve, `CAPTCHA=altcha`.
+- The browser comes back to `wempos-forum-admin://app-signin`. Any app on the
+  phone can claim that address and start a sign-in of its own that looks like
+  ours, so before the app is given out it has to move to a checked https link,
+  which needs a signing key.
 
 Try it on a local forum (`pnpm dev`): `node scripts/desk-test-forum.js` makes the
 people, then `DESK_FORUM=http://localhost:8787 DESK_CODE=<the code it says> cargo
 test -p wempos-forum-admin --test forum` goes through every page and sheet, and
 `DESK_FORUM=http://localhost:8787 gradle :admin:testDebugUnitTest` uses the real
 app, with pictures in `/tmp/desk`.
+
+## Signing in through the browser
+
+`clients/core/src/session/browser.rs` is the app's half for every client. A
+`BrowserTry` makes the address of the forum's `/app-signin` page and reads the
+address the browser comes back with; `ForumClient::redeem` trades the code in it
+for a session. The try's secret (PKCE) and state stay in memory, so an app that
+was closed in the meantime starts over. `has_browser_sign_in` says whether a
+forum can do it. An app without a session hears 401 "captcha required" from a
+forum with Anubis, on every address: that means signed out, not broken.
 
 ## The Altcha flow (desktop instead of Anubis)
 

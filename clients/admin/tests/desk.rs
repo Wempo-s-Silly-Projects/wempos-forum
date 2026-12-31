@@ -89,6 +89,12 @@ impl Phone {
         }
     }
 
+    /// The forum says how people sign in there.
+    fn door(&mut self, browser: bool) {
+        self.app
+            .receive(&Ask::Door, Ok(Answer::Door(browser)), self.window.now);
+    }
+
     fn act(&mut self, name: &str, with: &[Value]) -> Vec<Step> {
         self.app.act(name, with, &self.window)
     }
@@ -123,6 +129,7 @@ fn signs_in_with_the_second_step() {
     phone
         .app
         .receive(&Ask::Who, Ok(Answer::Who(Value::Null)), phone.window.now);
+    phone.door(false);
     assert!(
         phone.act("submit", &[]).is_empty(),
         "nothing is filled in yet"
@@ -264,9 +271,11 @@ fn a_lost_session_leaves_nothing_of_the_desk() {
     phone
         .app
         .receive(&only(&steps).clone(), Err(trouble), phone.window.now);
+    phone.door(false);
     let view = phone.view();
     assert!(view["desk"].is_null() && view["menu"].is_null());
-    assert_eq!(view["form"]["trouble"], "sign in again.");
+    assert_eq!(view["notice"]["text"], "sign in again.");
+    assert_eq!(view["form"]["fields"][0]["name"], "name");
 }
 
 fn session_over() -> Trouble {
@@ -286,6 +295,7 @@ fn a_second_lost_answer_keeps_the_name_being_typed() {
     phone
         .app
         .receive(&only(&new).clone(), Err(session_over()), now);
+    phone.door(false);
     phone.typed("name", "wempo");
     phone
         .app
@@ -306,6 +316,111 @@ fn an_answer_from_the_last_session_does_not_end_the_new_one() {
         .app
         .receive(&only(&old).clone(), Err(session_over()), now);
     assert!(phone.view()["desk"].is_object());
+}
+
+fn at_the_browser_door() -> Phone {
+    let mut phone = Phone::new();
+    phone.app = phone.app.on_device("Moss's phone".into());
+    let steps = phone
+        .app
+        .receive(&Ask::Who, Ok(Answer::Who(Value::Null)), phone.window.now);
+    assert!(only(&steps) == &Ask::Door);
+    assert!(phone.view()["form"].is_null(), "no door before it's known");
+    phone.door(true);
+    phone
+}
+
+/// Presses the button; what the browser would come back with.
+fn to_browser(phone: &mut Phone) -> String {
+    let steps = phone.act("submit", &[]);
+    let [Step::Browse(page)] = steps.as_slice() else {
+        panic!("the browser opens")
+    };
+    let query: std::collections::HashMap<_, _> = page.query_pairs().into_owned().collect();
+    assert_eq!(page.path(), "/app-signin");
+    assert_eq!(
+        [&query["app"], &query["desk"], &query["device"]],
+        ["admin", "1", "Moss's phone"]
+    );
+    format!("wempos-forum-admin://app-signin?state={}", query["state"])
+}
+
+#[test]
+fn signs_in_through_the_browser() {
+    let mut phone = at_the_browser_door();
+    let form = &phone.view()["form"];
+    assert_eq!(
+        (&form["fields"], &form["away"]),
+        (&json!([]), &json!(false))
+    );
+    let back = to_browser(&mut phone);
+    let steps = phone.act("returned", &[format!("{back}&code=c1").into()]);
+    let Ask::Redeem { code, .. } = only(&steps) else {
+        panic!("the code gets traded")
+    };
+    assert_eq!(code, "c1");
+    assert_eq!(phone.view()["form"]["ready"], false);
+    let member = json!({ "id": 1, "username": "wempo", "role": "owner" });
+    phone
+        .app
+        .receive(only(&steps), Ok(Answer::Who(member)), phone.window.now);
+    assert!(phone.view()["desk"].is_object());
+}
+
+#[test]
+fn links_that_are_not_the_answer_do_nothing() {
+    let mut phone = at_the_browser_door();
+    let first = to_browser(&mut phone);
+    let second = to_browser(&mut phone);
+    for link in [
+        "wempos-forum-admin://app-signin?code=c1",
+        "wempos-forum-admin://app-signin?code=c1&state=x",
+        "nonsense",
+        &format!("{first}&code=c1"),
+    ] {
+        assert!(phone.act("returned", &[link.into()]).is_empty(), "{link}");
+    }
+    assert!(phone
+        .act("returned", &[format!("{second}&error=denied").into()])
+        .is_empty());
+    let late = phone.act("returned", &[format!("{second}&code=c1").into()]);
+    assert!(late.is_empty(), "no is no");
+
+    let mut inside = Phone::signed_in("owner");
+    let link = "wempos-forum-admin://app-signin?code=c1&state=x";
+    assert!(inside.act("returned", &[link.into()]).is_empty());
+    assert!(inside.view()["desk"].is_object() && inside.view()["notice"].is_null());
+}
+
+#[test]
+fn a_used_up_code_says_so_and_the_button_works_again() {
+    let mut phone = at_the_browser_door();
+    let back = to_browser(&mut phone);
+    let steps = phone.act("returned", &[format!("{back}&code=c1").into()]);
+    let gone = Trouble {
+        status: 400,
+        text: "that code is used up.".into(),
+        ..Trouble::default()
+    };
+    phone.app.receive(only(&steps), Err(gone), phone.window.now);
+    assert_eq!(phone.view()["form"]["trouble"], "that code is used up.");
+    to_browser(&mut phone);
+}
+
+#[test]
+fn a_captcha_after_the_session_ended_is_a_door() {
+    let mut phone = Phone::signed_in("owner");
+    let steps = phone.press(json!({ "do": "root", "slug": "cases" }));
+    let wall = Trouble {
+        status: 401,
+        text: "captcha required".into(),
+        ..Trouble::default()
+    };
+    phone.app.receive(only(&steps), Err(wall), phone.window.now);
+    phone.door(true);
+    let view = phone.view();
+    assert_eq!(view["notice"]["text"], "you got signed out. sign in again.");
+    assert_eq!(view["form"]["fields"], json!([]));
 }
 
 #[test]
