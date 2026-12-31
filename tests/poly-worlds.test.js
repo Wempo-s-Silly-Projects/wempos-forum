@@ -35,7 +35,7 @@ import { shapeName } from "../public/polytoria/world/viewer.js";
 import { resolveModules } from "../api/core/modules.js";
 import { scanStoredPictures } from "../api/image-scan-job.js";
 import { TestD1 } from "./helpers/d1.js";
-import { ANN, NOW, forum as smallForum } from "./helpers/forum.js";
+import { ANN, NOW, OWNER, forum as smallForum } from "./helpers/forum.js";
 import { fakeBucket } from "./helpers/media.js";
 import { png } from "./helpers/png.js";
 
@@ -192,6 +192,34 @@ test("a world that was taken down stays down", async () => {
   run("INSERT INTO ncii_hashes (hash, created_at) VALUES (?, ?)", hash, NOW);
   assert.equal((await ann("posts", "POST", form([file(world())], "again"))).body.code, "image_blocked");
 });
+
+const GONE = {
+  "on a hidden post": ({ run }, { post_id: post }) => run("UPDATE posts SET visibility = 'hidden' WHERE id = ?", post),
+  "on a deleted post": async ({ ann }, { post_id: post }) => assert.equal((await ann(`posts/${post}`, "DELETE")).status, 200),
+  "by a banned author": ({ run }) => run("INSERT INTO bans (user_id, reason, created_by, created_at) VALUES (?, 'x', ?, ?)", ANN, OWNER, NOW),
+  "taken down by staff": ({ run }, { hash }) => run("INSERT INTO revoked_attachment_hashes (hash, revoked_at, revoked_by) VALUES (?, ?, ?)", hash, NOW, OWNER),
+  "taken down for good": ({ run }, { hash }) => run("INSERT INTO ncii_hashes (hash, created_at) VALUES (?, ?)", hash, NOW),
+};
+for (const [name, hide] of Object.entries(GONE)) {
+  test(`a world ${name} answers like a file that was never there`, async () => {
+    const made = await forum();
+    const { run, ann, bob, guest, admin } = made;
+    await posted(ann, [file(world())]);
+    const [row] = stored(run);
+    await admin(`admin/attachments/${row.id}/approve`, "POST");
+    assert.equal((await guest(`attachments/${row.id}`)).status, 200);
+    await hide(made, row);
+    for (const asker of [guest, bob]) {
+      const answer = async (id) => {
+        const { status, headers, body } = await asker(`attachments/${id}`);
+        return { status, body, type: headers.get("Content-Type"), cache: headers.get("Cache-Control"), names: [...headers.keys()].sort() };
+      };
+      const missing = await answer("00000000-0000-4000-8000-000000000000");
+      assert.equal(missing.status, 404);
+      assert.deepEqual(await answer(row.id), missing);
+    }
+  });
+}
 
 test("the picture scanner is never asked about a world", async (context) => {
   const { env, run, ann } = await forum();
