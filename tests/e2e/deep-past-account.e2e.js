@@ -180,8 +180,10 @@ test("phones: ten at most, a new address keeps the old one's name, and a sign-in
 
 test("being told to slow down always comes with how long, also where the forum set no time itself", () => together(["pastslow"], "past-slow-down", async ({ person, id }) => {
   const tag = unique("e").replace(/[^a-z0-9]/g, "").slice(0, 20);
+  // Real pictures: another spec may have the owner's queue open meanwhile.
   await changeRows(...[1, 2, 3, 4, 5].map((count) => [
-    "INSERT INTO community_emoji (name, uploader_id, mime, data, hash, status, version, created_at) VALUES (?, ?, 'image/png', x'00', ?, 'pending', 'v', ?)", `${tag}_${count}`, id, unique("hash"), now(),
+    `INSERT INTO community_emoji (name, uploader_id, mime, data, hash, status, version, created_at) VALUES (?, ?, 'image/png', x'${uniquePicture().buffer.toString("hex")}', ?, 'pending', 'v', ?)`,
+    `${tag}_${count}`, id, unique("hash"), now(),
   ]));
   await person.goto("/about");
   person.allow({ method: "POST", path: /^\/api\/emoji$/, status: 429 });
