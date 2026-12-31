@@ -34,8 +34,10 @@ import { needKnownAddons, UNLISTED_ADDONS, UnknownAddonsError } from "./addons.j
 import { sqlTextOpener } from "./archive.js";
 import { BACKUP_FILE_PREFIX, readDiscourse } from "./discourse.js";
 import { readFlarum } from "./flarum.js";
+import { readInvision } from "./invision.js";
 import { readMybb } from "./mybb.js";
 import { readPhpbb } from "./phpbb.js";
+import { readSmf } from "./smf.js";
 import { SampleNeededError, SamplePicker } from "./sample.js";
 import { gunzipIfNeeded, readTar } from "./tar.js";
 import {
@@ -80,7 +82,7 @@ async function* fileBytes(file, onBytes) {
   }
 }
 
-const SQL_READERS = { phpbb: readPhpbb, xenforo: readXenforo, mybb: readMybb, flarum: readFlarum };
+const SQL_READERS = { phpbb: readPhpbb, xenforo: readXenforo, mybb: readMybb, flarum: readFlarum, smf: readSmf, invision: readInvision };
 
 function readerFor({ source, oldSiteUrl, harmlessAddons }, reopen) {
   const onAddons = (on) => needKnownAddons(source, on, harmlessAddons);

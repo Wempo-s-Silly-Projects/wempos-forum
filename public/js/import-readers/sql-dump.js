@@ -39,6 +39,8 @@
 //   dumps only put SET and ALTER statements in those)
 // Statements may be cut anywhere by the chunking.
 
+import { utf8OrLegacy } from "./legacy-text.js";
+
 const MODE_NORMAL = 0;
 const MODE_SQUOTE = 1;
 const MODE_DQUOTE = 2;
@@ -527,7 +529,8 @@ async function* gunzip(first, rest) {
   }
 }
 
-/** File bytes (plain or .gz, sniffed) -> UTF-8 text chunks. */
+/** File bytes (plain or .gz, sniffed) -> text chunks. A byte that isn't UTF-8
+ *  comes out as its windows-1252 letter (legacy-text.js). */
 export async function* bytesToText(bytes) {
   const it = bytes[Symbol.asyncIterator]();
   const head = await it.next();
@@ -539,11 +542,11 @@ export async function* bytesToText(bytes) {
     yield first;
     yield* restIterable;
   }
-  const decoder = new TextDecoder("utf-8");
+  const decoder = utf8OrLegacy();
   for await (const part of gz ? gunzip(first, it) : plain()) {
-    const text = decoder.decode(part, { stream: true });
+    const text = decoder.push(part);
     if (text !== "") yield text;
   }
-  const tail = decoder.decode();
+  const tail = decoder.end();
   if (tail !== "") yield tail;
 }

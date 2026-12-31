@@ -40,6 +40,9 @@ const KNOWN = {
     "fof-polls", "fof-reactions", "fof-upload", "irony-login2see", "jslirola-login2seeplus", "v17development-blog", "v17development-seo",
   ]),
   discourse: new Set(),
+  smf: new Set(),
+  // Invision's own apps, by the folder they live in.
+  invision: new Set(["core", "forums", "members", "calendar", "chat", "portal", "gallery", "blog", "downloads", "nexus", "ccs", "cms"]),
 };
 
 /** The owner has to say something about these first. */
