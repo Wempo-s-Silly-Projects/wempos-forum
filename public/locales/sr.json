@@ -2743,5 +2743,6 @@
   "import.nodebb.scanning": "прво читамо твој стари форум, још се ништа не копира (пребројано одељака: {done} од {total})…",
   "import.nodebb.found": "прочитано! порука има око {posts}. људи и слике броје се док прелазе.",
   "import.claim.help": "врати старе чланове: нађи име, копирај линк и пошаљи га приватно само тој особи. ради једном, у року од 14 дана, и преко њега бира нову лозинку.",
-  "import.problem.forumRefused": "твој стари форум нам више не да да га читамо. провери да ли се отвара без пријаве, па настави."
+  "import.problem.forumRefused": "твој стари форум нам више не да да га читамо. провери да ли се отвара без пријаве, па настави.",
+  "ready.busy": "the forum is super busy right now, so signing in is taking a break. here's the public version of this page meanwhile, and your account is fine :3"
 }
