@@ -560,6 +560,7 @@ test("the staff's buttons on a post: a pin's last whole day, a lock's reason, a 
     await page.evaluate(() => { document.querySelector("#error-message").textContent = ""; });
   }
   await nothingSent(() => pin(null, true));
+  assert.equal(await page.locator("#error-message").textContent(), "", "changing your mind isn't a mistake");
   await pin("2027-01-31", false);
   await isSaid(page, say("admin.msg.threadPinned"));
   assert.deepEqual(lastSent(asked), ["PUT /api/admin/threads/12/pin-options", { until: Date.UTC(2027, 1, 1) / 1000, global: false }]);

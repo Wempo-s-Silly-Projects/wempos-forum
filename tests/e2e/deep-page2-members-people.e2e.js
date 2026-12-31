@@ -159,6 +159,7 @@ test("a profile: badges, status, pins, the ban line, links and what a guest, a m
 
     await show({ postsCount: 19, repliesCount: 0, pinnedThread: threads[0] }, { ...own, avatarStatus: "pending" });
     await says(top.locator(".profile-next-badge span"), say("profile.nextBadge", { badge: say("profile.badgeStandard"), done: 19, goal: 20 }));
+    assert.deepEqual(await top.locator(".profile-next-badge-bar").evaluate((bar) => [bar.value, bar.max]), [19, 20], "the bar is nearly full");
     await says(top.locator(".avatar-pending-badge"), say("profile.avatarAwaitingReview"));
     await says(main(page).locator(".profile-wall .empty-state"), say("wall.emptyViewer"));
     await eventually("the pinned one can't be pinned twice", async () => await recent.count() === 3 && await recent.locator("[data-action=profile-pin]").count() === 2);
@@ -185,6 +186,8 @@ test("a profile: badges, status, pins, the ban line, links and what a guest, a m
     const OWNER = { id: 1, username: "wempo_owner", role: "owner" };
     await show({ ageHold: true }, OWNER);
     assert.deepEqual(await forms(), ["admin-age-hold", "admin-promote", "admin-erase"]);
+    assert.deepEqual(await top.locator("#profile-age-hold-group option").evaluateAll((all) => all.map(({ value, text }) => [value, value ? text : ""])),
+      [["", ""], ["13-15", "13-15"], ["16-17", "16-17"], ["18+", "18+"]], "what you pick is what is sent");
     await show({ role: "admin" }, OWNER);
     assert.deepEqual(await forms(), ["admin-demote", "admin-erase"]);
     await show({ role: "owner" }, OWNER);
