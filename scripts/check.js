@@ -66,17 +66,21 @@ function workTree() {
   }
 }
 
-function alreadyChecked(tree) {
+function passedBefore(tree) {
   try {
     const passed = JSON.parse(readFileSync(PASSED, "utf8"));
     const age = Date.now() - Number(passed.at);
-    if (passed.id === tree.id && age >= 0 && age < MAX_AGE_MS) return "nothing changed since the last check passed";
-  } catch { /* no pass on record */ }
-  if (!tree.clean) return null;
-  const published = PUBLISHED.some((branch) => {
+    return passed.id === tree.id && age >= 0 && age < MAX_AGE_MS;
+  } catch {
+    return false; // no pass on record
+  }
+}
+
+function isPublished(tree) {
+  if (!tree.clean) return false;
+  return PUBLISHED.some((branch) => {
     try { git("merge-base", "--is-ancestor", "HEAD", branch); return true; } catch { return false; }
   });
-  return published ? "no changes on top of a published branch" : null;
 }
 
 function run({ name, command, args }) {
@@ -112,17 +116,21 @@ async function main(argv) {
   // On GitHub always everything: a cache of records there must never turn it into the quick check.
   const full = argv.includes("--full") || Boolean(process.env.CI);
   const tree = workTree();
-  const skip = tree && !full ? alreadyChecked(tree) : null;
-  if (skip) {
+  if (tree && !full && isPublished(tree)) {
     logTime({ ms: Math.round(performance.now() - started), ok: true, skipped: true });
-    process.stdout.write(`check: skipped, ${skip}\n`);
+    process.stdout.write("check: skipped, no changes on top of a published branch\n");
     return 0;
   }
+  // The same files give the same lint and licences. The tests are asked again:
+  // each knows what it depends on that git doesn't see (packages, settings, its
+  // own last pass), and with none of that changed this takes a moment.
+  const same = tree !== null && !full && passedBefore(tree);
+  if (same) process.stdout.write("check: lint and licences skipped, nothing changed since they passed\n");
   const results = await Promise.all([
     { name: "lint", command: process.execPath, args: ["node_modules/eslint/bin/eslint.js", "."] },
     script("licences", "run-licensee.js"),
     script("tests", "affected-tests.js", ...(full ? ["--all"] : [])),
-  ].map(run));
+  ].filter(({ name }) => !same || name === "tests").map(run));
   for (const { name, ok, ms, output } of results) {
     process.stdout.write(`== ${name}: ${ok ? "passed" : "FAILED"} in ${(ms / 1000).toFixed(1)} s\n${output.trim() ? `${output.trim()}\n` : ""}`);
   }
@@ -134,7 +142,7 @@ async function main(argv) {
     return 1;
   }
   // Only remember the pass if nobody edited anything while it ran.
-  if (tree && workTree()?.id === tree.id) {
+  if (tree && !same && workTree()?.id === tree.id) {
     mkdirSync(CACHE, { recursive: true });
     writeFileSync(PASSED, JSON.stringify({ id: tree.id, at: Date.now() }));
   }
