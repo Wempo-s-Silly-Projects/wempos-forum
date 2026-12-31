@@ -38,7 +38,7 @@ import { readForum } from "../public/js/import-readers/pack-forum.js";
 import { withRetry } from "../public/js/import-readers/retry.js";
 import { sendForum } from "../public/js/import-readers/upload-run.js";
 import { missingPictures } from "../public/js/read/post-card.js";
-import { all, answer, call, count, importWorld, row, seedPost, seedUser, session } from "./helpers/import.js";
+import { all, answer, call, count, importWorld, pageChanges, row, seedPost, seedUser, session } from "./helpers/import.js";
 
 const PEOPLE = ["ann", "ben", "cat", "dan"];
 const START = 1_200_000_000;
@@ -284,10 +284,8 @@ test("an import leaves a line for its start, its opening and its removal, not on
   assert.deepEqual(log(), ["start", "open", "remove"]);
 });
 
-const CHANGES = "CREATE TABLE page_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, ref INTEGER, root INTEGER, word TEXT, bumps INTEGER DEFAULT 0, at INTEGER)";
-
 test("a forum that opens or goes makes every saved page old, once", async () => {
-  const w = await world(FAMILY, { before: (env) => row(env, CHANGES) });
+  const w = await world(FAMILY, { before: (env) => pageChanges(env, { isThere: true }) });
   const { env, owner, send } = w;
   const changes = () => all(env, "SELECT kind, ref, root, word, bumps FROM page_changes ORDER BY id").map((change) => Object.values(change));
   const generation = () => count(env, "SELECT gen AS n FROM guest_cache_gen");

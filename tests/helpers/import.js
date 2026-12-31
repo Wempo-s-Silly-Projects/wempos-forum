@@ -114,3 +114,10 @@ export async function tickUntil(env, want, fetch, { max = 200, ...options } = {}
 }
 
 export const fileOf = (bytes) => ({ size: bytes.length, stream: () => new Blob([Uint8Array.from(bytes)]).stream() });
+
+/** Takes the log of changed pages away, or puts an empty one there that only the code writes to, not the database's own triggers. */
+export function pageChanges(env, { isThere }) {
+  for (const { name } of all(env, "SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'page\\_changes%' ESCAPE '\\'")) row(env, `DROP TRIGGER ${name}`);
+  row(env, "DROP TABLE IF EXISTS page_changes");
+  if (isThere) row(env, "CREATE TABLE page_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, ref INTEGER, root INTEGER, word TEXT, bumps INTEGER DEFAULT 0, at INTEGER)");
+}
