@@ -1469,11 +1469,11 @@ const bannedWindow = ({ words, door: { ban, typed, busy, trouble }, wide }) => e
     field("password", words["banned.password"], "password", typed.password),
     ban.wantsCode && field("code", words["twofa.codeOrBackup"], "text", typed.code),
     el("div", { class: "filter" }, el("span", { class: "bold", text: words["banned.appealBody"] }),
-      el("textarea", { class: "box write-box", name: "appeal", "aria-label": words["banned.appealBody"], value: ban.text, on: { input: () => act.typed("appeal") } }),
+      el("textarea", { class: "box write-box", name: "appeal", "aria-label": words["banned.appealBody"], maxlength: 1000, value: ban.text, on: { input: () => act.typed("appeal") } }),
       el("p", { class: "muted small", text: ban.count }))),
   trouble && note(ICONS.warning, trouble, "note-red"),
   el("div", { class: "buttons" },
-    ban.can && !ban.sent && el("button", { class: "button primary", disabled: busy, on: { click: () => act.sendAppeal() } }, countIcon(busy ? ICONS.loader : ICONS.send), words[busy ? "common.loading" : "banned.appealButton"]),
+    ban.can && !ban.sent && el("button", { class: "button primary", disabled: busy || !ban.ready, on: { click: () => act.sendAppeal() } }, countIcon(busy ? ICONS.loader : ICONS.send), words[busy ? "common.loading" : "banned.appealButton"]),
     closeButton(words["common.close"])));
 
 const writingPost = (state) => {

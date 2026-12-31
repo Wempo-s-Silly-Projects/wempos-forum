@@ -431,6 +431,9 @@ pub struct Place {
     /// its key. The same text again is the same post, even after a new start.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub tries: BTreeMap<String, (To, String, String)>,
+    /// It opened on the newest posts the last time.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub newest: bool,
     /// The GIFs the reader used last.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub gifs: Vec<String>,
@@ -798,9 +801,10 @@ impl App {
     }
 
     pub fn start(&mut self) -> Vec<Step> {
+        let newest = self.started_with_newest();
         let mut steps = vec![
             Step::Ask(Ask::Site),
-            Step::Ask(Ask::Posts(self.feed.reload())),
+            Step::Ask(Ask::Posts(self.feed.open(None, newest))),
         ];
         steps.extend(self.minute());
         steps
@@ -1993,7 +1997,7 @@ impl App {
                 return self.receive_check(origin, server);
             }
             (Ask::SignIn { .. } | Ask::Code { .. }, answer) => return self.receive_door(answer),
-            (Ask::Appeal(_), answer) => return self.receive_appeal(answer),
+            (Ask::Appeal(appeal), answer) => return self.receive_appeal(appeal, answer),
             // Asked before somebody signed in, and answered after.
             (Ask::Who, Ok(Answer::Member(None))) if self.me.is_some() => {}
             (Ask::Who, Ok(Answer::Member(member))) => {
@@ -2104,8 +2108,11 @@ impl App {
 
     /// Sends the password, or the code of the second step.
     fn sign_in(&mut self) -> Vec<Step> {
-        let may = |door: &&mut Door| !door.busy && door.ban.is_none();
-        let Some(door) = self.door.as_mut().filter(may) else {
+        // Enter does the same in every box of this window.
+        if self.door.as_ref().is_some_and(|door| door.ban.is_some()) {
+            return self.send_appeal();
+        }
+        let Some(door) = self.door.as_mut().filter(|door| !door.busy) else {
             return vec![];
         };
         let username = door.username.trim().to_owned();
@@ -2226,8 +2233,9 @@ impl App {
         for attached in self.attached.values_mut() {
             attached.preparing = 0;
         }
+        let newest = self.starts_with_newest();
         let list = if self.feed.own.is_some() {
-            self.feed.open(None, false)
+            self.feed.open(None, newest)
         } else {
             self.feed.reload()
         };
@@ -3425,7 +3433,7 @@ impl App {
                 "typed": { "username": door.username, "password": door.password, "code": door.code },
                 "busy": door.busy,
                 "trouble": door.trouble,
-                "ban": door.ban.as_ref().map(|ban| self.show_own_ban(ban, now)),
+                "ban": door.ban.as_ref().map(|ban| self.show_own_ban(door, ban, now)),
             })
         });
         let writing = self.writing.as_deref().map(|board| self.new_post(board));

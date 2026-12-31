@@ -91,9 +91,11 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
@@ -450,15 +452,18 @@ class Screen(
     val movie = props.field("src").asText()?.takeIf { !still }?.let(moving) ?: return Image(image, alt, look, contentScale = fit)
     val moves = mayMove()
     var plays by remember(movie, moves) { mutableStateOf(moves) }
-    val painter = if (plays) movingPainter(movie, MOVING_MOST) else null
-    val button = props.field("data-gif").asText()?.takeIf { !moves }
-    if (button == null) {
-      return if (painter == null) Image(image, alt, look, contentScale = fit) else Image(painter, alt, look, contentScale = fit)
-    }
-    Box(look, contentAlignment = Alignment.BottomStart) {
-      if (painter == null) Image(image, alt, Modifier.matchParentSize(), contentScale = fit) else Image(painter, alt, Modifier.matchParentSize(), contentScale = fit)
-      val badge = Modifier.padding(8.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xE624364A)).clickable { plays = !plays }
-      BasicText("GIF", badge.semantics { contentDescription = button; selected = plays }.padding(horizontal = 14.dp, vertical = 14.dp), style = TextStyle(color = Color.White, fontWeight = FontWeight.Bold))
+    // Far down a long page they'd all move at once, so only the ones in view do.
+    var seen by remember { mutableStateOf(false) }
+    val whole = Size(image.width.toFloat(), image.height.toFloat())
+    val painter = (if (plays && seen) movingPainter(movie, MOVING_MOST, whole) else null) ?: remember(image) { BitmapPainter(image) }
+    val watched = Modifier.onGloballyPositioned { seen = !it.boundsInWindow().isEmpty }
+    val button = props.field("data-gif").asText()?.takeIf { !moves } ?: return Image(painter, alt, watched.then(look), contentScale = fit)
+    Box(look, propagateMinConstraints = true) {
+      Image(painter, alt, watched, contentScale = fit)
+      Box(Modifier.matchParentSize(), contentAlignment = Alignment.BottomStart) {
+        val badge = Modifier.padding(8.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xE624364A)).clickable { plays = !plays }
+        BasicText("GIF", badge.semantics { contentDescription = button; selected = plays }.padding(horizontal = 14.dp, vertical = 14.dp), style = TextStyle(color = Color.White, fontWeight = FontWeight.Bold))
+      }
     }
   }
 

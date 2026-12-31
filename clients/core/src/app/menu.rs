@@ -59,7 +59,7 @@ impl App {
     }
 
     /// The forum opens on the newest posts, not on where something happened.
-    fn starts_with_newest(&self) -> bool {
+    pub(super) fn starts_with_newest(&self) -> bool {
         let Some(menu) = self.own_menu() else {
             return false;
         };
@@ -73,14 +73,28 @@ impl App {
         self.open(None, self.starts_with_newest())
     }
 
-    /// The list was asked for before the forum said how it starts.
-    pub(super) fn start_at_home(&mut self) -> Option<Step> {
-        let feed = &mut self.feed;
-        let is_home = feed.board.is_none() && feed.own.is_none() && !feed.newest;
-        if !is_home || !self.starts_with_newest() {
-            return None;
+    pub(super) fn started_with_newest(&self) -> bool {
+        let place = self.kept.place(&self.server().origin);
+        place.is_some_and(|place| place.newest)
+    }
+
+    /// The first list is asked for before the forum says how it starts, so it
+    /// starts like the last time. Only when that was wrong it's asked for again.
+    pub(super) fn start_at_home(&mut self) -> Vec<Step> {
+        let (was, newest) = (self.started_with_newest(), self.starts_with_newest());
+        if was == newest {
+            return vec![];
         }
-        Some(Step::Ask(Ask::Posts(self.feed.open(None, true))))
+        let mut steps = vec![];
+        if let Some(place) = self.place_mut() {
+            place.newest = newest;
+            steps.push(Step::Keep);
+        }
+        let feed = &self.feed;
+        if feed.board.is_none() && feed.own.is_none() && feed.newest == was {
+            steps.push(Step::Ask(Ask::Posts(self.feed.open(None, newest))));
+        }
+        steps
     }
 
     pub(super) fn open_view(&mut self, view: &str) -> Vec<Step> {
@@ -162,6 +176,24 @@ mod tests {
         );
         assert!(asks_for_newest(&steps), "the first list in the menu");
         assert!(!asks_for_newest(&with(&mut app, "{}")), "only at the start");
+        // The next time it's asked for right away, and only once.
+        let mut next = App::new(app.origin.clone(), app.kept.clone(), vec![]);
+        assert!(asks_for_newest(&next.start()));
+        let menu = r#"{"top_menu":"new|latest"}"#;
+        assert!(!asks_for_newest(&with(&mut next, menu)));
+        // Not when somebody already picked the other one.
+        let mut next = App::new(app.origin.clone(), app.kept.clone(), vec![]);
+        next.start();
+        act(&mut next, "openView", json!(["latest"]));
+        assert!(!asks_for_newest(&with(&mut next, menu)));
+        // And back again when the owner changed it.
+        let mut next = App::new(app.origin.clone(), app.kept.clone(), vec![]);
+        next.start();
+        let steps = with(&mut next, "{}");
+        let list = steps
+            .iter()
+            .any(|step| matches!(step, Step::Ask(Ask::Posts(asked)) if !asked.is_newest()));
+        assert!(list, "{steps:?}");
         with(
             &mut app,
             r#"{"top_menu":"Posted|new|unread|latest|new|bookmarks"}"#,

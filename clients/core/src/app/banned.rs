@@ -38,6 +38,8 @@ pub(super) struct Ban {
     text: String,
     /// The account has a second step, so its code goes along too.
     wants_code: bool,
+    /// Sent and not answered yet. An older one can still come in after it.
+    asked: Option<Box<Appeal>>,
     sent: bool,
 }
 
@@ -75,6 +77,7 @@ impl Ban {
             case: text("caseId"),
             text: String::new(),
             wants_code: false,
+            asked: None,
             sent: false,
         }
     }
@@ -114,17 +117,29 @@ impl App {
             return vec![];
         };
         (door.busy, door.trouble) = (true, None);
-        vec![Step::Ask(Ask::Appeal(Box::new(appeal)))]
+        let appeal = Box::new(appeal);
+        if let Some(ban) = &mut door.ban {
+            ban.asked = Some(appeal.clone());
+        }
+        vec![Step::Ask(Ask::Appeal(appeal))]
     }
 
-    pub(super) fn receive_appeal(&mut self, answer: Result<Answer, ForumError>) -> Vec<Step> {
+    pub(super) fn receive_appeal(
+        &mut self,
+        appeal: &Appeal,
+        answer: Result<Answer, ForumError>,
+    ) -> Vec<Step> {
         // Closed in between, or it's another sign-in by now.
-        let Some(door) = self.door.as_mut().filter(|door| door.busy) else {
+        let Some(door) = &mut self.door else {
             return vec![];
         };
         let Some(ban) = &mut door.ban else {
             return vec![];
         };
+        if ban.asked.as_deref() != Some(appeal) {
+            return vec![];
+        }
+        ban.asked = None;
         door.busy = false;
         match answer {
             Ok(Answer::Appeal(Some(why))) => {
@@ -141,7 +156,7 @@ impl App {
         vec![]
     }
 
-    pub(super) fn show_own_ban(&self, ban: &Ban, now: Timestamp) -> Value {
+    pub(super) fn show_own_ban(&self, door: &Door, ban: &Ban, now: Timestamp) -> Value {
         let say = |key: &str| self.say(key);
         let case = ban.case.as_deref();
         let until = ban.until.map(|until| {
@@ -155,6 +170,7 @@ impl App {
             "text": ban.text,
             "count": format!("{} / {MOST}", ban.text.trim().encode_utf16().count()),
             "wantsCode": ban.wants_code,
+            "ready": door.appeal().is_some(),
             "sent": ban.sent,
             "can": self.server().has("POST /api/appeals"),
         })
@@ -191,14 +207,15 @@ mod tests {
         assert_eq!(door["ban"]["reason"], "too loud");
         assert_eq!(door["ban"]["until"], "you're back in 3h 0m");
         assert!(door["ban"]["case"].as_str().expect("a case").contains("K7"));
-        assert_eq!(act(&mut app, "signIn", json!([])), [], "that's over");
+        assert_eq!(door["ban"]["ready"], false);
         assert_eq!(
             act(&mut app, "sendAppeal", json!([])),
             [],
             "nothing typed yet"
         );
         act(&mut app, "typed", json!(["appeal", " sorry "]));
-        let steps = act(&mut app, "sendAppeal", json!([]));
+        assert_eq!(app.view(&WINDOW)["door"]["ban"]["ready"], true);
+        let steps = act(&mut app, "signIn", json!([])); // what Enter does in every box
         let [Step::Ask(ask @ Ask::Appeal(appeal))] = &steps[..] else {
             panic!("{steps:?}");
         };
@@ -232,6 +249,31 @@ mod tests {
         assert!(app.view(&WINDOW)["door"].is_null());
         app.receive(ask, Ok(Answer::Appeal(None)));
         assert!(app.view(&WINDOW)["door"].is_null(), "too late");
+    }
+
+    #[test]
+    fn an_answer_only_counts_for_its_own_appeal() {
+        let mut app = banned(json!({ "banned": true }));
+        act(&mut app, "typed", json!(["appeal", "sorry"]));
+        let old = act(&mut app, "sendAppeal", json!([]));
+        act(&mut app, "close", json!([]));
+        act(&mut app, "openLink", json!(["/signin"]));
+        act(&mut app, "typed", json!(["username", "fern"]));
+        act(&mut app, "typed", json!(["password", "other"]));
+        let steps = act(&mut app, "signIn", json!([]));
+        let [Step::Ask(ask)] = &steps[..] else {
+            panic!("{steps:?}");
+        };
+        app.receive(ask, Err(ForumError::Banned(Box::new(json!({})))));
+        act(&mut app, "typed", json!(["appeal", "me too"]));
+        let new = act(&mut app, "sendAppeal", json!([]));
+        let ([Step::Ask(old)], [Step::Ask(new)]) = (&old[..], &new[..]) else {
+            panic!("{old:?} {new:?}");
+        };
+        app.receive(old, Ok(Answer::Appeal(None)));
+        assert_eq!(app.view(&WINDOW)["door"]["ban"]["sent"], false);
+        app.receive(new, Ok(Answer::Appeal(None)));
+        assert_eq!(app.view(&WINDOW)["door"]["ban"]["sent"], true);
     }
 
     #[test]

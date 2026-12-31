@@ -51,9 +51,8 @@ import kotlinx.coroutines.withContext
 internal fun mayMove(): Boolean = ValueAnimator.areAnimatorsEnabled()
 
 /** Draws the frame that's up. */
-private class MovingPainter(private val movie: Drawable) : Painter() {
+private class MovingPainter(private val movie: Drawable, override val intrinsicSize: Size) : Painter() {
   var frame by mutableIntStateOf(0)
-  override val intrinsicSize = Size(movie.intrinsicWidth.toFloat(), movie.intrinsicHeight.toFloat())
   override fun DrawScope.onDraw() {
     // Reading it is what draws this again when it changes.
     frame.let {
@@ -74,17 +73,20 @@ private fun decode(bytes: ByteArray, most: Int): AnimatedImageDrawable? = try {
 } catch (error: IOException) {
   Log.w("wempiler", "a picture that should move can't be read", error)
   null
+} catch (error: OutOfMemoryError) {
+  Log.w("wempiler", "no room for a picture that moves", error)
+  null
 }
 
-/** Null until it's ready, and on phones before Android 9: the still picture stays then. */
+/** As big as [still], whatever size it's read at. Null until it's ready, and on phones before Android 9: the still picture stays then. */
 @Composable
-internal fun movingPainter(bytes: ByteArray, most: Int): Painter? {
+internal fun movingPainter(bytes: ByteArray, most: Int, still: Size): Painter? {
   if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return null
   var movie by remember(bytes) { mutableStateOf<AnimatedImageDrawable?>(null) }
   LaunchedEffect(bytes) { movie = withContext(Dispatchers.IO) { decode(bytes, most) } }
   val ready = movie ?: return null
-  val painter = remember(ready) { MovingPainter(ready) }
-  DisposableEffect(ready) {
+  val painter = remember(ready, still) { MovingPainter(ready, still) }
+  DisposableEffect(painter) {
     val window = Handler(Looper.getMainLooper())
     ready.callback = object : Drawable.Callback {
       override fun invalidateDrawable(who: Drawable) { painter.frame += 1 }
