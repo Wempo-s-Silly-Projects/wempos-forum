@@ -21,6 +21,7 @@
 // The real forum on this computer, for the time of one test. Everything stays
 // on 127.0.0.1. Run by hand it stays up, to try the commands on:
 //   node clients/cli/tests/server.js
+import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { execFile } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -83,6 +84,23 @@ export function computer(site, program = NODE_VERSION) {
     child.stdin.end(input);
   });
   return { home, run, remove: () => rmSync(home, { recursive: true, force: true }) };
+}
+
+/** Another version of the program to test, or undefined for this one. */
+export const program = process.env.WEMPOS_FORUM_PROGRAM ? [process.env.WEMPOS_FORUM_PROGRAM] : undefined;
+
+/** For one test: a forum, a computer, and ok(...) that has to work. WEMPOS_FORUM_PROGRAM picks another version of the program. */
+export async function setup(t, options) {
+  const server = await startForum(options);
+  const mine = computer(server.site, program);
+  t.after(async () => { mine.remove(); await server.close(); });
+  const ok = async (...typed) => {
+    const last = typeof typed.at(-1) === "object" ? typed.pop() : {};
+    const { code, out, trouble } = await mine.run(typed, last);
+    assert.equal(code, 0, `${typed.join(" ")}: ${trouble}`);
+    return out;
+  };
+  return { ...server, ...mine, ok, signIn: (name) => ok("signin", name, { input: `${PASSWORD}\n` }) };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

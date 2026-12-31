@@ -34,23 +34,9 @@ import * as site from "../../../public/js/members/newcomer.js";
 import * as caps from "../../../public/js/write/caps.js";
 import { matchLocale as siteLocale } from "../../../public/js/core/i18n.js";
 import { bestMatches } from "../../../public/js/write/mentions.js";
-import { PASSWORD, computer, startForum } from "./server.js";
+import { computer, program, setup } from "./server.js";
 
-const program = process.env.WEMPOS_FORUM_PROGRAM ? [process.env.WEMPOS_FORUM_PROGRAM] : undefined;
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
-
-async function setup(t, options) {
-  const server = await startForum(options);
-  const mine = computer(server.site, program);
-  t.after(async () => { mine.remove(); await server.close(); });
-  const ok = async (...typed) => {
-    const last = typeof typed.at(-1) === "object" ? typed.pop() : {};
-    const { code, out, trouble } = await mine.run(typed, last);
-    assert.equal(code, 0, `${typed.join(" ")}: ${trouble}`);
-    return out;
-  };
-  return { ...server, ...mine, ok, signIn: (name) => ok("signin", name, { input: `${PASSWORD}\n` }) };
-}
 
 test("what's copied from the website is still the same", () => {
   for (const [ours, theirs] of [["emoji-data", "write/emoji-data"], ["shortcodes", "shared/shortcodes"], ["locales", "shared/locales"], ["top-menu", "shared/top-menu"]]) {
@@ -204,16 +190,17 @@ test("the forum speaks your language", async (t) => {
     if (url === "/locales/es.json") return { json: spanish };
     if (url === "/api/version") return { json: { version: "9.0.0" } };
     if (url === "/api/posts/2") return { status: 404, json: { error: "couldn't find that post.", code: "post_not_found" } };
-    return { json: { id: 1, body: "hola", createdAt: "2020-01-01T00:00:00Z", editedAt: "2020-01-01T00:00:00Z", likeCount: 2, replyCount: 1, author: { id: 3, username: "Ann" } } };
+    const at = new Date(Date.now() - 3 * 864e5).toISOString();
+    return { json: { id: 1, body: "hola", createdAt: at, editedAt: at, likeCount: 2, replyCount: 1, author: { id: 3, username: "Ann" } } };
   });
   const { out } = await run(["post", "1"], { env: { LANG: "es_MX.UTF-8" } });
-  assert.match(out, /hace \d+ años/);
+  assert.match(out, /hace 3 días/);
   assert.ok(out.includes(spanish["counts.replies.one"].replace("{count}", "1")) && out.includes(spanish["render.edited"]), out);
   assert.equal((await run(["post", "2"], { env: { LANG: "es_MX.UTF-8" } })).trouble.trim(), spanish["errors.postNotFound"]);
   assert.equal(seen.filter(({ url }) => url.startsWith("/locales/")).length, 1, "kept, not asked every time");
   assert.match((await run(["post", "1"])).out, /1 reply/);
   assert.match((await run(["language", "es"])).out, /Español/);
-  assert.match((await run(["post", "1"])).out, /hace \d+ años/);
+  assert.match((await run(["post", "1"])).out, /hace 3 días/);
   assert.match((await run(["language", "klingon"])).trouble, /isn't in "klingon"/);
   await run(["language", "auto"]);
   assert.match((await run(["post", "1"])).out, /1 reply/);

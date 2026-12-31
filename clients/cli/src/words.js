@@ -30,7 +30,7 @@ const TRADITIONAL_CHINESE = ["hant", "tw", "hk", "mo"];
 // Plural forms English doesn't have, so there's no English text to fall back to.
 const OWN_PLURALS = ["zero", "two", "few", "many"];
 /** The texts this program uses; the rest of the file isn't kept. */
-const USED = /^(?:errors|counts|glance|render|boards|intro|newcomer|capsGuard|api|feed\.(?:introTitle|view\w+|myPosts)|nav\.savedPosts|polls\.total)\b/;
+const USED = /^(?:errors|counts|glance|render|boards|intro|newcomer|capsGuard|api|app\.betaBanner|profile|tutorial|solved|catchUp|boardHint|welcome|account\.sessions\w+|feed\.(?:introTitle|view\w+|myPosts|suggestionRank)|nav\.savedPosts|polls\.total)\b/;
 
 /** Our language for a tag like "pt-BR" or "pt_BR.UTF-8", or null. */
 export function matchLocale(tag) {

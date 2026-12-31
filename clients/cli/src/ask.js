@@ -80,11 +80,13 @@ export async function askSure(question) {
 }
 
 let draft = null;
-/** Throws away what was written in the editor. After trouble it stays, and this says where. */
+/** Throws away what was written in the editor. After trouble it stays, and this gives { file, text }. */
 export function endDraft({ isLost = false } = {}) {
   const kept = draft;
   draft = null;
-  if (!kept || (isLost && readFileSync(kept.file, "utf8").trim())) return kept?.file;
+  if (!kept) return undefined;
+  const text = readFileSync(kept.file, "utf8");
+  if (isLost && text.trim()) return { file: kept.file, text };
   rmSync(kept.folder, { recursive: true, force: true });
   return undefined;
 }

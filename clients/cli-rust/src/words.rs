@@ -30,7 +30,7 @@ use serde_json::{Map, Value};
 
 const LOCALES: &str = include_str!("../../cli/src/locales.js");
 /// The texts this program uses; the rest of the file isn't kept.
-const USED: [&str; 10] = [
+const USED: [&str; 17] = [
     "errors.",
     "counts.",
     "glance.",
@@ -41,8 +41,21 @@ const USED: [&str; 10] = [
     "capsGuard.",
     "api.",
     "feed.view",
+    "profile.",
+    "tutorial.",
+    "solved.",
+    "catchUp.",
+    "boardHint.",
+    "welcome.",
+    "account.sessions",
 ];
-const USED_ONES: [&str; 3] = ["feed.introTitle", "feed.myPosts", "nav.savedPosts"];
+const USED_ONES: [&str; 5] = [
+    "app.betaBanner",
+    "feed.introTitle",
+    "feed.myPosts",
+    "feed.suggestionRank",
+    "nav.savedPosts",
+];
 
 /// Every language of the forum: its code and its own name for itself.
 pub fn locales() -> Vec<(&'static str, &'static str)> {

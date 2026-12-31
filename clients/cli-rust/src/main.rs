@@ -173,6 +173,7 @@ struct Options {
     json: bool,
     yes: bool,
     spoilers: bool,
+    exact: bool,
     help: bool,
     version: bool,
     site: Option<String>,
@@ -193,6 +194,7 @@ fn global_options(typed: Vec<String>) -> (Options, Vec<String>) {
             "--json" => found.json = true,
             "--yes" | "-y" => found.yes = true,
             "--spoilers" => found.spoilers = true,
+            "--exact" => found.exact = true,
             "--help" | "-h" => found.help = true,
             "--version" => found.version = true,
             "--site" => found.site = words.next(),
@@ -470,6 +472,7 @@ impl Cli {
             looks: has_looks(),
             me: self.forum.me(),
             words: &self.forum.words.borrow(),
+            is_exact: self.options.exact,
         }
         .lines(value)
     }
@@ -865,6 +868,7 @@ impl Cli {
                 }
                 Ok(())
             }
+            "terms" | "privacy" | "copyright" => self.open_page(&format!("/{}", command.words[0])),
             other => oops(format!(
                 "{other} is only in the Node version: pnpm add -g wempos-forum-cli"
             )),
@@ -978,7 +982,7 @@ impl Cli {
                 "\nthis forum runs {version}, so {hidden} newer commands aren't here."
             ));
         }
-        say("\nwith every command: --json (the raw answer), --yes (don't ask if I'm sure), --spoilers (show them), --site <address>");
+        say("\nwith every command: --json (the raw answer), --yes (don't ask if I'm sure), --spoilers (show them), --exact (whole dates), --site <address>");
         Ok(())
     }
 

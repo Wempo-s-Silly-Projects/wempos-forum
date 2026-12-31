@@ -26,12 +26,14 @@ import { LOCALES } from "./locales.js";
 import { TIPS, TOUR, cardLines, cardsOn, helloLines, nextCard, turnCards } from "./newcomer.js";
 import { changeOffline, forgetOffline, readOffline } from "./offline.js";
 import { Oops } from "./oops.js";
+import { hiddenBanners, welcomeText } from "./pages.js";
 import { relativeTime } from "./show.js";
 import { cleanText } from "./text.js";
 import { MEMBER_ONLY_ITEMS, TOP_MENU_MODULE, homepageView, topMenuItems } from "./top-menu.js";
 import { matchLocale } from "./words.js";
 import { bestNames } from "./writing.js";
 
+const BETA = "https://beta.wempos-forum.com";
 const SITE_NAME = "Wempo's Forum";
 const MOST_SEARCHES = 8;
 const MOST_SEARCH_CHARS = 100;
@@ -82,15 +84,20 @@ export async function todaysCard(cli, user) {
 }
 
 export async function home(cli) {
-  const { user } = await orNull(cli.forum.session()) ?? {};
+  const { user, unreadNotifications: unread = 0 } = await orNull(cli.forum.session()) ?? {};
   const read = (path) => (cli.has("GET", path) ? orNull(cli.get(path)) : null);
   const [branding, banner, welcome, showcase] = await Promise.all(["/api/branding", "/api/banner", "/api/welcome", "/api/traditions/showcase"].map(read));
   const [title, ...hello] = helloLines(cli.words, branding?.name || SITE_NAME);
   const box = (lines) => cli.say(`${[cli.bold(cleanText(lines[0])), ...lines.slice(1).map((line) => `  ${cleanText(line)}`)].join("\n")}\n`);
   box([branding?.tagline ? `${branding.name}: ${branding.tagline}` : title, ...hello]);
-  if (welcome?.banner?.text) box([welcome.banner.text]);
-  if (banner?.banner) box([`on top, by ${banner.banner.author} (post ${banner.banner.postId})`, banner.banner.excerpt]);
+  const { settings } = await cli.siteFacts();
+  if (cli.site === BETA) box([cli.words.say("app.betaBanner", "This is a beta build! There is no guarantee anything will work")]);
+  if (settings.global_notice?.trim()) box([settings.global_notice.trim()]);
+  const hidden = hiddenBanners(cli);
+  if (welcome?.banner && hidden.welcome !== welcomeText(cli, welcome.banner)) box([welcomeText(cli, welcome.banner), "(put it away: welcome hide)"]);
+  if (banner?.banner && hidden.banner !== banner.banner.postId) box([`on top, by ${banner.banner.author} (post ${banner.banner.postId})`, banner.banner.excerpt, "(put it away: banner hide)"]);
   if (!user) box(["come join the conversation!", "have an account? signin", "make one: signup"]);
+  if (unread) box([`${unread} new ${unread === 1 ? "notification" : "notifications"}: notifications`]);
   const card = await todaysCard(cli, user);
   if (card) box([...card.lines, "(put it away: tips hide)"]);
   if (showcase?.items?.length) box([`${showcase.items.length} from show & tell: showcase`]);

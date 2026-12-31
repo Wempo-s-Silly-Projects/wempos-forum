@@ -121,7 +121,7 @@ test("two-step sign-in is switched on, asked for and off again", async (t) => {
   assert.match(await ok("signin", "Bob", { input: `${PASSWORD}\n${totpNow(secret)}\n` }), /hi Bob/);
   forum.run("DELETE FROM totp_used_steps");
   await ok("2fa", "off", "--yes", { input: `${PASSWORD}\n${totpNow(secret)}\n` });
-  assert.match(await ok("security"), /totp enabled: no/);
+  assert.match(await ok("security", "--json"), /"totpEnabled": false/);
 });
 
 test("pictures go up and come down", async (t) => {

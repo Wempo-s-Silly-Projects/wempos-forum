@@ -465,6 +465,9 @@ POST /api/shared-drafts
 DELETE /api/shared-drafts/{draft}
 PUT /api/shared-drafts/{draft}
 POST /api/shared-drafts/{draft}/claim
+GET /api/legal/copyright
+GET /api/legal/privacy
+GET /api/legal/terms
 POST /api/take-it-down
 GET /api/top-lists
 GET /api/whispers

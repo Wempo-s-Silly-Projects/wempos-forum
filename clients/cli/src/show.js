@@ -20,8 +20,9 @@
 
 // Turns an answer of the forum into lines of text. The Rust version does the
 // same; tests/answers.json holds examples for both.
+import { stripVTControlCharacters } from "node:util";
 import { maskSpoilers } from "./markdown-core.js";
-import { NOT_TEXT, bold as boldLook, cleanText, dim as dimLook, drawText, tint } from "./text.js";
+import { NOT_TEXT, bold as boldLook, cleanText, dim as dimLook, drawText, tint, wrap } from "./text.js";
 import { makeWords } from "./words.js";
 
 /** JSON with what a terminal could take as an order written as \u..., so it stays the same JSON but does nothing to a terminal. */
@@ -32,13 +33,20 @@ const HIDDEN_KEYS = new Set(["csrfToken", "ok", "avatarUrl", "bannerUrl", "custo
 const TIME_KEY = /(?:At|^at|^until|^deadline|^now)$/;
 const STEPS = [[31536000, "y"], [2592000, "mo"], [604800, "w"], [86400, "d"], [3600, "h"], [60, "m"]];
 const UNITS = { y: "year", mo: "month", w: "week", d: "day", h: "hour", m: "minute" };
+const WEEK = 604800;
+// The last second a date can be.
+const LAST_DATE = 8.64e12;
 const MAX_DEEP = 6;
+/** From here on a post is folded in a list. */
+const LONG_CHARS = 900;
+const LONG_LINES = 14;
 const ENGLISH = makeWords();
 
-/** "3h ago" or "in 2d". `value` is a date or seconds since 1970. */
-export function relativeTime(value, now, words = ENGLISH) {
+/** "3h ago" or "in 2d", and the date after a week or with `isExact`. `value` is a date or seconds since 1970. */
+export function relativeTime(value, now, words = ENGLISH, isExact = false) {
   const at = typeof value === "number" ? value : Math.floor(Date.parse(value) / 1000);
-  if (!Number.isFinite(at)) return cleanText(value);
+  if (!Number.isFinite(at) || Math.abs(at) > LAST_DATE) return cleanText(value);
+  if (isExact || now - at >= WEEK) return new Intl.DateTimeFormat(words.code, isExact ? { dateStyle: "long", timeStyle: "short" } : { dateStyle: "medium" }).format(at * 1000);
   const away = Math.abs(now - at);
   const step = STEPS.find(([seconds]) => away >= seconds);
   if (!step) return words.isEnglish ? "just now" : words.time(0, "second");
@@ -55,11 +63,27 @@ const nameOf = (value) => value.username ?? value.name ?? value.label ?? (value.
 
 const same = (text) => text;
 
-/** `looks`: with bold, colours and a post's own markup. `me`: the id of who's looking. */
-export function makeShow({ now, spoilers = false, looks = false, me, words = ENGLISH }) {
+/** The start of a long post's lines, for a list. */
+function folded(lines, id) {
+  let left = LONG_CHARS;
+  const kept = [];
+  for (const line of lines.slice(0, LONG_LINES)) {
+    const size = stripVTControlCharacters(line).length;
+    if (size > left) {
+      if (left > 0) kept.push(wrap(line, left)[0].trimEnd());
+      break;
+    }
+    kept.push(line);
+    left -= size;
+  }
+  return [...kept, `... there's more: post ${id}`];
+}
+
+/** `looks`: with bold, colours and a post's own markup. `me`: the id of who's looking. `site`: makes links to click. `isExact`: whole dates. */
+export function makeShow({ now, spoilers = false, looks = false, me, words = ENGLISH, site, isExact = false }) {
   const [bold, dim] = looks ? [boldLook, dimLook] : [same, same];
   const text = (value) => cleanText(spoilers ? value : maskSpoilers(String(value)));
-  const ago = (value) => relativeTime(value, now, words);
+  const ago = (value) => relativeTime(value, now, words, isExact);
   const say = (key, english) => text(words.say(`render.${key}`, english));
   /** "3 likes", or in another language what the website says: a whole text, or its button's word. */
   const count = (key, number, one, more) => (words.isEnglish ? many(number, one, more) : text(words.many(key, number, many(number, one, more))));
@@ -79,13 +103,19 @@ export function makeShow({ now, spoilers = false, looks = false, me, words = ENG
   ];
 
   const isPost = (value) => isObject(value) && value.id !== undefined && (typeof value.body === "string" || typeof value.excerpt === "string");
-  const post = (value, deep, starter) => {
+  const post = (value, deep, starter, isListed = false) => {
     const by = isObject(value.author) ? value.author : { username: value.author };
     const author = `${by.role === "owner" ? "👑 " : ""}${looks ? tint(text(nameOf(by) ?? ""), by.profileAccent) : text(nameOf(by) ?? "")}${by.flair ? ` (${text(by.flair)})` : ""}`;
     const isYou = { like: "you liked it", dislike: "you disliked it" }[value.viewerReaction];
     const replies = value.replyCount ?? value.subReplyCount ?? (typeof value.replies === "number" ? value.replies : undefined);
     const likes = value.likeCount ?? value.likes;
+    const body = value.body ?? value.excerpt;
+    // A new member's links are only text, like on the website.
+    const lines = looks ? drawText(body, { spoilers, site, isPlain: by.isNew === true && !["owner", "admin"].includes(by.role) }) : text(body).split("\n");
+    const isLong = body.length > LONG_CHARS || body.split("\n").length > LONG_LINES;
     const facts = [
+      value.rank && text(words.say("feed.suggestionRank", "rank {rank} by votes", { rank: value.rank })),
+      value.isAnswer && text(words.say("solved.answer", "the answer")),
       by.id !== undefined && by.id === starter && say("threadAuthor", "author"), by.id !== undefined && by.id === me && say("you", "you"),
       by.role !== "member" && by.role && text(by.role), by.isNew && (words.isEnglish ? "new here" : say("newMember", "new here")), by.cakeday && "cake day 🍰", by.earlyV2 && "early v2", isObject(value.parent) && `reply to #${text(value.parent.id)}`,
       value.board && text(value.board), value.createdAt && ago(value.createdAt), value.editedAt && (words.isEnglish ? "edited" : say("edited", "edited")),
@@ -98,9 +128,10 @@ export function makeShow({ now, spoilers = false, looks = false, me, words = ENG
     return [
       `${bold(`#${text(value.id)}${author ? ` ${author}` : ""}`)}${facts.length ? dim(` · ${facts.join(" · ")}`) : ""}`,
       ...(isObject(value.notice) ? [`  notice: ${text(value.notice.text ?? spaced(value.notice.type.replaceAll("_", " ")))}`] : []),
-      ...indented(looks ? drawText(value.body ?? value.excerpt, { spoilers }) : text(value.body ?? value.excerpt).split("\n")),
+      ...indented(isListed && isLong ? folded(lines, text(value.id)) : lines),
+      ...(value.tags?.length && isObject(value.tags[0]) ? [`  tags: ${value.tags.map(({ slug }) => `#${text(slug)}`).join(" ")}`] : []),
       ...(value.featuredLink ? [`  link: ${text(value.featuredLink)}`] : []),
-      ...indented((value.attachments ?? []).map((one) => `[picture ${text(one.id ?? one.url ?? "")}]`)),
+      ...indented((value.attachments ?? []).map((one) => `[picture ${text(one.id ?? one.url ?? "")}]${one.awaiting ? ` ${say("imageAwaitingReview", "image awaiting review")}` : ""}`)),
       ...(isObject(value.poll) ? indented(poll(value.poll)) : []),
       ...(value.latestReplies ?? []).slice(0, 3).map((reply) => dim(`  > ${text(reply.authorUsername)}: ${text(reply.snippet).replace(/\s+/g, " ")}`)),
       ...(Array.isArray(value.replies) && value.replies.length ? ["", ...list(value.replies, deep + 1, by.id)] : []),
@@ -119,7 +150,7 @@ export function makeShow({ now, spoilers = false, looks = false, me, words = ENG
     }).join(" · ");
 
   const list = (values, deep, starter) => values.flatMap((value, index) => {
-    if (isPost(value)) return [...(index ? [""] : []), ...post(value, deep, starter)];
+    if (isPost(value)) return [...(index ? [""] : []), ...(value.isFirstNew ? [dim(text(words.say("catchUp.divider", "new since you were last here")))] : []), ...post(value, deep, starter, deep === 0)];
     return [isObject(value) ? `- ${oneLine(value)}` : `- ${text(value)}`];
   });
 

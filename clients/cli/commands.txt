@@ -50,16 +50,20 @@ api <method> <path> [body:json] | SELF | ask the forum's API anything
 
 ## Reading
 feed --new:say(new)=sort --unanswered:say(1) --before | GET /api/posts md / | the newest posts
+boards | SELF | every board, and what goes there
 board <board> --new:say(new)=sort --unanswered:say(1) --before | GET /api/posts md /c/{board} | one board: general, suggestions, game-dev, showcase, help, updates or polls
 mine --before | GET /api/posts {mine=1} | your own posts
 post <post:post> | GET /api/posts/{post} md /posts/{post} | a post and its replies
 replies <post:post> --before | GET /api/posts/{post}/replies | older replies
+post code <post:post> [number:int] | SELF GET /api/posts/{post} | a post's code block, as it is, to copy or save (2: the second one)
 post edits <post:post> | GET /api/posts/{post}/edits | what a post said before
 post more <post:post> | GET /api/posts/{post}/suggested | posts like this one
 post tags <post:post> | GET /api/posts/{post}/tags | a post's tags
 post translate <post:post> <from> <to> | GET /api/posts/{post}/translation | a post in another language, like: es en
 showcase | GET /api/traditions/showcase | the show & tell gallery
+welcome hide | SELF GET /api/welcome | put it away
 welcome | GET /api/welcome | the welcome banner
+banner hide | SELF GET /api/banner | put it away until there's another one
 banner | GET /api/banner | the post on top of every page
 top [period:day|month|year|all] --page:int | GET /api/top-lists | the most liked posts
 filter <q> --page:int | GET /api/list-filter | posts by filter, like: "board:help solved:no"
@@ -78,6 +82,8 @@ about | GET /api/about | about the forum
 name | GET /api/branding | the forum's name and tagline
 version | GET /api/version | which version the forum runs
 page <page> | GET /api/published-pages/{page} | a post published as a page
+source | SELF | where this forum's code is
+feeds | SELF | the addresses for your feed reader
 link <url> | GET /api/link-preview | what's behind a link
 
 ## Writing
@@ -86,6 +92,7 @@ reply <post:post> [body:text] --picture:file=images --gif:list=gifIds | POST /ap
 quote <post:post> [body:text] --part | SELF GET /api/posts/{post} POST /api/posts/{post}/replies | reply to a post or a reply with their words on top
 share <post:post> [to:x|bluesky|reddit|mastodon] --host | SELF GET /api/posts/{post} | a link to a post, or a page to share it on
 post edit <post:post> [body:text] | PATCH /api/posts/{post} | change what you wrote
+post tick <post:post> <box:int> | SELF GET /api/posts/{post} PATCH /api/posts/{post} | tick a box in your own post, or untick it (1: the first one)
 post delete <post:post> | !DELETE /api/posts/{post} | delete a post or reply
 poll new <post:post> <question> --option!:list=options --hours:hours=closesIn | POST /api/posts/{post}/poll | put a poll on your post
 poll vote <post:post> <option:int=optionId> | PUT /api/posts/{post}/poll | vote, with the number in front of the option
@@ -192,7 +199,7 @@ unremind <post:post> | DELETE /api/bookmark-reminders?post={post} | never mind
 me | GET /api/session | who you are here
 me edit --bio --flair --color=profileAccent --banner-color=bannerColor --banner-text=bannerText --socials:json | PATCH /api/me | change your profile ("" clears something)
 me avatar <avatar:file> | POST /api/me/avatar | a new picture
-me status <text> --emoji! --for!:never|1h|4h|today|week=expiry | PUT /api/me/status | set your status
+me status <text> --emoji! --for:never|1h|4h|today|week=expiry | PUT /api/me/status {expiry="never"} | set your status
 me status clear | DELETE /api/me/status | clear it
 me pronouns [pronouns] | PUT /api/me/pronouns {pronouns=""} | set your pronouns (none: clear them)
 me header [style:tint|dots|stripes|grid] | PUT /api/me/profile-header {style=""} | your profile's pattern (none: plain)
@@ -259,14 +266,15 @@ account delete | !POST /api/me/delete {currentPassword:secret} {code:code} | del
 signup | WEB /signin | make an account
 forgot | WEB /signin | get a new password
 facts tell | WEB / | answer those questions
-terms | WEB /terms | the terms
-privacy | WEB /privacy | the privacy page
-copyright | WEB /copyright | copyright
+terms | SELF GET /api/legal/terms | the terms
+privacy | SELF GET /api/legal/privacy | the privacy page
+copyright | SELF GET /api/legal/copyright | copyright
 take-it-down | WEB /take-it-down | ask for an intimate picture to be removed
 kids parent | WEB /kids/parent | the parent's page of a kid account
 connect | WEB /.well-known/mcp-setup | connect an AI app
 
 ## Desk: what's waiting
+desk | SELF GET /api/admin/reports GET /api/admin/profile-reports GET /api/admin/appeals GET /api/admin/attachments GET /api/admin/avatars GET /api/admin/gifs GET /api/admin/emoji GET /api/admin/css GET /api/admin/hidden | how much is waiting where
 desk reports | GET /api/admin/reports | reported posts
 desk reports solve <report:int> <action:dismiss|hide_post> | POST /api/admin/reports/{report}/resolve | decide a report
 desk reports claim <report:int> | POST /api/admin/reports/{report}/claim | say you're on it

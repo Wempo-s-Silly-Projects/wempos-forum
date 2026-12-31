@@ -301,7 +301,7 @@ impl Cli {
 
     fn kept_when(&self, one: &Value) -> String {
         let saved = one["savedAt"].as_i64().unwrap_or(0) / 1000;
-        relative_time(&json!(saved), now(), &Words::default())
+        relative_time(&json!(saved), now(), &Words::default(), false)
     }
 
     /// With a line again: sends the replies that waited, and drops kept posts you may not see any more.

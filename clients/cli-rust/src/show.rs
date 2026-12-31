@@ -48,7 +48,17 @@ const STEPS: [(i64, &str); 6] = [
     (3600, "h"),
     (60, "m"),
 ];
+const MONTHS: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+const DAY: i64 = 86_400;
+const WEEK: i64 = 7 * DAY;
+/// The last second a date can be, like in Node.
+const LAST_DATE: i64 = 8_640_000_000_000;
 const MAX_DEEP: usize = 6;
+/// From here on a post is folded in a list.
+const LONG_CHARS: usize = 900;
+const LONG_LINES: usize = 14;
 
 /// Without what a terminal could take as an order, or marks that turn text around.
 pub fn clean_text(text: &str) -> String {
@@ -78,14 +88,47 @@ pub fn safe_json(value: &Value) -> String {
     })
 }
 
-/// "3h ago" or "in 2d". `value` is a date or seconds since 1970.
-pub fn relative_time(value: &Value, now: i64, words: &Words) -> String {
+/// "Jan 8, 2027", or 2027-01-08 in another language. In UTC, and with `is_exact` the time too.
+fn date_of(at: i64, words: &Words, is_exact: bool) -> String {
+    // Howard Hinnant's civil_from_days, the other way around from `seconds_of`.
+    let days = at.div_euclid(DAY) + 719_468;
+    let era = days.div_euclid(146_097);
+    let day_of_era = days.rem_euclid(146_097);
+    let year_of_era =
+        (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let shifted = (5 * day_of_year + 2) / 153;
+    let day = day_of_year - (153 * shifted + 2) / 5 + 1;
+    let month = if shifted < 10 {
+        shifted + 3
+    } else {
+        shifted - 9
+    };
+    let year = year_of_era + era * 400 + i64::from(month <= 2);
+    let date = if words.is_english() {
+        format!("{} {day}, {year}", MONTHS[month as usize - 1])
+    } else {
+        format!("{year}-{month:02}-{day:02}")
+    };
+    if !is_exact {
+        return date;
+    }
+    let minutes = at.rem_euclid(DAY) / 60;
+    format!("{date} {:02}:{:02} UTC", minutes / 60, minutes % 60)
+}
+
+/// "3h ago" or "in 2d", and the date after a week or with `is_exact`. `value` is a date or seconds since 1970.
+pub fn relative_time(value: &Value, now: i64, words: &Words, is_exact: bool) -> String {
     let Some(at) = value
         .as_i64()
         .or_else(|| value.as_str().and_then(seconds_of))
+        .filter(|at| (-LAST_DATE..=LAST_DATE).contains(at))
     else {
         return clean_text(&plain(value));
     };
+    if is_exact || now - at >= WEEK {
+        return date_of(at, words, is_exact);
+    }
     let away = (now - at).abs();
     let step = STEPS.iter().find(|(seconds, _)| away >= *seconds);
     if !words.is_english() {
@@ -145,6 +188,27 @@ fn spaced(key: &str) -> String {
     clean_text(&words)
 }
 
+/// The start of a long post's lines, for a list.
+fn folded(lines: Vec<String>, id: &str) -> Vec<String> {
+    let mut left = LONG_CHARS;
+    let mut kept = vec![];
+    for line in lines.into_iter().take(LONG_LINES) {
+        let size = line.chars().count();
+        if size > left {
+            if left > 0 {
+                let start: String = line.chars().take(left).collect();
+                let end = start.rfind(' ').unwrap_or(start.len());
+                kept.push(start[..end].trim_end().into());
+            }
+            break;
+        }
+        left -= size;
+        kept.push(line);
+    }
+    kept.push(format!("... there's more: post {id}"));
+    kept
+}
+
 pub struct Show<'a> {
     pub now: i64,
     pub spoilers: bool,
@@ -152,6 +216,8 @@ pub struct Show<'a> {
     /// The id of who's looking.
     pub me: Option<i64>,
     pub words: &'a Words,
+    /// Whole dates.
+    pub is_exact: bool,
 }
 
 impl Show<'_> {
@@ -171,7 +237,7 @@ impl Show<'_> {
         }
     }
     fn ago(&self, value: &Value) -> String {
-        relative_time(value, self.now, self.words)
+        relative_time(value, self.now, self.words, self.is_exact)
     }
     fn say(&self, key: &str, english: &str) -> String {
         self.text(&json!(self.words.say(
@@ -253,7 +319,13 @@ impl Show<'_> {
         lines
     }
 
-    fn post(&self, post: &Value, deep: usize, starter: Option<i64>) -> Vec<String> {
+    fn post(
+        &self,
+        post: &Value,
+        deep: usize,
+        starter: Option<i64>,
+        is_listed: bool,
+    ) -> Vec<String> {
         let author = if post["author"].is_object() {
             self.name_of(&post["author"])
         } else if is_empty(&post["author"]) {
@@ -373,9 +445,14 @@ impl Show<'_> {
         } else {
             &post["excerpt"]
         };
-        lines.extend(indented(
-            self.text(body).split('\n').map(String::from).collect(),
-        ));
+        let written: Vec<String> = self.text(body).split('\n').map(String::from).collect();
+        let is_long = is_listed
+            && (written.len() > LONG_LINES || plain(body).encode_utf16().count() > LONG_CHARS);
+        lines.extend(indented(if is_long {
+            folded(written, &id)
+        } else {
+            written
+        }));
         if !is_empty(&post["featuredLink"]) {
             lines.push(format!("  link: {}", self.text(&post["featuredLink"])));
         }
@@ -402,7 +479,17 @@ impl Show<'_> {
                 .as_array()
                 .into_iter()
                 .flatten()
-                .map(|one| format!("  [picture {}]", self.text(&one["id"]))),
+                .map(|one| {
+                    let waits = if one["awaiting"] == true {
+                        format!(
+                            " {}",
+                            self.say("imageAwaitingReview", "image awaiting review")
+                        )
+                    } else {
+                        String::new()
+                    };
+                    format!("  [picture {}]{waits}", self.text(&one["id"]))
+                }),
         );
         if post["poll"].is_object() {
             lines.extend(indented(self.poll(&post["poll"])));
@@ -469,7 +556,7 @@ impl Show<'_> {
                 if index > 0 {
                     lines.push(String::new());
                 }
-                lines.extend(self.post(value, deep, starter));
+                lines.extend(self.post(value, deep, starter, deep == 0));
             } else {
                 lines.push(format!(
                     "- {}",
@@ -517,7 +604,7 @@ impl Show<'_> {
                 Value::Object(inner) => {
                     lines.push(self.heading(key));
                     lines.extend(indented(if is_post(one) {
-                        self.post(one, deep + 1, None)
+                        self.post(one, deep + 1, None, false)
                     } else {
                         self.object(inner, deep + 1)
                     }));
@@ -567,7 +654,7 @@ impl Show<'_> {
         };
         match value {
             Value::Array(list) => or(self.list(list, 0, None), "nothing here."),
-            _ if is_post(value) => self.post(value, 0, None),
+            _ if is_post(value) => self.post(value, 0, None, false),
             Value::Object(object) => {
                 let mut keys = object
                     .iter()
@@ -607,6 +694,7 @@ mod tests {
                 looks: false,
                 me: example["me"].as_i64(),
                 words: &Words::default(),
+                is_exact: false,
             };
             assert_eq!(
                 Value::from(show.lines(&example["answer"])),

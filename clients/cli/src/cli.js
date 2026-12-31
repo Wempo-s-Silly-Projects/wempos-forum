@@ -26,15 +26,21 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { basename, extname } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { askLine, askLongText, askSecret, askSure, endDraft, isAtKeyboard } from "./ask.js";
+import { BOARDS, betterBoard, boardHint } from "./boards.js";
 import { findCommand, plainUsage, readCatalogue, sortInputs } from "./commands.js";
 import { sendCrash } from "./crash.js";
+import { keepDraft, takeDraft } from "./drafts.js";
 import { emoji, home, homeViews, language, mention, offline, rememberSearch, searchesCommand, tips, tour, update } from "./extras.js";
 import { Forum, NO_ADDRESS, siteOrigin } from "./forum.js";
 import { dropForum, keepForums, keepSession, readForums, readKept, recall, remember } from "./keep.js";
 import { RECHECK_MS, askVisible, changeOffline, forgetOffline, readOffline, stillVisible, withPost, withoutAuthor } from "./offline.js";
 import { Oops } from "./oops.js";
+import { aboveList, boards, desk, fuller, hideBanner, markFound, pageOf } from "./pages.js";
 import { quoteLine, sharePage } from "./pass-on.js";
+import { sanitizeImage } from "./pictures.js";
 import { makeShow, relativeTime, safeJson } from "./show.js";
+import { parseBlocks } from "./markdown-core.js";
+import { checklistMarks, tick } from "./markup.js";
 import { bold, cleanText } from "./text.js";
 import { buildRequest, readPost, readValue } from "./values.js";
 import { cameWith, missingSince, readVersions } from "./versions.js";
@@ -51,6 +57,12 @@ const REPLIES = "/api/posts/{post}/replies";
 const STILL_VISIBLE = "/api/posts/still-visible";
 /** Where a text goes that the website's composer looks over first. */
 const COMPOSED = new Set(["POST /api/posts", `POST ${REPLIES}`, `PATCH ${POST}`]);
+/** What your editor opens with when you change a text that's already there. */
+const TEXT_NOW = {
+  [`PATCH ${POST}`]: ["/api/posts/{post}", ({ body }) => body],
+  "POST /api/rules": ["/api/rules", ({ rules }) => rules],
+  "PUT /api/admin/filter": ["/api/admin/filter", ({ words }) => [words ?? ""].flat().join("\n")],
+};
 /** Trouble that may be over later. */
 const isLater = ({ status, isOffline }) => isOffline || status >= 500 || [0, 408, 429].includes(status);
 const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
@@ -63,13 +75,13 @@ const nowSeconds = () => Math.floor(Date.now() / 1000);
 
 /** Takes the options every command has out of what was typed. */
 export function globalOptions(typed) {
-  const found = { json: false, yes: false, spoilers: false, help: false, version: false, site: undefined };
+  const found = { json: false, yes: false, spoilers: false, exact: false, help: false, version: false, site: undefined };
   const rest = [];
   const short = { "-y": "yes", "-h": "help" };
   for (let index = 0; index < typed.length; index += 1) {
     const word = typed[index];
     if (word === "--") return { ...found, rest: [...rest, ...typed.slice(index)] };
-    const name = short[word] ?? (/^--(?:json|yes|spoilers|help|version)$/.test(word) ? word.slice(2) : null);
+    const name = short[word] ?? (/^--(?:json|yes|spoilers|exact|help|version)$/.test(word) ? word.slice(2) : null);
     if (name) found[name] = true;
     else if (word === "--site") { index += 1; found.site = typed[index]; } else if (word.startsWith("--site=")) found.site = word.slice(7);
     else rest.push(word);
@@ -79,6 +91,11 @@ export function globalOptions(typed) {
 
 /** An answer without the token that lets writes through: nobody needs to see it. */
 const withoutToken = (body) => (body?.csrfToken ? Object.fromEntries(Object.entries(body).filter(([key]) => key !== "csrfToken")) : body);
+
+/** OSC 52: the terminal puts it on the clipboard, over ssh too. */
+function copy(text) {
+  if (process.stdout.isTTY) process.stdout.write(`\u001b]52;c;${Buffer.from(text).toString("base64")}\u0007`);
+}
 
 /** Opens a page in the browser, and says where it is. */
 function openLink(href) {
@@ -96,11 +113,11 @@ function openPage(site, path) {
 }
 
 export class Cli {
-  constructor({ site, json = false, yes = false, spoilers = false }) {
+  constructor({ site, json = false, yes = false, spoilers = false, exact = false }) {
     this.catalogue = readCatalogue();
     this.versions = readVersions();
     this.site = site;
-    this.options = { json, yes, spoilers };
+    this.options = { json, yes, spoilers, exact };
     this.forum = new Forum(site, { kept: readKept()[site], keep: (change) => keepSession(site, change), version });
   }
 
@@ -269,7 +286,19 @@ export class Cli {
 
   /** An answer as lines. `starter` is the id of who began the post it's under. */
   lines(value, starter) {
-    return makeShow({ now: nowSeconds(), spoilers: this.options.spoilers, looks: this.#looks, me: this.forum.me, words: this.words })(value, starter);
+    return makeShow({ now: nowSeconds(), spoilers: this.options.spoilers, looks: this.#looks, me: this.forum.me, words: this.words, site: this.site, isExact: this.options.exact })(value, starter);
+  }
+
+  /** What somebody wrote as plain text, spoilers covered. */
+  plain(body) { return makeShow({ now: 0, spoilers: this.options.spoilers })({ id: 0, body }).slice(1).join(" "); }
+
+  /** An answer the way the website's page has it. `wanted` is what was asked for. */
+  async #showPage(command, wanted, answer) {
+    if (this.options.json) return this.show(answer);
+    const page = await pageOf(this, command, answer);
+    const lines = page ?? this.lines(await fuller(this, command, wanted, answer));
+    const all = [...await aboveList(this, command, wanted), ...(this.#looks ? markFound(command, wanted, lines) : lines)];
+    return say(all.join("\n"));
   }
 
   async #session() {
@@ -314,12 +343,41 @@ export class Cli {
       else if (arg.type === "text") {
         // A picture can go without words.
         if (command.args.some((one) => one.type === "file" && raw[one.name])) continue;
-        const text = await askLongText(arg.name);
-        if (!text.trim()) throw new Oops("nothing was written, so nothing was sent.");
-        values[arg.name] = text;
+        values[arg.name] = await this.#write(command, arg, values);
       }
     }
     return values;
+  }
+
+  /** Your editor, with what's there already: your draft, the text you're changing, or the board's own start. */
+  async #write(command, arg, values) {
+    const address = `${command.method} ${command.path}`;
+    const draft = { "POST /api/posts": `post:new:${values.board ?? "general"}`, [`POST ${REPLIES}`]: `reply:${values.post}` }[address];
+    let [start, given] = ["", ""];
+    if (isAtKeyboard()) {
+      if (Object.hasOwn(TEXT_NOW, address)) {
+        const [path, textOf] = TEXT_NOW[address];
+        start = String(textOf(await this.get(path.replace(/\{(\w+)\}/, (_, name) => values[name]))) ?? "");
+      }
+      if (address === "POST /api/posts" && this.has("GET", "/api/board-templates") && (await this.siteFacts()).modules?.includes("topic-templates")) {
+        given = String((await this.get("/api/board-templates")).templates?.[values.board ?? "general"] ?? "");
+      }
+      const old = draft && await takeDraft(this, draft);
+      if (old) whisper("this is what you wrote last time. empty it to throw it away.");
+      start = old || given || start;
+      this.draft = draft && { name: draft, isOld: Boolean(old) };
+    }
+    const text = await askLongText(arg.name, { start });
+    if (text.trim() && text !== given) return text;
+    await this.#dropDraft();
+    throw new Oops("nothing was written, so nothing was sent.");
+  }
+
+  /** It went up, or you emptied it. */
+  async #dropDraft() {
+    const { name, isOld } = this.draft ?? {};
+    this.draft = undefined;
+    if (isOld) await keepDraft(this, name, "");
   }
 
   async #save(command, raw, values) {
@@ -353,15 +411,90 @@ export class Cli {
     try {
       return await this.#run(typed);
     } catch (error) {
-      const file = endDraft({ isLost: true });
-      if (file && error instanceof Oops) error.message += `\nwhat you wrote is still in ${file}`;
+      const lost = endDraft({ isLost: true });
+      if (lost && this.draft && this.forum.me) await keepDraft(this, this.draft.name, lost.text);
+      if (lost && error instanceof Oops) error.message += `\nwhat you wrote is still in ${lost.file}${this.draft && this.forum.me ? ", and the same command opens with it" : ""}`;
       throw error;
     } finally {
       endDraft();
     }
   }
 
-  async #run(typed) {
+  /** A link to this forum, as the command that shows it here. */
+  #fromLink(typed) {
+    if (typed.length !== 1 || !/^https?:\/\//.test(typed[0]) || !URL.canParse(typed[0])) return typed;
+    const { origin, pathname, hash } = new URL(typed[0]);
+    if (origin !== this.site) throw new Oops(`that's not on ${this.site}.${readForums().forums[origin] ? ` go there first: forums use ${origin}` : ""}`);
+    const [, kind, name = ""] = pathname.split("/");
+    if (kind === "posts" && name) return ["post", /^#reply-(\d+)$/.exec(hash)?.[1] ?? name];
+    const command = { "": "home", c: "board", users: "member", tag: "tag", pub: "page" }[kind];
+    if (!command || (kind && !name)) throw new Oops(`that page is only on the website. open it with: open ${pathname}`);
+    return kind ? [command, decodeURIComponent(name)] : [command];
+  }
+
+  /** A box in your own post, ticked or not, like a click on the website. */
+  async #tick({ post, box }) {
+    const id = readPost(post, this.site);
+    const number = await readValue({ type: "int", name: "box" }, box);
+    const { body } = await this.get(`/api/posts/${id}`);
+    const marks = checklistMarks(body);
+    const picked = marks[number - 1];
+    if (!picked) throw new Oops(marks.length ? `that post has ${marks.length} boxes.` : "that post has no boxes.");
+    const next = tick(body, number - 1, !picked.mark);
+    if (next === null) throw new Oops("that box is ticked for good.");
+    const { body: saved } = await this.forum.ask({ method: "PATCH", path: `/api/posts/${id}`, json: { body: next } });
+    return this.show(saved?.body === undefined ? { id, body: next } : saved);
+  }
+
+  /** A code block as it was written, on the clipboard too when there is one. */
+  async #code({ post, number = "1" }) {
+    const which = await readValue({ type: "int", name: "number" }, number);
+    const { body } = await this.get(`/api/posts/${readPost(post, this.site)}`);
+    const blocks = parseBlocks(body).filter(({ kind }) => kind === "code");
+    const block = blocks[which - 1];
+    if (!block) throw new Oops(blocks.length ? `that post has ${blocks.length} code ${blocks.length === 1 ? "block" : "blocks"}.` : "that post has no code.");
+    const text = block.text.join("\n");
+    say(process.stdout.isTTY ? cleanText(text) : text);
+    copy(cleanText(text));
+  }
+
+  /** One of the legal pages here, or on the website when this forum is older than that. */
+  async #legal(name) {
+    const path = `/api/legal/${name}`;
+    if (!this.has("GET", path)) return openPage(this.site, `/${name}`);
+    return this.#showPage({ method: "GET", path }, {}, await this.get(path));
+  }
+
+  /** The exact code this forum runs, which it has to say (AGPL, section 13). */
+  async #source() {
+    const { bytes } = await this.forum.ask({ method: "GET", path: "/", accept: "text/html" }).catch((error) => { if (error instanceof Oops) return { bytes: "" }; throw error; });
+    const said = /<meta name="source-url" content="(https:\/\/[^"<>\s]+)"/.exec(bytes.toString("utf8"))?.[1];
+    say(cleanText(said ?? "https://github.com/Wempo-s-Silly-Projects/wempos-forum"));
+  }
+
+  /** What's taken out of a picture before it leaves this computer: where it was taken, and with what. */
+  #cleanPictures(values, command) {
+    for (const { name } of command.args.filter(({ type }) => type === "file")) {
+      if (!values[name]) continue;
+      values[name] = values[name].map((file) => {
+        const clean = sanitizeImage(new Uint8Array(file.bytes));
+        if (!clean) throw new Oops(`${file.name} isn't a picture the forum takes. it's JPEG, PNG, WebP or GIF.`);
+        return { ...file, bytes: Buffer.from(clean.bytes) };
+      });
+    }
+  }
+
+  /** Says when a post sounds like it's for another board. */
+  async #pickBoard(values) {
+    const better = !values.board || values.board === "general" ? betterBoard(values.body) : null;
+    if (!better || !this.has("POST", "/api/posts", "board")) return;
+    const hint = cleanText(boardHint(better, this.words));
+    if (!isAtKeyboard() || this.options.yes) whisper(`${hint} (--board ${better})`);
+    else if (await askSure(`${hint} ${cleanText(this.words.say("boardHint.move", "move it there"))}?`)) values.board = better;
+  }
+
+  async #run(given) {
+    const typed = this.#fromLink(given);
     const command = findCommand(this.catalogue.commands, typed);
     if (!command) throw new Oops(`there's no "${typed.join(" ")}". see what there is with: help`);
     const inputs = typed.slice(command.words.length);
@@ -375,24 +508,29 @@ export class Cli {
     const raw = sortInputs(this.#fitting(command), inputs);
     const values = await this.#values(command, raw);
     if (COMPOSED.has(`${command.method} ${command.path}`) && values.body !== undefined) values.body = await this.#proofread(values.body);
+    if (command.method === "POST" && command.path === "/api/posts" && values.body) await this.#pickBoard(values);
+    this.#cleanPictures(values, command);
     // The owner may have picked another view for the front page.
     if (command.words[0] === "feed" && !Object.keys(values).length && (await homeViews(this)).home === "new") values.new = "new";
     if (command.asksFirst && !this.options.yes && !(await askSure(`${command.help}. sure?`))) return whisper("okay, nothing happened.");
     if (command.method === "SAVE") return this.#save(command, raw, values);
     // A key gets its answer about you somewhere else.
-    if (this.forum.hasKey && command.path === "/api/session") return this.show(await this.forum.session());
+    if (this.forum.hasKey && command.path === "/api/session") return this.#showPage(command, values, await this.forum.session());
     const request = { ...buildRequest(command, values, await this.#fixed(command)), key: randomUUID() };
+    // "today" ends at midnight where you are.
+    if (command.path === "/api/me/status" && request.json) request.json = { ...request.json, tzOffset: new Date().getTimezoneOffset() };
     const { me } = this.forum;
     let reply;
     try {
       reply = await this.forum.ask(request);
     } catch (error) {
-      if (error.isOffline && this.#withoutLine(command, values, request)) return undefined;
+      if (error.isOffline && this.#withoutLine(command, values, request)) return this.#dropDraft();
       if (error.status === 404 && error.body?.body?.error === NO_ADDRESS) throw new Oops("this forum doesn't have that.");
       if (error.status === 404 && error.body?.body?.code === "not_found" && !command.path.includes("{")) throw new Oops("this forum has that switched off.");
       return this.#guestPage(command, values, error);
     }
-    this.show(withoutToken(reply.body));
+    await this.#dropDraft();
+    await this.#showPage(command, values, withoutToken(reply.body));
     this.keep(command, values, reply.body);
     // The sign-in ran out: nobody else gets to read what was kept.
     if (me && !this.forum.me) forgetOffline(this.site);
@@ -402,7 +540,9 @@ export class Cli {
   async #self(command, raw) {
     const [name, what] = command.words;
     const does = {
-      home: () => home(this), tips: () => tips(this, what), tour: () => tour(this), searches: () => searchesCommand(this, what), mention: () => mention(this, raw.name),
+      home: () => home(this), boards: () => boards(this), desk: () => desk(this), feeds: () => say(["/feed.xml", ...Object.keys(BOARDS).map((slug) => `/c/${slug}/feed.xml`)].map((path) => this.site + path).join("\n")),
+      banner: () => hideBanner(this, name), welcome: () => hideBanner(this, name), post: () => (what === "tick" ? this.#tick(raw) : this.#code(raw)),
+      terms: () => this.#legal(name), privacy: () => this.#legal(name), copyright: () => this.#legal(name), source: () => this.#source(), tips: () => tips(this, what), tour: () => tour(this), searches: () => searchesCommand(this, what), mention: () => mention(this, raw.name),
       emoji: () => emoji(this, what, raw.words ?? raw.group ?? raw.tone), language: () => language(this, raw.code), update: () => update(this, version),
       offline: async () => offline(this, what, raw.number && await readValue({ type: "int", name: "number" }, raw.number)),
       forums: () => this.#forums(command.words[1], raw.address), signin: () => (raw.key ? this.#useKey() : this.#signIn(raw.username)), signout: () => this.#signOut(), help: () => this.#showHelp(raw.words),
@@ -500,7 +640,7 @@ export class Cli {
     }
     const hidden = this.catalogue.commands.length - here.length;
     if (hidden) say(`\nthis forum runs ${this.#knownVersion}, so ${hidden} newer commands aren't here.`);
-    say("\nwith every command: --json (the raw answer), --yes (don't ask if I'm sure), --spoilers (show them), --site <address>");
+    say("\nwith every command: --json (the raw answer), --yes (don't ask if I'm sure), --spoilers (show them), --exact (whole dates), --site <address>");
   }
 
   async #api({ method, path, body }) {
@@ -527,8 +667,7 @@ export class Cli {
     const url = `${this.site}/posts/${id}`;
     if (to === undefined) {
       say(url);
-      // OSC 52: the terminal puts it on the clipboard, over ssh too.
-      if (process.stdout.isTTY) process.stdout.write(`\u001b]52;c;${Buffer.from(url).toString("base64")}\u0007`);
+      copy(url);
       return;
     }
     const place = await readValue(command.args.find(({ name }) => name === "to"), to, {});
@@ -570,7 +709,8 @@ export class Cli {
     const look = async () => {
       try {
         const found = await news();
-        if (found.length && process.stdout.isTTY) process.stdout.write("\u0007");
+        // A sound, and OSC 9: many terminals make that a real notification.
+        if (found.length && process.stdout.isTTY) process.stdout.write(`\u0007\u001b]9;${post ? `somebody replied to #${post}` : "something new for you"} on Wempo's Forum\u0007`);
         for (const [value, starter] of found) this.show(value, starter);
       } catch (error) {
         if (!(error instanceof Oops) || (error.status >= 400 && error.status < 429)) throw error;

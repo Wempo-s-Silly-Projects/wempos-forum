@@ -20,6 +20,7 @@
 
 // What somebody wrote, as lines for a terminal. The website's own rules read
 // it (markdown-core.js, markup.js); here it gets colours instead of elements.
+import { BOARDS } from "./boards.js";
 import { SPOILER_MASK, maskSpoilers, parseBlocks, tokenizeInline } from "./markdown-core.js";
 import { readDate, splitDetails, takeFootnotes, tokenPattern } from "./markup.js";
 
@@ -38,6 +39,20 @@ const underlined = look(4, 24);
 const swapped = look(7, 27);
 const struck = look(9, 29);
 const [red, green, yellow, magenta, cyan] = [31, 32, 33, 35, 36].map((colour) => look(colour, 39));
+
+/** `text` that opens `href` when it's clicked (OSC 8). A terminal without that shows just the text. */
+const clickable = (text, href) => `\u001b]8;;${href}\u001b\\${text}\u001b]8;;\u001b\\`;
+// Everything here that isn't text: looks, and where a clickable part starts and ends.
+// eslint-disable-next-line no-control-regex
+const NOT_SEEN = /(\u001b\[[\d;]*m|\u001b\]8;;[^\u001b]*\u001b\\)/;
+
+/** `line` with every one of `words` standing out. */
+export function highlight(line, words) {
+  const wanted = words.filter(Boolean).map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`));
+  if (!wanted.length) return line;
+  const shape = new RegExp(wanted.join("|"), "gi");
+  return line.split(NOT_SEEN).map((part, index) => (index % 2 ? part : part.replace(shape, (found) => swapped(found)))).join("");
+}
 
 /** `text` in a colour like "#ff8800", when it's one. */
 export function tint(text, colour) {
@@ -75,11 +90,13 @@ function codeLines({ info, text: lines }) {
 // --- the inside of a line
 
 /** The address always shows, so a link's words can't hide where it goes. */
-function link({ text, href }) {
+function link({ text, href }, { site, isPlain }) {
+  const url = site && !isPlain && URL.canParse(href, site) ? new URL(href, site) : null;
+  const to = (shown) => (["https:", "http:"].includes(url?.protocol) ? clickable(shown, url.href) : shown);
   const host = URL.canParse(href) ? new URL(href).hostname : "";
   // Letters from outside a to z can imitate another site. "xn--" is how they really look.
   const real = /(?:^|\.)xn--/.test(host) ? red(` (careful, that's really ${host})`) : "";
-  return (text === href ? underlined(cyan(cleanText(href))) : `${underlined(cyan(cleanText(text)))}${dim(` (${cleanText(href)})`)}`) + real;
+  return (text === href ? to(underlined(cyan(cleanText(href)))) : `${to(underlined(cyan(cleanText(text))))}${dim(` (${cleanText(href)})`)}`) + real;
 }
 
 const MARKS = { X: "☑", x: "☑", "": "☐" };
@@ -118,8 +135,8 @@ const LOOKS = {
   em: ({ text }, notes) => italic(words(text, notes)),
   del: ({ text }, notes) => struck(words(text, notes)),
   spoiler: ({ text }, { spoilers }) => (spoilers ? swapped(cleanText(text)) : SPOILER_MASK),
-  mention: ({ text }) => cyan(text),
-  hashtag: ({ text }) => cyan(text),
+  mention: ({ text, handle }, { site }) => (site ? clickable(cyan(text), `${site}/users/${handle}`) : cyan(text)),
+  hashtag: ({ text, hashtag: { slug, forceTag } }, { site }) => (site ? clickable(cyan(text), `${site}/${!forceTag && Object.hasOwn(BOARDS, slug) ? "c" : "tag"}/${slug}`) : cyan(text)),
   link,
 };
 const inline = (text, notes) => tokenizeInline(text, { hashtags: true }).map((token) => LOOKS[token.type](token, notes)).join("");
@@ -138,12 +155,12 @@ const drawParts = (parts, notes) => parts.flatMap((part) => (typeof part === "st
   ? parseBlocks(part).flatMap((block) => BLOCKS[block.kind](block, notes))
   : [bold(`▾ ${cleanText(part.summary) || "details"}`), ...drawParts(part.parts, notes).map((line) => `  ${line}`)]));
 
-/** The lines of a text. Spoilers are covered first, and again when taking a footnote or a [details] out makes one. */
-export function drawText(text, { spoilers = false } = {}) {
+/** The lines of a text. With a `site` names, tags and links can be clicked; `isPlain` leaves its links out. Spoilers are covered first, and again when taking a footnote or a [details] out makes one. */
+export function drawText(text, { spoilers = false, site, isPlain = false } = {}) {
   const { body, footnotes } = takeFootnotes(spoilers ? String(text) : maskSpoilers(text));
-  const notes = { known: footnotes, shown: [], spoilers };
+  const notes = { known: footnotes, shown: [], spoilers, site, isPlain };
   const lines = drawParts(splitDetails(body), notes);
-  return [...lines, ...notes.shown.map((note, index) => dim(`[${index + 1}] `) + inline(note, { known: new Map(), shown: [], spoilers }))];
+  return [...lines, ...notes.shown.map((note, index) => dim(`[${index + 1}] `) + inline(note, { known: new Map(), shown: [], spoilers, site, isPlain }))];
 }
 
 // --- fitting it on the screen
@@ -162,10 +179,9 @@ export function wrap(line, width) {
     pieces.push(looks);
     used = 0;
   };
-  // eslint-disable-next-line no-control-regex
-  line.replaceAll("\t", "  ").split(/(\u001b\[[\d;]*m)/).forEach((part, index) => {
+  line.replaceAll("\t", "  ").split(NOT_SEEN).forEach((part, index) => {
     if (index % 2) {
-      looks = part === "\u001b[0m" ? "" : looks + part;
+      if (!part.startsWith("\u001b]")) looks = part === "\u001b[0m" ? "" : looks + part;
       pieces[pieces.length - 1] += part;
       return;
     }
