@@ -121,8 +121,13 @@ function* linksOf(page) {
 
 // ---- where to go next ----
 
-const topicOf = (state, id) => (state.topics[id] ??= { posts: 0, pages: 1, got: 0 });
-const boardOf = (state, id) => (state.boards[id] ??= { name: "", topics: 0 });
+/** Renamed addresses have words for ids, and a member can call a topic "constructor" or "__proto__". */
+const own = (map, id, fresh) => {
+  if (!Object.hasOwn(map, id)) Object.defineProperty(map, id, { value: fresh, writable: true, enumerable: true, configurable: true });
+  return Object.getOwnPropertyDescriptor(map, id).value;
+};
+const topicOf = (state, id) => own(state.topics, id, { posts: 0, pages: 1, got: 0 });
+const boardOf = (state, id) => own(state.boards, id, { name: "", topics: 0 });
 
 /** Takes over what the reader says about sizes. */
 function noteFacts(state, facts) {
@@ -141,7 +146,7 @@ function noteFacts(state, facts) {
 
 /** Puts a page on the list, once. */
 function add(state, list, { url, kind, id, key, root }) {
-  if (state.seen[key] || (kind === "board" && state.boards[id]?.isLink)) return;
+  if (state.seen[key] || (kind === "board" && boardOf(state, id).isLink)) return;
   if (kind === "board" || kind === "topic") state.root ??= root;
   if (kind !== "index" && root !== state.root) return; // another forum on the same site
   state.seen[key] = true;
@@ -165,7 +170,7 @@ function follow(state, from, page) {
   }
 }
 
-const postsIn = (state, { id }) => state.topics[id]?.posts || state.perPage || USUAL_POSTS_PER_PAGE;
+const postsIn = (state, { id }) => topicOf(state, id).posts || state.perPage || USUAL_POSTS_PER_PAGE;
 
 /** The next few pages: boards, then the rest of topics already begun, then new ones. */
 function take(state, count, order) {
@@ -245,7 +250,7 @@ export async function* crawl({ state, readers, io, onProgress = () => {}, order 
   const giveUp = (entry, why) => {
     land(entry);
     if (why === "closed") state.closed.push(placeOf(entry));
-    else if (why === "robots") state.blocked.push({ ...placeOf(entry), name: state.boards[entry.id]?.name ?? "" });
+    else if (why === "robots") state.blocked.push({ ...placeOf(entry), name: entry.kind === "board" ? boardOf(state, entry.id).name : "" });
     else state.failed.push({ ...placeOf(entry), why });
   };
 

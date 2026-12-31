@@ -32,6 +32,7 @@
 // The permit is one site_settings row: { code, base, by, ..., robots, day, used,
 // nextAt }. The code is looked for again every hour: taking it down ends the crawl.
 import { CRAWL_ENGINES, CRAWLER_NAME, MAX_PAGES_PER_CALL, frameHead, isSameHost, readAddress, readRobots, robotsAllow } from "../../public/js/import-readers/pages/crawl-rules.js";
+import { parseHtml } from "../../public/js/import-readers/pages/html-tree.js";
 import { randomToken } from "../core/crypto.js";
 import { db, nowSeconds, parsedRow, saveSettingRow, scalar, wroteRow } from "../core/db.js";
 import { HttpError, json, readJson, securityHeaders } from "../core/http.js";
@@ -88,8 +89,10 @@ const SAYS = Object.freeze({
 
 // ---- the permit ----
 
+const storedPermit = (env) => scalar(db(env).prepare("SELECT value FROM site_settings WHERE key = ?").bind(PERMIT_KEY));
+
 async function readPermit(env, user) {
-  const stored = await scalar(db(env).prepare("SELECT value FROM site_settings WHERE key = ?").bind(PERMIT_KEY));
+  const stored = await storedPermit(env);
   const permit = parsedRow(stored);
   const isMine = permit.by === Number(user.id) && permit.madeAt > nowSeconds() - PERMIT_SECONDS;
   return isMine ? { permit, stored } : null;
@@ -122,7 +125,9 @@ async function start(request, env) {
   const had = await readPermit(env, user);
   // Asking again for the same forum keeps the code: it may be up already.
   const code = had?.permit.base === base ? had.permit.code : `wempos-rescue-${randomToken(18).toLowerCase().replace(/[^a-z0-9]/g, "x")}`;
-  const permit = had?.permit.code === code ? had.permit : { code, base, by: Number(user.id), madeAt: nowSeconds(), consentAt: nowSeconds(), provenAt: 0 };
+  // Today's requests stay counted: the budget is the forum's, not the permit's.
+  const { day, used } = parsedRow(await storedPermit(env));
+  const permit = had?.permit.code === code ? had.permit : { ...(used ? { day, used } : {}), code, base, by: Number(user.id), madeAt: nowSeconds(), consentAt: nowSeconds(), provenAt: 0 };
   await saveSettingRow(db(env), PERMIT_KEY, JSON.stringify(permit)).run();
   return json({ ok: true, code, base, file: { name: fileName(code), address: base + fileName(code), text: code }, meta: { name: CRAWLER_NAME, content: code } }, 201);
 }
@@ -206,11 +211,8 @@ export function showsCode(html, code) {
   const page = html.toLowerCase();
   const body = page.indexOf("<body");
   const head = body < 0 ? page : page.slice(0, body);
-  for (let at = head.indexOf(code); at >= 0; at = head.indexOf(code, at + code.length)) {
-    const tag = head.lastIndexOf("<", at);
-    if (tag > head.lastIndexOf(">", at) && /^<meta\s/.test(head.slice(tag, tag + 6)) && new RegExp(`\\sname=["']?${CRAWLER_NAME.toLowerCase()}["'\\s]`).test(head.slice(tag, at))) return true;
-  }
-  return false;
+  // Read as tags and not as text: a title in another tag can spell all of ours.
+  return head.includes(code) && parseHtml(head).all("meta").some((tag) => tag.attr("name").trim() === CRAWLER_NAME.toLowerCase() && tag.attr("content").trim() === code);
 }
 
 /** The front page as a guest sees it: { url, html } */
