@@ -794,7 +794,7 @@ export function readZone(text) {
     }
   }
 
-  const utc = /(?<![a-z])(?:utc|gmt)(?:\s{0,3}([+-])\s{0,3}(?:(\d\d)(\d\d)|(\d{1,2})(?:([:.,])(\d{1,2}))?)(?!\d))?/i.exec(line);
+  const utc = /(?<![a-z])(?:utc|gmt|wez)(?:\s{0,3}([+-])\s{0,3}(?:(\d\d)(\d\d)|(\d{1,2})(?:([:.,])(\d{1,2}))?)(?!\d))?/i.exec(line);
   if (utc) {
     const [all, sign, hh, mm, h, sep, rest = "0"] = utc;
     const part = mm ?? (sep === ":" || rest === "30" ? rest : sep ? Number(rest.padEnd(2, "0")) * 0.6 : 0);

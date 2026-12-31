@@ -387,3 +387,8 @@ test("random instants, printed 50 and more ways, read back", () => {
     }
   assert.ok(checked > 20_000, String(checked));
 });
+
+test("vBulletin's German zone, WEZ +1, is GMT +1", () => {
+  assert.deepEqual(readZone("Alle Zeitangaben in WEZ +1. Es ist jetzt 10:11 ."), { minutes: 60 });
+  assert.deepEqual(readZone("Alle Zeitangaben in WEZ."), { minutes: 0 });
+});

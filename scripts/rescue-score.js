@@ -62,6 +62,17 @@ export async function rescue(paths, options = {}) {
   return { all, got, summary: coverage(all) };
 }
 
+/** Secrets a signed-out visitor could read all along: a public post quotes one. */
+export async function shownToVisitors(path, secrets) {
+  const shown = new Set();
+  const lower = secrets.map((secret) => [secret, secret.toLowerCase()]);
+  for await (const { html } of openSaved(await filesOf([path]))) {
+    const text = html.toLowerCase();
+    for (const [secret, small] of lower) if (text.includes(small)) shown.add(secret);
+  }
+  return shown;
+}
+
 export function score(truth, { got }, savedIds = null) {
   const want = truth.posts.filter((post) => post.public && (!savedIds || savedIds.has(String(post.id))));
   const byId = new Map(got.posts.map((post) => [post.sourceId, post]));
@@ -75,7 +86,7 @@ export function score(truth, { got }, savedIds = null) {
     if (!mine) { wrong.push(["lost", post.id]); continue; }
     sum.found += 1;
     const check = (what, ok, ...more) => { if (ok) sum[what] += 1; else wrong.push([what, post.id, ...more]); };
-    check("author", nameOf.get(mine.authorId) === post.author, nameOf.get(mine.authorId), post.author);
+    check("author", nameOf.get(mine.authorId) === ((post.author ?? "").replace(/\s+/g, " ").trim() || "Guest"), nameOf.get(mine.authorId), post.author);
     check("time", Math.floor(mine.createdAt / 60) === Math.floor(post.at / 60), mine.createdAt - post.at);
     check("topic", topicOf(mine, got) === String(post.topicId), topicOf(mine, got), post.topicId);
     check("board", mine.placeId === String(post.boardId) && boards.has(mine.placeId), mine.placeId, post.boardId);
@@ -112,10 +123,12 @@ if (import.meta.main ?? process.argv[1]?.endsWith("rescue-score.js")) {
   const savedIds = existsSync(saved) ? new Set([].concat(JSON.parse(readFileSync(saved, "utf8")).saved ?? JSON.parse(readFileSync(saved, "utf8"))).map(String)) : null;
   const start = performance.now();
   const result = await rescue(paths);
-  const { wrong, leaks, extra, ...sum } = score(truth, result, savedIds);
+  const { wrong, leaks: out, extra, ...sum } = score(truth, result, savedIds);
+  const shown = out.length > 0 ? await shownToVisitors(paths[0], out) : new Set();
+  const leaks = out.filter((secret) => !shown.has(secret) || secret.includes("@"));
   const pct = (n, of) => `${n}/${of}`;
   console.log(`${folder}: ${result.summary.engine}, posts ${pct(sum.found, sum.want)}, author ${pct(sum.author, sum.want)}, time ${pct(sum.time, sum.want)}, order ${pct(sum.order, sum.want)}, ` +
-    `topic ${pct(sum.topic, sum.want)}, board ${pct(sum.board, sum.want)}, text ${pct(sum.text, sum.want)}, not public ${extra.length}, secrets out ${leaks.length}, ${Math.round(performance.now() - start)} ms`);
+    `topic ${pct(sum.topic, sum.want)}, board ${pct(sum.board, sum.want)}, text ${pct(sum.text, sum.want)}, not public ${extra.length}, secrets out ${leaks.length} (${shown.size} more that visitors saw quoted), ${Math.round(performance.now() - start)} ms`);
   if (show) {
     const seen = new Map();
     for (const item of wrong) {

@@ -89,6 +89,8 @@ class Facts {
   topics = new Map(); // id -> { id, title, boardId, pages, seen, postCount, pinned, locked, poll, posts, listed }
   posts = new Map(); // id -> { id, topicId, number, author, rawAt, rawEdited, pageAt, zone, save, member, size, ... }
   names = new Map(); // author id -> { name, at }
+  zones = []; // what visitors' pages say; a member's page has that member's zone
+  memberZones = [];
   siteName = "";
   counts = { pages: 0, topicPages: 0, boardPages: 0, signedIn: 0, broken: 0, otherSite: 0, unread: 0 };
 
@@ -148,11 +150,14 @@ function noteZone(facts, page) {
 /** A bare "UTC+1" is the offset on the day of the save, so dates half a year
  *  off from it can be an hour out (summer time). */
 function isSureZone(zone, at, pageAt) {
-  return !zone || zone.name !== undefined || Math.abs((pageAt ?? 0) - at) < 28 * 86_400;
+  return zone?.name !== undefined || Math.abs((pageAt ?? 0) - at) < 28 * 86_400;
 }
 
 /** Archive and print pages number their posts but give no ids. */
 const withId = (post, topicId) => (post.id || post.number === undefined ? post : { ...post, id: `${topicId}n${post.number}`, isNumberOnly: true });
+
+/** Seen by staff or members only: it waits for approval, or its whole text is a members' part. */
+const isHidden = ({ hidden, memberOnly, body }) => hidden === true || memberOnly === true || (Array.isArray(memberOnly) && memberOnly.includes(body));
 
 /** Boards without a number (renamed addresses, vBulletin 5) go by their name. */
 const boardWithId = (board) => (!board || board.id || !board.name ? board : { ...board, id: `n:${board.name.trim().toLowerCase()}` });
@@ -163,19 +168,20 @@ function takeTopicPage(all, facts, page, save, member) {
   if (!topic) return;
   const ids = [];
   const zone = noteZone(facts, page);
+  if (zone) (member ? all.memberZones : all.zones).push(zone);
   for (const [index, one] of (facts.posts ?? []).entries()) {
     const post = withId(one, topic.id);
     if (!post.id || post.ignored) continue;
     ids.push(post.id);
     const found = {
       id: post.id, topicId: topic.id, number: post.number, index, page: facts.topic.page ?? 1, author: post.author, rawAt: post.at, rawEdited: post.edited,
-      pageAt: page.at, zone, save, member, gone: post.deleted === true, isNumberOnly: post.isNumberOnly === true,
+      pageAt: page.at, zone, save, member, gone: post.deleted === true, hidden: isHidden(post), isNumberOnly: post.isNumberOnly === true,
     };
     const known = all.posts.get(post.id);
     if (!known || isBetter(found, known)) all.posts.set(post.id, found);
     all.dates.note(post.at, page.at, topic.id, post.number ?? (facts.topic.page ?? 1) * 10_000 + index);
     const { id, name } = post.author ?? {};
-    if (id && name && (all.names.get(id)?.at ?? -1) <= (page.at ?? 0)) all.names.set(id, { name, at: page.at ?? 0, joined: post.author.joined, zone, pageAt: page.at });
+    if (id && name && (all.names.get(id)?.at ?? -1) <= (page.at ?? 0)) all.names.set(id, { name, at: page.at ?? 0, joined: post.author.joined, zone, member, pageAt: page.at });
   }
   topic.views ??= [];
   topic.views.push({ at: page.at ?? 0, page: facts.topic.page ?? 1, ids });
@@ -284,8 +290,14 @@ function dropDoubles(topic) {
   for (const [id, post] of topic.posts) if (post.isNumberOnly && (numbers.has(undefined) || numbers.has(post.number))) topic.posts.delete(id);
 }
 
+function mostCommon(zones) {
+  const votes = new Map();
+  for (const zone of zones) votes.set(JSON.stringify(zone), [(votes.get(JSON.stringify(zone))?.[0] ?? 0) + 1, zone]);
+  return [...votes.values()].sort((a, b) => b[0] - a[0])[0]?.[1] ?? null;
+}
+
 /** After the first round: dates, order, and what may come. */
-function settle(all, { leaveOut = {}, keepTakenDown = false }) {
+function settle(all, { leaveOut = {}, keepTakenDown = false, zone = null }) {
   const people = new Set((leaveOut.members ?? []).map(String));
   const names = new Set((leaveOut.names ?? []).map((name) => name.trim().toLowerCase()));
   const asked = new Set((leaveOut.posts ?? []).map(String));
@@ -293,6 +305,9 @@ function settle(all, { leaveOut = {}, keepTakenDown = false }) {
   for (const [id, { name }] of all.names) idOf.set(name, idOf.has(name) ? null : id);
   for (const id of people) if (all.names.has(id)) names.add(all.names.get(id).name.trim().toLowerCase());
   all.askedNames = names;
+  // A page that names no zone gets the one the others have, or the owner's word.
+  const usual = { true: zone ?? mostCommon(all.memberZones), false: zone ?? mostCommon(all.zones) };
+  for (const one of [...all.posts.values(), ...all.names.values()]) one.zone ??= usual[one.member === true];
   for (const post of all.posts.values()) {
     const read = all.dates.read(post.rawAt, post.pageAt, post.zone);
     Object.assign(post, { at: read?.at ?? null, unit: read?.unit, zoneSure: read?.exact === true && isSureZone(post.zone, read.at, post.pageAt), dateUnsure: read?.unsure === true });
@@ -310,7 +325,7 @@ function settle(all, { leaveOut = {}, keepTakenDown = false }) {
     for (const post of topic.order) {
       if (post.gone || gone.has(post.id)) post.why = "taken-down";
       else if (asked.has(post.id) || people.has(post.authorId) || names.has((post.author?.name ?? "").trim().toLowerCase())) post.why = "asked";
-      else if (open === false) post.why = "closed";
+      else if (open === false || post.hidden) post.why = "closed";
       else if (open === null) post.why = "not-shown";
       else post.why = null;
     }
