@@ -34,10 +34,11 @@
 //   uid 0 (guest or deleted member) -> a guest member by post username.
 //   usergroup 7 (banned) members still come: their posts are history. Their
 //   passwordHash doesn't: MyBB signed them in, but to a group that opens
-//   nothing. Kept out are members with a row in `banned` (lifted 0 or still to
-//   come), those in a group with isbannedgroup 1, and coppauser 1 (a parent has
-//   yet to agree). A ban that ran out puts them back in `oldgroup`, so that one
-//   counts. "Awaiting activation" (group 5) could sign in and read, only not
+//   nothing. Kept out are members in a group with isbannedgroup 1, and coppauser
+//   1 (a parent has yet to agree). A ban that ran out (`banned`.lifted) puts them
+//   back in `oldgroup`, so that one counts. MyBB looks at that row only for
+//   somebody whose first group is a banned one: an admin who moves a member back
+//   by hand leaves it there. "Awaiting activation" (group 5) could sign in and read, only not
 //   post, so they keep their password. Read 2026-12-31:
 //   https://github.com/mybb/mybb/blob/feature/inc/class_session.php (load_user)
 //   https://github.com/mybb/mybb/blob/feature/member.php (do_login)
@@ -182,9 +183,12 @@ const groupList = (first, others) => `${str(first)},${str(others)}`.split(",").m
 
 /** Whom MyBB wouldn't let sign in, or only to a page that says "banned". */
 function isKeptOut({ groupsOf, bans, bannedGroups, waiting }, id, now) {
+  if (waiting.has(id)) return true;
   const ban = bans.get(id);
-  if (waiting.has(id) || (ban && isStillOn(ban.until, now))) return true;
-  return (ban?.groups ?? groupsOf.get(id)).some((group) => bannedGroups.has(group));
+  const isOn = ban !== undefined && isStillOn(ban.until, now);
+  if (bannedGroups.size === 0) return isOn; // the backup doesn't say which groups are banned
+  const groups = groupsOf.get(id);
+  return (ban && !isOn && bannedGroups.has(groups[0]) ? ban.groups : groups).some((group) => bannedGroups.has(group));
 }
 
 function collectAttachment(c, row, base) {

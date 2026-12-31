@@ -288,6 +288,30 @@ test("a slow old password takes more requests, and a wrong one still fails", asy
   assert.equal((await signIn(env, "cat", "wrong horse")).status, 401);
 });
 
+test("a step sent again and again doesn't start on the next account of that name", async () => {
+  const slow = { scheme: "pbkdf2", hash: pbkdf2Sync("correct horse", "salty", 64_000, 32, "sha256").toString("hex"), salt: "salty" };
+  const argon2 = { scheme: "argon2", hash: "$argon2id$v=19$m=1024,t=2,p=1$b2ZKQWhHbHFFOVBiZ2tSZw$TXinD6w3AcVcgu0Zpnq99o25W3VAZ/xpz4SgZmXlOO4" };
+  const { env } = await world(async ({ io }) => sendForum(await readForum((async function* () {
+    for await (const batch of batchesOf([{}])) yield { ...batch, members: batch.members.slice(0, 2).map((member, index) => ({ ...member, sourceUsername: "sam", passwordHash: [slow, argon2][index] })) };
+  })()), { ...REQUEST, fileBytes: 1 }, io));
+  let runs = 0;
+  let tries = 0;
+  env.ANUBIS = { getByName: () => ({ fetch: async ({ url }) => {
+    if (new URL(url).pathname === "/internal/argon2") runs += 1;
+    return Response.json({ ok: false });
+  } }) };
+  env.LOGIN_RATE_LIMITER = { limit: async () => { tries += 1; return { success: true }; } };
+  const as = await session(env);
+  const send = async (keepGoing) => (await call(env, "/api/auth/login", { method: "POST", as, body: { username: "sam", password: "wrong horse", ...(keepGoing ? { keepGoing } : {}) } })).json();
+  const steps = [];
+  for (let sent = await send(); sent.keepGoing; sent = await send(sent.keepGoing)) steps.push(sent.keepGoing);
+  assert.equal(runs, 1, "the second account still gets its turn");
+  const last = steps.findLast((step) => step.length > 10);
+  tries = 0;
+  for (let n = 0; n < 5; n += 1) await send(last);
+  assert.deepEqual([runs, tries], [1, 0]);
+});
+
 const post = (env, as, body) => call(env, "/api/auth/login", { method: "POST", as, body });
 
 test("made-up steps never get a password looked at", async () => {

@@ -272,11 +272,13 @@ function isLike(text, pattern) {
 function keptOut({ banGroups, banItems, hasBans }, now) {
   const items = banItems.filter(({ group }) => banGroups.get(group)?.shuts && isStillOn(banGroups.get(group).until, now));
   const members = new Set(items.map((item) => item.member));
-  const emails = items.map((item) => item.email).filter(Boolean);
+  // Whole addresses are most of them, and a forum has thousands: only the patterns are tried one by one.
+  const { exact = [], patterns = [] } = Object.groupBy(items.map((item) => item.email).filter(Boolean), (email) => (/[%\\]/.test(email) ? "patterns" : "exact"));
+  const emails = new Set(exact);
   return (memberId, { state, email, isAdmin }) => {
     if ((state >= BANNED_TOO ? state - BANNED_TOO : state) !== ACTIVE) return true;
     if (isAdmin) return false;
-    return hasBans ? members.has(memberId) || (email !== "" && emails.some((pattern) => isLike(email, pattern))) : state >= BANNED_TOO;
+    return hasBans ? members.has(memberId) || (email !== "" && (emails.has(email) || patterns.some((pattern) => isLike(email, pattern)))) : state >= BANNED_TOO;
   };
 }
 

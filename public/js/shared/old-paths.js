@@ -22,6 +22,8 @@
 // looks up what it became.
 const MAX_FOLDERS = 3;
 const MAX_ALIAS = 190;
+/** No old forum wrote longer ones, and some rules take four times as long for one twice as long. */
+const MAX_ADDRESS = 2000;
 const ID = "(\\d{1,15})";
 const PAGE = "/?$";
 const at = (path, end = PAGE) => new RegExp(`^${path}${end}`);
@@ -177,6 +179,7 @@ function decoded(path) {
 
 /** An address with the path where it belongs: { path, rest, query }, or null. `rest` is what is left of the query. */
 export function readAddress(pathname, search) {
+  if (pathname.length + search.length > MAX_ADDRESS) return null;
   const plain = search.replaceAll("&amp;", "&"); // copied out of a page's source
   // XenForo, Invision and MyBB's archive can hold the path in the query: /index.php?threads/slug.12/, "index.php" or not. Vanilla too: ?p=/discussion/12
   const [whole, inQuery] = (/(^|\/)(?:index\.php)?$/.test(pathname) && /^\?(?:p=(?:\/|%2F))?(\/?[a-z][a-z0-9_-]*(?:\/|%2F)[^&=?]*|(?:t|f|thread|forum)-[\d-]+(?:p-\d+)?\.html)/i.exec(plain)) ||

@@ -36,7 +36,6 @@ import { readAddress, withoutFolders } from "./old-paths.js";
 
 const N = "(\\d{1,15})";
 const MAX_WORDS = 190;
-const MAX_ADDRESS = 2000;
 /** A front page can lie in one folder, not deeper: /docs/deep/latest is something else. */
 const MAX_FRONT_FOLDERS = 1;
 const at = (path, end = "/?$") => new RegExp(`^${path}${end}`);
@@ -267,7 +266,7 @@ function guessesBy(rules, path, address) {
  * handle, name, file, front and search.
  */
 export function oldPageGuesses(pathname, search, sources) {
-  const address = pathname.length + search.length > MAX_ADDRESS ? null : readAddress(pathname, search);
+  const address = readAddress(pathname, search);
   if (!address) return [];
   const path = address.path.replace(/^.*\/archive\/index\.php(?=\/)/, "");
   const guesses = sources.filter((source) => Object.hasOwn(RULES, source))
@@ -278,7 +277,7 @@ export function oldPageGuesses(pathname, search, sources) {
 
 /** Which post of its topic an address asks for: { number }, { start } or { page }. Null for the first. */
 export function oldPosition(pathname, search, source) {
-  const address = Object.hasOwn(POSITIONS, source) && pathname.length + search.length <= MAX_ADDRESS ? readAddress(pathname, search) : null;
+  const address = Object.hasOwn(POSITIONS, source) ? readAddress(pathname, search) : null;
   const position = address && POSITIONS[source](address);
   return position && (position.number > 1 || position.start > 0 || position.page > 1) ? position : null;
 }

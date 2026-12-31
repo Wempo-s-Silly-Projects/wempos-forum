@@ -219,7 +219,7 @@ test("MyBB: the empty post keeps its place, and pages their length", async () =>
 test("MyBB: banned members don't sign in with their old password, waiting ones do as they did", async () => {
   const people = [
     ["ann", 2], ["waiting", 5], ["parent has to agree", 5, 1], ["banned", 7], ["banned for now", 7], ["ban ran out", 7], ["ran out, but banned before", 7], ["banned group", 7], ["second group", 2, 0, "4,7"],
-    ["row only", 2],
+    ["let back in by hand", 2],
   ].map(([username, usergroup, coppauser = 0, additionalgroups = ""], i) => ({
     uid: 50 + i, username, password: "0123456789abcdef0123456789abcdef", salt: "abc", usergroup, additionalgroups, coppauser, regdate: 1,
   }));
@@ -227,11 +227,12 @@ test("MyBB: banned members don't sign in with their old password, waiting ones d
   const posts = people.map(({ uid, username }) => ({ pid: uid, tid: 1, replyto: 0, fid: 2, uid, username, dateline: 1, message: "hi", visible: 1 }));
   const groups = dumpTable("mybb_usergroups", [[1, 0], [2, 0], [5, 0], [7, 1]].map(([gid, isbannedgroup]) => ({ gid, canview: 1, canviewthreads: 1, isbannedgroup })));
   const ban = (name, lifted, oldgroup = 2) => ({ uid: id(name), gid: 7, oldgroup, oldadditionalgroups: "", lifted });
-  const bans = dumpTable("mybb_banned", [ban("banned", 0), ban("banned for now", LATER), ban("ban ran out", EARLIER), ban("ran out, but banned before", EARLIER, 7), ban("row only", 0)]);
+  const bans = dumpTable("mybb_banned", [ban("banned", 0), ban("banned for now", LATER), ban("ban ran out", EARLIER), ban("ran out, but banned before", EARLIER, 7), ban("let back in by hand", 0)]);
   const forum = FIXTURE + insertRows("mybb_users", people) + insertRows("mybb_posts", posts);
   const mine = (r) => canSignIn(r).filter((name) => people.some((p) => p.username === name));
   const r = await run(forum + groups + bans, { now: NOW * 1000 });
-  assert.deepEqual(mine(r), ["ann", "ban ran out", "waiting"]);
+  assert.deepEqual(mine(r), ["ann", "ban ran out", "let back in by hand", "waiting"]);
   assert.ok(people.every(({ uid, username }) => byId(r, String(uid)) && r.members.some((m) => m.displayName === username)));
+  assert.equal(mine(await run(forum + bans, { now: NOW * 1000 })).includes("banned"), false, "no word on which groups are banned: the row counts");
   assert.deepEqual(mine(await run(forum)), people.map((p) => p.username).filter((name) => name !== "parent has to agree").sort(), "nothing about bans, nobody banned");
 });

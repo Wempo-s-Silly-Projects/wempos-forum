@@ -344,6 +344,13 @@ test("phpBB: banned and inactive members don't sign in with their old password",
   const r = await run(readPhpbb, forum + bans, { now: NOW * 1000 });
   assert.deepEqual(canSignIn(r), ["ann", "ban ran out", "excused", "founder"]);
   assert.ok(people.every(({ user_id, username }) => byId(r, String(user_id)) && r.members.some((m) => m.displayName === username)), "posts and names still come");
+  // phpBB 4 has another table, without exceptions (ban_table_p1.php).
+  const newBan = (ban_mode, ban_userid, ban_item, ban_end = 0) => ({ ban_id: 1, ban_userid, ban_mode, ban_item, ban_end });
+  const newBans = dumpTable("phpbb_bans", [
+    ...[["banned"], ["banned for now", LATER], ["ban ran out", EARLIER], ["founder"]].map(([name, end]) => newBan("user", id(name), String(id(name)), end)),
+    newBan("email", 0, "*@example.com"), newBan("ip", 0, "192.0.2.1"),
+  ]);
+  assert.deepEqual(canSignIn(await run(readPhpbb, forum + newBans, { now: NOW * 1000 })), ["ann", "ban ran out", "excuse ran out", "excused", "founder"]);
   assert.deepEqual(canSignIn(await run(readPhpbb, forum)), ["ann", "ban ran out", "banned", "banned for now", "excuse ran out", "excused", "founder"], "no ban table, nobody banned");
 });
 

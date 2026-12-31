@@ -42,6 +42,8 @@
 //   or an IP alone doesn't stop the sign-in of a member. Read 2026-12-31:
 //   https://github.com/phpbb/phpbb/blob/3.3.x/phpBB/phpbb/session.php (check_ban)
 //   https://github.com/phpbb/phpbb/blob/3.3.x/phpBB/phpbb/auth/provider/db.php
+//   Version 4 calls the table bans, and has no exceptions there:
+//   https://github.com/phpbb/phpbb/blob/master/phpBB/phpbb/db/migration/data/v400/ban_table_p1.php
 //   Unapproved / soft-deleted posts and topics -> missing, "hidden on old forum".
 //   Attachments -> images fetched from <oldSiteUrl>/download/file.php?id=N.
 import { isS9e, parseBbcode, parseS9e } from "./bbcode.js";
@@ -63,7 +65,7 @@ const USER_FOUNDER = 3;
 const FORUM_POSTS = 1;
 const LOCKED = 1;
 const GLOBAL_PLACE = "0";
-const PASS1 = [...PHPBB_PERMISSION_TABLES, "groups", "attachments", "privmsgs", "bbcode_permissions", "bbcodes", "banlist", "ext", "forums", "topics", "users"];
+const PASS1 = [...PHPBB_PERMISSION_TABLES, "groups", "attachments", "privmsgs", "bbcode_permissions", "bbcodes", "banlist", "bans", "ext", "forums", "topics", "users"];
 const CORE = ["posts", "topics", "users"];
 const ADDONS = { topic: ["topic_id"], post: ["post_id"], known: new Set([...PASS1, ...CORE]) };
 /** Columns of the forum's own that the reader judges itself. */
@@ -110,7 +112,7 @@ function emptyCollected() {
 function collect(c, suffix, row, base) {
   if (suffix === "users") {
     c.users.set(str(row.user_id), { name: decodeEntities(str(row.username)), joinedAt: num(row.user_regdate), type: num(row.user_type), ...phpbbPassword(row) });
-  } else if (suffix === "banlist") {
+  } else if (suffix === "banlist" || suffix === "bans") {
     if (num(row.ban_userid) > 0) c.bans.push({ id: str(row.ban_userid), until: num(row.ban_end), lets: num(row.ban_exclude) === 1 });
   } else if (suffix === "forums") {
     c.forums.set(str(row.forum_id), {
