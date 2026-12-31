@@ -443,7 +443,8 @@ POST /api/emoji
 GET /api/emoji/i/{id}
 GET /api/emoji/mine
 DELETE /api/emoji/{id}
-GET /api/key/*
+GET /api/key/unread
+GET /api/key/whoami
 GET /api/kids/consent
 POST /api/kids/consent
 GET /api/kids/parent
@@ -464,6 +465,9 @@ POST /api/shared-drafts
 DELETE /api/shared-drafts/{draft}
 PUT /api/shared-drafts/{draft}
 POST /api/shared-drafts/{draft}/claim
+GET /api/legal/copyright
+GET /api/legal/privacy
+GET /api/legal/terms
 POST /api/take-it-down
 GET /api/top-lists
 GET /api/whispers
@@ -506,6 +510,38 @@ POST /api/posts/still-visible
 GET /api/version/schema
 POST /api/admin/post-approvals/{post}/approve version
 POST /api/admin/post-approvals/{post}/reject version
+GET /api/admin/fediverse/blocks
+POST /api/admin/fediverse/blocks
+DELETE /api/admin/fediverse/blocks/{id}
+GET /api/admin/fediverse/followers
+DELETE /api/admin/fediverse/followers/{id}
+POST /api/admin/fediverse/recall
+GET /api/admin/fediverse/remote-posts
+POST /api/admin/fediverse/remote-posts/{id}/approve
+POST /api/admin/fediverse/remote-posts/{id}/hide
+POST /api/admin/fediverse/remote-posts/{id}/restore
+GET /api/admin/fediverse/status
+POST /api/admin/fediverse/sweep
+GET /api/admin/removal-drills
+POST /api/admin/removal-drills
+POST /api/admin/removal-responders
+POST /api/admin/removal-responders/test
+DELETE /api/admin/removal-responders/{member}
+GET /api/admin/take-it-down skip
+POST /api/admin/take-it-down/{request}/ack
+POST /api/admin/take-it-down/{request}/copies
+GET /api/admin/take-it-down/{request}/packet
+GET /api/admin/take-it-down/{request}/picture
+GET /api/fediverse/boards/{board}
+GET /api/fediverse/remote-posts/{id}
+GET /api/me/fediverse
+PUT /api/me/fediverse
+GET /api/owner/pepper-copy
+GET /api/posts/{post}/fediverse-replies
+GET /api/webhooks
+POST /api/webhooks
+DELETE /api/webhooks/{id}
+POST /api/webhooks/{id}/test
 
 ## 3.1.0classic like 3.1.0
 - GET /api/users/{member}/wall
