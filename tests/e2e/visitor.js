@@ -26,6 +26,8 @@ import { everythingOn } from "./rows.js";
 
 export let BASE_URL = process.env.E2E_BASE_URL;
 let setupSecret = process.env.E2E_SETUP_SECRET;
+// Without a slow line in between, for the rows that don't go through a browser.
+let directUrl = BASE_URL;
 export const PASSWORD = "correct horse battery staple 42";
 // "chromium", "firefox" or "webkit"; the last two run on GitHub (.github/workflows/other-browsers.yml).
 export const BROWSER = process.env.E2E_BROWSER || "chromium";
@@ -43,7 +45,7 @@ process.once("exit", () => { saveTouched(touched); });
 
 /** forum: one the spec started itself, instead of the one all specs share. */
 export async function openBrowser(forum) {
-  if (forum) ({ baseUrl: BASE_URL, setupSecret } = forum);
+  if (forum) ({ baseUrl: BASE_URL, setupSecret, directUrl = BASE_URL } = forum);
   assert.ok(BASE_URL, "run this with `pnpm e2e`");
   browser = await playwright[BROWSER].launch(OPTIONS);
 }
@@ -100,7 +102,7 @@ export async function signUp(member, username) {
 export async function ownerIsSetUp() {
   const owner = await visitor();
   if ((await owner.get("/api/setup/status")).required) {
-    await everythingOn({ baseUrl: BASE_URL, setupSecret });
+    await everythingOn({ baseUrl: directUrl, setupSecret });
     await owner.expectStatus(201, "POST", "/api/setup", { username: "e2eowner", password: PASSWORD, setupKey: setupSecret });
   }
   await owner.close();

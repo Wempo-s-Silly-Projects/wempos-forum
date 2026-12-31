@@ -74,9 +74,9 @@ test("signing in works when the sign-up questions can't load", async () => {
   const guest = await someone(null, { serviceWorkers: "block" });
   const { page } = guest;
   await page.route("**/js/members/about-you.js*", (route) => route.abort());
-  await open(guest, "/signin", ".panel button:not([type=submit]).button-secondary");
+  await open(guest, "/signin", inForm("signin", "[name=username]"));
+  await open(guest, "/register", ".panel button:not([type=submit]).button-secondary");
   assert.equal(await page.locator(inForm("signup", "")).count(), 0);
-  assert.ok(await page.locator(inForm("signin", "[name=username]")).isVisible());
   await page.unroute("**/js/members/about-you.js*");
   await page.locator(".panel button:not([type=submit]).button-secondary").click();
   await page.locator(inForm("signup", "[name=birthYear]")).waitFor();

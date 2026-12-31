@@ -64,6 +64,7 @@ const PAGES = [
   [`${REPLIES} replies`, () => `/posts/${longest}`, POST],
   ["search", () => "/?q=fox", POST],
   ["sign-in", () => "/signin", "#signin-username"],
+  ["sign-up", () => "/register", "#signup-username"],
   ["profile", () => "/users/e2ephone", "#main-content .profile-flair-row"],
   ["rules", () => "/rules", "#main-content h2"],
   ["terms", () => "/terms", "#main-content .legal-draft ~ .post-body"],
@@ -106,7 +107,7 @@ before(async () => {
   forum = await startForum({ COMMIT_SHA: liveCommit });
   line.leadTo(forum.baseUrl);
   line.isSlow = false;
-  await openBrowser({ ...forum, baseUrl: line.baseUrl });
+  await openBrowser({ ...forum, baseUrl: line.baseUrl, directUrl: forum.baseUrl });
   try {
     await ownerIsSetUp();
     await seed();
