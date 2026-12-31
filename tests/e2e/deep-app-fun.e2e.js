@@ -59,6 +59,7 @@ test("the fun switches are remembered, and the secret keys open one toy that Esc
     assert.equal(await toy.count(), 1, "one is enough");
     await page.keyboard.press("Escape");
     assert.equal(await toy.count(), 0);
+    assert.equal(await page.locator("body > canvas").count(), 0, "the sparks behind the mouse stay");
     await typeOnPage();
     await toy.waitFor();
     await toy.locator(".fun-toy-close").click();
