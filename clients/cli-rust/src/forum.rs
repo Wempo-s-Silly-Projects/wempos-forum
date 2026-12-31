@@ -44,11 +44,11 @@ use crate::values::{Body, Request};
 use crate::words::Words;
 
 pub const CLIENT: &str = concat!("cli-rust/", env!("CARGO_PKG_VERSION"));
-const NEEDS_BROWSER: &str = "the forum has its browser captcha on, and this app can't do that one. you can read without signing in: feed, board and post work. if this forum has API keys, make one on the website (settings, security) and come in with: signin --key";
+const NEEDS_BROWSER: &str = "the forum has its browser captcha on, and this app can't do that one. you can read without signing in: feed, board and post work. to sign in, try just: signin (that goes through the website, where the forum has that). if it has API keys, make one there (settings, security) and come in with: signin --key";
 const OLD_CAPTCHA: &str = "this forum has a captcha there that needs a browser, and this app can't do that one. reading works without it: feed, board and post.";
 const WHOAMI: &str = "/api/key/whoami";
 /// The files things are kept in.
-const SESSIONS: &str = "sessions.json";
+pub const SESSIONS: &str = "sessions.json";
 pub const FORUMS: &str = "forums.json";
 const MEMORY: &str = "memory.json";
 pub const OFFLINE: &str = "offline.json";
@@ -420,6 +420,42 @@ impl Forum {
             ("me", Some(&id.to_string())),
         ])?;
         Ok(user)
+    }
+
+    /// Can people sign in to apps on this forum's website?
+    pub fn has_app_sign_in(&self) -> Fine<bool> {
+        // Asked without the API key: a key may not ask this, and it may be gone.
+        let before = self.kept.borrow().clone();
+        if self.has_key() {
+            self.kept.replace(Map::new());
+        }
+        let answer = self.look("/api/app-signin");
+        self.kept.replace(before);
+        let (status, body) = answer?;
+        Ok(status == 200 && body["version"] == 1)
+    }
+
+    /// Trades the website's code for a session of this program's own. Gives who that is.
+    pub fn redeem(&self, verifier: &str, code: &str) -> Fine<Value> {
+        // A key never travels together with a cookie. An old cookie just gets replaced.
+        if self.has_key() {
+            self.forget()?;
+        }
+        let request = Request {
+            method: "POST".into(),
+            path: "/api/app-signin/redeem".into(),
+            body: Body::Json(json!({ "verifier": verifier, "code": code })),
+        };
+        let mut body = self.answered(&request, "application/json", None)?.body;
+        let (Some(_), Some(id), Some(csrf)) = (
+            self.kept("cookie"),
+            body["user"]["id"].as_i64(),
+            body["csrfToken"].as_str(),
+        ) else {
+            return oops("that didn't sign you in. try again.");
+        };
+        self.remember(&[("csrf", Some(csrf)), ("me", Some(&id.to_string()))])?;
+        Ok(body["user"].take())
     }
 
     fn key_session(&self) -> Fine<Value> {

@@ -25,6 +25,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename, extname } from "node:path";
 import { stripVTControlCharacters } from "node:util";
+import { codeFromBrowser, hasBrowserHere, newTry, signInPage } from "./app-signin.js";
 import { askLine, askLongText, askSecret, askSure, endDraft, isAtKeyboard } from "./ask.js";
 import { BOARDS, betterBoard, boardHint } from "./boards.js";
 import { findCommand, plainUsage, readCatalogue, sortInputs } from "./commands.js";
@@ -618,7 +619,7 @@ export class Cli {
       terms: () => this.#legal(name), privacy: () => this.#legal(name), copyright: () => this.#legal(name), source: () => this.#source(), tips: () => tips(this, what), tour: () => tour(this), searches: () => searchesCommand(this, what), mention: () => mention(this, raw.name),
       emoji: () => emoji(this, what, raw.words ?? raw.group ?? raw.tone), language: () => language(this, raw.code), update: () => update(this, version),
       offline: async () => offline(this, what, raw.number && await readValue({ type: "int", name: "number" }, raw.number)),
-      forums: () => this.#forums(command.words[1], raw.address), signin: () => (raw.key ? this.#useKey() : this.#signIn(raw.username)), signout: () => this.#signOut(), help: () => this.#showHelp(raw.words),
+      forums: () => this.#forums(command.words[1], raw.address), signin: () => (raw.key ? this.#useKey() : this.#signIn(raw.username, raw.desk)), signout: () => this.#signOut(), help: () => this.#showHelp(raw.words),
       watch: () => this.#watch(raw.post), quote: () => this.#quote(raw), share: () => this.#share(command, raw), open: () => openPage(this.site, /^#?\d+$/.test(raw.page ?? "") ? `/posts/${readPost(raw.page, this.site)}` : raw.page ?? "/"),
       api: () => this.#api(raw), pick: () => pickCommand(this, raw.board), tools: () => toolsCommand(this, what, raw),
       play: async () => playPost(this, readPost(raw.post, this.site), raw.number && await readValue({ type: "int", name: "number" }, raw.number)), browse: async () => (await import("./browse.js")).browse(this),
@@ -660,9 +661,17 @@ export class Cli {
     say(`you're on ${site} now${about?.version ? ` (version ${cleanText(about.version)})` : ""}.${readKept()[site]?.me ? "" : " sign in with: signin"}`);
   }
 
-  async #signIn(typedName) {
-    const { user } = await this.forum.session();
+  async #signIn(typedName, wantsDesk) {
+    // A name means: with my password, here.
+    const isOnWebsite = !typedName && await this.forum.hasAppSignIn();
+    if (wantsDesk && !isOnWebsite) throw new Oops(typedName ? "--desk goes through the website, so leave your name out: signin --desk" : "this forum doesn't have signing in through the website, so --desk does nothing here. try: signin");
+    const { user } = await this.forum.session().catch((error) => {
+      // The browser captcha also stops a session that ended.
+      if (isOnWebsite && error.status === 401) return {};
+      throw error;
+    });
     if (user) throw new Oops(`you're already signed in as ${user.username}. sign out first: signout`);
+    if (isOnWebsite) return this.#signInOnWebsite(wantsDesk);
     const username = typedName ?? (await askLine("username:")).trim();
     const password = await askSecret("password:");
     const { altcha } = this.forum;
@@ -674,6 +683,33 @@ export class Cli {
     const { user: now } = await this.forum.session();
     if (!now) throw new Oops("that didn't sign you in. try again.");
     say(`hi ${cleanText(now.username)} :3`);
+  }
+
+  async #signInOnWebsite(desk) {
+    const mine = newTry();
+    const hello = (user) => {
+      if (readKept()[this.site]?.me !== String(user.id)) throw new Oops("somebody else signed in on this computer at the same time, so it stays with them. to switch: signout, then signin");
+      say(`hi ${cleanText(user.username)} :3`);
+    };
+    if (hasBrowserHere()) {
+      const code = await codeFromBrowser(mine.state, (port) => {
+        say("sign in on this page in your browser, and i'll wait here:");
+        openLink(signInPage(this.site, mine, { port, desk }));
+      });
+      return hello(await this.forum.redeem(mine.verifier, code));
+    }
+    if (desk) throw new Oops("the desk needs a browser on this same computer, and there's none here. without --desk you can sign in.");
+    say(`open this on any device with a browser, and sign in there:\n${signInPage(this.site, mine)}`);
+    for (;;) {
+      const code = (await askLine("the code it shows you:")).trim();
+      try {
+        return hello(await this.forum.redeem(mine.verifier, code));
+      } catch (error) {
+        // The forum counts the tries and ends it itself.
+        if (error.body?.code !== "app_code_wrong") throw error;
+        whisper(cleanText(error.message));
+      }
+    }
   }
 
   /** Asked for like a password: it opens the same door. */
