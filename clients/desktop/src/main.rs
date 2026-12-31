@@ -47,14 +47,15 @@ use gpui::{
     Task, Window, WindowAppearance, WindowBounds, WindowOptions,
 };
 use tokio::runtime::Runtime;
-use wempiler::Value;
-use wempiler_gpui::{Entered, Face, Screen, Show, Spot, TextBoxes, Touched};
+use wempiler::{fitted, Rule, Value};
+use wempiler_gpui::{forget_passwords, Entered, Face, Screen, Show, Spot, TextBoxes, Touched};
 use wempos_forum_core::format;
 use wempos_forum_core::picture::{self, MOST_BYTES};
 use wempos_forum_core::session::ForumClient;
 use wempos_forum_core::{Ask, ForumError, Frame, Kept, Room, Step, Timestamp};
 
 const APP_ID: &str = "com.wempos-forum.desktop";
+const SYSTEM_FONT: &str = ".SystemUIFont";
 const FONT: &str = "Wempos Forum Text";
 const FONTS: [&[u8]; 5] = [
     include_bytes!("../../fonts/text/wempos-forum-text-regular.ttf"),
@@ -117,6 +118,10 @@ struct Forum {
     entered: Rc<RefCell<Entered>>,
     faces: Rc<Vec<Face>>,
     font: &'static str,
+    /// The device's own font, for who doesn't want ours.
+    plain: &'static str,
+    /// How the reader wants it to look, and the styles for that.
+    looks: (serde_json::Value, Rc<[Rule]>),
     focus: FocusHandle,
     /// Hears every key before the text boxes do.
     _keys: Subscription,
@@ -235,6 +240,8 @@ impl Forum {
             } else {
                 FONT
             },
+            plain: plain_font(cx),
+            looks: (serde_json::Value::Null, screens::posts::STYLES.into()),
             focus: cx.focus_handle(),
             _keys: keys,
         };
@@ -319,7 +326,9 @@ impl Forum {
                 Step::Pick(name) => self.pick_files(name, window, cx),
                 // Only on phones: this window says it has none of its own.
                 Step::Share { address, .. } => cx.open_url(address.as_str()),
-                Step::Copy(text) => cx.write_to_clipboard(ClipboardItem::new_string(text)),
+                Step::Copy(text) | Step::CopySecret(text) => {
+                    cx.write_to_clipboard(ClipboardItem::new_string(text))
+                }
                 Step::Top(place) => {
                     self.scroll.borrow_mut().remove(&place);
                 }
@@ -585,15 +594,17 @@ impl Forum {
     }
 
     fn fetch_pictures(&mut self, cx: &mut Context<Self>) {
+        // The ones that went with a post, and codes to scan, don't come back.
+        self.pictures.borrow_mut().retain(|address, _| {
+            !address.starts_with("own:") || self.app.own_picture(address).is_some()
+        });
         for address in self.wanted.take() {
             if let Some(own) = self.app.own_picture(&address) {
                 let mut pictures = self.pictures.borrow_mut();
-                // The ones that went with a post don't come back.
-                pictures.retain(|address, _| {
-                    !address.starts_with("own:") || self.app.own_picture(address).is_some()
-                });
                 pictures.insert(address, drawing(own.bytes.to_vec()));
-                cx.notify();
+                // This runs while the window is drawn, when asking to draw it again does nothing.
+                let window = cx.entity();
+                cx.defer(move |cx| window.update(cx, |_, cx| cx.notify()));
                 continue;
             }
             let client = self.client.clone();
@@ -654,6 +665,7 @@ impl Forum {
 
 impl Render for Forum {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        forget_passwords(&self.boxes);
         let look = self.look(window);
         let dark = self.app.dark(look.dark);
         let fresh = self
@@ -662,10 +674,18 @@ impl Render for Forum {
             .is_some_and(|drawn| drawn.dark == dark && drawn.room == look.room);
         if !fresh {
             window.set_window_title(&self.app.title());
+            let view = self.app.view(&look);
+            if self.looks.0 != view["look"] {
+                let wanted = view["look"].clone();
+                // The desktops have no one way to say that somebody needs more contrast.
+                let strong = (wanted["contrast"] == "on").then_some(screens::posts::STRONG);
+                let styles = fitted(screens::posts::STYLES, strong, &Value::from_json(&wanted));
+                self.looks = (wanted, styles.into());
+            }
             self.drawn = Some(Drawn {
                 dark,
                 room: look.room,
-                tree: screens::posts::posts(Value::from_json(&self.app.view(&look))),
+                tree: screens::posts::posts(Value::from_json(&view)),
             });
         }
         let right_to_left = self
@@ -675,7 +695,7 @@ impl Render for Forum {
         let this = cx.weak_entity();
         let (pictures, wanted) = (self.pictures.clone(), self.wanted.clone());
         let screen = Screen {
-            styles: screens::posts::STYLES,
+            styles: self.looks.1.clone(),
             dark,
             right_to_left,
             mono: MONO.into(),
@@ -781,12 +801,30 @@ impl Render for Forum {
             )
             .flex()
             .flex_col()
-            .font_family(self.font)
+            .font_family(if self.looks.0["plain"] == true {
+                self.plain
+            } else {
+                self.font
+            })
             .map(with_emoji)
             .font_weight(FontWeight::NORMAL)
             .when(right_to_left, |look| look.text_right())
             .children(made)
     }
+}
+
+/// The device's own font. On Linux it can be one that GPUI has no bold letters for, and then the
+/// first common one that has them.
+fn plain_font(cx: &gpui::App) -> &'static str {
+    let bold = |family: &&str| {
+        let fonts = cx.text_system();
+        let family = gpui::font(gpui::SharedString::from(family.to_string()));
+        fonts.resolve_font(&family) != fonts.resolve_font(&family.clone().bold())
+    };
+    [SYSTEM_FONT, "Noto Sans", "DejaVu Sans", "Liberation Sans"]
+        .into_iter()
+        .find(bold)
+        .unwrap_or(SYSTEM_FONT)
 }
 
 /// Emoji come from the emoji font, also where another one has them without colors.

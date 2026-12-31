@@ -64,7 +64,7 @@ pub(super) enum Over {
 }
 
 impl App {
-    fn say(&self, key: &str) -> String {
+    pub(super) fn say(&self, key: &str) -> String {
         self.words.fill(key, &[])
     }
 
@@ -109,7 +109,10 @@ impl App {
 
     /// Files somebody picked, pasted or dropped for this text box (or for the
     /// gallery). A window may leave out the bytes of what can't fit anyway.
-    pub fn attach(&mut self, name: &str, files: Vec<(String, Vec<u8>)>) -> Vec<Step> {
+    pub fn attach(&mut self, name: &str, mut files: Vec<(String, Vec<u8>)>) -> Vec<Step> {
+        if let Some(steps) = self.attach_setting(name, &mut files) {
+            return steps;
+        }
         let is_box = Self::takes_pictures(name) && self.me.is_some() && !self.is_sending(name);
         let is_gallery = matches!(&self.over, Some(Over::Gallery(gallery)) if name == gallery.place && !gallery.sending);
         if !is_box && !is_gallery {
@@ -163,6 +166,9 @@ impl App {
             Ok(Answer::Prepared(ready)) => Some(ready),
             _ => None,
         };
+        if let Some(steps) = self.setting_prepared(name, &file.name, ready.as_ref()) {
+            return steps;
+        }
         let wrong = || {
             self.words
                 .fill("attachments.wrongType", &[("name", &file.name)])
@@ -201,7 +207,8 @@ impl App {
         let mut all = self
             .attached
             .values()
-            .flat_map(|attached| &attached.pictures);
+            .flat_map(|attached| &attached.pictures)
+            .chain(&self.settings.code);
         all.find(|picture| picture.address == address).cloned()
     }
 

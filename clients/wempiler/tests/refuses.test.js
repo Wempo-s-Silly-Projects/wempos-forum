@@ -93,3 +93,20 @@ it("text can't break out of the code it becomes", () => {
     if (language === "kotlin") assert.ok(line.includes("\\${evil()}"), line);
   }
 });
+
+it("more contrast is a second set of colors, only for the rules it changes", () => {
+  const css = `:root { --ink: #111111; --paper: #eeeeee; } @media (prefers-color-scheme: dark) { :root { --ink: #dddddd; } }
+    @media (prefers-contrast: more) { :root { --ink: #000000; } } @media (prefers-contrast: more) and (prefers-color-scheme: dark) { :root { --ink: #ffffff; } }
+    .a { background: var(--paper); } .b { color: var(--ink); background: var(--paper); }`;
+  const { code } = translate({ name: "screen", language: "kotlin", js: "", css });
+  assert.match(code, /Rule\("b", "", Style\(background = \S+ to \S+, color = 0x111111ffL to 0xddddddffL\)\)/);
+  assert.match(code, /val STRONG = listOf<Pair<Int, Style>>\(\n {2}1 to Style\(color = 0x000000ffL to 0xffffffffL\),\n\)/);
+  refuse({ css: "@media (prefers-contrast: more) { .a { gap: 1px; } }" }, /only :root/);
+});
+
+it("a long list is made in parts, because one Java method can only be 64 KB", () => {
+  const css = Array.from({ length: 205 }, (_, at) => `.a${at} { gap: 1px; }`).join("\n");
+  const { code } = translate({ name: "screen", language: "kotlin", js: "", css });
+  assert.match(code, /private fun styles2\(\) = listOf<Rule>\(\n {2}Rule\("a200"/);
+  assert.match(code, /val STYLES = styles0\(\) \+ styles1\(\) \+ styles2\(\)\n/);
+});

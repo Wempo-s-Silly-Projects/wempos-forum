@@ -47,6 +47,7 @@ const ICONS = {
   paperclip: "\ue1b1", images: "\ue1b2", upload: "\ue1b3", quoting: "\ue135",
   copy: "\ue11e", smile: "\ue1b4", marker: "\ue1b5", clipboard: "\ue197", capitals: "\ue1a4", unlock: "\ue131",
   folder: "\ue19a", plus: "\ue1a1", rising: "\ue1c0", answer: "\ue196", box: "\ue1c1", boxDone: "\ue1c2", tree: "\ue19e", rss: "\ue1c3",
+  sliders: "\ue11f", gavel: "\ue19c", unfollow: "\ue1a8", terminal: "\ue182", smartphone: "\ue1c4", database: "\ue1c5", save: "\ue1c6", fingerprint: "\ue1c7", send: "\ue1c8",
 };
 const TAG_ICONS = [ICONS.globe, ICONS.palette, ICONS.tag, ICONS.image, ICONS.sparkles];
 const TAG_LOOKS = ["", "tag-red", "tag-yellow"];
@@ -942,6 +943,94 @@ function notices(state) {
 }
 const bellTitle = ({ words }, look) => heading(ICONS.bell, words["bell.label"], look);
 
+// ---- The settings: every panel is the same few pieces (clients/core/src/app/panels.rs)
+
+const settingButton = ({ id, label, icon: name, look }, busy) => el("button", { class: look === "primary" ? "button primary" : look === "danger" ? "button danger" : "button quiet", disabled: busy, on: { click: () => act.pressSetting(id) } },
+  countIcon(ICONS[name]), label);
+
+/** One line to fill in. The box itself says its label to a screen reader. */
+const settingLine = ({ kind, name, label, help, most, value, sends, placeholder }) => el("div", { class: "filter" },
+  el("span", { class: "bold", text: label }),
+  el("div", { class: "search" },
+    kind === "color" && value && el("div", { class: "swatch", style: { background: value } }),
+    el("input", { class: "box grow", name, type: kind === "password" ? "password" : "text", "aria-label": label, placeholder: placeholder ?? "", maxlength: most, value, on: { input: () => act.typed(name), enter: () => act.pressSetting(sends) } })),
+  help && el("p", { class: "muted small", text: help }));
+
+const settingText = ({ kind, name, label, help, value, placeholder, bare }) => el("div", { class: "filter" },
+  !bare && el("span", { class: "bold", text: label }),
+  el("textarea", { class: kind === "code" ? "box write-box code" : "box write-box", name, "aria-label": label, placeholder: placeholder ?? "", value, on: { input: () => act.typed(name) } }),
+  help && el("p", { class: "muted small", text: help }));
+
+const settingSwitch = ({ id, label, on, help, off }, busy) => el("div", { class: "filter" },
+  el("button", { class: "check", "aria-pressed": on, disabled: busy || off, on: { click: () => act.flipSetting(id, !on) } },
+    el("div", { class: on ? "check-box check-on" : "check-box" }, on && icon(ICONS.check)), el("span", { class: "grow start", text: label })),
+  help && el("p", { class: "muted small", text: help }));
+
+/** Some to pick one from, or with `adds` to open a line for each. */
+const settingChoice = ({ id, label, options, help, adds }, busy) => el("div", { class: "filter" },
+  label && el("span", { class: "bold", text: label }),
+  el("div", { class: "views", "aria-label": label ?? "" }, options.map(({ value, label: name, picked, color, icon: letter }) => el("button", { class: picked ? "view picked" : "view", "aria-pressed": picked, disabled: busy, on: { click: () => act.chooseSetting(id, value) } },
+    color ? el("div", { class: "swatch swatch-small", style: { background: color } }) : countIcon(letter ? ICONS[letter] : picked ? ICONS.check : adds ? ICONS.plus : ICONS.box), name))),
+  help && el("p", { class: "muted small", text: help }));
+
+const settingRow = ({ icon: name, picture, title, about, help, href, buttons: all }, busy) => el("div", { class: "setting-row" },
+  picture ? el("img", { class: "setting-picture", src: picture, alt: "" }) : icon(ICONS[name]),
+  el("div", { class: "found-text grow" },
+    href ? el("button", { class: "found-title", text: title, on: { click: () => act.openLink(href) } }) : el("span", { class: "bold", text: title }),
+    about && el("p", { class: "muted small", text: about }),
+    help && el("p", { class: "muted small", text: help })),
+  el("div", { class: "buttons" }, all.map((one) => settingButton(one, busy))));
+
+function settingItem(item, busy, { words, me }) {
+  const { kind, text, label } = item;
+  if (kind === "text") return el("p", { class: item.look ?? "", text });
+  if (kind === "title") return el("h3", { class: "bold", text });
+  if (kind === "loading") return el("p", { class: "muted", text: words["common.loading"] });
+  if (kind === "failed") return aside(ICONS.warning, text, "note-red", el("button", { class: "button quiet small-button", on: { click: () => act.reload("post") } }, countIcon(ICONS.refresh), words["common.retry"]));
+  if (kind === "warning") return aside(ICONS.warning, text, "", el("div", { class: "search" }, el("div", { class: "swatch", style: { background: item.color } }), settingButton(item.button, busy)));
+  if (kind === "step") return el("div", { class: "search" }, el("span", { class: item.done ? "icon agreed" : "icon muted", text: item.done ? ICONS.check : ICONS.box }), el("p", { class: item.done ? "grow" : "grow muted", text }));
+  if (kind === "quote") return el("div", { class: "quote" }, el("div", { class: "quote-strip" }), el("div", { class: "quote-text" }, el("p", { class: "words", text })));
+  if (kind === "switch") return settingSwitch(item, busy);
+  if (kind === "choice") return settingChoice(item, busy);
+  if (kind === "text-box" || kind === "code") return settingText(item);
+  if (kind === "buttons") return el("div", { class: "buttons" }, item.buttons.map((one) => settingButton(one, busy)));
+  if (kind === "row") return settingRow(item, busy);
+  if (kind === "face") return me && el("div", { class: "search" }, avatar(me, "avatar-big"), el("p", { class: "muted small grow", text }));
+  if (kind === "code-to-scan") return el("img", { class: "to-scan", src: item.address, alt: label });
+  if (kind === "outside") return el("div", { class: "buttons" }, el("button", { class: "button quiet", title: words["account.answerThere"], on: { click: () => act.openOutside(item.href) } }, countIcon(ICONS.open), label));
+  if (kind === "copy") {
+    return el("div", { class: "filter" }, el("span", { class: "bold", text: label }),
+      el("div", { class: "code-block" }, el("p", { class: "words code", dir: "ltr", text })),
+      !item.bare && el("div", { class: "buttons" }, el("button", { class: "button quiet small-button", on: { click: () => act.copySetting(text) } }, countIcon(ICONS.copy), words["render.copyCode"])));
+  }
+  return settingLine(item);
+}
+
+const settingPanel = ({ icon: name, title, note: about, items, busy, said, good }, state) => el("section", { class: state.wide ? "panel panel-wide" : "panel panel-wide panel-narrow", "aria-label": title },
+  heading(ICONS[name], title, "panel-title"),
+  about && el("p", { class: "muted", text: about }),
+  items.map((item) => settingItem(item, busy, state)),
+  busy && el("p", { class: "said" }, countIcon(ICONS.loader), state.words["common.loading"]),
+  said && note(good ? ICONS.check : ICONS.warning, said, good ? "" : "note-red"));
+
+const settingsPage = (state) => [
+  pageTop(state, ICONS[state.group.icon], state.group.title),
+  state.group.panels.map((panel) => settingPanel(panel, state)),
+];
+
+/** The groups, or what the box above them found. */
+const settingGroups = (state) => {
+  const { words, settings: { find, groups, found: hits } } = state;
+  return [
+    state.wide && el("div", { class: "page-top" }, inRow(heading(ICONS.sliders, words["common.settings"], state.room === "three" ? "pile-title" : "heading")),
+      el("button", { class: "button quiet icon-button", "aria-label": words["common.close"], title: words["common.close"], on: { click: () => act.back() } }, icon(ICONS.cross))),
+    el("div", { class: "search" }, icon(ICONS.magnifier), el("input", { class: "box grow", name: "find-setting", type: "search", "aria-label": words["settings.filterLabel"], placeholder: words["settings.filterLabel"], maxlength: 60, value: find, on: { input: () => act.typed("find-setting") } })),
+    hits && hits.length === 0 && nothing(ICONS.magnifier, words["settings.filterEmpty"]),
+    hits ? hits.map(({ group, icon: name, title, about }) => el("button", { class: "slip person-row", on: { click: () => act.openGroup(group) } }, icon(ICONS[name]), el("div", { class: "found-text grow" }, el("span", { class: "bold start", text: title }), el("span", { class: "muted small", text: about }))))
+      : groups.map(({ key, icon: name, title, picked }) => el("button", { class: picked ? "slip person-row slip-open" : "slip person-row", on: { click: () => act.openGroup(key) } }, icon(ICONS[name]), el("span", { class: "grow bold start", text: title }), icon(state.rightToLeft ? ICONS.back : ICONS.forward))),
+  ];
+};
+
 // ---- Below and beside
 
 function online({ words, online: here }) {
@@ -976,6 +1065,8 @@ function content(state) {
   const { board, wide } = state;
   if (state.thread || state.profile) return el("div", { class: "column" }, happened(state), state.profile ? memberPage(state) : page(state), footer(state));
   if (state.reader) return el("div", { class: "column" }, happened(state), readerPage(state), footer(state));
+  if (state.group) return el("div", { class: "column" }, happened(state), settingsPage(state), footer(state));
+  if (state.settings) return el("div", { class: "column" }, happened(state), settingGroups(state), footer(state));
   if (state.search) return el("div", { class: "column" }, happened(state), !wide && [findBox(state), lately(state)], results(state), footer(state));
   if (state.listed) return el("div", { class: "column" }, happened(state), listing(state), footer(state));
   if (state.bell) return el("div", { class: "column" }, happened(state), wide && bellTitle(state, "heading"), notices(state), footer(state));
@@ -1012,9 +1103,9 @@ function theme({ words, dark }) {
 }
 
 function sidebar(state) {
-  const { words, boards, board, search, room, can, mine, saved, me, menu, bell, listed, reader } = state;
-  const list = !reader && (room === "three" || !(state.thread || state.profile));
-  const inFront = !search && !bell && !listed && list;
+  const { words, boards, board, search, room, can, mine, saved, me, menu, bell, listed, reader, group } = state;
+  const list = !reader && (room === "three" || !(state.thread || state.profile || group));
+  const inFront = !search && !bell && !listed && !state.settings && list;
   return el("div", { class: "side" },
     el("div", { class: "side-top" }, brand(state), findBox(state), lately(state), newPost(state, "")),
     el("nav", { class: "side-list", "aria-label": words["nav.browse"] },
@@ -1026,6 +1117,8 @@ function sidebar(state) {
       boards.map((one, index) => sideBoard(one, index, inFront && board === one.id)),
       places(state).length > 0 && el("p", { class: "side-title", text: words["nav.browse"] }),
       places(state).map(({ icon: letter, word, href, kind }) => sideItem(letter, words[word], reader ? reader.kind === kind : Boolean(listed && list && listed.kind === kind), href)),
+      state.menuLinks.map(({ label, href }) => sideItem(ICONS.link, label, false, href)),
+      el("button", { class: state.settings || group ? "side-item side-picked" : "side-item", on: { click: () => act.openSettings("") } }, el("span", { class: "icon side-icon", text: ICONS.sliders }), el("span", { class: "grow", text: words["common.settings"] })),
       state.online && el("div", { class: "side-online" }, online(state))),
     el("div", { class: "side-foot" },
       me ? el("button", { class: menu === "me" ? "side-item side-picked grow" : "side-item grow", on: { click: () => act.toggleMenu("me") } }, avatar(me, "avatar-slip"), el("span", { class: "slip-name", text: me.name }), icon(ICONS.up))
@@ -1040,6 +1133,7 @@ function pile(state) {
   const { letter, label } = listName(state);
   if (search) return el("div", { class: "pile" }, el("div", { class: "pile-list", "data-place": state.listPlace }, results(state)));
   if (state.listed) return el("div", { class: "pile" }, el("div", { class: "pile-list", "data-place": state.listPlace }, listing(state)));
+  if (state.settings) return el("div", { class: "pile" }, el("div", { class: "pile-list", "data-place": state.listPlace }, settingGroups(state)));
   if (state.bell) return el("div", { class: "pile" }, el("div", { class: "pile-top" }, bellTitle(state, "pile-title")), el("div", { class: "pile-list", "data-place": state.listPlace }, notices(state)));
   return el("div", { class: "pile" },
     el("div", { class: "pile-top" },
@@ -1050,25 +1144,25 @@ function pile(state) {
 
 function desk(state) {
   const { room, profile, reader } = state;
-  const thread = state.thread || profile || reader;
+  const thread = state.thread || profile || reader || state.group;
   if (room === "two") return el("div", { class: "desk" }, sidebar(state), el("main", { class: "page", "data-place": thread ? state.pagePlace : state.listPlace }, content(state)));
   return el("div", { class: "desk" }, sidebar(state), pile(state),
     el("main", { class: "page", "data-place": thread ? state.pagePlace : "welcome" }, el("div", { class: "column" }, happened(state),
-      reader ? readerPage(state) : profile ? memberPage(state) : thread ? page(state) : el("div", { class: "opening" }, introduction(state), door(state)), footer(state))));
+      reader ? readerPage(state) : state.group ? settingsPage(state) : profile ? memberPage(state) : thread ? page(state) : el("div", { class: "opening" }, introduction(state), door(state)), footer(state))));
 }
 
 // ---- The phone: a bar at both ends, and sheets from below
 
 function phoneTop(state) {
-  const { words, thread, search, rightToLeft, bell, profile, listed, reader } = state;
-  if (!thread && !profile && !reader && !search && !bell && !listed) {
+  const { words, thread, search, rightToLeft, bell, profile, listed, reader, group } = state;
+  if (!thread && !profile && !reader && !search && !bell && !listed && !group && !state.settings) {
     return el("header", { class: "phone-top" }, brand(state),
       el("div", { class: "grow" }),
       el("button", { class: "top-button", "aria-label": words["shell.search"], on: { click: () => act.startSearch() } }, el("span", { class: "icon top-icon", text: ICONS.magnifier })));
   }
   return el("header", { class: "phone-top" },
     el("button", { class: "top-button", "aria-label": words["common.back"], on: { click: () => act.back() } }, el("span", { class: "icon top-icon", text: rightToLeft ? ICONS.forward : ICONS.back })),
-    el("h2", { class: "phone-title grow", text: reader ? reader.title : listed && !thread && !profile ? listed.title : words[profile ? "common.profile" : thread ? "post.conversationTitle" : bell ? "bell.label" : "shell.search"] }),
+    el("h2", { class: "phone-title grow", text: reader ? reader.title : group ? group.title : state.settings ? words["common.settings"] : listed && !thread && !profile ? listed.title : words[profile ? "common.profile" : thread ? "post.conversationTitle" : bell ? "bell.label" : "shell.search"] }),
     thread && thread.post && el("button", { class: "top-button", "aria-label": words["threadActions.more"], on: { click: () => act.openMenu(thread.post.id) } }, el("span", { class: "icon top-icon", text: ICONS.dots })));
 }
 
@@ -1084,7 +1178,7 @@ const barBell = ({ words, unread }, picked) => el("button", { class: picked ? "b
   el("div", { class: "bar-bell" }, el("span", { class: "icon bar-icon", text: ICONS.bell }), unread && el("span", { class: "badge", text: unread.count })), words["shell.alertsShort"]);
 const bar = (state) => {
   const { words, board, search, menu, can, me, mine, saved, bell } = state;
-  const list = !(state.thread || state.profile || state.reader);
+  const list = !(state.thread || state.profile || state.reader || state.group || state.settings);
   return el("nav", { class: "bar", "aria-label": words["shell.mobileNav"] },
   barItem(ICONS.home, words["shell.home"], board === null && !mine && !saved && list && !search && !bell && !state.listed, HOME),
   el("button", { class: search ? "bar-item bar-picked" : "bar-item", on: { click: () => act.startSearch() } }, el("div", { class: search ? "bar-mark bar-mark-picked" : "bar-mark" }), el("span", { class: "icon bar-icon", text: ICONS.magnifier }), words["shell.search"]),
@@ -1095,8 +1189,8 @@ const bar = (state) => {
 
 const phone = (state) => [
   phoneTop(state),
-  !state.thread && !state.profile && !state.reader && !state.search && !state.bell && !state.listed && state.boards.length > 0 && strip(state),
-  el("main", { class: "page page-narrow", "data-place": state.thread || state.profile || state.reader ? state.pagePlace : state.listPlace }, content(state)),
+  !state.thread && !state.profile && !state.reader && !state.search && !state.bell && !state.listed && !state.settings && !state.group && state.boards.length > 0 && strip(state),
+  el("main", { class: "page page-narrow", "data-place": state.thread || state.profile || state.reader || state.group ? state.pagePlace : state.listPlace }, content(state)),
   bar(state),
 ];
 
@@ -1133,6 +1227,7 @@ const heldItems = ({ words, held, room }) => [
 ];
 const languages = ({ languages: all, language }) => all.map(({ code, name }) => el("button", { class: code === language ? "menu-item picked" : "menu-item", on: { click: () => act.setLanguage(code) } }, el("span", { class: "icon side-icon", text: code === language ? ICONS.check : "" }), name));
 const settings = ({ words, dark }) => [
+  el("button", { class: "menu-item", on: { click: () => act.openSettings("") } }, icon(ICONS.sliders), words["common.settings"]),
   el("button", { class: "menu-item", on: { click: () => act.switchTheme() } }, icon(dark ? ICONS.moon : ICONS.sun), words[dark ? "theme.switchToLight" : "theme.switchToDark"]),
   el("button", { class: "menu-item", on: { click: () => act.toggleMenu("language") } }, icon(ICONS.languages), words["language.label"]),
 ];
@@ -1143,6 +1238,7 @@ const more = (state) => {
     can.mine && menuLink(ICONS.list, words["shell.myPosts"], "/mine"),
     state.me && can.saved && menuLink(ICONS.bookmarks, words["nav.savedPosts"], SAVED),
     places(state).map(({ icon: letter, word, href }) => menuLink(letter, words[word], href)),
+    state.menuLinks.map(({ label, href }) => menuLink(ICONS.link, label, href)),
     settings(state),
     state.online && online(state),
   ];

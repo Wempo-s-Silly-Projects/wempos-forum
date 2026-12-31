@@ -21,6 +21,8 @@
 import android.app.Activity
 import android.app.Application
 import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
@@ -46,6 +48,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.TextRange
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -413,6 +416,101 @@ class ForumOnAForum {
       screen.onAllNodesWithText("terms").onLast().performScrollTo().performClick()
       waitFor("last updated")
       picture("86-terms")
+    }
+  }
+
+  private fun press(text: String) = screen.onAllNodesWithText(text).onLast().performScrollTo().performClick()
+
+  /** Needs a forum with user-api-keys, user-fields and custom-sidebar-sections on. */
+  @Test fun savesWhatIsInTheSettings() {
+    val pronouns = "they/them"
+    ActivityScenario.launch(ForumActivity::class.java).use {
+      waitFor("plants?")
+      signIn("90-list", "91-door")
+      toPage("settings")
+      waitFor("two-factor & passkeys")
+      picture("92-groups")
+      box("find a setting").performTextInput("color")
+      waitFor("profile color")
+      picture("93-found")
+      tap("profile color")
+      waitFor("edit your profile")
+      box("pronouns").performScrollTo().performTextReplacement("they(them)")
+      press("save profile")
+      // What's allowed is said again as an error.
+      screen.waitUntil(PATIENCE_MS) { screen.onAllNodesWithText("optional! letters", substring = true).fetchSemanticsNodes().size > 1 }
+      box("pronouns").performScrollTo().performTextReplacement(pronouns)
+      press("save profile")
+      waitFor("profile updated!")
+      picture("94-profile")
+      waitFor("about me")
+      waitFor("getting started")
+      press("sky")
+      waitFor("tint from my picture")
+      picture("95-color")
+      box("status text").performScrollTo().performTextReplacement("watering things")
+      press("1 hour")
+      press("set status")
+      waitFor("clear status")
+      picture("96-status")
+      press("clear status")
+      screen.waitUntil(PATIENCE_MS) { screen.onAllNodesWithText("clear status").fetchSemanticsNodes().isEmpty() }
+      press("default")
+      screen.onNode(hasContentDescription("back")).performClick()
+      waitFor("fun stuff")
+      tap("notifications")
+      waitFor("replies to your posts")
+      press("replies to your posts")
+      waitFor("notification settings saved!")
+      press("replies to your posts")
+      picture("97-notifications")
+    }
+  }
+
+  @Test fun changesTheLookAndTriesTheLocks() {
+    ActivityScenario.launch(ForumActivity::class.java).use { scenario ->
+      waitFor("plants?")
+      signIn("100-list", "101-door")
+      toPage("settings")
+      waitFor("appearance & reading")
+      tap("appearance & reading")
+      waitFor("text size")
+      picture("102-look")
+      press("larger")
+      press("on")
+      press("square corners")
+      picture("103-strong")
+      press("standard")
+      picture("104-standard")
+      press("reset appearance")
+      waitFor("appearance is back to the defaults.")
+      screen.onNode(hasContentDescription("back")).performClick()
+      tap("two-factor & passkeys")
+      waitFor("no passkeys yet.")
+      box("current password").performScrollTo().performTextInput("not-this-one")
+      press("enable two-factor")
+      waitFor("your current password isn't right.")
+      picture("105-wrong")
+      box("current password").performScrollTo().performTextReplacement(PASSWORD)
+      press("enable two-factor")
+      waitFor("otpauth URI")
+      picture("106-code")
+      screen.onNode(hasContentDescription("back")).performClick()
+      tap("security")
+      waitFor("make a key")
+      box("key name").performScrollTo().performTextInput("a test key")
+      press("make a key")
+      waitFor("it can't be shown again")
+      picture("107-key")
+      press("copy code")
+      screen.waitForIdle()
+      scenario.onActivity { activity ->
+        val clip = checkNotNull(activity.getSystemService(ClipboardManager::class.java).primaryClip)
+        check(clip.getItemAt(0).text.startsWith("wk_") && clip.description.extras.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE))
+      }
+      press("delete")
+      waitFor("keys: 0 of 5")
+      picture("108-no-key")
     }
   }
 

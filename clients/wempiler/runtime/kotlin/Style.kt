@@ -66,3 +66,40 @@ fun styleOf(classes: String, rules: List<Rule>, now: Set<String> = emptySet()): 
   val (always, sometimes) = rules.filter { it.name in names }.partition { it.`when`.isEmpty() }
   return (always + sometimes.filter { it.`when` in now }).fold(Style()) { sofar, rule -> sofar.with(rule.style) }
 }
+
+/** Hand-drawn corners are uneven; pills, circles and even ones stay round. */
+private fun Style.squared() =
+  if (setOf(radiusTopLeft, radiusTopRight, radiusBottomRight, radiusBottomLeft).size == 1) this
+  else copy(radiusTopLeft = 0f, radiusTopRight = 0f, radiusBottomRight = 0f, radiusBottomLeft = 0f)
+
+/** Text and the room around it. Lines and shadows stay as thin as they are. */
+private fun Style.scaled(by: Float): Style {
+  fun Float?.sized() = this?.times(by)
+  return copy(
+    gap = gap.sized(), paddingTop = paddingTop.sized(), paddingRight = paddingRight.sized(), paddingBottom = paddingBottom.sized(), paddingLeft = paddingLeft.sized(),
+    width = width.sized(), height = height.sized(), maxWidth = maxWidth.sized(), minHeight = minHeight.sized(), maxHeight = maxHeight.sized(),
+    radiusTopLeft = radiusTopLeft.sized(), radiusTopRight = radiusTopRight.sized(), radiusBottomRight = radiusBottomRight.sized(), radiusBottomLeft = radiusBottomLeft.sized(), fontSize = fontSize.sized(),
+  )
+}
+
+/**
+ * The rules as this reader wants them: `strong` are the colors with more contrast, by the place of their rule
+ * (null: the usual ones), and `look` is { scale, square, rules: [{ class, lineHeight, letterSpacing }] }.
+ * Its own rules come last, so they win. What isn't there stays as it is.
+ */
+fun fitted(styles: List<Rule>, strong: List<Pair<Int, Style>>?, look: Value): List<Rule> {
+  fun Value.number() = (this as? Value.Number)?.number?.toFloat()
+  val colors = strong.orEmpty().toMap()
+  val scale = look.field("scale").number() ?: 1f
+  val square = look.field("square").truthy()
+  val rules = styles.mapIndexed { at, rule ->
+    val colored = colors[at]?.let(rule.style::with) ?: rule.style
+    val cornered = if (square) colored.squared() else colored
+    Rule(rule.name, rule.`when`, if (scale == 1f) cornered else cornered.scaled(scale))
+  }
+  val own = look.field("rules").items().mapNotNull { rule ->
+    val name = rule.field("class").asText() ?: return@mapNotNull null
+    Rule(name, "", Style(lineHeight = rule.field("lineHeight").number(), letterSpacing = rule.field("letterSpacing").number()))
+  }
+  return rules + own
+}

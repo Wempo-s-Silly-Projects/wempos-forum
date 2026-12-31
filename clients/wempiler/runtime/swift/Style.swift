@@ -108,3 +108,46 @@ public func styleOf(_ classes: String, _ rules: [Rule], now: Set<String> = []) -
   // ".button:hover" wins from ".quiet", wherever they stand, as in CSS.
   return (known.filter { $0.when.isEmpty } + known.filter { now.contains($0.when) }).reduce(Style()) { $0.with($1.style) }
 }
+
+extension Style {
+  /// Hand-drawn corners are uneven; pills, circles and even ones stay round.
+  func squared() -> Style {
+    let corners = [radiusTopLeft, radiusTopRight, radiusBottomRight, radiusBottomLeft]
+    if corners.allSatisfy({ $0 == corners[0] }) { return self }
+    return with(Style(radiusTopLeft: 0, radiusTopRight: 0, radiusBottomRight: 0, radiusBottomLeft: 0))
+  }
+
+  /// Text and the room around it. Lines and shadows stay as thin as they are.
+  func scaled(_ by: Double) -> Style {
+    var style = self
+    let sizes: [WritableKeyPath<Style, Double?>] = [
+      \.gap, \.paddingTop, \.paddingRight, \.paddingBottom, \.paddingLeft, \.width, \.height, \.maxWidth, \.minHeight, \.maxHeight,
+      \.radiusTopLeft, \.radiusTopRight, \.radiusBottomRight, \.radiusBottomLeft, \.fontSize,
+    ]
+    for size in sizes { style[keyPath: size] = style[keyPath: size].map { $0 * by } }
+    return style
+  }
+}
+
+/// The rules as this reader wants them: `strong` are the colors with more contrast, by the place of their rule
+/// (nil: the usual ones), and `look` is { scale, square, rules: [{ class, lineHeight, letterSpacing }] }.
+/// Its own rules come last, so they win. What isn't there stays as it is.
+public func fitted(_ styles: [Rule], strong: [(Int, Style)]?, look: Value) -> [Rule] {
+  func number(_ value: Value) -> Double? {
+    if case .number(let number) = value { return number }
+    return nil
+  }
+  let colors = Dictionary(uniqueKeysWithValues: strong ?? [])
+  let scale = number(look.field("scale")) ?? 1
+  let square = look.field("square").truthy
+  let rules = styles.enumerated().map { at, rule -> Rule in
+    let colored = colors[at].map(rule.style.with) ?? rule.style
+    let cornered = square ? colored.squared() : colored
+    return Rule(rule.name, rule.when, scale == 1 ? cornered : cornered.scaled(scale))
+  }
+  let own = look.field("rules").items.compactMap { rule -> Rule? in
+    guard let name = rule.field("class").asText else { return nil }
+    return Rule(name, "", Style(lineHeight: number(rule.field("lineHeight")), letterSpacing: number(rule.field("letterSpacing"))))
+  }
+  return rules + own
+}

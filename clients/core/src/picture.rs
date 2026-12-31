@@ -36,6 +36,8 @@ use sha2::{Digest, Sha256};
 
 pub const MOST_BYTES: usize = 10 * 1024 * 1024;
 const MOST_SIDE: u32 = 2560;
+/// A member's picture is never shown bigger than this.
+const FACE_SIDE: u32 = 512;
 /// A photo aims for this, with less and less of its detail.
 const AIM: usize = 2 * 1024 * 1024;
 const QUALITIES: [u8; 4] = [85, 75, 65, 55];
@@ -66,7 +68,7 @@ pub struct Raw {
     pub bytes: Arc<[u8]>,
 }
 
-/// One that's ready to send. Only `Raw::cleaned` makes them.
+/// One that's ready to send, or that the app drew itself.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Picture {
     pub name: String,
@@ -108,7 +110,45 @@ fn address(bytes: &[u8]) -> String {
     format!("own:{name}")
 }
 
+impl Picture {
+    pub fn made(name: &str, bytes: Vec<u8>) -> Self {
+        Self {
+            name: name.to_owned(),
+            address: address(&bytes),
+            bytes: bytes.into(),
+        }
+    }
+}
+
 impl Raw {
+    /// A picture of a member: the middle of it, small enough for the forum.
+    /// It's drawn again, so nothing but the picture is left.
+    pub fn face(&self) -> Option<Picture> {
+        kind(&self.bytes)?;
+        let mut decoder = open(&self.bytes)?.into_decoder().ok()?;
+        if decoder.total_bytes() > MOST_MEMORY {
+            return None;
+        }
+        let turned = decoder.orientation().ok()?;
+        let mut picture = DynamicImage::from_decoder(decoder).ok()?;
+        picture.apply_orientation(turned);
+        let side = picture.width().min(picture.height());
+        let (left, top) = ((picture.width() - side) / 2, (picture.height() - side) / 2);
+        let mut square = picture.crop_imm(left, top, side, side);
+        if side > FACE_SIDE {
+            square = square.resize_exact(FACE_SIDE, FACE_SIDE, FilterType::CatmullRom);
+        }
+        let mut made = Cursor::new(Vec::new());
+        // Only a PNG keeps what's see-through.
+        if square.color().has_alpha() {
+            square.write_to(&mut made, ImageFormat::Png).ok()?;
+        } else {
+            let encoder = JpegEncoder::new_with_quality(&mut made, QUALITIES[0]);
+            square.to_rgb8().write_with_encoder(encoder).ok()?;
+        }
+        Some(Picture::made(&self.name, made.into_inner()))
+    }
+
     /// The picture to send. It takes a while, so not where the window is drawn.
     /// None: it can't be read, so nobody knows what else is in it.
     pub fn cleaned(&self) -> Option<Picture> {
@@ -129,11 +169,7 @@ impl Raw {
             }
             _ => gif_without_notes(&self.bytes)?,
         };
-        Some(Picture {
-            name: self.name.clone(),
-            address: address(&bytes),
-            bytes: bytes.into(),
-        })
+        Some(Picture::made(&self.name, bytes))
     }
 }
 
@@ -344,6 +380,28 @@ pub(crate) mod tests {
         assert!(!has_secret(&clean));
         assert_eq!(kind(&clean), Some("image/jpeg"));
         assert_eq!(size(&clean), (20, 40));
+    }
+
+    #[test]
+    fn a_face_is_the_middle_of_a_photo_and_nothing_else() {
+        let face = |mut bytes: Vec<u8>| {
+            bytes.extend_from_slice(SECRET);
+            let name = "me.png".into();
+            let bytes = bytes.into();
+            Raw { name, bytes }.face().expect("a picture").bytes
+        };
+        let small = face(drawn(30, 20, ImageFormat::Png));
+        assert_eq!(size(&small), (20, 20));
+        let photo = face(drawn(1200, 900, ImageFormat::Jpeg));
+        assert_eq!(size(&photo), (512, 512));
+        assert_eq!(kind(&photo), Some("image/jpeg"));
+        assert!(!has_secret(&small) && !has_secret(&photo));
+        assert!(photo.len() < 1024 * 1024);
+        let nothing = Raw {
+            name: "a.txt".into(),
+            bytes: SECRET.into(),
+        };
+        assert!(nothing.face().is_none());
     }
 
     #[test]

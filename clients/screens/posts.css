@@ -118,6 +118,73 @@
   }
 }
 
+/* :root.high-contrast in public/styles.css. */
+@media (prefers-contrast: more) {
+  :root {
+    --desk: #ffffff;
+    --paper: #ffffff;
+    --shadow: #000000;
+    --field: #ffffff;
+    --ink: #000000;
+    --muted: #333333;
+    --line: #000000;
+    --dash: #000000;
+    --green: #1f4d36;
+    --on-yellow: #000000;
+    --pinned: #5a4000;
+    --desk-dot: #ffffff;
+    --green-dark: #0c2618;
+    --yellow-hover: #f3cf67;
+    --quiet-hover: #f3cf67;
+    --coral-dark: #6b1a12;
+    --focus: #0040b0;
+    --link: #00502f;
+    --green-title: #0c2618;
+    --green-ink: #0c2618;
+    --soft-green: #e2efd0;
+    --quiet-line: #000000;
+    --field-line: #000000;
+    --coral: #8f2416;
+    --error-ink: #6b1a12;
+    --error-soft: #ffffff;
+    --blue: #e2efd0;
+    --owner: #5a4000;
+  }
+}
+
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root {
+    --desk: #000000;
+    --paper: #000000;
+    --shadow: #ffffff;
+    --field: #000000;
+    --ink: #ffffff;
+    --muted: #d6d6d6;
+    --line: #ffffff;
+    --dash: #ffffff;
+    --green: #1f4d36;
+    --on-yellow: #000000;
+    --pinned: #f3cf67;
+    --desk-dot: #000000;
+    --green-dark: #0c2618;
+    --yellow-hover: #f3cf67;
+    --quiet-hover: #0a1a2a;
+    --coral-dark: #8f2416;
+    --focus: #ffd84d;
+    --link: #8ff0b8;
+    --green-title: #ffffff;
+    --green-ink: #ffffff;
+    --soft-green: #0c2618;
+    --quiet-line: #ffffff;
+    --field-line: #ffffff;
+    --coral: #8f2416;
+    --error-ink: #ffc9c0;
+    --error-soft: #000000;
+    --blue: #0a1a2a;
+    --owner: #f3cf67;
+  }
+}
+
 .screen { display: flex; flex-direction: column; flex-grow: 1; background: var(--desk); background-image: radial-gradient(var(--desk-dot) 0.6px, transparent 0.6px); background-size: 12px; color: var(--ink); font-size: 1rem; line-height: 1.6; }
 .page { display: flex; flex-direction: column; flex-grow: 1; overflow-y: auto; padding: 1.6rem 1.25rem 3rem 1.25rem; }
 .page-narrow { padding: 1.45rem 0.625rem 2.5rem 0.625rem; }
@@ -125,7 +192,7 @@
 .grow { flex-grow: 1; }
 .icon { font-family: "Wempos Forum Icons"; font-size: 1.125rem; line-height: 1.1; font-weight: 400; }
 .heading-row { display: flex; align-items: center; gap: 0.55rem; }
-.heading-icon { color: var(--green); font-size: 1.45rem; }
+.heading-icon { color: var(--green-title); font-size: 1.45rem; }
 .muted { color: var(--muted); }
 .small { font-size: 0.85rem; }
 .bold { font-weight: 700; }
@@ -507,6 +574,14 @@
 .wall-note { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.65rem 0.85rem; background: var(--field); border: 1.5px solid var(--line); border-radius: 0.45rem 0.65rem 0.4rem 0.55rem; }
 .wall-pinned { border: 2px solid var(--green); }
 .card-window { width: 22rem; }
+
+/* The settings. */
+.swatch { width: 1.9rem; height: 1.9rem; border: 2px solid var(--ink); border-radius: 0.45rem 0.65rem 0.4rem 0.55rem; }
+.swatch-small { width: 1rem; height: 1rem; border: 1.5px solid var(--ink); border-radius: 0.5rem; }
+.start { text-align: start; }
+.setting-row { display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0.7rem; background: var(--field); border: 1.5px solid var(--line); border-radius: 0.45rem 0.65rem 0.4rem 0.55rem; }
+.setting-picture { width: 2.2rem; height: 2.2rem; border-radius: 0.3rem; }
+.to-scan { width: 14rem; height: 14rem; border: 2px solid var(--ink); border-radius: 0.5rem; background: #ffffff; }
 
 /* Tags, the leaderboard, top posts and the members. */
 .person-row { flex-direction: row; align-items: center; gap: 0.8rem; }

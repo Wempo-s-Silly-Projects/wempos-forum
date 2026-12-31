@@ -47,6 +47,7 @@ use crate::picture::{Picture, Raw};
 use crate::profile::Profile;
 use crate::search::{Search, SearchRequest};
 use crate::server::{clean_origin, one_line, version_in_page, Server, HOME};
+use crate::settings::{Looks, Settings};
 use crate::site::Site;
 use crate::thread::{id_of, Thread, ENOUGH_TO_LIST, FEW};
 use crate::words::Words;
@@ -54,7 +55,9 @@ use crate::words::Words;
 mod extras;
 mod lists;
 mod more;
+mod panels;
 mod profiles;
+mod settings;
 mod tools;
 
 use extras::Over;
@@ -188,6 +191,13 @@ pub enum Ask {
         name: String,
         what: About,
     },
+    /// What a panel of the settings has to know.
+    Setting {
+        source: &'static str,
+        path: String,
+        /// Whose settings: `Settings::turn`.
+        turn: u64,
+    },
 }
 
 pub enum Answer {
@@ -219,6 +229,7 @@ pub enum Answer {
     Paused,
     Names(Vec<Value>),
     About(Value),
+    Setting(Value),
 }
 
 /// Something only the window can do.
@@ -231,6 +242,8 @@ pub enum Step {
     /// In the reader's own browser.
     Browse(Url),
     Copy(String),
+    /// The same for a secret: a phone doesn't show it while it's copied.
+    CopySecret(String),
     /// Show the start of the part that scrolls with this name.
     Top(String),
     /// Bring the piece with this `id` into the window.
@@ -365,6 +378,7 @@ pub struct Kept {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub emoji: Vec<String>,
     pub tone: usize,
+    pub looks: Looks,
 }
 
 impl Kept {
@@ -414,13 +428,17 @@ enum Page {
     Search(Search),
     List(Box<List>),
     Bell(Bell),
+    /// The groups of the settings.
+    Settings,
+    /// One of those groups, with its panels.
+    Group(&'static str),
 }
 
 impl Page {
     /// It opens beside the list, not instead of it.
     fn is_read(&self) -> bool {
         match self {
-            Self::Post(_) | Self::Profile(_) => true,
+            Self::Post(_) | Self::Profile(_) | Self::Group(_) => true,
             Self::List(page) => page.kind.is_text(),
             _ => false,
         }
@@ -448,6 +466,12 @@ enum Asking {
     },
     /// Nobody has to agree to this post any more.
     StopPolicy(i64),
+    Unblock {
+        member: i64,
+        name: String,
+    },
+    /// The member's own account.
+    DropAccount,
 }
 
 /// The list of forums while it's open, and the one being added.
@@ -563,6 +587,9 @@ pub struct App {
     /// The member's folders for saved posts.
     folders: Vec<Value>,
     extras: more::Extras,
+    settings: Settings,
+    /// How much room there was the last time the reader did something.
+    room: Room,
 }
 
 impl App {
@@ -627,6 +654,8 @@ impl App {
             tools: Toolbox::default(),
             folders: vec![],
             extras: more::Extras::default(),
+            settings: Settings::default(),
+            room: Room::Phone,
         }
     }
 
@@ -846,11 +875,25 @@ impl App {
 
     /// What the screen's `act.something(...)` calls do.
     pub fn act(&mut self, name: &str, with: &[Value], window: &Window) -> Vec<Step> {
+        let steps = self.do_act(name, with, window);
+        let in_front = match self.pages.last() {
+            Some(Page::Group(key)) => Some(*key),
+            _ => None,
+        };
+        self.settings.moved(in_front);
+        steps
+    }
+
+    fn do_act(&mut self, name: &str, with: &[Value], window: &Window) -> Vec<Step> {
         let first = with.first().unwrap_or(&Value::Null);
         let text = first.as_str();
         let id = first.as_f64().map(|id| id as i64);
+        self.room = window.room;
         if name == "typed" {
             let said = |at: usize| with.get(at).and_then(Value::as_str);
+            if let Some(name) = text.filter(|name| Self::is_setting(name)) {
+                return self.typed_setting(name, said(1).unwrap_or_default());
+            }
             self.typed(text, said(1));
             let is_text =
                 |name: &&str| *name == NEW || name.starts_with(REPLY) || name.starts_with(EDIT);
@@ -888,6 +931,9 @@ impl App {
             return steps;
         }
         if let Some(steps) = self.act_on_more(name, with, window) {
+            return steps;
+        }
+        if let Some(steps) = self.act_on_settings(name, with) {
             return steps;
         }
         match (name, text, id) {
@@ -941,7 +987,7 @@ impl App {
                     "n" => self.start_post(),
                     "r" => self.refresh(window.room),
                     "w" => {
-                        self.pages.pop();
+                        self.close_page();
                         vec![]
                     }
                     number => self.numbered(number),
@@ -999,7 +1045,7 @@ impl App {
             ("goOn", ..) => self.leaving.take().into_iter().map(Step::Browse).collect(),
             ("back", ..) if self.is_covered() => vec![],
             ("back", ..) => {
-                self.pages.pop();
+                self.close_page();
                 vec![]
             }
             ("closePosts", ..) => {
@@ -1029,7 +1075,7 @@ impl App {
                     || std::mem::take(&mut self.help)
                     || menu.is_some();
                 if !open {
-                    self.pages.pop();
+                    self.close_page();
                 }
                 vec![]
             }
@@ -1188,6 +1234,15 @@ impl App {
         self.seen(room).find(|page| page.is_read())
     }
 
+    /// Closes what's in front. A group beside the list of groups goes with it.
+    fn close_page(&mut self) {
+        let gone = self.pages.pop();
+        let beside = self.room == Room::Three && matches!(gone, Some(Page::Group(_)));
+        if beside && matches!(self.pages.last(), Some(Page::Settings)) {
+            self.pages.pop();
+        }
+    }
+
     fn close_reading(&mut self) {
         while self.pages.last().is_some_and(Page::is_read) {
             self.pages.pop();
@@ -1314,6 +1369,10 @@ impl App {
                 }
             }
             Some(Page::List(page)) => Ask::List(page.start()),
+            Some(Page::Group(key)) => {
+                let key = *key;
+                return self.ask_group(key);
+            }
             _ => return vec![],
         };
         vec![Step::Ask(ask)]
@@ -1335,7 +1394,8 @@ impl App {
                     }
                     return vec![Step::Ask(Ask::Bell)];
                 }
-                Page::Post(_) | Page::Profile(_) | Page::List(_) => {}
+                Page::Settings => return vec![],
+                Page::Post(_) | Page::Profile(_) | Page::List(_) | Page::Group(_) => {}
             }
         }
         let mut steps = vec![Step::Ask(Ask::Posts(self.feed.reload()))];
@@ -1484,6 +1544,7 @@ impl App {
             Some(Page::Bell(_)) => "bell".into(),
             Some(Page::Search(page)) => format!("search-{}", page.turn),
             Some(Page::List(page)) => format!("list-{}", page.turn),
+            Some(Page::Settings) => "settings".into(),
             _ => FEED.into(),
         }
     }
@@ -1494,6 +1555,7 @@ impl App {
             Page::Post(page) => Some(self.post_place(page)),
             Page::Profile(page) => Some(self.profile_place(page)),
             Page::List(page) => Some(format!("list-{}", page.turn)),
+            Page::Group(key) => Some(settings::group_place(key)),
             _ => None,
         }
     }
@@ -1704,6 +1766,9 @@ impl App {
             (Ask::Names { turn, .. }, answer) => self.receive_names(*turn, answer),
             (Ask::About { name, what }, answer) => return self.receive_about(name, *what, answer),
             (Ask::Change(change), answer) => return self.receive_change(change, answer),
+            (Ask::Setting { source, turn, .. }, answer) => {
+                return self.receive_setting(source, *turn, answer);
+            }
             (_, Ok(Answer::Online(online))) => self.online = Some(online),
             (Ask::Edits(id), Ok(Answer::Edits(edits))) => {
                 self.edits.insert(*id, edits);
@@ -1772,6 +1837,7 @@ impl App {
         let writer = member["id"].as_i64();
         self.me = Some(member);
         self.extras.forget();
+        self.settings.forget();
         if let Some(place) = self.place_mut().filter(|place| place.writer != writer) {
             place.drafts.clear();
             place.tries.clear();
@@ -1832,6 +1898,7 @@ impl App {
         self.wanted.clear();
         self.folders.clear();
         self.extras.forget();
+        self.settings.forget();
         self.close_all();
         self.door = why.map(|why| Door {
             trouble: Some(why),
@@ -1890,9 +1957,11 @@ impl App {
                     name: page.name.clone(),
                     what: About::Profile,
                 }),
+                Page::Settings | Page::Group(_) => None,
             };
             ask.map(Step::Ask)
         }));
+        steps.extend(self.settings_again());
         steps
     }
 
@@ -1921,7 +1990,9 @@ impl App {
         let open = self.pages.iter_mut().flat_map(|page| match page {
             Page::Post(page) => page.cards_mut().collect::<Vec<_>>(),
             Page::Search(page) => page.posts_mut().collect(),
-            Page::Bell(_) | Page::Profile(_) | Page::List(_) => vec![],
+            Page::Bell(_) | Page::Profile(_) | Page::List(_) | Page::Settings | Page::Group(_) => {
+                vec![]
+            }
         });
         let all = self.feed.posts.iter_mut().chain(open);
         all.filter(move |post| id_of(post) == id)
@@ -2073,6 +2144,8 @@ impl App {
                 vec![Step::Ask(Ask::Change(Change::DropFolder(folder)))]
             }
             Some(Asking::StopPolicy(post)) => self.stop_policy(post),
+            Some(Asking::Unblock { member, name }) => self.unblock(member, &name),
+            Some(Asking::DropAccount) => self.drop_account(),
             None => vec![],
         }
     }
@@ -2318,6 +2391,9 @@ impl App {
             Answer::Changed(answer) => Ok(answer),
             _ => Err(ForumError::Json("not what it did".into())),
         });
+        if let Change::Setting(setting) = change {
+            return self.setting_changed(setting, answer);
+        }
         if let Err(ForumError::Http(401, why)) = &answer {
             return self.leave(Some(why.clone()));
         }
@@ -2409,7 +2485,7 @@ impl App {
             Change::Poll { post, held, .. } => self.poll_sent(*post, *held, answer.is_ok()),
             Change::RunPoll { post, .. } => self.poll_ran(*post, answer),
             // Nobody waits for that.
-            Change::UseReply(_) => vec![],
+            Change::UseReply(_) | Change::Setting(_) => vec![],
             Change::Give { place, .. } => self.receive_given(place, answer),
             Change::Write { to, body, .. } => {
                 let name = match to {
@@ -2548,6 +2624,7 @@ impl App {
             "/search" if self.site.is_on("search") => {
                 self.look_for(&words, true, "", &asked("sort"))
             }
+            "/" if !asked("settings").is_empty() => self.open_settings(&asked("settings")),
             "/" if url.query().is_none() || newest => self.open(None, newest),
             "/suggestions" => self.open(Some(IDEAS.into()), false),
             path => match path.strip_prefix("/c/") {
@@ -2868,14 +2945,25 @@ impl App {
                 "folders.delete",
             ),
             Asking::StopPolicy(_) => ("policy.stop", None, "policy.stop"),
+            Asking::Unblock { .. } => (
+                "blocks.unblockTitle",
+                Some("blocks.unblockMessage"),
+                "common.unblock",
+            ),
+            Asking::DropAccount => (
+                "profile.deleteAccountTitle",
+                Some("profile.deleteAccountBody"),
+                "feed.deleteAccount",
+            ),
         };
         let (kind, name) = match asking {
             Asking::Block { name, .. } => ("block", name.as_str()),
+            Asking::Unblock { name, .. } => ("undo", name.as_str()),
             Asking::DropFolder { name, .. } => ("delete", name.as_str()),
             Asking::StartOver => ("undo", ""),
             _ => ("delete", ""),
         };
-        let say = |key: &str| self.words.fill(key, &[("name", name)]);
+        let say = |key: &str| self.words.fill(key, &[("name", name), ("username", name)]);
         json!({ "title": say(title), "body": body.map(say), "yes": say(yes), "kind": kind })
     }
 
@@ -2929,7 +3017,6 @@ impl App {
             "pagePlace": reading,
             "deep": self.pages.iter().filter(|page| page.is_read()).count() > 1,
             "held": self.held(window.room),
-            "lively": self.site.is_on("fun"),
             "announcement": self.site.text("global_notice").trim(),
             "boards": boards,
             "board": board,
@@ -2967,6 +3054,7 @@ impl App {
             .chain(self.show_tool_windows())
             .chain(self.show_people(window))
             .chain(self.show_lists(window))
+            .chain(self.show_settings(window))
         {
             view[name] = part;
         }

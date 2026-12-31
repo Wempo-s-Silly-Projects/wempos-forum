@@ -60,10 +60,14 @@ impl<'a> Said<'a> {
         }
     }
 
-    /// JSON, or a form as soon as there's a picture or a GIF.
+    /// JSON, a text on its own, or a form as soon as there's a picture or a GIF.
     fn load(&self) -> Result<Load, ForumError> {
         let Some(files) = self.files else {
-            return Ok(self.body.cloned().map_or(Load::Nothing, Load::Json));
+            return Ok(match self.body.cloned() {
+                None => Load::Nothing,
+                Some(Value::String(text)) => Load::Text(text),
+                Some(body) => Load::Json(body),
+            });
         };
         let mut form = Form::new();
         for (name, value) in self.body.and_then(Value::as_object).into_iter().flatten() {
@@ -153,7 +157,8 @@ impl ForumClient {
         let (method, path, mut body) = change.request();
         let said = Said::of(change, body.as_ref());
         let (mut status, mut answer) = self.call_once(&method, &path, said).await?;
-        if let (true, Some(body)) = (wants_human(status, &answer), body.as_mut()) {
+        let can_prove = body.as_mut().filter(|body| body.is_object());
+        if let (true, Some(body)) = (wants_human(status, &answer), can_prove) {
             body["altcha"] = self.human_answer().await?.into();
             (status, answer) = self
                 .call_once(&method, &path, Said::of(change, Some(body)))

@@ -49,7 +49,8 @@ pub trait MemberPhone: Send + Sync {
     fn draw(&self, screen: String);
     /// An address for the browser.
     fn browse(&self, address: String);
-    fn copy(&self, text: String);
+    /// What's `secret` isn't shown while it's copied.
+    fn copy(&self, text: String, secret: bool);
     /// Put this away encrypted: whoever has it is signed in.
     fn keep(&self, kept: String);
     /// What scrolls in this place starts at its top again.
@@ -369,7 +370,8 @@ fn run(
                 inside.sessions.remove(origin.as_str());
             }
             Step::Browse(url) => phone.browse(url.into()),
-            Step::Copy(text) => phone.copy(text),
+            Step::Copy(text) => phone.copy(text, false),
+            Step::CopySecret(text) => phone.copy(text, true),
             Step::Pick(name) => phone.pick(name),
             Step::Share { title, address } => phone.share(title, address.into()),
             Step::Top(place) => phone.top(place),
@@ -434,7 +436,7 @@ mod tests {
         fn browse(&self, address: String) {
             self.note("browse", address);
         }
-        fn copy(&self, text: String) {
+        fn copy(&self, text: String, _secret: bool) {
             self.note("copy", text);
         }
         fn keep(&self, kept: String) {

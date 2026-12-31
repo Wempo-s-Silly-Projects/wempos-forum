@@ -31,6 +31,7 @@ use serde_json::{json, Value};
 use crate::compose::Poll;
 use crate::more::Deed;
 use crate::picture::Picture;
+use crate::settings::{Body, Setting};
 
 /// The longest a post or reply may be, as in `public/js/write/limits.js`.
 const MOST: usize = 4750;
@@ -114,6 +115,8 @@ pub enum PollChange {
 /// Something a member changes on the forum.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Change {
+    /// What a panel of the settings saves.
+    Setting(Box<Setting>),
     /// "like", "dislike", or None to take it back.
     React {
         post: i64,
@@ -228,6 +231,15 @@ impl Change {
     /// What to send: how, where and what.
     pub fn request(&self) -> (Method, String, Option<Value>) {
         match self {
+            Self::Setting(setting) => (
+                setting.method.clone(),
+                setting.path.clone(),
+                match &setting.body {
+                    Body::Nothing => None,
+                    Body::Json(body) => Some(body.clone()),
+                    Body::Text(text) => Some(Value::String(text.clone())),
+                },
+            ),
             Self::React { post, value } => {
                 let path = format!("/api/posts/{post}/reaction");
                 match value {
@@ -354,6 +366,14 @@ impl Change {
                 pictures: std::slice::from_ref(picture),
                 gifs: &[],
             },
+            Self::Setting(setting) => {
+                let (field, picture) = setting.picture.as_ref()?;
+                Files {
+                    field,
+                    pictures: std::slice::from_ref(picture),
+                    gifs: &[],
+                }
+            }
             _ => return None,
         };
         Some(files).filter(|files| !files.pictures.is_empty() || !files.gifs.is_empty())

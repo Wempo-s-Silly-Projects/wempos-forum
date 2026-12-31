@@ -58,7 +58,17 @@ pub struct TextBox {
     /// The text that the app and this box agree on.
     agreed: Rc<RefCell<String>>,
     does: Rc<RefCell<Does>>,
+    is_password: bool,
+    /// Whether it was on the screen since `forget_passwords` looked.
+    is_seen: bool,
     _heard: [Subscription; 2],
+}
+
+/// A password that isn't on the screen any more isn't kept. Call it before each time the window is drawn.
+pub fn forget_passwords(boxes: &TextBoxes) {
+    let still =
+        |text_box: &mut TextBox| std::mem::take(&mut text_box.is_seen) || !text_box.is_password;
+    boxes.borrow_mut().retain(|_, text_box| still(text_box));
 }
 
 /// Another text from the screen. The cursor goes behind it, like on a page.
@@ -153,6 +163,8 @@ impl TextBox {
             kind,
             agreed,
             does,
+            is_password: props.field("type").as_text() == Some("password"),
+            is_seen: true,
             _heard: heard,
         }
     }
@@ -294,7 +306,7 @@ impl RenderOnce for TextBoxPiece {
             on_act: self.on_act,
         };
         let mut boxes = self.boxes.borrow_mut();
-        let text_box = match boxes.remove(&name) {
+        let mut text_box = match boxes.remove(&name) {
             Some(known) => {
                 known.does.replace(does);
                 known
@@ -304,6 +316,7 @@ impl RenderOnce for TextBoxPiece {
                 TextBox::new(does, &props, long, window, cx)
             }
         };
+        text_box.is_seen = true;
         let told = props.field("value");
         let told = told
             .as_text()

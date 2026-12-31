@@ -170,6 +170,7 @@ impl App {
             .flat_map(|id| self.ask_about_page(id))
             .collect();
         steps.extend(self.ask_for_solved(true));
+        steps.extend(self.settings_again());
         steps
     }
 

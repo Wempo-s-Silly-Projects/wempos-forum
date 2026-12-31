@@ -37,9 +37,10 @@ use crate::altcha::Challenge;
 use crate::app::{Answer, Ask};
 use crate::error::ForumError;
 use crate::feed::{FeedPage, FeedRequest};
-use crate::member::{Secret, FOLDERS};
+use crate::member::{Change, Secret, FOLDERS};
 use crate::models::{Notification, Session};
 use crate::server::{wants_human, Server};
+use crate::settings::{Setting, FACE, PRESENCE};
 use crate::site::Site;
 use crate::CLIENT_HEADER;
 
@@ -60,6 +61,8 @@ const PICTURE_MAX: usize = 16 << 20;
 pub(crate) enum Load {
     Nothing,
     Json(Value),
+    /// Only this, without saying that it's JSON.
+    Text(String),
     Form(Form),
 }
 
@@ -169,6 +172,7 @@ impl ForumClient {
         request = match load {
             Load::Nothing => request,
             Load::Json(payload) => request.json(&payload),
+            Load::Text(text) => request.body(text),
             Load::Form(form) => request.multipart(form).timeout(UPLOAD_TIMEOUT),
         };
         let response = request.send().await.map_err(ForumError::from)?;
@@ -322,10 +326,17 @@ impl ForumClient {
                 let mut body = self.get(self.url("/api/me/notifications")?).await?;
                 Answer::Bell(list(body["notifications"].take()))
             }
-            Ask::Prepare { file, .. } => {
-                let file = file.clone();
+            Ask::Prepare { name, file } => {
+                let (name, file) = (name.clone(), file.clone());
                 // It keeps a processor busy, and others wait for this thread.
-                let ready = tokio::task::spawn_blocking(move || file.cleaned()).await;
+                let ready = tokio::task::spawn_blocking(move || {
+                    if name == FACE {
+                        file.face()
+                    } else {
+                        file.cleaned()
+                    }
+                })
+                .await;
                 let ready = ready.ok().flatten();
                 Answer::Prepared(ready.ok_or_else(|| ForumError::Json("not a picture".into()))?)
             }
@@ -362,6 +373,12 @@ impl ForumClient {
                 Answer::About(self.get(self.url(&what.address(name))?).await?)
             }
             Ask::Change(change) => Answer::Changed(self.change(change).await?),
+            Ask::Setting { path, .. } if path == PRESENCE => {
+                // Saying nothing asks what the forum knows.
+                let said = Setting::question(path);
+                Answer::Setting(self.change(&Change::Setting(Box::new(said))).await?)
+            }
+            Ask::Setting { path, .. } => Answer::Setting(self.get(self.url(path)?).await?),
             Ask::Suggested(id) => {
                 let mut body = self
                     .get(self.url(&format!("/api/posts/{id}/suggested"))?)

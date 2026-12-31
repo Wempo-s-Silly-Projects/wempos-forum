@@ -35,8 +35,7 @@ export function translate({ name, js, css = "", language }) {
   if (!Object.hasOwn(LANGUAGES, language)) throw new Error(`"${language}" isn't one of ${Object.keys(LANGUAGES).join(", ")}`);
   const lang = LANGUAGES[language];
   const body = emitModule(js, `${name}.js`, lang);
-  const rules = readCss(css, `${name}.css`).map(({ name: rule, when, style }) => ({
-    name: rule, when, style: Object.entries(FIELDS).filter(([field]) => style[field] !== undefined).map(([field, kind]) => [field, kind, style[field]]),
-  }));
+  const listed = (style) => Object.entries(FIELDS).filter(([field]) => style[field] !== undefined).map(([field, kind]) => [field, kind, style[field]]);
+  const rules = readCss(css, `${name}.css`).map(({ name: rule, when, style, strong }) => ({ name: rule, when, style: listed(style), strong: listed(strong) }));
   return { file: lang.file(name), code: `${lang.module({ name, body, rules })}\n` };
 }

@@ -20,11 +20,15 @@
 
 package com.wemposforum.app
 
+import android.app.UiModeManager
 import android.content.ActivityNotFoundException
 import android.content.ClipData
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.os.PersistableBundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.result.PickVisualMediaRequest
@@ -35,6 +39,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
@@ -45,6 +50,9 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.wemposforum.shell.ForumScreen
 import kotlinx.coroutines.delay
+import wempiler.Rule
+import wempiler.fitted
+import wempiler.screens.posts.STRONG
 import wempiler.screens.posts.STYLES
 import wempiler.screens.posts.posts
 
@@ -55,9 +63,6 @@ class ForumActivity : ComponentActivity() {
     /** More than fit in a post, so the app can say which ones it left out. */
     const val MOST_FILES = 10
   }
-
-  // --desk in clients/screens/posts.css, light and dark.
-  private val table = Color(0xfff7efdc) to Color(0xff131b27)
 
   // With this app, not the first one Android's own factory ever saw: tests start several.
   private val model: ForumModel by viewModels { viewModelFactory { initializer { ForumModel(application) } } }
@@ -79,12 +84,27 @@ class ForumActivity : ComponentActivity() {
         enableEdgeToEdge(bars, bars)
       }
       LaunchedEffect(model.leaving) { model.leaving?.let { open(it); model.left() } }
-      LaunchedEffect(model.copied) { model.copied?.let { copy(it); model.left() } }
+      LaunchedEffect(model.copied) { model.copied?.let { (text, secret) -> copy(text, secret); model.left() } }
       LaunchedEffect(model.shared) { model.shared?.let { (title, address) -> share(title, address); model.left() } }
       LaunchedEffect(model.picking) { if (model.picking != null) { model.picks(); pick() } }
       BackHandler(shown.canGoBack) { model.act("close", emptyList()) }
-      ForumScreen(posts(shown.state), STYLES, shown.dark, if (shown.dark) table.second else table.first, model::picture, model.places, model::act)
+      val look = shown.state.field("look")
+      val strong = when (look.field("contrast").asText()) { "on" -> true; "off" -> false; else -> phoneWantsContrast() }
+      val styles = remember(look.toJson(), strong) { fitted(STYLES, STRONG.takeIf { strong }, look) }
+      val around = remember(styles, shown.dark) { table(styles, shown.dark) }
+      ForumScreen(posts(shown.state), styles, shown.dark, around, model::picture, model.places, look.field("plain").truthy(), model::act)
     }
+  }
+
+  /** Newer phones have a setting for more contrast: 0 is the usual, 1 the most. */
+  private fun phoneWantsContrast() =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && getSystemService(UiModeManager::class.java).contrast > 0f
+
+  /** The color of the page, for behind the phone's own bars. */
+  private fun table(styles: List<Rule>, dark: Boolean): Color {
+    val (light, night) = checkNotNull(styles.first { it.name == "screen" }.style.background)
+    val color = if (dark) night else light
+    return Color((color shr 8) or ((color and 0xff) shl 24))
   }
 
   override fun onStop() {
@@ -92,7 +112,12 @@ class ForumActivity : ComponentActivity() {
     super.onStop()
   }
 
-  private fun copy(text: String) = getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(null, text))
+  private fun copy(text: String, secret: Boolean) {
+    val clip = ClipData.newPlainText(null, text)
+    // Newer phones show what was copied for a moment, and keyboards can remember it.
+    if (secret && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
+    getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+  }
 
   private fun pick() {
     // A phone without a picker and without files: there is nothing to pick from.

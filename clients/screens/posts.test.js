@@ -128,7 +128,7 @@ it("every button has an icon", () => {
   const styled = ["button", "view", "tab", "menu-item", "side-item", "bar-item", "post-tag", "footer-link"];
   for (const [name, tree] of Object.entries(drawn)) {
     const bare = find(tree, ({ tag, props }) => tag === "button" && props.class?.split(" ").some((look) => styled.includes(look)))
-      .filter((button) => !find(button, ({ props }) => ["icon", "emoji-face"].some((look) => props.class?.split(" ").includes(look))).length);
+      .filter((button) => !find(button, ({ props }) => ["icon", "emoji-face", "swatch"].some((look) => props.class?.split(" ").includes(look))).length);
     // The choices of a search share the icon at the start of their row; the picked one has a check.
     assert.deepEqual(bare.map(words).filter((text) => !/^ ?(any time|all time|past \w+|last \d+ days|most relevant|newest|joined|likes \w+|posts|replies)$/.test(text)), [], name);
   }
@@ -254,4 +254,33 @@ it("the rules, the terms and who runs the forum are pages in the app", () => {
   assert.match(said.aboutForum, /a forum about stairs and soup.*mossgoblin42.*pixelpickle/s);
   const feeds = (tree) => find(tree, ({ on }) => on.click?.some((call) => call.do === "copyFeed")).map(words);
   assert.equal(feeds(drawn.latest ?? drawn.phone ?? drawn.guest)[0]?.trim().endsWith("RSS"), true);
+});
+
+it("the settings have what the website's settings have", () => {
+  const pressed = (tree, name) => find(tree, ({ on }) => on.click?.some((call) => call.do === name)).map(({ on }) => on.click.find((call) => call.do === name).with);
+  const boxes = (tree) => find(tree, ({ props }) => props.name?.startsWith("set-")).map(({ props }) => props.name.slice(4));
+  const groups = ["profile", "account", "security", "twofactor", "appearance", "fun", "notifications", "people", "moderation"].map((key) => [key]);
+  for (const name of ["settings", "deskSettings", "bigSettings"]) assert.deepEqual(pressed(drawn[name], "openGroup"), groups, name);
+  assert.match(said.bigSettings, /edit your profile/, "with room for it the first one is open");
+  assert.deepEqual(pressed(drawn.guestSettings, "openGroup"), [["appearance"], ["fun"]]);
+  assert.match(said.foundSettings, /change your password.*security.*passkeys.*two-factor & passkeys/s);
+  assert.match(said.setProfile, /bio.*pronouns.*YouTube.*profile color.*profile header.*status.*profile picture.*about me.*favorite soup.*first pet.*getting started.*2 of 3 done.*CSS/s);
+  assert.ok(["bio", "pronouns", "status-text", "field-1"].every((name) => boxes(drawn.setProfile).includes(name)), boxes(drawn.setProfile).join());
+  assert.ok(!boxes(drawn.setProfile).includes("field-4"), "that one was for once");
+  assert.match(said.setAccount, /hide my profile.*your posts on other servers.*delete Wempo Account/s);
+  assert.match(said.setSecurity, /update password.*signed in: 2.*my soup bot.*webhooks.*bot\.example.*switched off.*send a test/s);
+  assert.match(said.setTwoSteps, /turn off two-factor.*backup codes left: 1.*running low.*my laptop.*add a passkey/s);
+  assert.match(said.scanning, /MADEUPMADEUP.*copy code.*6-digit code from your app.*turn on two-factor/s);
+  assert.equal(find(drawn.scanning, ({ props }) => props.class?.includes("to-scan"))[0].props.src.startsWith("own:"), true);
+  assert.match(said.setLook, /larger.*high contrast.*square corners.*my links.*soup board/s);
+  assert.match(said.setFun, /typed headline.*soup_bowl.*waiting for review.*withdraw/s);
+  assert.match(said.setPeople, /@wasp.*unblock.*blocked by them.*unfollow.*invisible.*copy invite link/s);
+  assert.match(said.setModeration, /warning.*why: spam.*one soup is enough.*SOUP SOUP SOUP.*send appeal/s);
+});
+
+it("a password in the settings can't be read over your shoulder", () => {
+  for (const name of ["setSecurity", "setAccount"]) {
+    const secret = find(drawn[name], ({ props }) => props.name?.includes("password"));
+    assert.ok(secret.length > 0 && secret.every(({ props }) => props.type === "password"), name);
+  }
 });

@@ -42,7 +42,7 @@ use gpui::{
 use wempiler::{style_while, Rule, Style, Value};
 
 use text_box::TextBoxPiece;
-pub use text_box::{TextBox, TextBoxes};
+pub use text_box::{forget_passwords, TextBox, TextBoxes};
 pub use turned::Face;
 use turned::{Letters, Sheet, Turn};
 pub use typing::Entered;
@@ -67,7 +67,7 @@ pub type Pictures = Rc<dyn Fn(&str) -> Option<ImageSource>>;
 
 #[derive(Clone)]
 pub struct Screen {
-    pub styles: &'static [Rule],
+    pub styles: Rc<[Rule]>,
     pub dark: bool,
     /// Arabic or Hebrew: everything starts on the right.
     pub right_to_left: bool,
@@ -209,7 +209,7 @@ impl Screen {
         let props = piece.field("props");
         let classes = props.field("class");
         let mut style = classes.as_text().map_or(Style::NONE, |classes| {
-            style_while(classes, self.styles, &self.now(place))
+            style_while(classes, &self.styles, &self.now(place))
         });
         // `style: { ... }` is for what only the data knows: one color of its own.
         let own = props.field("style");
@@ -570,7 +570,7 @@ impl Screen {
         };
         let focused = style_while(
             classes.as_text().unwrap_or_default(),
-            self.styles,
+            &self.styles,
             &["focus"],
         );
         let ring = focused

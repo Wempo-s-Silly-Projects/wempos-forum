@@ -62,6 +62,13 @@ class Pictures(private val assets: AssetManager, private val ask: (String) -> Un
 
   fun put(address: String, picture: ImageBitmap) { here[address] = picture }
 
+  /** The reader's own pictures, and codes to scan, go when no screen has them any more. */
+  fun keepOwn(screen: String) {
+    val gone = asked.filter { it.startsWith("own:") && it !in screen }
+    here.keys.removeAll(gone.toSet())
+    asked.removeAll(gone.toSet())
+  }
+
   fun clear() {
     here.clear()
     asked.clear()

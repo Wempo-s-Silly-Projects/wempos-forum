@@ -53,6 +53,7 @@ pub mod profile;
 pub mod search;
 pub mod server;
 pub mod session;
+pub mod settings;
 pub mod site;
 pub mod text;
 pub mod thread;

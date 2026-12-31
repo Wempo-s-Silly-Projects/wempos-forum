@@ -27,7 +27,7 @@ mod style;
 
 use std::sync::Arc;
 
-pub use style::{style_of, style_while, Rule, Style};
+pub use style::{fitted, style_of, style_while, Rule, Style};
 
 /// Any JavaScript value a screen can hold. Copies are cheap: lists and objects
 /// are shared, and nothing can change them.

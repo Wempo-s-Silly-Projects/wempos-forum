@@ -767,5 +767,28 @@
   },
   "templates": { "general": "what's on your mind:\n\nwhich snack goes with it:", "help": "what broke:" },
   "hint": { "message": { "id": "dominating_topic" } },
-  "preview": { "ok": true, "preview": { "url": "https://snacks.example/soup", "title": "soup, ranked", "description": "every soup there is, from fine to very good.", "siteName": "Snacks", "host": "snacks.example" } }
+  "preview": { "ok": true, "preview": { "url": "https://snacks.example/soup", "title": "soup, ranked", "description": "every soup there is, from fine to very good.", "siteName": "Snacks", "host": "snacks.example" } },
+  "settings": {
+    "fields": { "fields": [
+      { "id": 1, "label": "favorite soup", "kind": "text", "editable": true, "showOnProfile": true },
+      { "id": 2, "label": "tea or cocoa", "kind": "dropdown", "options": ["tea", "cocoa"], "editable": true, "showOnProfile": true },
+      { "id": 3, "label": "is a frog", "kind": "checkbox", "editable": true, "showOnProfile": false },
+      { "id": 4, "label": "first pet", "kind": "text", "editable": false, "showOnProfile": true }
+    ], "values": { "1": "tomato", "2": "cocoa", "4": "a snail" } },
+    "tutorial": { "steps": [{ "id": "avatar", "done": true }, { "id": "bio", "done": true }, { "id": "post", "done": false }] },
+    "hidden": { "hidden": false },
+    "fediverse": { "allowed": true },
+    "safety": { "totpEnabled": true, "otherSessions": 2, "backupCodesLeft": 1 },
+    "keys": { "keys": [{ "id": 4, "name": "my soup bot", "prefix": "made", "lastUsedAt": "2026-12-28T10:00:00.000Z" }], "max": 5, "scopes": ["whoami", "unread"] },
+    "hooks": { "webhooks": [{ "id": 2, "url": "https://bot.example/soup", "events": ["reply.created"], "isOff": true }], "max": 5, "events": ["thread.created", "reply.created"] },
+    "passkeys": { "passkeys": [{ "id": 7, "name": "my laptop", "createdAt": "2026-11-02T10:00:00.000Z" }] },
+    "links": { "community": [], "mine": [{ "id": 3, "label": "soup board", "href": "/c/general" }], "max": { "mine": 10 } },
+    "emoji": { "emoji": [{ "id": 5, "name": "soup_bowl", "status": "pending", "url": "/api/emoji/5" }] },
+    "kinds": { "muted": ["mention"], "kinds": ["reply", "mention"] },
+    "blocks": { "blocks": [{ "id": 9, "username": "wasp", "ownDirection": true }, { "id": 10, "username": "bee", "ownDirection": false }] },
+    "following": { "following": [{ "id": 3, "username": "mossgoblin42" }] },
+    "presence": { "invisible": true },
+    "cases": { "cases": [{ "id": 12, "outcome": "warning", "status": "active", "createdAt": "2026-12-01T10:00:00.000Z", "infractions": [{ "reason": "spam", "snapshot": "SOUP SOUP SOUP" }], "moderatorNote": "one soup is enough" }] },
+    "twoStep": { "secret": "MADEUPMADEUP", "otpauth": "otpauth://totp/Demo:pixelpickle?secret=MADEUPMADEUP" }
+  }
 }

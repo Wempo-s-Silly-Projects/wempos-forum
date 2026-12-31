@@ -20,7 +20,7 @@
 
 // Reads a small, strict part of CSS: one class per rule (with :hover, :active
 // or :focus-visible behind it if you like), and variables in :root with a dark
-// version. Anything else is an error, never skipped, so a
+// version and one with more contrast. Anything else is an error, never skipped, so a
 // screen can't quietly look different from what its author wrote.
 import { Untranslatable } from "./fault.js";
 
@@ -224,12 +224,21 @@ function readProperty(name, value, color, fail) {
   return Object.hasOwn(readers, name) ? readers[name]() : fail(`"${name}" can't be translated yet`);
 }
 
-const DARK = /^@media \(prefers-color-scheme: ?dark\)$/;
+/** The versions :root can have besides the usual one. */
+const LOOKS = [
+  [/^@media \(prefers-color-scheme: ?dark\)$/, "dark"],
+  [/^@media \(prefers-contrast: ?more\)$/, "strong"],
+  [/^@media \(prefers-contrast: ?more\) and \(prefers-color-scheme: ?dark\)$/, "strongDark"],
+];
+const lookOf = (selector) => LOOKS.find(([pattern]) => pattern.test(selector))?.[1];
 
-/** CSS text -> [{ name, when, style }] in the order written; a color is [light, dark]. */
+/**
+ * CSS text -> [{ name, when, style, strong }] in the order written; a color is [light, dark].
+ * `strong` has the colors that are others where the reader wants more contrast.
+ */
 export function readCss(text, file) {
   const { all, read, declarations, stop } = blocks(text, file);
-  const variables = { light: new Map(), dark: new Map() };
+  const variables = { light: new Map(), dark: new Map(), strong: new Map(), strongDark: new Map() };
   const collect = (block, into) => {
     for (const { name, value, start } of declarations(block)) {
       if (!name.startsWith("--")) stop(":root is only for variables like --ink", start);
@@ -238,10 +247,11 @@ export function readCss(text, file) {
   };
   for (const block of all) {
     if (block.selector === ":root") collect(block, variables.light);
-    if (!DARK.test(block.selector)) continue;
+    const look = lookOf(block.selector);
+    if (!look) continue;
     for (const inner of read(block.from, block.to)) {
-      if (inner.selector !== ":root") stop("only :root can have a dark version", inner.start);
-      collect(inner, variables.dark);
+      if (inner.selector !== ":root") stop("only :root can have a dark version or one with more contrast", inner.start);
+      collect(inner, variables[look]);
     }
   }
   const color = (value, fail) => {
@@ -250,12 +260,20 @@ export function readCss(text, file) {
     const light = variables.light.get(name);
     return light ? [light, variables.dark.get(name) ?? light] : fail(`${name} isn't set in :root`);
   };
-  return all.filter(({ selector }) => selector !== ":root" && !DARK.test(selector)).map((block) => {
+  const strongColor = (value, fail) => {
+    const usual = color(value, fail);
+    const name = value.slice("var(".length, -1);
+    const light = variables.strong.get(name);
+    return [light ?? usual[0], variables.strongDark.get(name) ?? light ?? usual[1]];
+  };
+  return all.filter(({ selector }) => selector !== ":root" && !lookOf(selector)).map((block) => {
     const [, name, when = ""] = /^\.([a-z][\w-]*)(:[a-z-]+)?(?::not\(:disabled\))?$/i.exec(block.selector) ?? [];
     if (!name || !Object.hasOwn(WHEN, when)) stop(`"${block.selector}": a rule is for one class, like .card or .card:hover`, block.start);
-    const style = declarations(block).reduce((sofar, { name: property, value, start }) => ({
-      ...sofar, ...readProperty(property, value, color, (message) => stop(message, start)),
+    const styled = (colors) => declarations(block).reduce((sofar, { name: property, value, start }) => ({
+      ...sofar, ...readProperty(property, value, colors, (message) => stop(message, start)),
     }), {});
-    return { name, when: WHEN[when], style };
+    const style = styled(color);
+    const others = Object.entries(styled(strongColor)).filter(([field, value]) => FIELDS[field] === "color" && String(value) !== String(style[field]));
+    return { name, when: WHEN[when], style, strong: Object.fromEntries(others) };
   });
 }

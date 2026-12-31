@@ -113,6 +113,12 @@ impl Forum {
                 Ask::Bell => Answer::Bell(list("notifications")),
                 Ask::Check(address) => Answer::Server(server(address, "Moss Forum", "1.0.0")),
                 Ask::Suggested(_) => Answer::Suggested(list("suggested").into()),
+                Ask::Setting {
+                    source: "profile", ..
+                } => Answer::Setting(self.made_up["people"]["own"].clone()),
+                Ask::Setting { source, .. } => {
+                    Answer::Setting(self.made_up["settings"][source].clone())
+                }
                 Ask::Who => Answer::Member(self.me.clone()),
                 Ask::About { name, what } => Answer::About(match what {
                     About::Posts(_) => json!({ "threads": self.made_up["posts"] }),
@@ -133,6 +139,9 @@ impl Forum {
                 Ask::Code { .. } | Ask::SignOut => continue,
                 Ask::Change(change) => Answer::Changed(match change {
                     Change::Write { .. } => json!({ "id": 18 }),
+                    Change::Setting(setting) if setting.path == "/api/me/totp/setup" => {
+                        self.made_up["settings"]["twoStep"].clone()
+                    }
                     _ => json!({ "ok": true }),
                 }),
             };
@@ -615,6 +624,62 @@ fn main() -> Outcome<()> {
         "guestAnswers".into(),
         guest.after("en", std::slice::from_ref(&open), desk)?,
     );
+
+    // And everything there is for the settings.
+    let mut whole = rich(member.me.clone().map(|mut me| {
+        me["totpEnabled"] = json!(true);
+        me
+    }));
+    let more = "discourse-narrative-bot,user-api-keys,webhooks,custom-sidebar-sections,fediverse,";
+    whole.page = whole
+        .page
+        .replace(
+            &format!("{name}content=\""),
+            &format!("{name}content=\"{more}"),
+        )
+        .replace(
+            "content=\"{",
+            "content=\"{&quot;allow_users_to_hide_profile&quot;: true, ",
+        );
+    let group = |key: &str| ("openSettings", json!([key]));
+    let choose = |id: &str, value: &str| ("chooseSetting", json!([id, value]));
+    let two_steps = [
+        group("twofactor"),
+        typed("set-two-step-password", "made up"),
+        ("pressSetting", json!(["two-step"])),
+    ];
+    let strong = [
+        group("appearance"),
+        choose("size", "larger"),
+        choose("contrast", "on"),
+    ];
+    for (name, acts, window) in [
+        ("settings", &[group("")][..], phone),
+        ("deskSettings", &[group("")][..], desk),
+        ("bigSettings", &[group("")][..], big),
+        (
+            "foundSettings",
+            &[group(""), typed("find-setting", "pass")][..],
+            phone,
+        ),
+        ("setProfile", &[group("profile")][..], phone),
+        ("setAccount", &[group("account")][..], big),
+        ("setSecurity", &[group("security")][..], phone),
+        ("setTwoSteps", &[group("twofactor")][..], big),
+        ("setLook", &strong[..], big),
+        ("setFun", &[group("fun")][..], phone),
+        ("setNotices", &[group("notifications")][..], desk),
+        ("setPeople", &[group("people")][..], phone),
+        ("setModeration", &[group("moderation")][..], big),
+    ] {
+        states.insert(name.into(), whole.after("en", acts, window)?);
+    }
+    states.insert(
+        "guestSettings".into(),
+        forum.after("en", &[group("")], phone)?,
+    );
+    whole.me.clone_from(&member.me);
+    states.insert("scanning".into(), whole.after("en", &two_steps, phone)?);
 
     let mut marked = rich(member.me.clone());
     marked.made_up["thread"]["body"] = marked.made_up["marked"].clone();

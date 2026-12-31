@@ -106,8 +106,8 @@ class ForumModel(app: Application) : AndroidViewModel(app) {
   /** An address on its way to the browser. */
   var leaving by mutableStateOf<String?>(null)
     private set
-  /** A text on its way to the clipboard. */
-  var copied by mutableStateOf<String?>(null)
+  /** A text on its way to the clipboard, and whether it's a secret. */
+  var copied by mutableStateOf<Pair<String, Boolean>?>(null)
     private set
   /** A post on its way to another app: its title and address. */
   var shared by mutableStateOf<Pair<String, String>?>(null)
@@ -138,10 +138,10 @@ class ForumModel(app: Application) : AndroidViewModel(app) {
     forum = Forum(vault.read(), languages, dark, setup.screenWidthDp.toFloat(), object : MemberPhone {
       override fun draw(screen: String) {
         val state = Value.fromJson(screen)
-        window.post { show(state) }
+        window.post { pictures.keepOwn(screen); show(state) }
       }
       override fun browse(address: String) { window.post { leaving = address } }
-      override fun copy(text: String) { window.post { copied = text } }
+      override fun copy(text: String, secret: Boolean) { window.post { copied = text to secret } }
       override fun keep(kept: String) { writer.execute { if (!vault.write(kept)) window.post { if (!closed) forum.notKept() } } }
       override fun top(place: String) { window.post { places.top(place) } }
       override fun show(id: String, spot: Spot) {
