@@ -17,6 +17,11 @@ _wempos_forum() {
   for ((index = 1; index < COMP_CWORD; index++)); do
     [[ ${COMP_WORDS[index]} == -* ]] || typed+=("${COMP_WORDS[index]}")
   done
+  # "@an" becomes a member's name.
+  if [[ $current == @?* ]]; then
+    mapfile -t COMPREPLY < <("${COMP_WORDS[0]}" mention "$current" 2>/dev/null)
+    return
+  fi
   while IFS= read -r line; do
     read -ra parts <<<"$line"
     local fits=1 place=0

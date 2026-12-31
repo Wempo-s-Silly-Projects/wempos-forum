@@ -443,7 +443,8 @@ POST /api/emoji
 GET /api/emoji/i/{id}
 GET /api/emoji/mine
 DELETE /api/emoji/{id}
-GET /api/key/*
+GET /api/key/unread
+GET /api/key/whoami
 GET /api/kids/consent
 POST /api/kids/consent
 GET /api/kids/parent

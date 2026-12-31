@@ -20,9 +20,11 @@
 
 /** Something the person can do something about: shown as one line, without a stack. */
 export class Oops extends Error {
-  constructor(message, { status = 0, body = null } = {}) {
+  constructor(message, { status = 0, body = null, isOffline = false } = {}) {
     super(message);
     this.status = status;
     this.body = body;
+    /** No answer came at all. */
+    this.isOffline = isOffline;
   }
 }

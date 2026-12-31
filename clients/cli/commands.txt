@@ -23,14 +23,26 @@
 # "~ METHOD path | why" is an address that isn't a command, and why.
 
 ## The program
-signin [username] | SELF GET /api/session POST /api/auth/login POST /api/auth/totp | sign in
+signin [username] --key:yes | SELF GET /api/session POST /api/auth/login POST /api/auth/totp GET /api/key/whoami GET /api/key/unread | sign in (--key: with an API key you made on the website)
 signout | SELF POST /api/auth/logout | sign out on this computer
 forums | SELF GET /api/version GET /api/branding | the forums you know, and which one you're on
 forums add <address> | SELF | add another Wempo's Forum and go there
 forums use <address> | SELF | go to one you know. every forum keeps its own sign-in
 forums remove <address> | SELF | sign out there and forget it
+home | SELF GET /api/session GET /api/branding GET /api/banner GET /api/welcome GET /api/traditions/showcase GET /api/site | the front page: the hello, what's on top, today's card if you're new, and the posts
+tips | SELF GET /api/session | today's card for new members
+tips hide | SELF | put it away
+tips off | SELF | no welcome tips any more
+tips on | SELF | show them again
+tour | SELF | a quick tour
 browse | SELF | the forum, full screen (Node only)
 watch [post] | SELF GET /api/me/notifications GET /api/live | tell you when something new happens, or when somebody replies to a post
+offline | SELF POST /api/posts/still-visible | posts you can read without a line, and replies that wait for one
+offline send | SELF | send the waiting ones again now
+offline drop <number:int> | SELF | throw a waiting reply away
+offline clear | SELF | throw all of it away
+language [code] | SELF | the forum's languages, or pick one: language es
+update | SELF | ask npm if there's a new version of this program (Node only)
 help [words] | SELF | every command, or the ones with a word in them
 open [page] | SELF | open a page of the website in your browser
 completion | SELF | print the tab completion for bash (Node only)
@@ -53,6 +65,9 @@ top [period:day|month|year|all] --page:int | GET /api/top-lists | the most liked
 filter <q> --page:int | GET /api/list-filter | posts by filter, like: "board:help solved:no"
 search <q> --by --replies:say(replies)=in --since:any|week|month|year --sort:relevant|new | GET /api/search | search posts and people
 search full <q> --sort:relevant|new --cursor | GET /api/search/full | word search over posts and replies
+searches | SELF | your last 8 searches, kept on this computer only
+searches clear | SELF | forget them
+mention <name> | SELF GET /api/search | who you mean by the start of a name, for an @mention
 tags | GET /api/tags | every tag
 tag <tag> --before | GET /api/tags/{tag}/posts | the posts of one tag
 leaderboard [period:all|month|week] | GET /api/leaderboard | who has the most points
@@ -200,6 +215,9 @@ me links | GET /api/sidebar-links | your menu links
 me links add <label> <href> --everyone:say(community)=scope | POST /api/sidebar-links {scope="mine"} | add one (--everyone: for the whole forum)
 me links delete <id:int> | DELETE /api/sidebar-links/{id} | remove one
 emoji | GET /api/emoji | the forum's own emoji
+emoji find [words] | SELF GET /api/emoji | find an emoji to copy, like: emoji find red heart (no words: your last ones)
+emoji groups [group] | SELF | every emoji of a group, like: emoji groups food
+emoji tone <tone> | SELF | your skin tone, 0 (none) to 5
 emoji new <name> <image:file> | POST /api/emoji | send in an emoji
 emoji delete <id:int> | !DELETE /api/emoji/{id} | delete one of yours
 emoji picture <id:int> --out | SAVE /api/emoji/i/{id} | save an emoji's picture
@@ -457,15 +475,12 @@ import claim <job:int=jobId> <member:=sourceId> | POST /api/admin/import/claim-l
 ~ POST /api/me/push/subscriptions | only a browser can get push messages
 ~ POST /api/me/push/unsubscribe | only a browser can get push messages
 ~ POST /api/me/push/opened | only a browser can get push messages
-~ POST /api/client-errors | the website reports its own errors
+~ POST /api/client-errors | sent by itself when this program breaks
 ~ POST /api/vitals | the website measures its own speed
 ~ POST /api/experiments/{name}/seen | the website counts who saw an experiment
-~ POST /api/posts/still-visible | for posts the website keeps offline
 ~ GET /api/translate-models/* | the browser's own translator
-~ GET /api/site | settings for the website's pages
 ~ GET /api/site-texts | the website's own words
 ~ GET /api/version/schema | for the release train
-~ GET /api/key/* | for API keys: "me" says the same
 ~ GET /api/automod* | for the moderation program the owner runs
 ~ POST /api/automod/action | for the moderation program the owner runs
 ~ POST /api/relay/* | for Wempo's Blog

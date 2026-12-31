@@ -22,8 +22,12 @@
 import { emitKeypressEvents } from "node:readline";
 import { stripVTControlCharacters } from "node:util";
 import { askLine } from "./ask.js";
+import { homeViews, rememberSearch, searches, todaysCard } from "./extras.js";
+import { readOffline } from "./offline.js";
 import { Oops } from "./oops.js";
+import { relativeTime } from "./show.js";
 import { cleanText, dim, wrap } from "./text.js";
+import { playToy } from "./toy.js";
 
 const { stdin, stdout } = process;
 const BOARDS = ["", "general", "suggestions", "game-dev", "showcase", "help", "updates", "polls"];
@@ -32,6 +36,7 @@ const KEYS = `In a list
   j, k or the arrows   the next post, the one before
   enter                open it
   tab                  the next board
+  v                    another view: active, newest, saved, yours
   g                    look for new posts
 
 In a post
@@ -54,6 +59,7 @@ Anywhere (in a post, for the reply that's marked)
   c, o                 copy the link, open it in your browser
   x                    show or cover spoilers
   /                    search
+  H                    the front page: the hello, and today's tips
   u                    your notifications
   :                    any command
   q                    quit`;
@@ -61,6 +67,14 @@ Anywhere (in a post, for the reply that's marked)
 const LOOK_MS = 120_000;
 const AWAY_MS = 30 * 60_000;
 const LIKES_FOR_TOP = 2;
+const SECRET = "up up down down left right left right b a";
+const VIEWS = {
+  latest: { path: "/api/posts", key: "feed.viewActive", name: "active" },
+  new: { path: "/api/posts?sort=new", key: "feed.viewNewest", name: "newest" },
+  bookmarks: { path: "/api/me/bookmarks", key: "nav.savedPosts", name: "saved posts" },
+  posted: { path: "/api/posts?mine=1", key: "feed.myPosts", name: "my posts" },
+};
+const labelKey = (board) => `boards.${board.replace(/-(\w)/g, (_, letter) => letter.toUpperCase())}Label`;
 
 // The marked one is swapped around, also after a look inside it ends.
 // eslint-disable-next-line no-control-regex
@@ -138,19 +152,27 @@ export async function browse(cli) {
   async function loadList(title, path) {
     const body = await get(path);
     before = [];
-    view = { title, posts: body.posts ?? [], next: body.nextBefore, path, at: 0, top: 0, open: null };
+    view = { title, posts: body.posts ?? body.bookmarks ?? [], next: body.nextBefore, path, at: 0, top: 0, open: null };
     live.watch(0);
     message = view.posts.length ? "" : "nothing here yet.";
   }
-  const loadBoard = (board) => loadList(board || "newest posts", `/api/posts${board ? `?board=${board}` : ""}`);
+  const loadBoard = (name) => loadList(cleanText(cli.words.say(labelKey(name), name)), `/api/posts?board=${name}`);
+  const loadView = (name) => loadList(cleanText(cli.words.say(VIEWS[name].key, VIEWS[name].name)), VIEWS[name].path);
   async function loadMore() {
     if (!view.next) return;
     const body = await get(`${view.path}${view.path.includes("?") ? "&" : "?"}before=${encodeURIComponent(view.next)}`);
-    view = { ...view, posts: [...view.posts, ...(body.posts ?? [])], next: body.nextBefore };
+    view = { ...view, posts: [...view.posts, ...(body.posts ?? body.bookmarks ?? [])], next: body.nextBefore };
   }
   const newest = (replies) => Math.max(0, ...replies.map(({ id }) => id));
   async function openPost(id) {
-    const open = await get(`/api/posts/${id}`);
+    let kept;
+    const open = await get(`/api/posts/${id}`).catch((error) => {
+      kept = error.isOffline && readOffline(cli.site, cli.forum.me).posts.find(({ post }) => post.id === id);
+      if (!kept) throw error;
+      return kept.post;
+    });
+    if (kept) message = `no line right now. this is how it was ${relativeTime(kept.savedAt / 1000, Math.floor(Date.now() / 1000))}.`;
+    else cli.keep({ method: "GET", path: "/api/posts/{post}" }, {}, open);
     const from = view;
     before = [...before, from];
     view = { title: `#${cleanText(open.id)}${open.board ? ` in ${cleanText(open.board)}` : ""}`, open: { ...open, replies: open.replies ?? [] }, at: 0, top: 0, seen: newest(open.replies ?? []) };
@@ -208,6 +230,8 @@ export async function browse(cli) {
   let finish;
   const done = new Promise((resolve, reject) => { finish = { resolve, reject }; });
   let board = 0;
+  let shownView = "latest";
+  let typed = [];
 
   const current = () => items()[view.at]?.id;
   const goTo = (index) => {
@@ -269,8 +293,17 @@ export async function browse(cli) {
       await cli.check("GET", "/api/posts", "board", "a board");
       const boards = BOARDS.filter((one) => cli.has("GET", "/api/posts", `board=${one}`));
       board = (board + 1) % boards.length;
-      return loadBoard(boards[board]);
+      return board ? loadBoard(boards[board]) : loadView(shownView);
     },
+    v: async () => {
+      if (view.open) return;
+      const { items: views } = await homeViews(cli);
+      const usable = views.filter((name) => name !== "bookmarks" || cli.has("GET", "/api/me/bookmarks"));
+      if (!board) shownView = usable[(usable.indexOf(shownView) + 1) % usable.length];
+      board = 0;
+      await loadView(shownView);
+    },
+    H: () => command(["home"]),
     g: () => (view.open ? refresh({ isAsked: true }) : loadList(view.title, view.path)),
     n: () => command(["post", "new", ...(BOARDS[board] ? ["--board", BOARDS[board]] : [])]),
     r: () => current() && write(["reply", String(current())]), ">": () => current() && write(["quote", String(current())]),
@@ -281,7 +314,11 @@ export async function browse(cli) {
     u: () => command(["notifications"]),
     "?": () => outside(async () => { stdout.write(`${keysHere()}\n\n`); }),
     "/": () => outside(async () => {
-      const query = await askLine("search for:");
+      const last = searches(cli);
+      if (last.length) stdout.write(`${last.map((one, index) => `  ${index + 1}  ${cleanText(one)}`).join("\n")}\n`);
+      const said = await askLine(last.length ? "search for (or a number from above):" : "search for:");
+      const query = last[Number(said) - 1] ?? said;
+      rememberSearch(cli, query);
       if (query.trim()) await loadList(`search: ${cleanText(query)}`, `/api/search?q=${encodeURIComponent(query)}`);
     }, { waits: false }),
     ":": () => outside(async () => {
@@ -307,9 +344,24 @@ export async function browse(cli) {
     if (isDue) look();
   }
 
+  let stopToy = null;
   async function onKey(text, key = {}) {
     touchedAt = Date.now();
     if (key.ctrl && key.name === "c") { finish.resolve(); return; }
+    if (stopToy) {
+      stopToy();
+      stopToy = null;
+      isOutside = false;
+      draw();
+      return;
+    }
+    typed = [...typed, key.name].slice(-SECRET.split(" ").length);
+    if (typed.join(" ") === SECRET && !isBusy) {
+      typed = [];
+      isOutside = true;
+      stopToy = playToy(stdout);
+      return;
+    }
     const act = Object.hasOwn(does, text ?? "") ? does[text] : Object.hasOwn(does, key.name ?? "") ? does[key.name] : null;
     if (!act || isBusy) {
       if (isDue) look();
@@ -347,7 +399,12 @@ export async function browse(cli) {
   }
   // Only replies come over the live connection; new posts are looked for.
   let isGreeted = false;
-  const live = cli.listen(({ t, root, parent }) => {
+  let build = "";
+  const live = cli.listen(({ t, root, parent, build: now }) => {
+    if (typeof now === "string" && now) {
+      if (build && now !== build) view.news = "the forum just got an update.";
+      build = now;
+    }
     // After a break something may have been missed.
     const isBack = t === "hello" && isGreeted;
     if (t === "hello") isGreeted = true;
@@ -360,13 +417,18 @@ export async function browse(cli) {
   try {
     await busy(async () => {
       // Also says who's looking, for "you".
-      await cli.forum.session().catch((error) => { if (!(error instanceof Oops)) throw error; });
-      await loadBoard("");
+      await cli.loadWords();
+      const { user } = await cli.forum.session().catch((error) => { if (!(error instanceof Oops)) throw error; return {}; });
+      shownView = (await homeViews(cli)).home;
+      await loadView(shownView);
+      const card = await todaysCard(cli, user);
+      if (card) message = `${card.lines[0]} (H for more)`;
     });
     await done;
   } finally {
     isOver = true;
     clearInterval(timer);
+    stopToy?.();
     live.stop();
     stdout.removeListener("resize", draw);
     stdin.removeListener("keypress", onKey);

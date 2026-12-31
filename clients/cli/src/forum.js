@@ -23,6 +23,7 @@
 import { randomUUID } from "node:crypto";
 import { solve } from "./altcha.js";
 import { Oops } from "./oops.js";
+import { makeWords } from "./words.js";
 
 /** What forums call the session cookie: 4.5.0 and up, everything before that, and Classic. */
 const COOKIES = ["__Host-wempo_session", "wempo_session", "wempos_forum_classic_session"];
@@ -36,7 +37,8 @@ const SPREAD_PER_READER_MS = 20;
 const SPREAD_MOST_MS = 5_000;
 const LOCAL = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const NEEDS_BROWSER = "the forum has its browser captcha on, and this app can't do that one. "
-  + "until the forum lets apps in, you can read without signing in: feed, board and post work.";
+  + "you can read without signing in: feed, board and post work. if this forum has API keys, make one on the website "
+  + "(settings, security) and come in with: signin --key";
 
 const OLD_CAPTCHA = "this forum has a captcha there that needs a browser, and this app can't do that one. reading works without it: feed, board and post.";
 
@@ -57,10 +59,13 @@ const isStale = ({ status, body }) => status === 403 && (body?.code === "csrf_st
 export const NO_ADDRESS = "That API endpoint does not exist.";
 
 /** What a reply says went wrong, in words. */
-function troubleIn({ status, body, retryAfter }) {
+function troubleIn({ status, body, retryAfter }, { say }) {
   if (wantsHuman({ status, body })) return OLD_CAPTCHA;
   if (status === 401 && body?.error === "captcha required") return NEEDS_BROWSER;
-  const words = typeof body?.error === "string" ? body.error : `the forum answered ${status} and didn't say why.`;
+  const plain = typeof body?.error === "string" ? body.error : `the forum answered ${status} and didn't say why.`;
+  // The reader's own words for it, by its code.
+  const code = typeof body?.code === "string" && /^[a-z][a-z0-9_]*$/.test(body.code) ? body.code : null;
+  const words = code ? say(`errors.${code.replace(/_([a-z0-9])/g, (_, next) => next.toUpperCase())}`, plain) : plain;
   const details = [
     body?.reason && `reason: ${body.reason}`, body?.expiresAt && `until: ${body.expiresAt}`, body?.caseId && `case: ${body.caseId}`,
     status === 429 && retryAfter && `try again in ${retryAfter} seconds`,
@@ -72,19 +77,46 @@ export class Forum {
   #kept;
   #keep;
 
-  /** `kept` is { cookie, name (of the cookie), csrf, altcha } from last time; `keep({ cookie, changes })` saves it. */
+  /** `kept` is { cookie, name (of the cookie), csrf, altcha } or { key } from last time; `keep({ cookie, changes })` saves it. */
   constructor(site, { kept = {}, keep = () => {}, version = "0", silenceMs = SILENCE_MS } = {}) {
     this.site = site;
     this.silenceMs = silenceMs;
     this.#kept = { ...kept };
     this.#keep = keep;
     this.client = `cli-node/${version}`;
+    this.words = makeWords();
   }
 
   #remember(changes) {
     const { cookie } = this.#kept;
     this.#kept = { ...this.#kept, ...changes };
     this.#keep({ cookie, changes });
+  }
+
+  /** Signed in with an API key instead of a password. It never travels together with a cookie. */
+  get hasKey() { return Boolean(this.#kept.key); }
+
+  /** Signs in with a key made on the website. Gives { id, username, role, scopes }. */
+  async useKey(key) {
+    if (!/^wk_[\w-]{16,200}$/.test(key)) throw new Oops("that doesn't look like an API key. they start with wk_.");
+    const before = this.#kept;
+    this.#kept = { key };
+    try {
+      const { body } = await this.#answered({ method: "GET", path: "/api/key/whoami" });
+      if (!Number.isSafeInteger(body?.id)) throw new Oops("the forum didn't say whose key that is.");
+      this.#kept = before;
+      this.#remember({ cookie: undefined, name: undefined, csrf: undefined, key, me: String(body.id) });
+      return body;
+    } catch (error) {
+      this.#kept = before;
+      throw error;
+    }
+  }
+
+  async #keySession() {
+    const { body: user } = await this.#answered({ method: "GET", path: "/api/key/whoami" });
+    const unread = user.scopes?.includes("unread") ? (await this.#answered({ method: "GET", path: "/api/key/unread" })).body?.unread : 0;
+    return { user, unreadNotifications: unread };
   }
 
   get altcha() { return this.#kept.altcha; }
@@ -103,8 +135,10 @@ export class Forum {
 
   /** Which program this is, and for whom. */
   #who() {
+    const program = { "X-Wempo-Client": this.client, "User-Agent": `wempos-forum-cli (${this.client})` };
+    if (this.#kept.key) return { ...program, Authorization: `Bearer ${this.#kept.key}` };
     return {
-      "X-Wempo-Client": this.client, "User-Agent": `wempos-forum-cli (${this.client})`,
+      ...program,
       ...(this.#kept.cookie && { Cookie: `${this.#kept.name ?? COOKIES[0]}=${this.#kept.cookie}` }),
       ...(this.#kept.altcha && { "X-Altcha-Solution": this.#kept.altcha }),
     };
@@ -116,6 +150,8 @@ export class Forum {
    * isOn() is false. watch(id) asks for a post's replies.
    */
   listen(hear) {
+    // It doesn't take keys.
+    if (this.hasKey) return { isOn: () => false, watch: () => {}, stop: () => {} };
     let socket = null;
     let timer;
     let greetedAt = 0;
@@ -188,7 +224,7 @@ export class Forum {
     } catch (error) {
       if (error instanceof Oops) throw error;
       const why = error.name === "TimeoutError" ? "it took too long" : error.cause?.code ?? error.message;
-      throw new Oops(`couldn't reach ${this.site} (${why}).${isWrite ? " check if it went through before you try again." : ""}`);
+      throw new Oops(`couldn't reach ${this.site} (${why}).${isWrite ? " check if it went through before you try again." : ""}`, { isOffline: true });
     }
   }
 
@@ -202,6 +238,7 @@ export class Forum {
   }
 
   #takeCookie(cookies) {
+    if (this.hasKey) return;
     for (const line of cookies) {
       const name = COOKIES.find((one) => line.startsWith(`${one}=`));
       if (!name) continue;
@@ -214,6 +251,7 @@ export class Forum {
 
   /** Who's signed in here: { user, unreadNotifications }. Also gets the token that writes need. */
   async session() {
+    if (this.hasKey) return this.#keySession();
     const { body } = await this.#answered({ method: "GET", path: "/api/session" });
     const { csrfToken, ...session } = body ?? {};
     if (csrfToken) this.#remember({ csrf: csrfToken, me: session.user ? String(session.user.id) : undefined });
@@ -222,7 +260,7 @@ export class Forum {
 
   /** Asks, does the app captcha when the forum wants it, and gets a fresh token when the old one ran out. */
   async #answered(request) {
-    const key = randomUUID();
+    const key = request.key ?? randomUUID();
     let reply = await this.#once(request, key);
     if (reply.status === 403 && reply.body?.code === "captcha_required" && reply.body.challenge) {
       this.#remember({ altcha: solve(reply.body) });
@@ -242,12 +280,12 @@ export class Forum {
     }
     if (reply.status >= 200 && reply.status < 300) return reply;
     if (reply.status >= 300 && reply.status < 400) throw new Oops("the forum sent this somewhere else, so it stopped here.", reply);
-    throw new Oops(troubleIn(reply), reply);
+    throw new Oops(troubleIn(reply, this.words), reply);
   }
 
-  /** request: { method, path, json | files + fields | bytes, accept }. Gives { status, headers, bytes, body }. */
+  /** request: { method, path, json | files + fields | bytes, accept, key }. The forum does two with the same `key` once. Gives { status, headers, bytes, body }. */
   async ask(request) {
-    if (request.method !== "GET" && !this.#kept.csrf) await this.session();
+    if (request.method !== "GET" && !this.#kept.csrf && !this.hasKey) await this.session();
     return this.#answered(request);
   }
 
@@ -270,8 +308,14 @@ export class Forum {
     return typeof branding?.name === "string" ? branding.name.slice(0, 60) : "";
   }
 
+  /** The website's texts in one language, or null. */
+  async texts(code) {
+    const { status, body } = await this.#once({ method: "GET", path: `/locales/${code}.json` }, "");
+    return status === 200 && body && typeof body === "object" ? body : null;
+  }
+
   /** Signs out here, whatever the forum says. */
   forget() {
-    this.#remember({ cookie: undefined, name: undefined, csrf: undefined, me: undefined });
+    this.#remember({ key: undefined, cookie: undefined, name: undefined, csrf: undefined, me: undefined });
   }
 }

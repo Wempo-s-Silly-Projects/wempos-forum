@@ -21,25 +21,38 @@
 // The command line itself: finds the command, asks for what's missing, sends it
 // and shows the answer.
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename, extname } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { askLine, askLongText, askSecret, askSure, endDraft, isAtKeyboard } from "./ask.js";
 import { findCommand, plainUsage, readCatalogue, sortInputs } from "./commands.js";
+import { sendCrash } from "./crash.js";
+import { emoji, home, homeViews, language, mention, offline, rememberSearch, searchesCommand, tips, tour, update } from "./extras.js";
 import { Forum, NO_ADDRESS, siteOrigin } from "./forum.js";
-import { dropForum, keepForums, keepSession, readForums, readKept } from "./keep.js";
+import { dropForum, keepForums, keepSession, readForums, readKept, recall, remember } from "./keep.js";
+import { RECHECK_MS, askVisible, changeOffline, forgetOffline, readOffline, stillVisible, withPost, withoutAuthor } from "./offline.js";
 import { Oops } from "./oops.js";
 import { quoteLine, sharePage } from "./pass-on.js";
-import { makeShow, safeJson } from "./show.js";
-import { cleanText } from "./text.js";
+import { makeShow, relativeTime, safeJson } from "./show.js";
+import { bold, cleanText } from "./text.js";
 import { buildRequest, readPost, readValue } from "./values.js";
 import { cameWith, missingSince, readVersions } from "./versions.js";
+import { makeWords, pickLocale, usedTexts } from "./words.js";
+import { isShouting, longestText, sentenceCase } from "./writing.js";
 
 const HOME = "https://wempos-forum.com";
 /** Two minutes: everyone shares the forum's requests for the day. */
 const WATCH_MS = 120_000;
 /** How long a forum's version is remembered. */
 const DAY_MS = 86_400_000;
+const POST = "/api/posts/{post}";
+const REPLIES = "/api/posts/{post}/replies";
+const STILL_VISIBLE = "/api/posts/still-visible";
+/** Where a text goes that the website's composer looks over first. */
+const COMPOSED = new Set(["POST /api/posts", `POST ${REPLIES}`, `PATCH ${POST}`]);
+/** Trouble that may be over later. */
+const isLater = ({ status, isOffline }) => isOffline || status >= 500 || [0, 408, 429].includes(status);
 const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 const ENDINGS = { "image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif", "text/css": ".css", "text/csv": ".csv", "application/json": ".json" };
 const ASKED_FOR = { currentPassword: "your password:", password: "password:", newPassword: "the new password:", token: "the bot's token:" };
@@ -95,7 +108,14 @@ export class Cli {
   async #version({ isFresh = false } = {}) {
     const known = readForums().forums[this.site];
     if (!isFresh && Date.now() - known?.seen < DAY_MS) return known.version;
-    const said = cleanText(await this.forum.version()).split("\n")[0];
+    let said;
+    try {
+      said = cleanText(await this.forum.version()).split("\n")[0];
+    } catch (error) {
+      // Without a line, what it said last time will do.
+      if (error.isOffline) return known?.version ?? "";
+      throw error;
+    }
     keepForums((all) => ({ ...all, forums: { ...all.forums, [this.site]: { ...known, version: said, seen: Date.now() } } }));
     return said;
   }
@@ -131,14 +151,125 @@ export class Cli {
     return { ...command, args: command.args.filter(isIn), usage: command.usage.split(" ").filter((word, index) => index < command.words.length || isIn(command.args[index - command.words.length])).join(" ") };
   }
 
+  say(text) { say(text); }
+  get #looks() { return Boolean(process.stdout.isTTY) && !process.env.NO_COLOR; }
+  bold(text) { return this.#looks ? bold(text) : text; }
+  get words() { return this.forum.words; }
+  async get(path) { return (await this.forum.ask({ method: "GET", path })).body; }
+
+  /** The website's words in your language. They're kept for a week. */
+  async loadWords() {
+    const code = pickLocale(recall().language);
+    if (code === this.words.code) return;
+    const kept = recall(this.site, "words");
+    let texts = kept.code === code && Date.now() - kept.seen < (kept.texts ? 7 * DAY_MS : DAY_MS) ? kept.texts ?? {} : null;
+    if (!texts && code !== "en") {
+      const all = await this.forum.texts(code).catch((error) => { if (error instanceof Oops) return undefined; throw error; });
+      // No line: English for now, and it asks again next time.
+      if (all === undefined) return;
+      texts = usedTexts(all);
+      remember({ code, seen: Date.now(), texts: all ? texts : undefined }, this.site, "words");
+    }
+    this.forum.words = makeWords(code, texts ?? {});
+  }
+
+  /** What the owner switched on and set: { modules, settings }. Asked once a day. Without `modules` the forum didn't say. */
+  async siteFacts() {
+    const kept = recall(this.site, "facts");
+    if (Date.now() - kept.seen < DAY_MS) return kept;
+    if (!this.has("GET", "/api/site")) return { settings: {} };
+    try {
+      const { modules, settings } = await this.get("/api/site");
+      const facts = { modules: Array.isArray(modules) ? modules : undefined, settings: settings && typeof settings === "object" ? settings : {} };
+      remember({ ...facts, seen: Date.now() }, this.site, "facts");
+      return facts;
+    } catch (error) {
+      if (error instanceof Oops) return { settings: {} };
+      throw error;
+    }
+  }
+
+  /** Looks over what you wrote, like the website does: not too long, and not all in capitals. */
+  async #proofread(text) {
+    if (typeof text !== "string") return text;
+    if (text.length > longestText() && this.has("GET", "/api/site")) {
+      const { user } = await this.#session();
+      const most = longestText(user?.role);
+      if (text.length > most) throw new Oops(`that's ${text.length} letters, and ${most} is the most.`);
+    }
+    if (!isShouting(text)) return text;
+    const notice = cleanText(this.words.say("capsGuard.notice", "that's mostly capital letters, which can read like shouting."));
+    if (!isAtKeyboard() || this.options.yes) { whisper(notice); return text; }
+    return (await askSure(`${notice} ${cleanText(this.words.say("capsGuard.fix", "lower the caps"))}?`)) ? sentenceCase(text) : text;
+  }
+
+  /** What to do when no answer came: show a kept copy, or let the reply wait. True when that helped. */
+  #withoutLine(command, values, request) {
+    const { me } = this.forum;
+    if (!me) return false;
+    if (command.path === POST && command.method === "GET") {
+      const found = readOffline(this.site, me).posts.find(({ post }) => post.id === values.post);
+      if (!found) return false;
+      whisper(`no line right now. this is how it was ${relativeTime(found.savedAt / 1000, nowSeconds())}.`);
+      this.show(found.post);
+      return true;
+    }
+    // Only where the forum does two with the same key once.
+    if (command.path !== REPLIES || command.method !== "POST" || !request.json || !this.has("POST", STILL_VISIBLE)) return false;
+    changeOffline(this.site, me, (all) => ({ ...all, waiting: [...all.waiting, { key: request.key, path: request.path, json: request.json, at: Date.now() }] }));
+    whisper("no line right now, so your reply waits here. it goes up by itself the next time you use this with a line. see it with: offline");
+    return true;
+  }
+
+  /** With a line again: sends the replies that waited, and drops kept posts you may not see any more. */
+  async catchUp() {
+    const { me } = this.forum;
+    if (!me) return;
+    const { waiting, posts, checkedAt } = readOffline(this.site, me);
+    const change = (work) => changeOffline(this.site, me, work);
+    for (const { key, path, json, trouble } of waiting) {
+      if (trouble) continue;
+      const done = () => change((all) => ({ ...all, waiting: all.waiting.filter((one) => one.key !== key) }));
+      try {
+        await this.forum.ask({ method: "POST", path, json, key });
+        done();
+        whisper(`your reply to #${/\d+/.exec(path)} that waited is up now.`);
+      } catch (error) {
+        if (!(error instanceof Oops)) throw error;
+        // Gone: it went up before and was deleted since.
+        if (error.status === 410) done();
+        else if (isLater(error)) return;
+        else {
+          change((all) => ({ ...all, waiting: all.waiting.map((one) => (one.key === key ? { ...one, trouble: error.message.slice(0, 300) } : one)) }));
+          whisper("a reply that waited didn't go up. see why with: offline");
+        }
+      }
+    }
+    if (!posts.length || Date.now() - checkedAt < RECHECK_MS || !this.has("POST", STILL_VISIBLE)) return;
+    try {
+      const { body } = await this.forum.ask({ method: "POST", path: STILL_VISIBLE, json: askVisible(posts) });
+      change((all) => ({ ...all, posts: stillVisible(all.posts, body), checkedAt: Date.now() }));
+    } catch (error) {
+      if (!(error instanceof Oops)) throw error;
+    }
+  }
+
+  /** What this computer keeps after an answer. */
+  keep(command, values, body) {
+    const { me } = this.forum;
+    if (!me) return;
+    if (command.method === "GET" && command.path === POST && body?.id) changeOffline(this.site, me, (all) => ({ ...all, posts: withPost(all.posts, body), checkedAt: all.checkedAt || Date.now() }));
+    if (command.method === "POST" && command.path === "/api/users/{member}/block") changeOffline(this.site, me, (all) => ({ ...all, posts: withoutAuthor(all.posts, values.member) }));
+    if (["/api/search", "/api/search/full"].includes(command.path)) rememberSearch(this, values.q);
+  }
+
   show(value, starter) {
     return say(this.options.json ? safeJson(value) : this.lines(value, starter).join("\n"));
   }
 
   /** An answer as lines. `starter` is the id of who began the post it's under. */
   lines(value, starter) {
-    const looks = Boolean(process.stdout.isTTY) && !process.env.NO_COLOR;
-    return makeShow({ now: nowSeconds(), spoilers: this.options.spoilers, looks, me: this.forum.me })(value, starter);
+    return makeShow({ now: nowSeconds(), spoilers: this.options.spoilers, looks: this.#looks, me: this.forum.me, words: this.words })(value, starter);
   }
 
   async #session() {
@@ -236,34 +367,51 @@ export class Cli {
     const inputs = typed.slice(command.words.length);
     if (command.method === "SELF") return this.#self(command, sortInputs(command, inputs));
     if (command.method === "WEB") return openPage(this.site, command.path);
+    if (!this.options.json) await this.loadWords();
     await this.check(command.method, command.path);
     for (const { name, field, isOption } of command.args) {
       if (isOption && inputs.some((word) => word === `--${name}` || word.startsWith(`--${name}=`))) await this.check(command.method, command.path, field.split(".")[0], `--${name}`);
     }
     const raw = sortInputs(this.#fitting(command), inputs);
     const values = await this.#values(command, raw);
+    if (COMPOSED.has(`${command.method} ${command.path}`) && values.body !== undefined) values.body = await this.#proofread(values.body);
+    // The owner may have picked another view for the front page.
+    if (command.words[0] === "feed" && !Object.keys(values).length && (await homeViews(this)).home === "new") values.new = "new";
     if (command.asksFirst && !this.options.yes && !(await askSure(`${command.help}. sure?`))) return whisper("okay, nothing happened.");
     if (command.method === "SAVE") return this.#save(command, raw, values);
-    const request = buildRequest(command, values, await this.#fixed(command));
+    // A key gets its answer about you somewhere else.
+    if (this.forum.hasKey && command.path === "/api/session") return this.show(await this.forum.session());
+    const request = { ...buildRequest(command, values, await this.#fixed(command)), key: randomUUID() };
+    const { me } = this.forum;
     let reply;
     try {
       reply = await this.forum.ask(request);
     } catch (error) {
+      if (error.isOffline && this.#withoutLine(command, values, request)) return undefined;
       if (error.status === 404 && error.body?.body?.error === NO_ADDRESS) throw new Oops("this forum doesn't have that.");
       if (error.status === 404 && error.body?.body?.code === "not_found" && !command.path.includes("{")) throw new Oops("this forum has that switched off.");
       return this.#guestPage(command, values, error);
     }
-    return this.show(withoutToken(reply.body));
+    this.show(withoutToken(reply.body));
+    this.keep(command, values, reply.body);
+    // The sign-in ran out: nobody else gets to read what was kept.
+    if (me && !this.forum.me) forgetOffline(this.site);
+    return this.catchUp();
   }
 
-  #self(command, raw) {
+  async #self(command, raw) {
+    const [name, what] = command.words;
     const does = {
-      forums: () => this.#forums(command.words[1], raw.address), signin: () => this.#signIn(raw.username), signout: () => this.#signOut(), help: () => this.#showHelp(raw.words),
+      home: () => home(this), tips: () => tips(this, what), tour: () => tour(this), searches: () => searchesCommand(this, what), mention: () => mention(this, raw.name),
+      emoji: () => emoji(this, what, raw.words ?? raw.group ?? raw.tone), language: () => language(this, raw.code), update: () => update(this, version),
+      offline: async () => offline(this, what, raw.number && await readValue({ type: "int", name: "number" }, raw.number)),
+      forums: () => this.#forums(command.words[1], raw.address), signin: () => (raw.key ? this.#useKey() : this.#signIn(raw.username)), signout: () => this.#signOut(), help: () => this.#showHelp(raw.words),
       watch: () => this.#watch(raw.post), quote: () => this.#quote(raw), share: () => this.#share(command, raw), open: () => openPage(this.site, /^#?\d+$/.test(raw.page ?? "") ? `/posts/${readPost(raw.page, this.site)}` : raw.page ?? "/"),
       api: () => this.#api(raw), browse: async () => (await import("./browse.js")).browse(this),
       completion: () => say(readFileSync(new URL("../bash/wempos-forum.bash", import.meta.url), "utf8").replace("@COMMANDS@", () => this.catalogue.commands.map(({ usage }) => usage.replaceAll("'", "")).join("\n"))),
     };
-    return does[command.words[0]]();
+    if (!this.options.json && !["completion", "signout", "forums", "update"].includes(name)) await this.loadWords();
+    return does[name]();
   }
 
   async #forums(what, typed) {
@@ -282,8 +430,9 @@ export class Cli {
     const there = new Cli({ site });
     if (what === "remove") {
       // Signed out there too, when it answers.
-      if (readKept()[site]?.me) await there.forum.ask({ method: "POST", path: "/api/auth/logout", json: {} }).catch((error) => { if (!(error instanceof Oops)) throw error; });
+      if (readKept()[site]?.cookie) await there.forum.ask({ method: "POST", path: "/api/auth/logout", json: {} }).catch((error) => { if (!(error instanceof Oops)) throw error; });
       dropForum(site);
+      forgetOffline(site);
       say(`forgot ${site}.`);
       return;
     }
@@ -313,13 +462,26 @@ export class Cli {
     say(`hi ${cleanText(now.username)} :3`);
   }
 
+  /** Asked for like a password: it opens the same door. */
+  async #useKey() {
+    await this.check("GET", "/api/key/whoami", undefined, "API keys");
+    if (this.forum.me) throw new Oops("you're already signed in here. sign out first: signout");
+    const user = await this.forum.useKey((await askSecret("your API key:")).trim());
+    say(`hi ${cleanText(user.username)} :3 this key can: ${(user.scopes ?? []).map(cleanText).join(", ")}.`);
+  }
+
   async #signOut() {
+    // Read first: the forum's answer already clears who you are.
+    const { hasKey: wasKey, me } = this.forum;
     try {
-      await this.forum.ask({ method: "POST", path: "/api/auth/logout", json: {} });
+      // A key has no session to end. It's deleted on the website.
+      if (!wasKey) await this.forum.ask({ method: "POST", path: "/api/auth/logout", json: {} });
     } finally {
+      if (me) remember({ searches: undefined }, this.site, me);
+      forgetOffline(this.site);
       this.forum.forget();
     }
-    say("signed out. bye!");
+    say(wasKey ? "signed out. the key still works elsewhere until you delete it on the website." : "signed out. bye!");
   }
 
   #showHelp(words = "") {
@@ -351,14 +513,12 @@ export class Cli {
     return this.show(withoutToken(reply.body));
   }
 
-  async #get(path) { return (await this.forum.ask({ method: "GET", path })).body; }
-
   async #quote({ post: typed, body, part }) {
-    const post = await this.#get(`/api/posts/${readPost(typed, this.site)}`);
+    const post = await this.get(`/api/posts/${readPost(typed, this.site)}`);
     const start = quoteLine(post, part);
     const text = body === undefined || body === "-" ? await askLongText("body", { fromPipe: body === "-", start }) : start + body;
     if (text.trim() === start.trim() || !text.trim()) throw new Oops("nothing was written, so nothing was sent.");
-    const { body: reply } = await this.forum.ask({ method: "POST", path: `/api/posts/${post.parent?.id ?? post.id}/replies`, json: { body: text } });
+    const { body: reply } = await this.forum.ask({ method: "POST", path: `/api/posts/${post.parent?.id ?? post.id}/replies`, json: { body: await this.#proofread(text) } });
     this.show(reply);
   }
 
@@ -372,7 +532,7 @@ export class Cli {
       return;
     }
     const place = await readValue(command.args.find(({ name }) => name === "to"), to, {});
-    openLink(sharePage(place, await this.#get(`/api/posts/${id}`), url, host));
+    openLink(sharePage(place, await this.get(`/api/posts/${id}`), url, host));
   }
 
   /** What's new since the last look: notifications, or the replies to one post. */
@@ -380,7 +540,7 @@ export class Cli {
     let before = 0;
     let isFirst = true;
     const replies = async () => {
-      const { replies: all, author } = await this.#get(`/api/posts/${post}`);
+      const { replies: all, author } = await this.get(`/api/posts/${post}`);
       const fresh = all.filter(({ id }) => id > before);
       before = Math.max(before, ...all.map(({ id }) => id));
       return isFirst ? [] : fresh.map((reply) => [reply, author?.id]);
@@ -391,7 +551,7 @@ export class Cli {
       const count = unread - before;
       before = unread;
       if (count <= 0) return [];
-      const { notifications: all } = await this.#get("/api/me/notifications");
+      const { notifications: all } = await this.get("/api/me/notifications");
       return [[all.filter(({ read }) => !read).slice(0, count)]];
     };
     return async () => {
@@ -453,7 +613,11 @@ export async function main(argv) {
     else await cli.run(rest.length ? rest : [isAtKeyboard() && process.stdout.isTTY ? "browse" : "help"]);
     return 0;
   } catch (error) {
-    if (!(error instanceof Oops)) throw error;
+    if (!(error instanceof Oops)) {
+      if (cli?.has("POST", "/api/client-errors")) await sendCrash(cli.site, error, cli.forum.client);
+      whisper(`something in this program broke. that's our bug, not you. tell us at https://github.com/Wempo-s-Silly-Projects/wempos-forum/issues\n\n${cleanText(error?.stack ?? error)}`);
+      return 1;
+    }
     whisper(stripVTControlCharacters(cleanText(error.message)));
     return 1;
   } finally {

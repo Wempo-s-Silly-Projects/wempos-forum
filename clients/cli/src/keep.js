@@ -60,20 +60,34 @@ function save(file, value) {
   renameSync(fresh, file);
 }
 
-const forumsFile = () => keptFile(process.env, "forums.json");
+/** The other files in that folder, like "forums.json". `change` gets what's there now and gives what it becomes. */
+export const readNamed = (name) => readKept(keptFile(process.env, name));
+export const writeNamed = (name, change) => save(keptFile(process.env, name), change(readNamed(name)));
+export const without = (all, site) => Object.fromEntries(Object.entries(all).filter(([address]) => address !== site));
+
+const FORUMS = "forums.json";
+const MEMORY = "memory.json";
+
+/**
+ * Small things this computer remembers for somebody, like their last searches.
+ * `who` is a member's id on `site`. Without both it's for everybody here.
+ */
+const placeOf = (site, who) => (site ? `${site} ${who}` : "everybody");
+export const recall = (site, who) => readNamed(MEMORY)[placeOf(site, who)] ?? {};
+export const remember = (changes, site, who) => writeNamed(MEMORY, (all) => ({ ...all, [placeOf(site, who)]: { ...all[placeOf(site, who)], ...changes } }));
 
 /** { at, forums: { address: { version, name, seen } } }: `at` is the one you're on, `seen` when it said its version. */
 export function readForums() {
-  const { at, forums } = readKept(forumsFile());
+  const { at, forums } = readNamed(FORUMS);
   return { at: typeof at === "string" ? at : undefined, forums: forums && typeof forums === "object" ? forums : {} };
 }
 
 /** `change` gets what's there now and gives what it becomes. */
-export const keepForums = (change) => save(forumsFile(), change(readForums()));
+export const keepForums = (change) => writeNamed(FORUMS, () => change(readForums()));
 
 /** Forgets a forum and the sign-in there. */
 export function dropForum(site) {
-  const without = (all) => Object.fromEntries(Object.entries(all).filter(([address]) => address !== site));
-  keepForums(({ at, forums }) => ({ at: at === site ? undefined : at, forums: without(forums) }));
-  save(keptFile(), without(readKept()));
+  keepForums(({ at, forums }) => ({ at: at === site ? undefined : at, forums: without(forums, site) }));
+  save(keptFile(), without(readKept(), site));
+  writeNamed(MEMORY, (all) => Object.fromEntries(Object.entries(all).filter(([place]) => !place.startsWith(`${site} `))));
 }

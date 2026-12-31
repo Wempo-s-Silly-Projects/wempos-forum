@@ -36,7 +36,7 @@ export const PASSWORD = "correct horse battery";
 /** What the admins' authenticator app has. */
 export const STAFF_KEY = "JBSWY3DPEHPK3PXP";
 
-/** A forum with some posts, on its own port: { forum, site, seen, close() }. `seen` is every request it got. */
+/** A forum with some posts, on its own port: { forum, site, seen, close(), pull(), plug() }. `seen` is every request it got. */
 export async function startForum({ env = {} } = {}) {
   const small = await forum();
   Object.assign(small.env, { PASSWORD_PEPPER: "a pepper only the tests use, long enough" }, env);
@@ -61,8 +61,11 @@ export async function startForum({ env = {} } = {}) {
     outgoing.end(Buffer.from(await reply.arrayBuffer()));
   });
   await new Promise((resolve) => { server.listen(0, "127.0.0.1", resolve); });
+  const { port } = server.address();
   const close = () => { server.closeAllConnections(); return new Promise((resolve) => { server.close(resolve); }); };
-  return { forum: small, site: `http://127.0.0.1:${server.address().port}`, seen, close };
+  /** The line is gone, and back. */
+  const plug = () => new Promise((resolve) => { server.listen(port, "127.0.0.1", resolve); });
+  return { forum: small, site: `http://127.0.0.1:${port}`, seen, close, pull: close, plug };
 }
 
 const NODE_VERSION = [process.execPath, "--no-warnings", fileURLToPath(new URL("../bin/wempos-forum.js", import.meta.url))];

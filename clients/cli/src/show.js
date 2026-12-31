@@ -22,6 +22,7 @@
 // same; tests/answers.json holds examples for both.
 import { maskSpoilers } from "./markdown-core.js";
 import { NOT_TEXT, bold as boldLook, cleanText, dim as dimLook, drawText, tint } from "./text.js";
+import { makeWords } from "./words.js";
 
 /** JSON with what a terminal could take as an order written as \u..., so it stays the same JSON but does nothing to a terminal. */
 export const safeJson = (value) => JSON.stringify(value, null, 2)
@@ -30,15 +31,18 @@ export const safeJson = (value) => JSON.stringify(value, null, 2)
 const HIDDEN_KEYS = new Set(["csrfToken", "ok", "avatarUrl", "bannerUrl", "customCssRaw", "profileAccent", "publicKey", "labelKey", "descriptionKey", "envVar"]);
 const TIME_KEY = /(?:At|^at|^until|^deadline|^now)$/;
 const STEPS = [[31536000, "y"], [2592000, "mo"], [604800, "w"], [86400, "d"], [3600, "h"], [60, "m"]];
+const UNITS = { y: "year", mo: "month", w: "week", d: "day", h: "hour", m: "minute" };
 const MAX_DEEP = 6;
+const ENGLISH = makeWords();
 
 /** "3h ago" or "in 2d". `value` is a date or seconds since 1970. */
-export function relativeTime(value, now) {
+export function relativeTime(value, now, words = ENGLISH) {
   const at = typeof value === "number" ? value : Math.floor(Date.parse(value) / 1000);
   if (!Number.isFinite(at)) return cleanText(value);
   const away = Math.abs(now - at);
   const step = STEPS.find(([seconds]) => away >= seconds);
-  if (!step) return "just now";
+  if (!step) return words.isEnglish ? "just now" : words.time(0, "second");
+  if (!words.isEnglish) return words.time(Math.floor(away / step[0]) * (at > now ? 1 : -1), UNITS[step[1]]);
   const count = `${Math.floor(away / step[0])}${step[1]}`;
   return at > now ? `in ${count}` : `${count} ago`;
 }
@@ -52,21 +56,26 @@ const nameOf = (value) => value.username ?? value.name ?? value.label ?? (value.
 const same = (text) => text;
 
 /** `looks`: with bold, colours and a post's own markup. `me`: the id of who's looking. */
-export function makeShow({ now, spoilers = false, looks = false, me }) {
+export function makeShow({ now, spoilers = false, looks = false, me, words = ENGLISH }) {
   const [bold, dim] = looks ? [boldLook, dimLook] : [same, same];
   const text = (value) => cleanText(spoilers ? value : maskSpoilers(String(value)));
+  const ago = (value) => relativeTime(value, now, words);
+  const say = (key, english) => text(words.say(`render.${key}`, english));
+  /** "3 likes", or in another language what the website says: a whole text, or its button's word. */
+  const count = (key, number, one, more) => (words.isEnglish ? many(number, one, more) : text(words.many(key, number, many(number, one, more))));
+  const label = (key, number, one, more) => (words.isEnglish ? many(number, one, more) : `${say(key, more)}: ${cleanText(number)}`);
   const scalar = (key, value) => {
     if (typeof value === "boolean") return value ? "yes" : "no";
-    if (TIME_KEY.test(key) && (typeof value === "string" || value > 1e9)) return relativeTime(value, now);
+    if (TIME_KEY.test(key) && (typeof value === "string" || value > 1e9)) return ago(value);
     return text(value);
   };
   const indented = (lines) => lines.map((line) => (line ? `  ${line}` : line));
 
   const poll = (value) => [
     text(value.question ?? ""),
-    ...(value.options ?? []).map(({ id, label, count }) =>
-      `[${text(id)}] ${text(label)} (${many(count, "vote", "votes")})${value.viewerOption === id ? " <- you" : ""}`),
-    ...(value.closed ? ["closed"] : value.closesAt ? [`closes ${relativeTime(value.closesAt, now)}`] : []),
+    ...(value.options ?? []).map(({ id, label: name, count: votes }) =>
+      `[${text(id)}] ${text(name)} (${count("polls.total", votes, "vote", "votes")})${value.viewerOption === id ? " <- you" : ""}`),
+    ...(value.closed ? ["closed"] : value.closesAt ? [`closes ${ago(value.closesAt)}`] : []),
   ];
 
   const isPost = (value) => isObject(value) && value.id !== undefined && (typeof value.body === "string" || typeof value.excerpt === "string");
@@ -77,12 +86,12 @@ export function makeShow({ now, spoilers = false, looks = false, me }) {
     const replies = value.replyCount ?? value.subReplyCount ?? (typeof value.replies === "number" ? value.replies : undefined);
     const likes = value.likeCount ?? value.likes;
     const facts = [
-      by.id !== undefined && by.id === starter && "author", by.id !== undefined && by.id === me && "you",
-      by.role !== "member" && by.role && text(by.role), by.isNew && "new here", by.cakeday && "cake day 🍰", by.earlyV2 && "early v2", isObject(value.parent) && `reply to #${text(value.parent.id)}`,
-      value.board && text(value.board), value.createdAt && relativeTime(value.createdAt, now), value.editedAt && "edited",
-      likes && many(likes, "like", "likes"), value.dislikeCount && many(value.dislikeCount, "dislike", "dislikes"),
-      replies && many(replies, "reply", "replies"), value.viewCount && many(value.viewCount, "view", "views"), isYou, value.suggestionStatus && text(value.suggestionStatus),
-      ...["pinned", "locked", "unlisted", "hidden", "solved"].filter((key) => value[key] === true || value[`${key}At`]),
+      by.id !== undefined && by.id === starter && say("threadAuthor", "author"), by.id !== undefined && by.id === me && say("you", "you"),
+      by.role !== "member" && by.role && text(by.role), by.isNew && (words.isEnglish ? "new here" : say("newMember", "new here")), by.cakeday && "cake day 🍰", by.earlyV2 && "early v2", isObject(value.parent) && `reply to #${text(value.parent.id)}`,
+      value.board && text(value.board), value.createdAt && ago(value.createdAt), value.editedAt && (words.isEnglish ? "edited" : say("edited", "edited")),
+      likes && label("like", likes, "like", "likes"), value.dislikeCount && label("dislike", value.dislikeCount, "dislike", "dislikes"),
+      replies && count("counts.replies", replies, "reply", "replies"), value.viewCount && label("views", value.viewCount, "view", "views"), isYou, value.suggestionStatus && say(value.suggestionStatus, value.suggestionStatus),
+      ...["pinned", "locked", "unlisted", "hidden", "solved"].filter((key) => value[key] === true || value[`${key}At`]).map((key) => (key === "pinned" ? say(key, key) : key)),
       value.slowModeSeconds && `slow mode ${text(value.slowModeSeconds)}s`,
       value.visibility && value.visibility !== "public" && text(value.visibility),
     ].filter(Boolean);
