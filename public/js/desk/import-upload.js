@@ -51,7 +51,7 @@ export function progressText(progress) {
 }
 
 /** How runPackedUpload talks to the forum. onStarted hears the import's id as soon as there is one. */
-const uploadIo = (onStarted) => ({
+export const uploadIo = (onStarted) => ({
   async json(path, body) {
     const answer = await api(path, { method: "POST", body });
     if (path.endsWith("/start")) onStarted(Number(answer.id));
@@ -60,10 +60,10 @@ const uploadIo = (onStarted) => ({
   put: (path, bytes) => api(path, { method: "PUT", body: new Blob([bytes], { type: "application/json" }), idempotent: true }),
 });
 
-const addressField = (value = "") => el("input", { type: "url", placeholder: "https://", value });
-const question = (name, title, help) => el("fieldset", { class: name, hidden: true, tabindex: "-1" }, el("legend", { text: t(title) }), muted(t(help)));
+export const addressField = (value = "") => el("input", { type: "url", placeholder: "https://", value });
+export const question = (name, title, help) => el("fieldset", { class: name, hidden: true, tabindex: "-1" }, el("legend", { text: t(title) }), muted(t(help)));
 
-function agreements() {
+export function agreements() {
   const owner = tick("import-consent", t("import.upload.ownerOfForum"), { name: "ownerOfForum" });
   const told = tick("import-consent", t("import.consent.membersTold"), { name: "membersTold" });
   return {
@@ -154,7 +154,7 @@ function commandBox(details, onMade) {
 }
 
 /** Everything is up and still closed: what came, what couldn't, and the owner's go. */
-function approval(summary) {
+export function approval(summary) {
   const node = el("div", { class: "import-ready" });
   const answer = new Promise((resolve) => {
     node.append(packedReport("import.packed.ready", summary), button(t("import.go"), "play", () => resolve(true), "button button-primary"));
