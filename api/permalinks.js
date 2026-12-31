@@ -194,9 +194,9 @@ async function permalinkLocation(request, env, from, url, viewer) {
   return saved.post_id === null ? null : withQuery(`/posts/${saved.post_id}`, url);
 }
 
-// What our own front page keeps in the query, and what old forums at the root of
+// What only our own front page has in the query, and what old forums at the root of
 // a domain kept there: WordPress' /?p=12, SMF's /?topic=12.0, Invision's /?showtopic=12.
-const OUR_FRONT = ["q", "settings", "view", "since", "sort"];
+const OUR_FRONT = ["q", "settings"];
 const OLD_FRONT = /[?&;](?:p|page_id|post_type|topic|board|msg|action|showtopic|showforum|showuser|act|app|threadID|boardID|postID)=|^\?\/?[a-z]+\/\d/;
 
 /** Our front page, asked for the way an old forum's topic was. */

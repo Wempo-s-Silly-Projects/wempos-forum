@@ -304,7 +304,8 @@ test("old addresses that sat on the front page still work, and ours stays ours",
   assert.deepEqual([await visit("/?p=700"), await visit("/?post_type=reply&p=701"), await visit("/?p=9999")], [`/posts/${first}`, `/posts/${first}#reply-${first + 1}`, 200]);
   assert.equal(await smf.visit("/?topic=7.msg701"), `/posts/${smf.first}#reply-${smf.first + 1}`);
   assert.equal(await invision.visit("/?showtopic=7"), `/posts/${invision.first}`);
-  for (const path of ["/", "/?q=p&p=700", "/?settings=security&p=700", "/?view=new&p=700", "/?utm_source=x"]) assert.equal(await visit(path), 200, path);
+  assert.equal(await invision.visit("/?showtopic=7&view=findpost&p=701"), `/posts/${invision.first}#reply-${invision.first + 1}`);
+  for (const path of ["/", "/?q=p&p=700", "/?settings=security&p=700", "/?view=new", "/?utm_source=x"]) assert.equal(await visit(path), 200, path);
 });
 
 test("vBulletin's archive without slashes, and a Discourse topic whose title is 0", async () => {
