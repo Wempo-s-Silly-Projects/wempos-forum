@@ -22,6 +22,7 @@
 //! element with the look its classes give it; there is no web page anywhere.
 
 mod falling;
+mod moving;
 mod sides;
 mod text_box;
 mod turned;
@@ -35,13 +36,14 @@ use std::time::Duration;
 
 use gpui::{
     accesskit::Role, anchored, canvas, deferred, div, ease_out_quint, img, point, prelude::*, px,
-    relative, rgba, Animation, AnimationExt, AnyElement, App, BoxShadow, Context, Div, FontStyle,
-    FontWeight, HighlightStyle, Hsla, ImageSource, InteractiveElement, InteractiveText,
-    MouseButton, ObjectFit, Pixels, Point, ScrollHandle, SharedString, Stateful,
-    StrikethroughStyle, StyleRefinement, StyledText, TextAlign, UnderlineStyle, Window,
+    relative, rgba, Animation, AnimationExt, AnyElement, App, BoxShadow, Context, Corners, Div,
+    FontStyle, FontWeight, HighlightStyle, Hsla, ImageSource, InteractiveElement, InteractiveText,
+    MouseButton, Pixels, Point, ScrollHandle, SharedString, Stateful, StrikethroughStyle,
+    StyleRefinement, StyledText, TextAlign, UnderlineStyle, Window,
 };
 use wempiler::{style_while, Rule, Style, Value};
 
+use moving::Moving;
 use text_box::TextBoxPiece;
 pub use text_box::{forget_passwords, TextBox, TextBoxes};
 pub use turned::Face;
@@ -280,7 +282,7 @@ impl Screen {
         };
         let by_hand = around.turn.is_some();
         if tag.as_text() == Some("img") {
-            return self.picture(&props, &style);
+            return self.picture(&props, &style, place);
         }
         if matches!(tag.as_text(), Some("input" | "textarea")) {
             let mut frame = div();
@@ -657,8 +659,9 @@ impl Screen {
     }
 
     /// A picture fills its box; what sticks out is cut off, or with
-    /// `data-fit: "whole"` it stays whole.
-    fn picture(&self, props: &Value, style: &Style) -> AnyElement {
+    /// `data-fit: "whole"` it stays whole. Where nothing may move, one with a
+    /// name for it in `data-gif` has a button that plays it.
+    fn picture(&self, props: &Value, style: &Style, place: &str) -> AnyElement {
         let source = props
             .field("src")
             .as_text()
@@ -669,11 +672,30 @@ impl Screen {
             return empty.into_any_element();
         };
         let whole = props.field("data-fit").as_text() == Some("whole");
-        let mut made = img(source).object_fit(if whole {
-            ObjectFit::ScaleDown
-        } else {
-            ObjectFit::Cover
-        });
+        if let ImageSource::Image(picture) = source {
+            let mut look = StyleRefinement::default();
+            self.dress(&mut look, style, false);
+            let line = style.border_width.unwrap_or(0.);
+            let inside = |radius: Option<f32>| px((radius.unwrap_or(0.) - line).max(0.));
+            return Moving {
+                place: place.to_owned(),
+                picture,
+                look,
+                whole,
+                corners: Corners {
+                    top_left: inside(style.radius_top_left),
+                    top_right: inside(style.radius_top_right),
+                    bottom_right: inside(style.radius_bottom_right),
+                    bottom_left: inside(style.radius_bottom_left),
+                },
+                button: props
+                    .field("data-gif")
+                    .as_text()
+                    .map(|name| name.to_owned().into()),
+            }
+            .into_any_element();
+        }
+        let mut made = img(source).object_fit(moving::fit(whole));
         self.dress(made.style(), style, false);
         made.into_any_element()
     }
