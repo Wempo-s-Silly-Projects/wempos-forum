@@ -26,7 +26,7 @@ import { randomBytes, randomInt } from "node:crypto";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { crc32, deflateSync } from "node:zlib";
-import { applyWordFilter } from "../../api/filter.js";
+import { applyWordFilter, containsFilteredWord } from "../../api/filter.js";
 import { BUILTIN_FILTER_WORDS } from "../../api/filterstore.js";
 import { ADMIN_URL, Person, STEP_MS } from "./browser.js";
 import { callAs, signUp } from "./people.js";
@@ -40,10 +40,12 @@ const TAG_LENGTH = 10;
 
 // A username or body tag that no other spec (or rerun) will pick. Random letters
 // are a swear to the word filter now and then, and then sign-up says no: draw again.
+// Tags get the stricter look (a word anywhere inside), so a name passes both.
 export function unique(prefix) {
   const tag = Array.from({ length: TAG_LENGTH }, () => TAG_LETTERS[randomInt(TAG_LETTERS.length)]).join("");
   const name = `${prefix}_${tag}`;
-  return applyWordFilter(name, BUILTIN_FILTER_WORDS) === name ? name : unique(prefix);
+  const fine = applyWordFilter(name, BUILTIN_FILTER_WORDS) === name && !containsFilteredWord(name, BUILTIN_FILTER_WORDS);
+  return fine ? name : unique(prefix);
 }
 
 // A brand-new member, signed up through the real form, for anything whose
