@@ -30,7 +30,8 @@ import { test } from "node:test";
 const THIRD_PARTY = ["public/polytoria/runner.js", "public/translate/bergamot-translator.js"]; // built elsewhere, licensed in REUSE.toml
 // Polytoria's world files are partly made from its own MPL-2.0 code and say so.
 const alsoMpl = (file) => file.startsWith("public/polytoria/world/");
-const words = (text) => text.split("\n").slice(0, 19).join(" ").replace(/\/\/|\/\*|\*\//g, " ").split(/\s+/).filter(Boolean).join(" ");
+// A program's "#!" has to stay on the first line, so the notice comes after it.
+const words = (text) => text.replace(/^#!.*\n/, "").split("\n").slice(0, 19).join(" ").replace(/\/\/|\/\*|\*\//g, " ").split(/\s+/).filter(Boolean).join(" ");
 const TEMPLATE = words(readFileSync(new URL("../worker.js", import.meta.url), "utf8"));
 
 test("everything is an ES module: no CommonJS files", () => {
@@ -41,7 +42,7 @@ test("everything is an ES module: no CommonJS files", () => {
 test("every .js and .mjs file starts with the licence template", () => {
   const files = execFileSync("git", ["ls-files", "*.js", "*.mjs"], { encoding: "utf8" })
     .split("\n")
-    .filter((file) => file && !file.startsWith("public/js/vendor/") && !THIRD_PARTY.includes(file));
+    .filter((file) => file && !file.startsWith("public/js/vendor/") && !file.startsWith("clients/cli/src/vendor/") && !THIRD_PARTY.includes(file));
   const missing = files.filter((file) => {
     const notice = words(readFileSync(file, "utf8"));
     return (alsoMpl(file) ? notice.replace("AGPL-3.0-or-later AND MPL-2.0", "AGPL-3.0-or-later") : notice) !== TEMPLATE;

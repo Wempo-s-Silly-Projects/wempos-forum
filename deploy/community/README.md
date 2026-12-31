@@ -3,10 +3,9 @@
 This gives your community its own copy of Wempo's Forum, on your own free
 Cloudflare account. You don't need to type any commands.
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Wempo-s-Silly-Projects/wempos-forum/tree/community)
-
-Already have your copy? Skip to [getting updates](#getting-updates). Pressing
-the button again starts a second forum.
+New forums are on pause for now, so the button isn't here. Already have your
+copy? It keeps working: skip to [getting updates](#getting-updates). The steps
+below are for when the button is back.
 
 ## Before you start
 
