@@ -35,9 +35,11 @@ import { ROOT } from "./server.js";
 export const PICTURE = join(ROOT, "tests", "e2e", "files", "pic.png");
 
 // No digits: seven in a row look like a phone number, which a post may not have.
-const TAG_LETTERS = "bcdfghjklmnpqrvwxz";
+// No b or c: those two alone can spell a word the filter refuses, and a spec that cuts
+// or glues a name does it after the look below.
+const TAG_LETTERS = "dfghjklmnpqrvwxz";
 const TAG_LENGTH = 10;
-const HARMLESS_TAG = "bdbdbdbdbd";
+const HARMLESS_TAG = "dfdfdfdfdf";
 
 // A username or body tag that no other spec (or rerun) will pick. Random letters
 // are a swear to the word filter now and then, and then sign-up says no: draw again.
