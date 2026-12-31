@@ -500,6 +500,17 @@ test("risky with no judge answer is never done, and the saved screen score is re
   assert.deepEqual(calls.map(({ model }) => model), [JUDGE_MODEL]);
 });
 
+test("an AI that refuses is asked once, and the posts wait instead of failing", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  let asked = 0;
+  f.env.AI = { run: async () => { asked += 1; throw new Error("2021: Insufficient unified billing credits."); } };
+  const id = write(SCAM);
+  for (const minutesAgo of [300, 299, 298]) await runLookoutTick(f.env, NOW - minutesAgo * 60);
+  assert.equal(asked, 1);
+  assert.equal(verdict(id).ai_status, "pending");
+  assert.equal(f.run("SELECT 1 FROM site_settings WHERE key LIKE 'lookout.neurons_day.%'").length, 0, "a refusal costs nothing");
+});
+
 test("a broken answer means not checked, never fine", async () => {
   f.env.AI = { run: async () => ({ answers: {} }) };
   const id = write(SCAM);
