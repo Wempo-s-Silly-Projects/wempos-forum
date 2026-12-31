@@ -34,6 +34,12 @@ The live version is shown at <https://wempos-forum.com/api/version>.
   should look and act the same, so if something doesn't, tell me.
 - [GOVERNANCE.md](GOVERNANCE.md) says I've picked who holds the sealed envelope,
   and the hand-over kit says when it may be opened: after 8 days without word.
+- On a big forum the numbers on the leaderboard, the member list and the about
+  page get counted once in a while instead of every time. They can be up to a
+  day old there. A small forum still sees them within five minutes, and a ban
+  or a hidden profile shows at once everywhere. Posts in an unlisted thread
+  don't count anymore.
+- Who's online can be up to two minutes old.
 
 ### Removed
 
