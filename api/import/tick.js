@@ -38,11 +38,17 @@ import { MAX_FAILURES, broken, countKilledTick, isUploaded, runnableJob, saveJob
 import { fixLinksPage } from "./links.js";
 import { nodebbTick } from "./nodebb/tick.js";
 import { oldForumPictures, uploadedTick } from "./staged.js";
-import { RETRY_REQUESTS, WEBHOOKS_MODULE } from "../webhook-calls.js";
+import { FEDIVERSE_MODULE } from "../fediverse/core.js";
+import { SWEEP_REQUESTS } from "../fediverse/outbox.js";
+import { MOST_RETRIES, WEBHOOKS_MODULE } from "../webhook-calls.js";
 
 /** Of the 50 a Worker run gets: some stay free for the rest of the minute's jobs. */
 const REQUESTS_PER_TICK = 45;
-const requestsLeft = async (env) => REQUESTS_PER_TICK - ((await isModuleOn(env, WEBHOOKS_MODULE)) ? RETRY_REQUESTS : 0);
+/** What an import may ask. The same minute also sends webhooks again and tells the fediverse. */
+export async function requestsLeft(env) {
+  const [hasWebhooks, hasFediverse] = await Promise.all([WEBHOOKS_MODULE, FEDIVERSE_MODULE].map((id) => isModuleOn(env, id)));
+  return REQUESTS_PER_TICK - (hasWebhooks ? MOST_RETRIES : 0) - (hasFediverse ? SWEEP_REQUESTS : 0);
+}
 const LINK_PAGES_PER_TICK = 5;
 const POSTS_PER_LINK_PAGE = 100;
 /** Changing a post's text: its row and that row's indexes. */

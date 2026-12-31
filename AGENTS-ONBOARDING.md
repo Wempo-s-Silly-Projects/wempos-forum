@@ -32,7 +32,7 @@ For the bigger picture read [docs/architecture.md](docs/architecture.md).
 | `migrations/` | Numbered D1 migrations, applied in order. Never edit one that has shipped; add a new one, numbered one above the highest file here. |
 | `tests/` | `node --test` suite, one file per feature. `tests/e2e/` walks the pages in a real browser (`pnpm e2e`). Helpers live in `tests/helpers/`. |
 | `docs/` | Human docs. `docs/archive/drafts/` holds feature slates. `docs/sql/` holds one-off repair scripts (not migrations). |
-| `scripts/` | Small maintenance scripts, run through `pnpm`: `check.sh`, `e2e.js`, `preloads.js`, `emoji-data.js`, `build-anubis.js`. `scripts/release/` is the release train. |
+| `scripts/` | Small maintenance scripts, run through `pnpm`: `check.sh`, `check.js` (the quick check, with `affected-tests.js` picking the tests), `check-proof.js` (proof that the quick one misses nothing), `e2e.js`, `preloads.js`, `emoji-data.js`, `build-anubis.js`. `scripts/release/` is the release train. |
 | `wrangler.toml` | Bindings: D1, rate limiters, assets, and beta under `[env.beta]`. |
 
 ## Code conventions
@@ -77,6 +77,8 @@ For the bigger picture read [docs/architecture.md](docs/architecture.md).
 export PATH="$HOME/Library/pnpm/bin:$PATH"   # if pnpm isn't on PATH
 pnpm install
 bash scripts/check.sh                        # lint + both test runs (what "done" means)
+node scripts/check.js                        # quick: only what your change can break (--full: everything)
+node scripts/affected-tests.js --list        # which tests that is, and why
 pnpm test                                    # node --test, on Node's own SQLite
 pnpm test:server                             # the same tests on the self-host database driver
 pnpm lint                                    # ESLint + package licences

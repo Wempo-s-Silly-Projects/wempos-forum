@@ -92,7 +92,7 @@ const FILE_NAME = "wempos-forum-data.zip";
 // Some browsers read the file a moment after the click.
 const KEEP_FILE_MS = 1000;
 const UPLOAD_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-const EXTENSIONS = Object.freeze({ "image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif" });
+const EXTENSIONS = Object.freeze({ "image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif", "application/x-poly-world": ".poly" });
 const extension = (type) => EXTENSIONS[type] ?? ".img";
 
 /** Everything in data.json, and the parts people look for in files of their own. */

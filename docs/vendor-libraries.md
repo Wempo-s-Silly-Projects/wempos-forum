@@ -168,6 +168,7 @@ about visitors reaches Iconify. The list and the licence manifest are in
 | [signature_pad](https://www.jsdelivr.com/package/npm/signature_pad?version=5.1.9) | 5.1.9 | MIT | `signature_pad.umd.min.js` |
 | [splitting](https://www.jsdelivr.com/package/npm/splitting?version=1.1.0) | 1.1.0 | MIT | `splitting.min.js` |
 | [svg-pan-zoom](https://www.jsdelivr.com/package/npm/svg-pan-zoom?version=3.6.2) | 3.6.2 | BSD-2-Clause | `svg-pan-zoom.min.js` |
+| [three](https://www.jsdelivr.com/package/npm/three?version=0.188.0) | 0.188.0 | MIT | `three/three.core.js`, `three/three.module.js` |
 | [tldts](https://www.jsdelivr.com/package/npm/tldts?version=7.6.9) | 7.6.9 | MIT | `tldts/index.esm.min.js` |
 | [turndown](https://www.jsdelivr.com/package/npm/turndown?version=7.2.5) | 7.2.5 | MIT | `turndown.js` |
 | [vanilla-tilt](https://www.jsdelivr.com/package/npm/vanilla-tilt?version=1.8.1) | 1.8.1 | MIT | `vanilla-tilt.min.js` |

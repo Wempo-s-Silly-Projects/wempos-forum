@@ -22,6 +22,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ANN, NOW, OWNER, forum } from "./helpers/forum.js";
+import worker from "../worker.js";
+import { createSession } from "../api/core/auth.js";
 import { pruneKidRequests } from "../api/kids/index.js";
 import { openEmail, requestRow, sealEmail, userRow } from "../api/kids/sealed-email.js";
 
@@ -185,6 +187,22 @@ test("the setup link makes a kid account with its limits, once", async () => {
   assert.equal((await kid("me", "PATCH", { bio: "hi" })).body.error, "kid accounts can't change that.");
 });
 
+test("a kid can't add their own recovery email, until they're 13", async () => {
+  const f = await kidForum();
+  const { id, kid } = await f.join();
+  const letters = f.mails.length;
+  // The password isn't theirs, so a 401 means the limit is gone and only the password stands in the way.
+  const add = () => kid("me/email", "POST", { email: "kiddo@example.test", consent: true, currentPassword: madeUpPassword() });
+  const refused = await add();
+  assert.deepEqual([refused.status, refused.body.error], [403, "kid accounts can't change that."]);
+  assert.equal(f.mails.length, letters);
+  assert.equal(f.one("SELECT COUNT(*) AS n FROM email_tokens WHERE user_id = ?", id).n, 0);
+  assert.equal((await kid("me/email")).body.canAdd, false);
+  await f.change("turned_13", { confirm: true });
+  assert.equal((await kid("me/email")).body.canAdd, true);
+  assert.equal((await add()).status, 401);
+});
+
 test("a taken name or a weak password doesn't use the setup link up", async () => {
   const f = await kidForum();
   const { setup } = await f.approved();
@@ -215,6 +233,48 @@ test("the parent's link comes by email and never says whose account it is", asyn
   assert.equal(body.data.format, "wempos-forum-export");
   for (let i = 0; i < 6; i += 1) await f.parentLink();
   assert.equal(f.one("SELECT COUNT(*) AS n FROM kid_tokens WHERE user_id = ?", id).n, 5, "five live links at most");
+});
+
+test("asking for a parent link costs the same work for a kid, a non-kid and a stranger", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  // If a real kid's username made the reply do more database work than an
+  // ordinary member's or a made-up name's, a timer could tell apart which
+  // accounts belong to children. So the foreground must cost the same for all.
+  const f = await kidForum();
+  await f.join(); // a real kid, "Kiddo"
+  const ORIGIN = "https://forum.test";
+  const { setCookie, csrfToken } = await createSession(new Request(ORIGIN), f.env, null);
+  const headers = {
+    Origin: ORIGIN, "Sec-Fetch-Site": "same-origin", "Content-Type": "application/json",
+    Cookie: setCookie.split(";")[0], "X-CSRF-Token": csrfToken,
+  };
+  const database = f.env.FORUM_DB;
+  const realPrepare = database.prepare.bind(database);
+  // Count only the foreground: the queries that run before the reply resolves.
+  // The deferred task (ctx.waitUntil) is collected, not run while counting, so
+  // a real kid's token+mail work is left out, exactly as a timer can't see it.
+  const foregroundCost = async (username) => {
+    const background = [];
+    let n = 0;
+    database.prepare = (sql) => (n += 1, realPrepare(sql));
+    try {
+      const reply = await worker.fetch(
+        new Request(`${ORIGIN}/api/kids/parent/link`, { method: "POST", headers, body: JSON.stringify({ username }) }),
+        f.env, { waitUntil: (task) => background.push(task) });
+      assert.deepEqual(await reply.json(), { ok: true });
+    } finally {
+      database.prepare = realPrepare;
+    }
+    await Promise.all(background);
+    return n;
+  };
+  await foregroundCost("warmup"); // settle the rate-limit bucket before measuring
+  // "Ann" is an ordinary member; "nobody" is no account at all.
+  const kid = await foregroundCost("Kiddo");
+  for (const other of ["Ann", "nobody"]) {
+    assert.equal(await foregroundCost(other), kid,
+      `a parent-link request for "${other}" must do the same foreground database work as one for a kid account`);
+  }
 });
 
 test("each change uses its link up, is logged and does what it says", async () => {

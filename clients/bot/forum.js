@@ -39,6 +39,7 @@ export { ForumError, readWebhook } from "./request.js";
 /** @typedef {{ id: number, slug: string, label: string }} Tag */
 /** @typedef {{ id: number, username: string, role: "member" | "admin" | "owner", bio: string, socials: Record<string, string>, polytoriaUsername: string | null, profileAccent: string, avatarStatus: string | null, avatarUrl: string | null }} User */
 /** @typedef {{ id: number, username: string, unavailable?: boolean, hidden?: boolean, role?: "member" | "admin" | "owner", postsCount?: number, repliesCount?: number, earlyV2?: boolean, isNew?: boolean, joinedAt?: string | null, profileAccent?: string, bannerColor?: string, bannerText?: string, flair?: string, customCss?: string, customCssRaw?: string, bio?: string, pronouns?: string, pinnedThread?: { id: number, body: string, board: string, createdAt: string } | { id: number, body: string, board: string, createdAt: string }, status?: { text: string, emoji: string, expiresAt: string | null } | { text: string, emoji: string, expiresAt: string | null }, profileHeader?: "" | "tint" | "dots" | "stripes" | "grid", socials?: Record<string, string>, polytoriaUsername?: string | null, avatarUrl?: string | null, banned?: boolean, banExpiresAt?: number | null }} Profile */
+/** @typedef {{ id: number, apId: string, actor: { id: string, handle: string, name: string }, board: string, parentPostId: number | null, parentRemoteId: number | null, rootPostId: number | null, title: string | null, text: string, createdAt: string, editedAt: string | null, replies?: number }} OutsidePost */
 /** @typedef {{ minimal: boolean, reason?: string, id: number, username: string, avatarUrl: string | null, role?: "member" | "admin" | "owner", joinedAt?: string, bio?: string, postCount?: number, self?: boolean }} UserCard */
 /** @typedef {{ available: boolean, id: number, username: string, stats?: { posts: number, replies: number, likesReceived?: number, likesGiven?: number }, topPosts?: Array<{ id: number, rootId: number, body: string, board: string, createdAt: string, likes?: number }>, topReplies?: Array<{ id: number, rootId: number, body: string, board: string, createdAt: string, likes?: number }>, topBoards?: Array<{ board: string, count: number }> }} UserSummary */
 /** @typedef {{ id: number, body: string, pinnedAt: string | null, createdAt: string, author: { id: number, username: string, role: "member" | "admin" | "owner" | null, isNew: boolean } }} WallNote */
@@ -101,6 +102,33 @@ export class Forum extends ForumCaller {
    */
   listEdits(id) {
     return this.ask("GET", `/api/posts/${encodeURIComponent(id)}/edits`);
+  }
+
+  /**
+   * Replies and likes that people on other servers (the fediverse) left on a post. Scope: read.
+   * @param {number} id
+   * @returns {Promise<{ items: Array<OutsidePost>, likes: number }>}
+   */
+  listOutsideReplies(id) {
+    return this.ask("GET", `/api/posts/${encodeURIComponent(id)}/fediverse-replies`);
+  }
+
+  /**
+   * Posts that people on other servers sent to a board. Scope: read.
+   * @param {string} board
+   * @returns {Promise<{ items: Array<OutsidePost> }>}
+   */
+  listOutsidePosts(board) {
+    return this.ask("GET", `/api/fediverse/boards/${encodeURIComponent(board)}`);
+  }
+
+  /**
+   * One of those, with its replies. Scope: read.
+   * @param {number} id
+   * @returns {Promise<{ post: OutsidePost, replies: Array<OutsidePost> }>}
+   */
+  getOutsidePost(id) {
+    return this.ask("GET", `/api/fediverse/remote-posts/${encodeURIComponent(id)}`);
   }
 
   /**
@@ -256,7 +284,7 @@ export class Forum extends ForumCaller {
   }
 
   /**
-   * A picture on a post. Scope: read.
+   * A picture on a post, or a Polytoria world (application/x-poly-world). Scope: read.
    * @param {string} file
    * @param {{ v?: string }} [query]
    * @returns {Promise<ArrayBuffer>}

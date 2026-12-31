@@ -33,6 +33,7 @@ import { db, nowSeconds, rows, wroteRow } from "./core/db.js";
 import { HttpError, fail, json, rateLimit, readJson } from "./core/http.js";
 import { isReply, sentPostId, viewablePost } from "./core/post-access.js";
 import { isStaffViewer } from "./core/roles.js";
+import { ACTIVE_BAN_SQL } from "./core/visibility.js";
 import { startMemberWrite } from "./core/writers.js";
 
 const MAX_NAMES = 100;
@@ -50,8 +51,11 @@ async function policyState(env, postId, viewer) {
   const canAccept = viewer !== null;
   const version = await policyVersion(env, postId);
   if (version === null) return json({ policy: null, canManage, canAccept });
+  // A banned member's yes leaves the count everyone sees, never the staff one.
+  const counted = canManage ? "" : ` AND NOT ${ACTIVE_BAN_SQL("a.user_id")}`;
   const { total, mine } = await db(env).prepare(
-    "SELECT COUNT(*) AS total, COALESCE(SUM(user_id = ?), 0) AS mine FROM policy_acceptances WHERE post_id = ? AND version = ?",
+    "SELECT COUNT(*) AS total, COALESCE(SUM(a.user_id = ?), 0) AS mine FROM policy_acceptances a " +
+      `WHERE a.post_id = ? AND a.version = ?${counted}`,
   ).bind(viewer?.id ?? 0, postId, version).first();
   const names = canManage ? await whoAccepted(env, postId, version) : null;
   return json({

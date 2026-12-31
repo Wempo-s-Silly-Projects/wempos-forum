@@ -25,6 +25,7 @@
 import { sha256Hex } from "./core/crypto.js";
 import { db, nowSeconds, rows, scalar } from "./core/db.js";
 import { HttpError, fail, json } from "./core/http.js";
+import { mimeSql } from "./core/poly-world.js";
 import { isReply } from "./core/post-access.js";
 import { WAITING_SQL, waitingReply } from "./post-approvals.js";
 
@@ -72,7 +73,7 @@ async function oldFingerprint(env, post) {
   if (await scalar(db(env).prepare("SELECT 1 FROM post_edits WHERE post_id = ? LIMIT 1").bind(post.id))) {
     throw new HttpError(409, "this older creation request cannot be safely verified after edits. submit again with a new Idempotency-Key.");
   }
-  const pictures = await rows(db(env).prepare("SELECT hash, mime FROM attachments WHERE post_id = ?").bind(post.id));
+  const pictures = await rows(db(env).prepare(`SELECT hash, ${mimeSql("attachments")} AS mime FROM attachments WHERE post_id = ?`).bind(post.id));
   return fingerprintOf({ targetId: isReply(post) ? Number(post.parent_id) : null, body: String(post.body ?? ""), board: post.board, pictures });
 }
 

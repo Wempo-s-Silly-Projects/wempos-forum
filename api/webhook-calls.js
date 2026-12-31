@@ -38,11 +38,11 @@
 // picks the address, so it goes through the same checks as a link preview, and
 // a redirect is a failure.
 //
-// The free plan allows 50 outgoing requests per run, six at a time. One call can
-// take three (two at once to look the name up), so MOST_WEBHOOKS calls and
-// MOST_SENDS phone notifications (push.js) fit together, and they go AT_ONCE at
-// a time: a slow address must not use up the time of the one behind it. In the
-// minute job the import tool wants most of the 50, so MOST_RETRIES is small.
+// The free plan allows 50 outgoing requests per run, six at a time. One call is
+// one, so MOST_WEBHOOKS calls and MOST_SENDS phone notifications (push.js) fit
+// together, and they go AT_ONCE at a time: a slow address must not use up the
+// time of the one behind it. The minute job shares its 50 with the fediverse
+// and the import tool (api/import/tick.js), so MOST_RETRIES is small.
 // Every failure is a few rows of the day's 100,000, so few tries are kept.
 import { inBackground } from "./core/background.js";
 import { GENERAL_BOARD } from "./core/boards.js";
@@ -53,7 +53,7 @@ import { isModuleOn } from "./core/modules.js";
 import { unlistedFilterSql } from "./core/post-flags.js";
 import { ROLE_ADMIN_DB, ROLE_OWNER_DB } from "./core/roles.js";
 import { ACTIVE_BAN_SQL, viewablePostSql } from "./core/visibility.js";
-import { isPublicHost, previewAddress } from "./link-preview.js";
+import { fetchOutside, previewAddress } from "./link-preview.js";
 import { mentionedNames } from "./mentions.js";
 import { mutedKindSql, mutedThreadSql } from "./notifications.js";
 
@@ -62,9 +62,7 @@ export const WEBHOOKS_MODULE = "webhooks";
 export const MOST_WEBHOOKS = 12;
 export const MOST_ATTEMPTS = 4;
 export const MOST_RETRIES = 3;
-/** What those can ask of the minute's 50 (api/import/tick.js leaves them). */
-export const RETRY_REQUESTS = MOST_RETRIES * 3;
-const AT_ONCE = 3;
+const AT_ONCE = 4;
 export const OFF_AFTER_FAILURES = 20;
 const MOST_WAITING = 10;
 /** So many failures in a row and an address gets no second tries, only new calls. */
@@ -92,19 +90,17 @@ async function call(env, hook, { id, type, at, data }) {
   const url = previewAddress(hook.url);
   if (!url) return 0;
   const fetcher = env.WEBHOOK_FETCH ?? ((...sent) => fetch(...sent));
-  const signal = AbortSignal.timeout(TIMEOUT_MS);
   try {
-    if (!(await isPublicHost(url.hostname, { fetcher, signal }))) return 0;
     const body = JSON.stringify({ type, timestamp: isoTime(at), data });
     const sentAt = String(nowSeconds());
     const signature = await hmacBase64(await webhookKey(env, hook.salt), `${id}.${sentAt}.${body}`);
-    const reply = await fetcher(url.href, {
-      method: "POST", redirect: "manual", signal, body,
+    const reply = await fetchOutside(env, url.href, {
+      method: "POST", body,
       headers: {
         "Content-Type": "application/json", "User-Agent": "WemposForumWebhooks/1.0",
         "webhook-id": id, "webhook-timestamp": sentAt, "webhook-signature": `v1,${signature}`,
       },
-    });
+    }, { timeoutMs: TIMEOUT_MS, fetcher });
     await reply.body?.cancel();
     return reply.status;
   } catch (error) {
@@ -213,6 +209,9 @@ async function callsAbout(env, { type, subject, hookId = null }) {
     ...(wants(row, row.parent_id === null ? POST : REPLY) ? [postCall(row, row.parent_id === null ? POST : REPLY)] : []),
   ]);
 }
+
+/** For the every-minute "who has work?" question (WAITING in api/scheduled.js). */
+export const WEBHOOKS_ON_SQL = `FROM instance_modules WHERE id = '${WEBHOOKS_MODULE}' AND enabled = 1`;
 
 // The code can be live before its tables are.
 const unlessMissing = (work) => unlessTableMissing("webhook", work);

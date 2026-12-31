@@ -79,12 +79,26 @@ async function lookUp(host, type, { fetcher, signal }) {
   return answer.Answer.filter((record) => record?.type === RECORD_TYPES[type]).map((record) => String(record.data));
 }
 
-/** Every address this name stands for is a public one. */
+/** Does every address this name stands for sit on the public internet? */
 export async function isPublicHost(hostname, options) {
   const host = hostname.replace(/^\[(.*)\]$/, "$1");
   if (ipaddr.isValid(host)) return isPublicAddress(host);
   const found = (await Promise.all(Object.keys(RECORD_TYPES).map((type) => lookUp(host, type, options)))).flat();
   return found.length > 0 && found.every(isPublicAddress);
+}
+
+/**
+ * One request to a server somebody else picked (webhooks, the fediverse).
+ * Workers can't reach a private network; a self-hosted forum can, so there
+ * every name is looked up first. Redirects aren't followed. Check the address
+ * itself (previewAddress or the like) before it gets here.
+ */
+export async function fetchOutside(env, url, init, { timeoutMs, fetcher = fetch }) {
+  const signal = AbortSignal.timeout(timeoutMs);
+  if (env.SELF_HOSTED === "true" && !(await isPublicHost(new URL(url).hostname, { fetcher, signal }))) {
+    throw new Error("that server isn't on the public internet");
+  }
+  return fetcher(url, { ...init, redirect: "manual", signal });
 }
 
 /** The page's reply after following its redirects, or null when a step isn't allowed. */

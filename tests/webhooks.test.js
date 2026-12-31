@@ -25,6 +25,8 @@ import { createHmac } from "node:crypto";
 import { test } from "node:test";
 import { MOST_ATTEMPTS, MOST_WEBHOOKS, MOST_RETRIES, OFF_AFTER_FAILURES, retryWebhooks } from "../api/webhook-calls.js";
 import { EVENTS } from "../api/public-api/operations.js";
+import { SWEEP_REQUESTS } from "../api/fediverse/outbox.js";
+import { requestsLeft } from "../api/import/tick.js";
 import { pruneKeyUsage } from "../api/core/key-usage.js";
 import { problems } from "./helpers/contract.js";
 import { ADMIN, ANN, BANNED, BLOCKED, BOB, NOW, OWNER, forum } from "./helpers/forum.js";
@@ -123,7 +125,8 @@ test("a post that waits for staff is told once they let it out, and the owner's 
   const held = await bob("posts", "POST", { body: "first post of a new member" });
   assert.equal(held.status, 202);
   assert.equal(got.length, 0, "the owner can open it, but a webhook never says so");
-  assert.equal((await admin(`admin/post-approvals/${held.body.id}/approve`, "POST", {})).status, 200);
+  const { version } = (await admin("admin/post-approvals")).body.pending[0];
+  assert.equal((await admin(`admin/post-approvals/${held.body.id}/approve`, "POST", { version })).status, 200);
   assert.deepEqual(got.map(({ body }) => body.data.id), [held.body.id]);
 });
 
@@ -232,8 +235,9 @@ test("only addresses on the internet that aren't ours", async () => {
   assert.ok(setting);
 });
 
-test("an address that starts pointing inside gets nothing", async () => {
-  const { ann, bob, hook, got, net } = await hookForum();
+test("on a self-hosted forum an address that starts pointing inside gets nothing", async () => {
+  const { env, ann, bob, hook, got, net } = await hookForum();
+  env.SELF_HOSTED = "true";
   await hook(ann);
   net.addresses = ["93.184.215.14", "192.168.1.1"];
   await bob("posts", "POST", { body: "one" });
@@ -290,6 +294,7 @@ test("only webhooks that work take one of the forum's places", async () => {
 
 test("a slow address doesn't hold up the others: a few at a time, each with its own five seconds", async () => {
   const { env, bob, run } = await hookForum();
+  env.SELF_HOSTED = "false"; // a Worker's limits; a server of your own has none
   for (let n = 0; n < MOST_WEBHOOKS; n += 1) run("INSERT INTO webhooks (user_id, url, events, salt, created_at) VALUES (?, ?, ?, 's', 1)", ANN, HOOK_URL, "post.created");
   const send = env.WEBHOOK_FETCH;
   const open = { now: 0, most: 0 };
@@ -301,7 +306,7 @@ test("a slow address doesn't hold up the others: a few at a time, each with its 
     return send(...sent);
   };
   await bob("posts", "POST", { body: "one" });
-  assert.equal(open.most, 6, "a Worker has six connections, and the seventh waits");
+  assert.equal(open.most, 4, "a Worker has six connections, and the seventh waits");
 });
 
 test("failing costs little: few second tries at once, few kept, none for an address that keeps failing", async () => {
@@ -317,12 +322,13 @@ test("failing costs little: few second tries at once, few kept, none for an addr
 });
 
 test("never more outgoing requests than a run may make", async () => {
-  const { bob, got, net, run, post } = await hookForum();
+  const { env, bob, got, net, run, post } = await hookForum();
+  env.SELF_HOSTED = "false";
   post(1, OWNER);
   for (let n = 0; n < MOST_WEBHOOKS; n += 1) run("INSERT INTO webhooks (user_id, url, events, salt, created_at) VALUES (?, ?, ?, 's', 1)", ANN, HOOK_URL, EVERYTHING.join(","));
   await bob("posts/1/replies", "POST", { body: "@Ann hi" });
   assert.equal(got.length, MOST_WEBHOOKS);
-  assert.ok(got.length + net.looked <= 40);
+  assert.equal(net.looked, 0, "one call is one request");
   assert.equal(run("SELECT COUNT(*) AS n FROM webhook_calls")[0].n, MOST_WEBHOOKS, "the rest goes with the next minute");
 });
 
@@ -350,4 +356,15 @@ test("banned members and kid accounts make none", async () => {
   assert.equal((await (await as(BANNED))("webhooks", "POST", { url: HOOK_URL, events: EVERYTHING })).status, 403);
   run("INSERT INTO kid_accounts (user_id, parent_email, status, created_at, updated_at) VALUES (?, 'x', 'live', ?, ?)", ANN, NOW, NOW);
   assert.equal((await ann("webhooks", "POST", { url: HOOK_URL, events: EVERYTHING })).status, 403);
+});
+
+// tests/fediverse.test.js counts what a sweep really sends, and "retries" above what goes out again.
+test("webhooks, the fediverse and an import fit in one minute's 50 requests", async () => {
+  const { env, switchOn } = await forum();
+  env.SITE_ORIGIN = "https://forum.test";
+  assert.equal(await requestsLeft(env), 45);
+  switchOn("webhooks");
+  assert.equal(await requestsLeft(env), 45 - MOST_RETRIES);
+  switchOn("fediverse");
+  assert.equal(await requestsLeft(env) + MOST_RETRIES + SWEEP_REQUESTS, 45);
 });

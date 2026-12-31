@@ -65,6 +65,10 @@ const READING = [
   get("/api/posts/{id}/replies", "listReplies", "Older replies to a post, 100 at a time",
     shape({ replies: list(Schema.Reply), nextBefore: maybe(whole) }), { ...read, query: { before: id }, errors: [400, 404] }),
   get("/api/posts/{id}/edits", "listEdits", "Every earlier version of a post", listOf("edits", shape({ body: text, editedAt: date })), { ...read, ...gone }),
+  get("/api/posts/{id}/fediverse-replies", "listOutsideReplies", "Replies and likes that people on other servers (the fediverse) left on a post",
+    shape({ items: list(Schema.OutsidePost), likes: whole }), { ...read, ...gone }),
+  get("/api/fediverse/boards/{board}", "listOutsidePosts", "Posts that people on other servers sent to a board", listOf("items", Schema.OutsidePost), { ...read, ...gone }),
+  get("/api/fediverse/remote-posts/{id}", "getOutsidePost", "One of those, with its replies", shape({ post: Schema.OutsidePost, replies: list(Schema.OutsidePost) }), { ...read, ...gone }),
   get("/api/posts/{id}/tags", "listPostTags", "The tags on a post", tags, { ...read, ...gone }),
   get("/api/posts/{id}/suggested", "listSuggestedPosts", "Posts that go with this one",
     listOf("posts", shape({ id: whole, board: text, lastActivityAt: maybe(date), author: text, excerpt: text })), { ...read, ...gone }),
@@ -119,7 +123,7 @@ const READING = [
     shape({ page: shape({ slug: text, postId: whole, title: text, body: text, author: shape({ username: maybe(text) }), createdAt: date, publishedAt: date }) }), { ...read, ...gone }),
   get("/api/traditions/showcase", "listShowcase", "The newest pictures on the showcase board",
     listOf("items", shape({ id: whole, body: text, authorName: text, createdAt: date, image: shape({ id: text, version: text, mime: text }) })), read),
-  get("/api/attachments/{file}", "getAttachment", "A picture on a post", picture, { ...read, query: { v: text }, ...gone }),
+  get("/api/attachments/{file}", "getAttachment", "A picture on a post, or a Polytoria world (application/x-poly-world)", "*/*", { ...read, query: { v: text }, ...gone }),
 ];
 
 const PEOPLE = [

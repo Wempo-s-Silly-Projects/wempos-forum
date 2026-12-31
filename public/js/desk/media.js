@@ -22,6 +22,7 @@
 // the posts that are hidden.
 import { el, reducedMotion } from "../core/dom.js";
 import { t, tn } from "../core/i18n.js";
+import { POLY_WORLD, worldCard } from "../text/poly-world-card.js";
 import { actionButton, actions, button, dateTime, empty, oneButtonForm } from "./parts.js";
 import { deskPart } from "./views.js";
 
@@ -39,7 +40,8 @@ const attachmentCard = ({ id, postId, uploader, createdAt, chunkCount, mime, siz
   el("h3", { text: uploader }),
   el("p", { text: t("desk.media.attachmentPost", { postId, when: dateTime(createdAt) }) }),
   el("p", { class: "muted", text: tn("desk.media.attachmentMeta", chunkCount, { mime, kb: Math.max(1, Math.ceil(sizeBytes / 1024)) }) }),
-  picture({ class: "attachment-preview", src: `/api/attachments/${id}`, alt: t("desk.media.attachmentAlt", { uploader }), loading: "lazy" }),
+  mime === POLY_WORLD ? worldCard({ url: `/api/attachments/${id}` })
+    : picture({ class: "attachment-preview", src: `/api/attachments/${id}`, alt: t("desk.media.attachmentAlt", { uploader }), loading: "lazy" }),
   approveForms("attachment", { attachmentId: id }));
 
 // The version goes along: a picture swapped after you looked isn't approved.

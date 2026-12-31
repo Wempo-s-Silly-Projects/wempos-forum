@@ -102,12 +102,32 @@ const STEP_MS = 30_000;
 export const now = () => Math.floor(clock / 1000);
 
 export function inserter(database) {
+  // Replacing a member means knowing every table that hangs on one, and SQLite
+  // works that out while it reads the statement. Once per statement is enough.
+  const statements = new Map();
+  const statementFor = (sql) => {
+    if (!statements.has(sql)) statements.set(sql, database.prepare(sql));
+    return statements.get(sql);
+  };
   return (table, row) => {
     const names = Object.keys(row);
-    const info = database.prepare(`INSERT OR REPLACE INTO ${table} (${names.join(", ")}) VALUES (${names.map(() => "?").join(", ")})`).run(...Object.values(row));
+    const info = statementFor(`INSERT OR REPLACE INTO ${table} (${names.join(", ")}) VALUES (${names.map(() => "?").join(", ")})`).run(...Object.values(row));
     return Number(info.lastInsertRowid);
   };
 }
+
+// Password hashing is slow on purpose, which proves nothing here: one round
+// instead of 100,000 still takes the right password, salt and settings. The real
+// rounds are held in tests/account-security.test.js.
+function hashInOneRound(subtle) {
+  const { deriveBits } = subtle;
+  subtle.deriveBits = (algorithm, key, length) => {
+    if (algorithm.name !== "PBKDF2") return deriveBits.call(subtle, algorithm, key, length);
+    const salt = Buffer.concat([Buffer.from(algorithm.salt), Buffer.from(` ${algorithm.iterations}`)]);
+    return deriveBits.call(subtle, { ...algorithm, salt, iterations: 1 }, key, length);
+  };
+}
+hashInOneRound(crypto.subtle);
 
 const forumDb = new NestedD1();
 forumDb.migrate();
@@ -180,7 +200,7 @@ pushKeys.setPrivateKey(createHash("sha256").update("push").digest());
 function envFor(heard, limitersRefuse) {
   const limiter = (name) => ({ limit: async () => { heard.limits.push(name.replace("_RATE_LIMITER", "").toLowerCase().replaceAll("_", "-")); return { success: !limitersRefuse }; } });
   const env = testEnv({
-    FORUM_DB: forumDb, SEARCH_DB: searchDb, PASSWORD_PEPPER: PEPPER, RELAY_TOKEN: SECRETS.relay, AUTOMOD_ENABLED: "true", AUTOMOD_KEY: SECRETS.automod,
+    FORUM_DB: forumDb, SEARCH_DB: searchDb, REMOVAL_CLOCK: "on", PASSWORD_PEPPER: PEPPER, RELAY_TOKEN: SECRETS.relay, AUTOMOD_ENABLED: "true", AUTOMOD_KEY: SECRETS.automod,
     ACCOUNTS_ORIGIN: "https://accounts.example.test", RESEND_API_KEY: "made up", MAIL_FROM: "forum@example.test",
     SETUP_SECRET: SECRETS.setup, OWNER_RECOVERY_KEY: SECRETS.recovery, AGENT_TOKENS: JSON.stringify(agentTokens), EXPERIMENTS: "on", __experimentRegistry: EXPERIMENTS,
     VAPID_PUBLIC_KEY: pushKeys.getPublicKey("base64url"), VAPID_PRIVATE_KEY: pushKeys.getPrivateKey("base64url"), VAPID_SUBJECT: "mailto:forum@example.test",

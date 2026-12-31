@@ -29,6 +29,7 @@ import { readSession } from "./core/auth.js";
 import { viewerBlockFilterSql } from "./core/blocks.js";
 import { db, isoTime, rows } from "./core/db.js";
 import { json } from "./core/http.js";
+import { POLY_WORLD_MIME, worldSql } from "./core/poly-world.js";
 import { unlistedFilterSql } from "./core/post-flags.js";
 import { routesFrom } from "./core/routes.js";
 import { banFilterSql } from "./core/visibility.js";
@@ -40,7 +41,7 @@ const galleryRows = (env, viewer) => {
   return rows(db(env).prepare(
     "SELECT p.id, p.body, p.created_at, u.username FROM posts p JOIN users u ON u.id = p.author_id " +
       `WHERE p.parent_id IS NULL AND p.visibility = 'public' AND ${banFilterSql("p")}${unlistedFilterSql("p.id", viewer)}${blocks} ` +
-      "AND p.board = 'showcase' AND EXISTS (SELECT 1 FROM attachments a WHERE a.post_id = p.id AND a.status = 'approved' " +
+      `AND p.board = 'showcase' AND EXISTS (SELECT 1 FROM attachments a WHERE a.post_id = p.id AND a.status = 'approved' AND ${worldSql("a")} = 0 ` +
       "AND NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes h WHERE h.hash = a.hash)) " +
       `ORDER BY p.id DESC LIMIT ${GALLERY_SIZE}`,
   ).bind(...(blocks ? [viewer.id, viewer.id] : [])));
@@ -52,7 +53,7 @@ async function showcase(request, env) {
   // Asked as a guest: a tile never shows a picture that waits for approval.
   const pictures = posts.length ? await visibleAttachments(env, null, posts.map((post) => Number(post.id))) : new Map();
   const items = posts.flatMap((post) => {
-    const cover = pictures.get(Number(post.id))?.find(({ status }) => status === "approved");
+    const cover = pictures.get(Number(post.id))?.find(({ status, mime }) => status === "approved" && mime !== POLY_WORLD_MIME);
     return cover ? [{
       id: Number(post.id),
       body: String(post.body ?? ""),

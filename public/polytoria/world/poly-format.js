@@ -20,7 +20,7 @@
 
 // This file contains logic derived from Polytoria (https://github.com/Polytoria/polytoria-game), MPL-2.0
 // (PolyFormat.cs, PackedFormat.cs, XmlFormat.cs, MathUtils.cs). The input file is hostile.
-import { inflateRaw, zstdDecompress } from './decompress.js';
+import { inflateRaw, tooBig, zstdDecompress } from './decompress.js';
 import { SCHEMA } from './schema.js';
 
                                                                                           
@@ -28,8 +28,8 @@ import { SCHEMA } from './schema.js';
                                                                                        
 
 export const LIMITS = {
-	input: 32 << 20, expanded: 64 << 20, nodes: 50000, depth: 128, props: 256,
-	values: 1000000, string: 1 << 20, zipEntries: 2000, warnings: 200,
+	input: 32 << 20, expanded: 16 << 20, nodes: 50000, depth: 128, props: 256,
+	values: 200000, marks: 1000000, string: 1 << 20, zipEntries: 2000, warnings: 200,
 };
 
 export const SHAPES = ['Brick', 'Sphere', 'Cylinder', 'Cone', 'Wedge', 'Corner', 'Bevel', 'Concave', 'Truss', 'Frame', 'Octant', 'Torus', 'BeveledCorner', 'ConcaveCorner', 'TriangleCorner', 'TriangleConcaveCorner'];
@@ -65,13 +65,13 @@ function warn(ctx     , message        )       {
 	else if (ctx.warnings.size < LIMITS.warnings) ctx.warnings.set(m, 1);
 }
 function newNode(ctx     , className        , name        , id        , depth        )       {
-	if (++ctx.nodes > LIMITS.nodes) throw new Error(`more than ${LIMITS.nodes} instances`);
-	if (depth > LIMITS.depth) throw new Error(`instances nested deeper than ${LIMITS.depth}`);
+	if (++ctx.nodes > LIMITS.nodes) throw tooBig(`more than ${LIMITS.nodes} instances`);
+	if (depth > LIMITS.depth) throw tooBig(`instances nested deeper than ${LIMITS.depth}`);
 	return { className: className.slice(0, 100), name: name.slice(0, 500), id: id.slice(0, 100), props: nil       (), children: [] };
 }
 
 function clean(ctx     , v         , depth        )        {
-	if (++ctx.values > LIMITS.values) throw new Error('too many property values');
+	if (++ctx.values > LIMITS.values) throw tooBig('too many property values');
 	if (v === null || typeof v === 'boolean' || typeof v === 'number') return v;
 	if (typeof v === 'string') {
 		if (v.length > LIMITS.string) warn(ctx, 'A very long string was cut short');
@@ -95,7 +95,7 @@ function enumName(ctx     , list          , v       , what        )        {
 		const hit = list.find((x) => x.toLowerCase() === v.toLowerCase());
 		if (hit) return hit;
 	}
-	warn(ctx, `Unknown ${what} value: ${String(v).slice(0, 40)}`);
+	warn(ctx, `Unknown ${what} value: ${JSON.stringify(v).slice(0, 40)}`);
 	return v;
 }
 
@@ -115,7 +115,32 @@ const str = (v         )         => (typeof v === 'string' ? v : '');
 const list = (v         )            => (Array.isArray(v) ? v : []);
 const utf8 = (b            )         => new TextDecoder().decode(b);
 
+// JSON.parse makes everything at once, so what's in there is counted first: a
+// few KB can unpack to millions of empty lists and gigabytes of memory.
+function countMarks(text) {
+	let marks = 0, quoted = false;
+	for (let i = 0; i < text.length; i++) {
+		const c = text.charCodeAt(i);
+		if (quoted) { if (c === 0x5c) i++; else if (c === 0x22) quoted = false; }
+		else if (c === 0x22) quoted = true;
+		else if ((c === 0x7b || c === 0x5b || c === 0x2c) && ++marks > LIMITS.marks) throw tooBig('too many values');
+	}
+}
+
+// The keys the reader takes, and whether it takes this value. Anything else is
+// listed next to the rest, so staff see what's in a file before they say yes.
+const shortValue = (v) => (typeof v === 'string' ? v.length <= 100 : typeof v !== 'object' || v === null);
+const TAKES = {
+	Version: shortValue, FileType: shortValue, ClassName: shortValue, Name: shortValue, ID: shortValue,
+	Objects: Array.isArray, NonInstanceObjects: Array.isArray, Children: Array.isArray, Properties: isObj,
+	LinkedModel: (v) => !v, IsLinkedChild: (v) => typeof v === 'boolean',
+};
+const ROOT_KEYS = ['Version', 'FileType', 'Objects', 'NonInstanceObjects'];
+const NODE_KEYS = ['ClassName', 'Name', 'ID', 'Properties', 'Children', 'LinkedModel', 'IsLinkedChild'];
+const leftOver = (obj, keys) => Object.keys(obj).filter((k) => !(keys.includes(k) && TAKES[k](obj[k])));
+
 function parseJson(text        )      {
+	countMarks(text);
 	let data         ;
 	try { data = JSON.parse(text); } catch { throw new Error('not valid JSON'); }
 	if (!isObj(data)) throw new Error('JSON root is not an object');
@@ -146,16 +171,18 @@ function fromObject(ctx     , obj         , depth        , files              , 
 
 	const props = isObj(obj.Properties) ? obj.Properties : {};
 	const keys = Object.keys(props);
-	if (keys.length > LIMITS.props) throw new Error('an instance has too many properties');
+	if (keys.length > LIMITS.props) throw tooBig('an instance has too many properties');
 	for (const k of keys) {
+		if (k.length > 100) throw new Error('a property name is too long');
 		let v = clean(ctx, props[k], 0);
 		if (isA(node.className, 'Part')) {
 			if (k === 'Shape') v = enumName(ctx, SHAPES, v, 'Shape');
 			else if (k === 'Material') v = enumName(ctx, MATERIALS, v, 'Material');
 		}
-		node.props[k.slice(0, 100)] = v;
+		node.props[k] = v;
 	}
 	checkNode(ctx, node);
+	for (const k of leftOver(obj, NODE_KEYS)) node.props[`? ${k}`] = clean(ctx, obj[k], 0);
 	for (const child of list(obj.Children)) {
 		// LoadEditableOverrides: a child of a linked model with the same name is overridden, others are added.
 		const at = merged && isObj(child) ? node.children.findIndex((c) => c.name === child.Name) : -1;
@@ -177,7 +204,12 @@ function readRoot(bytes            )      {
 function loadJson(ctx     , data     , files              )                                 {
 	const objects = list(data.Objects);
 	if (!objects.length) throw new Error('the file has no instances');
-	const assets = list(data.NonInstanceObjects).map((o) => fromObject(ctx, o, 0, null, new Set()));
+	const assets = [...list(data.NonInstanceObjects), ...objects.slice(1)].map((o) => fromObject(ctx, o, 0, null, new Set()));
+	for (const k of leftOver(data, ROOT_KEYS)) {
+		const node = newNode(ctx, '?', k, '', 0);
+		node.props[k] = clean(ctx, data[k], 0);
+		assets.push(node);
+	}
 	return { root: fromObject(ctx, objects[0], 0, files, new Set()), assets };
 }
 
@@ -188,7 +220,7 @@ function openZip(b            )                                      {
 	while (end >= 0 && end > b.length - 65558 && v.getUint32(end, true) !== 0x06054b50) end--;
 	if (end < 0 || v.getUint32(end, true) !== 0x06054b50) throw new Error('broken zip archive');
 	const count = v.getUint16(end + 10, true);
-	if (count > LIMITS.zipEntries) throw new Error('zip archive has too many entries');
+	if (count > LIMITS.zipEntries) throw tooBig('zip archive has too many entries');
 	const entries = new Map                                                      ();
 	let p = v.getUint32(end + 16, true);
 	for (let i = 0; i < count; i++) {
@@ -212,7 +244,7 @@ function openZip(b            )                                      {
 		if (e.method !== 0 && e.method !== 8) throw new Error('unsupported zip compression method ' + e.method);
 		const out = e.method === 8 ? inflateRaw(raw, LIMITS.expanded - total) : raw;
 		total += out.length;
-		if (total > LIMITS.expanded) throw new Error('zip contents are over the size limit');
+		if (total > LIMITS.expanded) throw tooBig('zip contents are over the size limit');
 		cache.set(name, out);
 		return out;
 	};
@@ -275,7 +307,7 @@ function scanXml(src        , h     )       {
 			m.lastIndex = p;
 			const name = m.exec(src)?.[1];
 			if (!name) throw new Error('bad XML tag');
-			if (++tags > LIMITS.values) throw new Error('XML has too many tags');
+			if (++tags > LIMITS.values) throw tooBig('XML has too many tags');
 			const attrs = nil        ();
 			p = attr.lastIndex = m.lastIndex;
 			for (let a = attr.exec(src); a; a = attr.exec(src)) { attrs[a[1]] = decodeEntities(a[2] ?? a[3]); p = attr.lastIndex; }
@@ -284,7 +316,7 @@ function scanXml(src        , h     )       {
 			p = i + 1;
 			h.open(name, attrs);
 			if (selfClosing) h.empty(name);
-			else if (++depth > LIMITS.depth + 8) throw new Error('XML nested too deeply');
+			else if (++depth > LIMITS.depth + 8) throw tooBig('XML nested too deeply');
 		}
 	}
 }
@@ -309,6 +341,7 @@ function migrateAxis(prop        , v       )        {
 function loadXml(ctx     , src        )                                 {
 	                                                        
 	const stack         = [];
+	const skipped = [];
 	let top              = null;
 	let inProps = false, propName                = null, text                = null;
 	let x = 0, y = 0, z = 0, w = 0;
@@ -363,7 +396,7 @@ function loadXml(ctx     , src        )                                 {
 			if (name === 'JustifyText') name = 'HorizontalAlignment';
 			else if (name === 'VerticalAlign') name = 'VerticalAlignment';
 		}
-		if (Object.keys(item.node.props).length >= LIMITS.props) throw new Error('an instance has too many properties');
+		if (Object.keys(item.node.props).length >= LIMITS.props) throw tooBig('an instance has too many properties');
 		item.node.props[name.slice(0, 100)] = value;
 	}
 
@@ -388,9 +421,9 @@ function loadXml(ctx     , src        )                                 {
 				const item = stack.pop();
 				const parent = stack[stack.length - 1];
 				if (!item || !parent) throw new Error('unbalanced XML');
-				if (!item.cls) return;
+				if (!item.cls) { skipped.push(item.node); return; }
 				if (FIXED_NAMES.has(item.cls)) { item.node.name = item.cls; item.named = true; }
-				if (!item.named) { warn(ctx, `An unnamed ${item.cls} is skipped by the engine`); return; }
+				if (!item.named) { warn(ctx, `An unnamed ${item.cls} is skipped by the engine`); skipped.push(item.node); return; }
 				checkNode(ctx, item.node);
 				parent.node.children.push(item.node);
 			} else if (name === 'Properties') inProps = false;
@@ -408,11 +441,11 @@ function loadXml(ctx     , src        )                                 {
 	let root = top               ;
 	if (!root) throw new Error('not a legacy Polytoria XML file');
 	if (root.className === 'Model' && root.children.length === 1 && root.children[0].className === 'Model') root = root.children[0];
-	return { root, assets: [] };
+	return { root, assets: skipped };
 }
 
 export function parseWorld(bytes            )        {
-	if (bytes.length > LIMITS.input) throw new Error('file is too big');
+	if (bytes.length > LIMITS.input) throw tooBig('file is too big');
 	if (!bytes.length) throw new Error('file is empty');
 	const ctx      = { nodes: 0, values: 0, warnings: new Map() };
 	let out                                                ;

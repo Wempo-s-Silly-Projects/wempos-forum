@@ -111,11 +111,11 @@ async function deletePost(env, args, caller) {
   await assertNotBanned(env, author.id);
   await countWrite(env, caller);
   if (!Number.isSafeInteger(args.post_id) || args.post_id < 1) throw missing();
-  const postId = await deleteOwnPost(env, author, String(args.post_id)).catch((error) => {
+  const gone = await deleteOwnPost(env, author, String(args.post_id)).catch((error) => {
     throw error instanceof HttpError && [403, 404].includes(error.status) ? missing() : error;
   });
-  inBackground(ctx, "taking a deleted post out of the search", async () => updateSearchIndex(env, request, ctx, [postId]));
-  return { deleted: true, id: postId };
+  inBackground(ctx, "taking a deleted post out of the search", async () => updateSearchIndex(env, request, ctx, gone));
+  return { deleted: true, id: gone[0] };
 }
 
 // ---- the bot's bell --------------------------------------------------------------------

@@ -53,7 +53,7 @@ async function changePassword(_sent, text) {
 
 const code = (id) => inputField({ id, name: "code", label: t("twofa.codeOrBackup"), autocomplete: "one-time-code", required: true, minlength: 6, maxlength: 16 });
 
-function recoveryBody({ available, twoFactor, email, pending }) {
+function recoveryBody({ available, canAdd, twoFactor, email, pending }) {
   if (available !== true) return el("div", { class: "recovery-email-body" }, el("p", { class: "muted", text: t("errors.emailUnavailable") }));
   const now = email ? t("recoveryEmail.current", { email }) : t("recoveryEmail.none");
   const waiting = pending?.email ? ` ${t("recoveryEmail.pending", { email: pending.email })}` : "";
@@ -66,7 +66,7 @@ function recoveryBody({ available, twoFactor, email, pending }) {
   }
   return el("div", { class: "recovery-email-body" },
     el("p", { class: "recovery-email-status", role: "status", text: now + waiting }),
-    form("recovery-email", [
+    canAdd !== false && form("recovery-email", [
       inputField({ id: "recovery-email-address", name: "email", label: t("recoveryEmail.email"), type: "email", autocomplete: "email", required: true, maxlength: 254 }),
       currentPassword("recovery-email-password"),
       twoFactor === true && code("recovery-email-code"),
@@ -76,7 +76,10 @@ function recoveryBody({ available, twoFactor, email, pending }) {
 }
 
 async function refreshRecovery(box) {
-  const body = recoveryBody(await api("/api/me/email"));
+  const saved = await api("/api/me/email");
+  // A kid account can't add one, so there's only something to show when one is already there.
+  if (saved.canAdd === false && !saved.email) return box.remove();
+  const body = recoveryBody(saved);
   box.querySelector(".recovery-email-body")?.remove();
   box.append(body);
 }

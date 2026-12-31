@@ -96,6 +96,8 @@ export const MODULES = Object.freeze([
     client: true, paths: paths("/api/link-preview"),
   }),
   module("embeds", "onebox", "modules.label.embeds", "modules.desc.embeds", MODULE_ON, { client: true }),
+  // New .poly uploads only; worlds that are already on posts still open.
+  module("poly-worlds", "posting", "modules.label.polyWorlds", "embed.worldNote", MODULE_OFF, { client: true, optIn: true }),
   // Full-text search in its own SEARCH_DB database. The classic
   // GET /api/search (members + posts) isn't under the prefix and stays on.
   module("search", "search", "modules.label.search", "modules.desc.search", MODULE_OFF, {
@@ -186,6 +188,12 @@ export const MODULES = Object.freeze([
   // Old links and accounts of an import that already ran keep working.
   module("community-import", "basic", "admin.section.import", "admin.lede.import", MODULE_OFF, {
     client: true, optIn: true, paths: paths("/api/admin/import/"),
+  }),
+  // Boards and public posts as ActivityPub, so Lemmy, Mastodon and the like can
+  // follow them (api/fediverse/). On sends members' posts to other servers.
+  module("fediverse", "basic", "modules.label.fediverse", "modules.desc.fediverse", MODULE_OFF, {
+    client: true, optIn: true, setupDone: (env) => secretSet(env.SITE_ORIGIN),
+    paths: paths("/api/me/fediverse", "/api/fediverse/", "/api/admin/fediverse/", /^\/api\/posts\/[0-9]+\/fediverse-replies$/),
   }),
   module("emoji-picker", "posting", "modules.label.emojiPicker", "modules.desc.emojiPicker", MODULE_ON, { client: true }),
 ]);

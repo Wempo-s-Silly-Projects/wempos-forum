@@ -125,10 +125,13 @@ import { handleStaffPostRoutes } from "./api/staff-posts.js";
 import { handleMemberAdminRoutes } from "./api/members-admin.js";
 import { handleMemberFactsRoutes } from "./api/member-facts.js";
 import { handleOwnershipRoutes } from "./api/ownership.js";
+import { handlePepperCopyRoutes } from "./api/pepper-copy.js";
 import { handleSilenceRoutes } from "./api/silence.js";
 import { handleBlockRoutes } from "./api/blocks.js";
 import { handleKidRoutes } from "./api/kids/index.js";
 import { handleTakeItDownRoutes } from "./api/take-it-down.js";
+import { handleRemovalDeskRoutes } from "./api/removal-desk.js";
+import { handleRemovalEmail } from "./api/removal-email.js";
 import { handleLegalHoldRoutes } from "./api/legal-holds.js";
 import { handleMemberApprovalRoutes } from "./api/member-approval.js";
 import { handleRulesRoutes } from "./api/rules.js";
@@ -147,6 +150,7 @@ import { adminHostRouting, envForHost, handleAdminHandoff, markAdminHost } from 
 import { countPageView, handleAnalyticsRoutes } from "./api/analytics.js";
 import { handleClientErrorRoutes } from "./api/client-errors.js";
 import { handleExperimentRoutes } from "./api/experiments.js";
+import { handleFediverse, handleFediverseApiRoutes } from "./api/fediverse/routes.js";
 import { handleLeaderboardRoutes } from "./api/leaderboard.js";
 import { handleClaimRoutes } from "./api/import/claim.js";
 import { handleImportRoutes } from "./api/import/routes.js";
@@ -184,12 +188,12 @@ const API_HANDLERS = [
   handlePublishedPageRoutes, handlePermalinkRoutes, handleBookmarkFolderRoutes, handleBookmarkReminderRoutes,
   handlePresenceRoutes,
   handleReportRoutes, handleDsaReportRoutes, handleCaseRoutes, handleAppealRoutes, handleBanRoutes, handleAutoModRoutes, handlePostTranslationRoutes, handleTranslateModelRoutes,
-  handleStaffPostRoutes, handleMemberAdminRoutes, handleMemberFactsRoutes, handleOwnershipRoutes, handleSilenceRoutes, handleBlockRoutes,
+  handleStaffPostRoutes, handleMemberAdminRoutes, handleMemberFactsRoutes, handleOwnershipRoutes, handlePepperCopyRoutes, handleSilenceRoutes, handleBlockRoutes,
   handleLeaderboardRoutes, handleTraditionRoutes, handleTutorialRoutes, handleRewindRoutes, handleSidebarLinkRoutes, handleExperimentRoutes,
   handleAnalyticsRoutes, handleClientErrorRoutes, handleVitalsRoutes, handleSaturdayFoolsRoutes,
-  handleRelayRoutes,
+  handleRelayRoutes, handleFediverseApiRoutes,
   handleImportRoutes, handleImportUploadRoutes, handleClaimRoutes,
-  handleKidRoutes, handleTakeItDownRoutes, handleLegalHoldRoutes, handleMemberApprovalRoutes, handleRulesRoutes, handleAboutRoutes, handleLegalRoutes,
+  handleKidRoutes, handleRemovalDeskRoutes, handleTakeItDownRoutes, handleLegalHoldRoutes, handleMemberApprovalRoutes, handleRulesRoutes, handleAboutRoutes, handleLegalRoutes,
 ];
 
 const answerApi = dispatch(API_HANDLERS, () => {
@@ -250,6 +254,8 @@ async function answerAgents(request, env, ctx, url) {
   try {
     if (pathname === "/mcp") return await handleMcp(request, env, ctx);
     if (pathname === "/a2a") return await withoutFeedbackCounts(request, await handleA2a(request, env));
+    const federated = await handleFediverse(request, env, url);
+    if (federated) return federated;
     const document = await answerDocument(request, env, pathname);
     return document ? await privateWhenLoginRequired(document, request, env) : challengeMarkdownRedirect(request, url);
   } catch (error) {
@@ -303,6 +309,11 @@ export default {
     pokeAfterWrite(request, response, requestEnv, ctx);
     maybeFlushCounts(requestEnv, ctx);
     return response;
+  },
+
+  // Removal requests sent by email. Nothing reaches this until an address is routed to the Worker.
+  async email(message, sharedEnv, ctx) {
+    await handleRemovalEmail(message, withRequestDb(sharedEnv), ctx);
   },
 
   async scheduled(controller, sharedEnv) {

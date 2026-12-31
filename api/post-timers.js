@@ -47,6 +47,11 @@ const LATEST_SECONDS = 366 * 24 * 60 * 60;
 const TIMERS_PER_RUN = 15;
 const LOCK_REASON = "scheduled close (post timer)";
 
+/** The timers that are due. ?1 is now, in seconds. */
+export const DUE_TIMERS_SQL =
+  `FROM site_settings WHERE key >= '${PREFIX}' AND key < 'topic_timer/' ` +
+  "AND CASE WHEN json_valid(value) THEN CAST(json_extract(value, '$.at') AS INTEGER) END <= ?1";
+
 const timerKey = (postId, kind) => `${PREFIX}${postId}.${kind}`;
 const toIso = (seconds) => new Date(seconds * 1000).toISOString();
 
@@ -141,10 +146,9 @@ function fire(database, { key, value }, { postId, kind, setBy, setAt }, now) {
 export async function runDueTimers(env, now = nowSeconds()) {
   const database = db(env);
   const due = await rows(database.prepare(
-    `SELECT key, value FROM site_settings WHERE key >= '${PREFIX}' AND key < 'topic_timer/' ` +
-      "AND CASE WHEN json_valid(value) THEN CAST(json_extract(value, '$.at') AS INTEGER) END <= ? " +
+    `SELECT key, value ${DUE_TIMERS_SQL} ` +
       // Oldest first, so of two on one post the later one has the last word.
-      "ORDER BY CAST(json_extract(value, '$.at') AS INTEGER), key LIMIT ?",
+      "ORDER BY CAST(json_extract(value, '$.at') AS INTEGER), key LIMIT ?2",
   ).bind(now, TIMERS_PER_RUN));
   // The switch is only read when something is due: most minutes nothing is.
   if (due.length === 0 || !(await isModuleOn(env, "topic-timers"))) return 0;

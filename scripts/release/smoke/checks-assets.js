@@ -24,6 +24,7 @@
 // as much as the status. Scripts also have to parse: one syntax error in the
 // app's modules is a blank page for everyone.
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { OtherBuild, SmokeFailure } from "./http.js";
 import { expectFile, expectJson, fail } from "./judge.js";
 
@@ -64,7 +65,7 @@ export function sampleModules(modules, commit, size = MODULE_SAMPLE) {
 }
 
 // Asks Node to parse the file without running it.
-export function parses(code, module) {
+function parse(code, module) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [`--input-type=${module ? "module" : "commonjs"}`, "--check", "-"], {
       env: {}, stdio: ["pipe", "ignore", "ignore"], timeout: PARSE_TIMEOUT_MS, killSignal: "SIGKILL",
@@ -75,6 +76,20 @@ export function parses(code, module) {
     child.stdin.on("error", () => {});
     child.stdin.end(code);
   });
+}
+
+// The same text always parses the same, and starting Node takes a while, so
+// each text is asked about once. A check that couldn't finish isn't kept.
+const parsed = new Map();
+
+export function parses(code, module) {
+  const key = `${module} ${createHash("sha256").update(code).digest("hex")}`;
+  const before = parsed.get(key);
+  if (before) return before;
+  const answer = parse(code, module);
+  parsed.set(key, answer);
+  answer.catch(() => { parsed.delete(key); });
+  return answer;
 }
 
 async function loadScript(client, { path, module }) {

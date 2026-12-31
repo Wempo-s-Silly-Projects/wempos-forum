@@ -27,6 +27,8 @@
 // - Links work once and only their SHA-256 is stored. A reset signs the
 //   account out everywhere but keeps passkeys, 2FA and backup codes: a stolen
 //   inbox must not strip the stronger factors.
+// - A kid account can't add one: the only address it has is the parent's
+//   (docs/kid-accounts.md). One that's already there can still be removed.
 // - A new password, however it's set, clears every link still waiting.
 // - A capped send answers exactly like a real one. Nobody else, staff
 //   included, ever sees the address.
@@ -34,6 +36,7 @@ import { assertStaffTwoFactor, requireCsrf, requireSignedInRead, requireUser } f
 import { randomToken, sha256Hex } from "./core/crypto.js";
 import { db, nowSeconds, rows, scalar, wroteRow } from "./core/db.js";
 import { HttpError, json, rateLimit, readJson } from "./core/http.js";
+import { assertNotKidAccount, isKidAccount } from "./core/kid-limits.js";
 import { mailConfigured, sendMail } from "./core/mailer.js";
 import { assertPasswordPolicy } from "./core/password-policy.js";
 import { hashPassword, isValidPassword, verifyPassword } from "./core/passwords.js";
@@ -100,10 +103,13 @@ async function reserveSend(env, userId, kind) {
   return row ? Number(row.id) : null;
 }
 
+const giveBackSends = (env, sendIds) =>
+  db(env).batch(sendIds.map((id) => db(env).prepare("DELETE FROM email_sends WHERE id = ?").bind(id)));
+
 /** Sends one mail on its reserved sends; a mail that fails gives them back. */
 async function sendReserved(env, sendIds, to, mail) {
   if (!(await sendMail(env, { to, ...mail }))) {
-    await db(env).batch(sendIds.map((id) => db(env).prepare("DELETE FROM email_sends WHERE id = ?").bind(id)));
+    await giveBackSends(env, sendIds);
     return false;
   }
   const today = Number(await scalar(db(env).prepare("SELECT COUNT(*) AS n FROM email_sends WHERE created_at > ?").bind(nowSeconds() - DAY), "n"));
@@ -116,20 +122,24 @@ async function sendNotice(env, { userId, to, username, notice }) {
   if (send) await sendReserved(env, [send], to, noticeMail(await siteName(env), username, notice));
 }
 
-/** A fresh link token. It replaces any older one with the same purpose. */
-async function mintToken(env, userId, purpose, email = null) {
+/**
+ * A fresh link token. It replaces any older one with the same purpose. With a
+ * session, null when that one ended in the meantime (a reset, a sign-out).
+ */
+async function mintToken(env, userId, purpose, email = null, sessionHash = null) {
   const token = randomToken(32);
   const now = nowSeconds();
-  await db(env).batch([
+  const [, stored] = await db(env).batch([
     db(env).prepare("DELETE FROM email_tokens WHERE user_id = ? AND purpose = ?").bind(userId, purpose),
     db(env).prepare(
-      "INSERT INTO email_tokens (token_hash, user_id, purpose, email, consent_version, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO email_tokens (token_hash, user_id, purpose, email, consent_version, created_at, expires_at) SELECT ?, ?, ?, ?, ?, ?, ? " +
+        "WHERE ? IS NULL OR EXISTS (SELECT 1 FROM sessions WHERE token_hash = ? AND user_id = ?)",
     ).bind(
       await sha256Hex(token), userId, purpose, email, purpose === "verify" ? RECOVERY_CONSENT_VERSION : null,
-      now, now + TOKEN_TTL_SECONDS[purpose],
+      now, now + TOKEN_TTL_SECONDS[purpose], sessionHash, sessionHash, userId,
     ),
   ]);
-  return token;
+  return wroteRow(stored) ? token : null;
 }
 
 // ---- the settings card ------------------------------------------------------
@@ -177,12 +187,15 @@ export async function assertPasswordAndCode(env, userId, { currentPassword, code
 async function readCard(request, env) {
   const { user } = await requireSignedInRead(request, env);
   await rateLimit(request, env, "read", String(user.id));
-  return privateJson({ available: mailConfigured(env), twoFactor: Boolean(user.totpEnabled), ...(await readRecoveryEmail(env, Number(user.id))) });
+  const userId = Number(user.id);
+  const [saved, kid] = await Promise.all([readRecoveryEmail(env, userId), isKidAccount(db(env), userId)]);
+  return privateJson({ available: mailConfigured(env), canAdd: !kid, twoFactor: Boolean(user.totpEnabled), ...saved });
 }
 
 async function addEmail(request, env, url) {
-  const { user } = await requireUser(request, env);
+  const { user, tokenHash } = await requireUser(request, env);
   const userId = Number(user.id);
+  await assertNotKidAccount(env, userId);
   const body = await readJson(request);
   requireMail(env);
   const email = normalizeEmail(body.email);
@@ -192,7 +205,11 @@ async function addEmail(request, env, url) {
   await assertPasswordAndCode(env, userId, body);
   const send = await reserveSend(env, userId, "verify");
   if (!send) throw new HttpError(429, "that's a lot of emails for one day. try again tomorrow.", { headers: { "Retry-After": "86400" } });
-  const token = await mintToken(env, userId, "verify", email);
+  const token = await mintToken(env, userId, "verify", email, tokenHash);
+  if (!token) {
+    await giveBackSends(env, [send]);
+    throw new HttpError(401, "your session ran out. reload the page and sign in again.");
+  }
   const mail = verifyMail(await siteName(env), user.username, `${url.origin}/signin#verify=${token}`);
   if (!(await sendReserved(env, [send], email, mail))) {
     await db(env).prepare("DELETE FROM email_tokens WHERE token_hash = ?").bind(await sha256Hex(token)).run();

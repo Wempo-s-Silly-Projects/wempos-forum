@@ -87,10 +87,13 @@ function jobOf(row) {
   };
 }
 
-/** The oldest job with work for the timer. An upload still coming in has none. */
+/** The jobs with work for the timer. An upload still coming in has none. */
+export const RUNNABLE_JOBS_SQL =
+  "FROM import_jobs WHERE status IN ('scanning', 'importing') AND NOT (status = 'scanning' AND source NOT IN ('discord', 'nodebb'))";
+
+/** The oldest job with work for the timer. */
 export const runnableJob = async (database) => jobOf(await database.prepare(
-  `SELECT ${COLUMNS} FROM import_jobs WHERE status IN ('scanning', 'importing') ` +
-    "AND NOT (status = 'scanning' AND source NOT IN ('discord', 'nodebb')) ORDER BY id LIMIT 1",
+  `SELECT ${COLUMNS} ${RUNNABLE_JOBS_SQL} ORDER BY id LIMIT 1`,
 ).first());
 
 /** The newest job: the one the owner's page is about. */

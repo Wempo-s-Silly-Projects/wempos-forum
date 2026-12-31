@@ -161,6 +161,12 @@ export const SCHEMAS = Object.freeze({
     "profileHeader?": note("the header decoration; '' is plain", words(...PROFILE_HEADER_STYLES)),
     "socials?": map(text), "polytoriaUsername?": maybe(text), "avatarUrl?": avatarUrl, "banned?": yesNo, "banExpiresAt?": maybe(whole),
   }),
+  OutsidePost: shape({
+    id: note("counts on its own: not a post id of this forum", whole), apId: note("its address on the server it came from", text),
+    actor: shape({ id: text, handle: text, name: text }), board: text,
+    parentPostId: maybe(whole), parentRemoteId: maybe(whole), rootPostId: maybe(whole),
+    title: maybe(text), text, createdAt: date, editedAt: maybe(date), "replies?": whole,
+  }),
   UserCard: shape({
     minimal: note("true when the profile is closed to you; `reason` says why", yesNo), "reason?": text, id: whole, username: text, avatarUrl,
     "role?": role, "joinedAt?": date, "bio?": text, "postCount?": whole, "self?": yesNo,

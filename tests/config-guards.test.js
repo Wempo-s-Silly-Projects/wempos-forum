@@ -55,6 +55,10 @@ test("every package that may run build scripts says why", () => {
   for (const line of block("allowBuilds")) assert.match(line, /^[@\w./-]+:\s*true\s+#\s*\S.{5,}/);
 });
 
+test("the forum itself is listed as a workspace project, or `cf` refuses to run in this folder", () => {
+  assert.ok(block("packages").some((line) => /^- "\."/.test(line)));
+});
+
 function banned(rule) {
   const text = read(`.claude/hookify.${rule}.local.md`);
   assert.match(text, /^action: block$/m, `${rule} must block`);
@@ -117,4 +121,8 @@ test("every file translator.yml lists exists and has a label, English first", ()
     assert.ok(existsSync(new URL(entry.source_path, root)), entry.source_path);
     assert.ok(entry.destination_path && entry.label, entry.source_path);
   }
+});
+
+test("GitHub always runs the full check, by name", () => {
+  assert.match(read(".github/workflows/check.yml"), /run: bash scripts\/check\.sh --full$/m);
 });
