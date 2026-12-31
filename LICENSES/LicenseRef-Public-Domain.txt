@@ -1,0 +1,5 @@
+This file is in the public domain: nobody holds a copyright on it, and it may
+be used, changed and shared by anyone for any purpose.
+
+REUSE.toml names each file this covers and says who put it in the public
+domain and where they say so.
