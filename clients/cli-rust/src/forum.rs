@@ -624,7 +624,8 @@ impl Forum {
                 message: reply.trouble(&self.words.borrow()),
                 status,
                 code: reply.body["code"].as_str().unwrap_or_default().into(),
-                is_no_address: reply.body["error"] == NO_ADDRESS,
+                is_no_address: reply.body["error"] == NO_ADDRESS
+                    || reply.body["code"] == "api_not_found",
                 is_offline: false,
             }),
         }

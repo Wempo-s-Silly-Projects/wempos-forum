@@ -598,8 +598,8 @@ export class Cli {
       reply = await this.forum.ask(request);
     } catch (error) {
       if (error.isOffline && this.#withoutLine(command, values, request)) return this.#dropDraft();
-      if (error.status === 404 && error.body?.body?.error === NO_ADDRESS) throw new Oops("this forum doesn't have that.");
-      if (error.status === 404 && error.body?.body?.code === "not_found" && !command.path.includes("{")) throw new Oops("this forum has that switched off.");
+      if (error.status === 404 && (error.body?.error === NO_ADDRESS || error.body?.code === "api_not_found")) throw new Oops("this forum doesn't have that.");
+      if (error.status === 404 && error.body?.code === "not_found" && !command.path.includes("{")) throw new Oops("this forum has that switched off.");
       return this.#guestPage(command, values, error);
     }
     await this.#dropDraft();

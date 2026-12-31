@@ -280,6 +280,7 @@ test("an API key signs you in, and never travels with a cookie or shows up", asy
 
 test("posts from other servers, webhooks and Polytoria worlds", async (t) => {
   const { ok, run, signIn, forum, home, site: address } = await setup(t);
+  assert.match((await run(["webhooks"])).trouble, /switched off/);
   forum.env.SITE_ORIGIN = address;
   forum.env.WEBHOOK_FETCH = async (href) => (String(href).startsWith("https://cloudflare-dns.com/") ? Response.json({ Status: 0, Answer: [{ type: 1, data: "93.184.216.34" }] }) : new Response("ok"));
   for (const id of ["fediverse", "webhooks", "poly-worlds"]) forum.switchOn(id);
