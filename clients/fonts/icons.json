@@ -3,6 +3,7 @@
   "sun": "e106", "moon": "e107", "magnifier": "e108", "lightbulb": "e109", "trophy": "e10a", "scroll": "e10b", "tag": "e10c",
   "thumbUp": "e110", "thumbDown": "e111", "eye": "e112", "chat": "e113", "open": "e114", "link": "e115", "pin": "e116",
   "poll": "e117", "bookmark": "e118", "bookmarks": "e119", "flag": "e11a", "pen": "e11b", "trash": "e11c", "image": "e11d", "copy": "e11e", "sliders": "e11f", "shield": "e120",
-  "lucide/lock": "e130", "lucide/lock-open": "e131", "lucide/quote": "e132", "lucide/reply": "e133", "lucide/bell-off": "e134", "lucide/message-square-quote": "e135", "lucide/pin-off": "e136",
-  "svgkit/languages": "e140", "svgkit/crown": "e141"
+  "lucide/lock": "e130", "lucide/lock-open": "e131", "lucide/quote": "e132", "lucide/reply": "e133", "lucide/bell-off": "e134", "lucide/message-square-quote": "e135", "lucide/pin-off": "e136", "lucide/ellipsis": "e137", "lucide/pin": "e138",
+  "svgkit/languages": "e140", "svgkit/crown": "e141",
+  "mark": "e150"
 }

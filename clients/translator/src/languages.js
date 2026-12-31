@@ -67,7 +67,7 @@ export const RUST = Object.freeze({
   module: ({ body, rules }) => [
     "#![allow(non_snake_case, unused_variables, unused_parens, unreachable_code, dead_code, clippy::all)]",
     "use web_to_native::{js, Rule, Style, Value};", "", body, "",
-    `pub static STYLES: &[Rule] = &[\n${rules.map(({ name, style }) => `  Rule { class: "${name}", style: Style { ${[...style.map(([field, kind, value]) => `${snake(field)}: Some(${
+    `pub static STYLES: &[Rule] = &[\n${rules.map(({ name, when, style }) => `  Rule { class: "${name}", when: "${when}", style: Style { ${[...style.map(([field, kind, value]) => `${snake(field)}: Some(${
       kind === "color" ? `(0x${value[0]}, 0x${value[1]})` : kind === "size" ? decimal(value) : kind === "word" ? `"${value}"` : value})`), "..Style::NONE"].join(", ")} } },`).join("\n")}\n];`,
   ].join("\n"),
 });
@@ -90,7 +90,7 @@ export const KOTLIN = Object.freeze({
   fn: (name, params, lines, open) => `${open ? "" : "private "}fun ${name}(${params.map((param) => `${param}: Value`).join(", ")}): Value ${block(lines)}`,
   module: ({ name, body, rules }) => [
     `@file:Suppress("ALL")`, "", `package webtonative.screens.${snake(name)}`, "", "import webtonative.Js", "import webtonative.Rule", "import webtonative.Style", "import webtonative.Value", "", body, "",
-    `val STYLES = listOf<Rule>(\n${rules.map(({ name: rule, style }) => `  Rule("${rule}", Style(${style.map(([field, kind, value]) => `${field} = ${
+    `val STYLES = listOf<Rule>(\n${rules.map(({ name: rule, when, style }) => `  Rule("${rule}", "${when}", Style(${style.map(([field, kind, value]) => `${field} = ${
       kind === "color" ? `0x${value[0]}L to 0x${value[1]}L` : kind === "size" ? `${value}f` : kind === "word" ? `"${value}"` : value}`).join(", ")})),`).join("\n")}\n)`,
   ].join("\n"),
 });
@@ -117,7 +117,7 @@ export const SWIFT = Object.freeze({
   fn: (name, params, lines, open) => `${open ? "public " : "private "}static func ${name}(${params.map((param) => `_ ${param}: Value`).join(", ")}) -> Value ${block(lines)}`,
   // A screen is one enum, so two screens can both have a "card" function.
   module: ({ name, body, rules }) => `public enum ${pascal(name)}Screen ${block([body, "",
-    `public static let styles: [Rule] = [\n${rules.map(({ name: rule, style }) => `  Rule("${rule}", Style(${style.map(([field, kind, value]) => `${field}: ${
+    `public static let styles: [Rule] = [\n${rules.map(({ name: rule, when, style }) => `  Rule("${rule}", "${when}", Style(${style.map(([field, kind, value]) => `${field}: ${
       kind === "color" ? `(0x${value[0]}, 0x${value[1]})` : kind === "word" ? `"${value}"` : value}`).join(", ")})),`).join("\n")}\n]`])}`,
 });
 

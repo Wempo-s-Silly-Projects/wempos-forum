@@ -15,7 +15,7 @@ android {
   buildFeatures { compose = true }
   sourceSets["main"].apply {
     kotlin.directories += listOf("kotlin", "compose").map { clients.resolve("translator/runtime/$it").path }
-    assets.directories += clients.resolve("fonts/text").path
+    assets.directories += listOf("fonts/text", "screens/art").map { clients.resolve(it).path }
   }
 }
 

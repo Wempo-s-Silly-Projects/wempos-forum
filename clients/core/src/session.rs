@@ -223,6 +223,7 @@ impl ForumClient {
                     .await?;
                 Answer::Tags(body["tags"].take())
             }
+            Ask::Search(asked) => Answer::Search(self.get(self.url(asked.address())?).await?),
             Ask::Suggested(id) => {
                 let mut body = self
                     .get(self.url(&format!("/api/posts/{id}/suggested"))?)

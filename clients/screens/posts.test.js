@@ -41,7 +41,7 @@ const find = (piece, fits) => (typeof piece === "string" ? [] : [...(fits(piece)
 it("a card has what the website's card has", () => {
   for (const text of ["Demo forum", "snack night is on friday", "mossgoblin42", "certified swamp dweller", "OWNER", "3 hours ago", "soup or sandwich?", "67%", "3 votes", "closes in 3 hours",
     "that's a snail", "stairs.example", "pixelpickle", "who's online", "recent activity", "newest"]) assert.ok(said.phone.toLowerCase().includes(text.toLowerCase()), text);
-  assert.deepEqual(find(drawn.phone, ({ tag }) => tag === "img").map(({ props }) => props.src), ["/api/attachments/stairs?v=1", "/api/attachments/fish?v=1"]);
+  assert.deepEqual(find(drawn.phone, ({ tag }) => tag === "img").map(({ props }) => props.src), ["art:crown", "/api/attachments/stairs?v=1", "/api/attachments/fish?v=1"]);
   assert.match(said.phone, /review/, "one still waits for a check, and says so");
 });
 

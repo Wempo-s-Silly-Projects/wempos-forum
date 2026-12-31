@@ -22,6 +22,9 @@
 //! element with the look its classes give it; there is no web page anywhere.
 
 mod sides;
+mod text_box;
+mod turned;
+mod typing;
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -31,10 +34,22 @@ use std::rc::Rc;
 use gpui::{
     accesskit::Role, canvas, div, img, point, prelude::*, px, relative, rgba, AnyElement, App,
     BoxShadow, Context, Div, FontStyle, FontWeight, HighlightStyle, Hsla, ImageSource,
-    InteractiveElement, InteractiveText, ObjectFit, ScrollHandle, SharedString, Stateful,
+    InteractiveElement, InteractiveText, MouseButton, ObjectFit, ScrollHandle, SharedString, Stateful,
     StrikethroughStyle, StyleRefinement, StyledText, TextAlign, UnderlineStyle, Window,
 };
-use web_to_native::{style_of, Rule, Style, Value};
+use web_to_native::{style_while, Rule, Style, Value};
+
+pub use text_box::{TextBox, TextBoxes};
+pub use turned::Face;
+use text_box::TextBoxPiece;
+pub use typing::Entered;
+use turned::{Letters, Sheet, Turn};
+use typing::Typing;
+
+/// Once when the app starts: the keys that work in a text box.
+pub fn init(cx: &mut App) {
+    gpui_base::init(cx);
+}
 
 /// Gets what a click should do, by name, with its values.
 pub type OnAct = Rc<dyn Fn(&str, &[Value], &mut Window, &mut App)>;
@@ -55,7 +70,22 @@ pub struct Screen {
     pub scroll: Rc<RefCell<HashMap<String, ScrollHandle>>>,
     /// The piece to bring into the window, once. It goes back to None then.
     pub show: Rc<RefCell<Option<Show>>>,
+    /// What's being typed, kept while the screen is drawn again.
+    pub boxes: TextBoxes,
+    /// The app's own fonts, for letters that don't stand straight.
+    pub faces: Rc<Vec<Face>>,
+    /// Which button the mouse is on, kept while the screen is drawn again.
+    pub touched: Rc<RefCell<Touched>>,
+    /// Which texts are typing themselves, kept while the screen is drawn again.
+    pub entered: Rc<RefCell<Entered>>,
     pub on_act: OnAct,
+}
+
+/// The places of the button under the mouse and of the one being pressed.
+#[derive(Default)]
+pub struct Touched {
+    over: Option<String>,
+    down: Option<String>,
 }
 
 /// A piece by its `id`, at the top of the part that scrolls or in its middle.
@@ -72,6 +102,10 @@ struct Around {
     scroll: Option<ScrollHandle>,
     text_align: Option<&'static str>,
     clamp: Option<f32>,
+    letter_spacing: Option<f32>,
+    /// How the crooked piece around it lies.
+    turn: Option<Turn>,
+    typing: Option<Typing>,
 }
 
 /// A text that is being put together out of a piece's words and spans.
@@ -111,10 +145,18 @@ impl Words {
     }
 }
 
-fn run(calls: &Value, on_act: &OnAct, window: &mut Window, cx: &mut App) {
+/// `typed` is what's in a text box; it goes along as the last value.
+fn run(
+    calls: &Value,
+    typed: Option<Value>,
+    on_act: &OnAct,
+    window: &mut Window,
+    cx: &mut App,
+) {
     for call in calls.items() {
         if let Some(name) = call.field("do").as_text() {
-            on_act(name, call.field("with").items(), window, cx);
+            let with: Vec<Value> = call.field("with").items().iter().cloned().chain(typed.clone()).collect();
+            on_act(name, &with, window, cx);
         }
     }
 }
@@ -140,12 +182,12 @@ impl Render for Tip {
 }
 
 impl Screen {
-    fn style(&self, piece: &Value) -> Style {
+    fn style(&self, piece: &Value, place: &str) -> Style {
         let props = piece.field("props");
         let classes = props.field("class");
         let mut style = classes
             .as_text()
-            .map_or(Style::NONE, |classes| style_of(classes, self.styles));
+            .map_or(Style::NONE, |classes| style_while(classes, self.styles, &self.now(place)));
         // `style: { ... }` is for what only the data knows: one color of its own.
         let own = props.field("style");
         let color = |name: &str| own.field(name).as_text().and_then(hex);
@@ -159,9 +201,19 @@ impl Screen {
         }
     }
 
+    /// What the mouse is doing with the piece at this place.
+    fn now(&self, place: &str) -> Vec<&'static str> {
+        let touched = self.touched.borrow();
+        let over = touched.over.as_deref() == Some(place);
+        let down = touched.down.as_deref() == Some(place);
+        let now = [over.then_some("hover"), (over && down).then_some("active")];
+        now.into_iter().flatten().collect()
+    }
+
     /// `place` is where this piece sits in the tree. GPUI uses it to keep a
     /// list scrolled where it was when the screen is drawn again.
     pub fn draw(&self, piece: &Value, place: &str) -> AnyElement {
+        self.entered.borrow_mut().next_drawing();
         self.piece(piece, place, Around::default())
     }
 
@@ -174,20 +226,44 @@ impl Screen {
             return self.text(words, place, around);
         }
         let props = piece.field("props");
-        let style = self.style(piece);
+        let style = self.style(piece, place);
         let tag = piece.field("tag");
         let around = Around {
             text_align: style.text_align.or(around.text_align),
             clamp: style.clamp.or(around.clamp),
+            letter_spacing: style.letter_spacing.or(around.letter_spacing),
             scroll: around.scroll,
+            turn: around.turn,
+            typing: around.typing,
         };
+        let (tilt, lift) = (style.tilt.unwrap_or(0.), style.lift.unwrap_or(0.));
+        let outer = around.turn.clone();
+        let around = if tilt != 0. || lift != 0. {
+            Around { turn: Some(Turn::default()), ..around }
+        } else {
+            around
+        };
+        let by_hand = around.turn.is_some();
         if tag.as_text() == Some("img") {
             return self.picture(&props, &style);
         }
+        if matches!(tag.as_text(), Some("input" | "textarea")) {
+            let mut frame = div();
+            self.dress(frame.style(), &style, false);
+            return TextBoxPiece {
+                frame,
+                piece: piece.clone(),
+                boxes: self.boxes.clone(),
+                on_act: self.on_act.clone(),
+                right_to_left: self.right_to_left,
+            }
+            .into_any_element();
+        }
         if style.flow == Some(true) {
             let mut made = div();
-            self.dress(made.style(), &style);
+            self.dress(made.style(), &style, by_hand);
             return made
+                .children(self.sheet(&style, outer, &around))
                 .child(self.words(piece, place, around))
                 .into_any_element();
         }
@@ -200,16 +276,21 @@ impl Screen {
             scroll: handle.clone().or(around.scroll),
             ..around
         };
+        let types = props.field("data-enter").as_text() == Some("type");
         let children: Vec<AnyElement> = piece
             .field("children")
             .items()
             .iter()
             .enumerate()
-            .map(|(index, child)| self.piece(child, &format!("{place}.{index}"), around.clone()))
+            .map(|(index, child)| {
+                let typing = child.as_text().filter(|_| types).map(|text| self.entered.borrow_mut().typing(place, text));
+                self.piece(child, &format!("{place}.{index}"), Around { typing, ..around.clone() })
+            })
             .collect();
 
         let mut made = div().id(SharedString::from(place.to_owned()));
-        self.dress(made.style(), &style);
+        self.dress(made.style(), &style, by_hand);
+        let sheet = self.sheet(&style, outer, &around);
         if style.floats == Some(true) {
             // What lies on top gets the clicks, not what's under it.
             made = made.occlude();
@@ -236,7 +317,7 @@ impl Screen {
         };
         let calls = piece.field("on").field("click");
         if tag.as_text() == Some("button") || !calls.items().is_empty() {
-            made = self.pressable(made, calls, props.field("disabled").truthy());
+            made = self.pressable(made, calls, props.field("disabled").truthy(), place, &style, &props);
         }
         if let Some(name) = props.field("aria-label").as_text() {
             made = made.aria_label(name.to_owned());
@@ -257,7 +338,7 @@ impl Screen {
                 .into()
             });
         }
-        made.children(marker).children(children).into_any_element()
+        made.children(sheet).children(marker).children(children).into_any_element()
     }
 
     /// Lies under the piece that `show` wants, to find out where it is.
@@ -287,18 +368,108 @@ impl Screen {
         Some(mark.absolute().size_full().into_any_element())
     }
 
-    fn pressable(&self, piece: Stateful<Div>, calls: Value, disabled: bool) -> Stateful<Div> {
+    /// The part of a piece's look that GPUI can't draw, behind what's in it.
+    fn sheet(&self, style: &Style, outer: Option<Turn>, around: &Around) -> Option<AnyElement> {
+        let own = style.edge.is_some() || style.rule_color.is_some() || style.dot_color.is_some();
+        let turn = around.turn.clone();
+        if turn.is_none() && !own {
+            return None;
+        }
+        let color = |shades: Option<(u32, u32)>| shades.map(|shades| self.color(shades));
+        let size = |size: Option<f32>| size.unwrap_or(0.);
+        let shadow = color(style.shadow_color);
+        let sheet = Sheet {
+            corners: [style.radius_top_left, style.radius_top_right, style.radius_bottom_right, style.radius_bottom_left].map(size),
+            background: color(style.background),
+            border: color(style.border_color)
+                .map(|color| (size(style.border_width), color, style.dashed == Some(true))),
+            shadow: shadow.map(|color| (size(style.shadow_x), size(style.shadow_y), color)),
+            edge: style.edge.zip(color(style.edge_color)).map(|(side, color)| {
+                (side, (size(style.edge_width), color, style.edge_dashed == Some(true)))
+            }),
+            rules: color(style.rule_color).map(|color| (size(style.rule_gap), size(style.rule_width), color)),
+            dots: color(style.dot_color).map(|color| (size(style.dot_gap), size(style.dot_size), color)),
+        };
+        let (tilt, lift) = (size(style.tilt), size(style.lift));
+        let turns = tilt != 0. || lift != 0.;
+        let line = size(style.border_width);
+        let side = |name: &str| {
+            if style.edge == Some(name) { size(style.edge_width) } else { line }
+        };
+        let (top, right, bottom, left) = (side("top"), side("right"), side("bottom"), side("left"));
+        let made = canvas(
+            |_, _, _| (),
+            move |inside, (), window, cx| {
+                // GPUI gives the room inside the border.
+                let from = inside.origin - point(px(left), px(top));
+                let whole = gpui::size(inside.size.width + px(left + right), inside.size.height + px(top + bottom));
+                let bounds = gpui::Bounds::new(from, whole);
+                let Some(turn) = &turn else {
+                    return sheet.paint_over(bounds, window, cx);
+                };
+                if turns {
+                    turn.set(turned::turned(outer.as_ref(), bounds, tilt, lift));
+                }
+                sheet.paint(bounds, turn.get(), window, cx);
+            },
+        );
+        Some(made.absolute().top_0().left_0().size_full().into_any_element())
+    }
+
+    fn pressable(&self, piece: Stateful<Div>, calls: Value, disabled: bool, place: &str, style: &Style, props: &Value) -> Stateful<Div> {
         let piece = piece.role(Role::Button);
         if disabled {
             return piece.opacity(0.6);
         }
         let on_act = self.on_act.clone();
+        let classes = props.field("class");
+        let reacts = |when: &str| {
+            let names = classes.as_text().unwrap_or_default();
+            self.styles.iter().any(|rule| rule.when == when && names.split_whitespace().any(|name| name == rule.class))
+        };
+        let piece = if reacts("hover") || reacts("active") { self.touchable(piece, place) } else { piece };
+        let focused = style_while(classes.as_text().unwrap_or_default(), self.styles, &["focus"]);
+        let ring = focused.outline_color.map(|color| self.color(color)).zip(focused.outline_width);
+        let shadow = self.shadow(style);
         piece
             .cursor_pointer()
             .tab_index(0)
-            .hover(|look| look.opacity(0.85))
-            .focus_visible(|look| look.opacity(0.7))
-            .on_click(move |_, window, cx| run(&calls, &on_act, window, cx))
+            .focus_visible(move |look| match ring {
+                Some((color, width)) => {
+                    let ring = BoxShadow { color, offset: point(px(0.), px(0.)), blur_radius: px(0.), spread_radius: px(width), inset: false };
+                    look.shadow(shadow.into_iter().chain([ring]).collect())
+                }
+                None => look.opacity(0.7),
+            })
+            .on_click(move |_, window, cx| run(&calls, None, &on_act, window, cx))
+    }
+
+    /// Remembers that the mouse is on this piece or presses it, and draws it again.
+    fn touchable(&self, piece: Stateful<Div>, place: &str) -> Stateful<Div> {
+        let place = place.to_owned();
+        let (touched, down, up, out) = (self.touched.clone(), self.touched.clone(), self.touched.clone(), self.touched.clone());
+        let pressed = place.clone();
+        let release = |touched: &RefCell<Touched>, window: &mut Window| {
+            if touched.borrow_mut().down.take().is_some() {
+                window.refresh();
+            }
+        };
+        piece
+            .on_hover(move |over, window, _| {
+                let mut touched = touched.borrow_mut();
+                if *over {
+                    touched.over = Some(place.clone());
+                } else if touched.over.as_deref() == Some(&place) {
+                    touched.over = None;
+                }
+                window.refresh();
+            })
+            .on_mouse_down(MouseButton::Left, move |_, window, _| {
+                down.borrow_mut().down = Some(pressed.clone());
+                window.refresh();
+            })
+            .on_mouse_up(MouseButton::Left, move |_, window, _| release(&up, window))
+            .on_mouse_up_out(MouseButton::Left, move |_, window, _| release(&out, window))
     }
 
     /// A picture fills its box; what sticks out is cut off, or with
@@ -310,7 +481,7 @@ impl Screen {
             .and_then(|address| (self.pictures)(address));
         let Some(source) = source else {
             let mut empty = div();
-            self.dress(empty.style(), style);
+            self.dress(empty.style(), style, false);
             return empty.into_any_element();
         };
         let whole = props.field("data-fit").as_text() == Some("whole");
@@ -319,20 +490,20 @@ impl Screen {
         } else {
             ObjectFit::Cover
         });
-        self.dress(made.style(), style);
+        self.dress(made.style(), style, false);
         made.into_any_element()
     }
 
     /// Words and spans as one text, so a line breaks where any text would.
     fn words(&self, piece: &Value, place: &str, around: Around) -> AnyElement {
         let mut words = Words::default();
-        self.collect(piece, HighlightStyle::default(), None, &mut words);
+        self.collect(piece, place, HighlightStyle::default(), None, &mut words);
         self.text(words, place, around)
     }
 
     fn text(&self, words: Words, place: &str, around: Around) -> AnyElement {
         if !sides::has_right(&words.text) {
-            return self.line(words, place);
+            return self.line(words, place, &around);
         }
         let one = around.clamp == Some(1.);
         let lines = sides::lines(&words.text, self.right_to_left)
@@ -349,7 +520,16 @@ impl Screen {
                 div()
                     .max_w_full()
                     .when(word, |piece| piece.whitespace_nowrap())
-                    .child(self.line(words.part(piece, mark), &format!("{place}.{row}.{index}")))
+                    .child(self.line(
+                        words.part(piece, mark),
+                        &format!("{place}.{row}.{index}"),
+                        // Letters that hang together can't be moved apart.
+                        &Around {
+                            letter_spacing: None,
+                            typing: around.typing.map(|typing| typing.part(&words.text, piece.start, mark)),
+                            ..around.clone()
+                        },
+                    ))
             });
             let mut made = div().flex().min_h(relative(0.));
             made = if one {
@@ -375,10 +555,23 @@ impl Screen {
         div().flex().flex_col().children(lines).into_any_element()
     }
 
-    fn line(&self, words: Words, place: &str) -> AnyElement {
+    fn line(&self, words: Words, place: &str, around: &Around) -> AnyElement {
+        let spacing = around.letter_spacing.unwrap_or(0.);
+        let looks = words.looks.clone();
         let text = StyledText::new(words.text)
             .with_highlights(words.looks)
             .with_font_family_overrides(words.fonts);
+        if words.clicks.is_empty() && (around.turn.is_some() || spacing != 0. || around.typing.is_some()) {
+            let turn = around.turn.clone();
+            let letters = Letters { text, looks, turn, spacing, typing: around.typing, faces: self.faces.clone() };
+            if spacing >= 0. {
+                return letters.into_any_element();
+            }
+            // GPUI breaks lines as if the letters stood where they always do, so closer letters get a wider
+            // box to break in. An average letter is a bit more than half as wide as the text size.
+            const LETTER: f32 = 0.55;
+            return div().mr(relative(1. - 1. / (1. + spacing / LETTER))).child(letters).into_any_element();
+        }
         if words.clicks.is_empty() {
             return text.into_any_element();
         }
@@ -398,7 +591,7 @@ impl Screen {
                     return;
                 };
                 if let Some((_, calls)) = clicks.iter().find(|(range, _)| range.contains(&at)) {
-                    run(calls, &on_act, window, cx);
+                    run(calls, None, &on_act, window, cx);
                 }
             })
             .child(text)
@@ -408,6 +601,7 @@ impl Screen {
     fn collect(
         &self,
         piece: &Value,
+        place: &str,
         look: HighlightStyle,
         font: Option<SharedString>,
         words: &mut Words,
@@ -425,7 +619,7 @@ impl Screen {
                 }
                 continue;
             }
-            let style = self.style(child);
+            let style = self.style(child, "");
             let color = style.color.map(|color| self.color(color)).or(look.color);
             let line = match style.decoration {
                 Some("underline") => look.underline.or(Some(UnderlineStyle {
@@ -466,6 +660,7 @@ impl Screen {
             };
             self.collect(
                 child,
+                place,
                 inner,
                 style.font.map(|name| self.font(name)).or(font.clone()),
                 words,
@@ -489,9 +684,21 @@ impl Screen {
         rgba(if self.dark { dark } else { light }).into()
     }
 
+    fn shadow(&self, style: &Style) -> Option<BoxShadow> {
+        Some(BoxShadow {
+            color: self.color(style.shadow_color?),
+            offset: point(px(style.shadow_x.unwrap_or(0.)), px(style.shadow_y.unwrap_or(0.))),
+            blur_radius: px(style.shadow_blur.unwrap_or(0.)),
+            spread_radius: px(0.),
+            inset: false,
+        })
+    }
+
     /// The same meaning as in CSS. A piece without `display: flex` stacks its
     /// children, like a block.
-    fn dress(&self, look: &mut StyleRefinement, style: &Style) {
+    ///
+    /// `by_hand` leaves out what a crooked piece paints itself; see turned.rs.
+    fn dress(&self, look: &mut StyleRefinement, style: &Style, by_hand: bool) {
         let mut made = std::mem::take(look).flex();
         made = if style.row == Some(true) {
             if self.right_to_left {
@@ -544,21 +751,26 @@ impl Screen {
                 "between" => look.justify_between(),
                 _ => look.justify_start(),
             },
-            background => |look: Look, color| look.bg(self.color(color)),
+            background => |look: Look, color| if by_hand { look } else { look.bg(self.color(color)) },
             color => |look: Look, color| look.text_color(self.color(color)),
-            border_color => |look: Look, color| look.border_color(self.color(color)),
+            // GPUI draws a border over what's in the piece, so one with a side of its own is painted before that.
+            border_color => |look: Look, color| if by_hand || style.edge.is_some() { look } else { look.border_color(self.color(color)) },
             border_width => |look: Look, size| look.border(px(size)),
+            dashed => |look: Look, yes| if yes { look.border_dashed() } else { look },
+            edge => |look: Look, side| {
+                let size = px(style.edge_width.unwrap_or(0.));
+                match side {
+                    "top" => look.border_t(size),
+                    "bottom" => look.border_b(size),
+                    "right" => look.border_r(size),
+                    _ => look.border_l(size),
+                }
+            },
             radius_top_left => |look: Look, size| look.rounded_tl(px(size)),
             radius_top_right => |look: Look, size| look.rounded_tr(px(size)),
             radius_bottom_right => |look: Look, size| look.rounded_br(px(size)),
             radius_bottom_left => |look: Look, size| look.rounded_bl(px(size)),
-            shadow_color => |look: Look, color| look.shadow(vec![BoxShadow {
-                color: self.color(color),
-                offset: point(px(style.shadow_x.unwrap_or(0.)), px(style.shadow_y.unwrap_or(0.))),
-                blur_radius: px(0.),
-                spread_radius: px(0.),
-                inset: false,
-            }]),
+            shadow_color => |look: Look, _| if by_hand { look } else { look.shadow(self.shadow(style).into_iter().collect()) },
             line_height => |look: Look, times| look.line_height(relative(times)),
             font => |look: Look, name| look.font_family(self.font(name)),
             decoration => |look: Look, line| match line {
@@ -591,6 +803,7 @@ fn mirrored(style: Style) -> Style {
         padding_right: style.padding_left,
         left: style.right,
         right: style.left,
+        edge: style.edge.map(|side| if side == "left" { "right" } else { side }),
         radius_top_left: style.radius_top_right,
         radius_top_right: style.radius_top_left,
         radius_bottom_left: style.radius_bottom_right,

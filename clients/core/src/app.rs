@@ -34,6 +34,8 @@ use serde_json::{json, Value};
 use crate::card::{board_label, card, Look, BOARDS};
 use crate::error::ForumError;
 use crate::feed::{Feed, FeedPage, FeedRequest, Status};
+use crate::keys::Keys;
+use crate::search::{Search, SearchRequest};
 use crate::site::Site;
 use crate::thread::{id_of, Thread, ENOUGH_TO_LIST, FEW};
 use crate::words::Words;
@@ -57,6 +59,7 @@ pub enum Ask {
     },
     Tags(i64),
     Suggested(i64),
+    Search(SearchRequest),
 }
 
 pub enum Answer {
@@ -68,6 +71,7 @@ pub enum Answer {
     Replies(Value),
     Tags(Value),
     Suggested(Value),
+    Search(Value),
 }
 
 /// Something only the window can do.
@@ -85,6 +89,8 @@ pub enum Step {
         id: String,
         middle: bool,
     },
+    /// Put the cursor in the text box with this name.
+    Focus(&'static str),
     /// `kept()` changed: write it down for the next start.
     Keep,
 }
@@ -98,6 +104,8 @@ pub struct Kept {
     pub theme: Option<String>,
     /// Posts you opened and the newest reply there was, the last one opened last.
     pub seen: Vec<(i64, i64)>,
+    /// The shortcuts of one key are switched off.
+    pub no_keys: bool,
 }
 
 /// What only the window knows.
@@ -109,6 +117,12 @@ pub struct Window {
     pub wide: bool,
 }
 
+/// What's open on top of the list.
+enum Page {
+    Post(Box<Thread>),
+    Search(Search),
+}
+
 pub struct App {
     origin: Url,
     kept: Kept,
@@ -117,8 +131,15 @@ pub struct App {
     words: Words,
     site: Site,
     feed: Feed,
-    /// The posts that are open on top of the list, the last one in front.
-    pages: Vec<Thread>,
+    /// The last one is in front.
+    pages: Vec<Page>,
+    /// How many searches there were.
+    searches: u64,
+    /// What's in the search box.
+    wanted: String,
+    keys: Keys,
+    /// The list of shortcuts is open.
+    help: bool,
     /// The list of all replies to jump to is open.
     jumping: bool,
     online: Option<Vec<Value>>,
@@ -147,6 +168,10 @@ impl App {
             site: Site::default(),
             feed: Feed::default(),
             pages: Vec::new(),
+            searches: 0,
+            wanted: String::new(),
+            keys: Keys::default(),
+            help: false,
             jumping: false,
             online: None,
             unfolded: HashSet::new(),
@@ -193,6 +218,10 @@ impl App {
         let first = with.first().unwrap_or(&Value::Null);
         let text = first.as_str();
         let id = first.as_f64().map(|id| id as i64);
+        if name == "typed" {
+            self.typed(text, with.get(1).and_then(Value::as_str));
+            return vec![];
+        }
         self.copied = None;
         self.trouble = None;
         let menu = self.menu.take();
@@ -211,8 +240,11 @@ impl App {
             }
             // The Escape key closes what's in front, one thing at a time.
             ("close", ..) => {
-                if self.leaving.take().is_none() && self.picture.take().is_none() && menu.is_none()
-                {
+                let open = self.leaving.take().is_some()
+                    || self.picture.take().is_some()
+                    || std::mem::take(&mut self.help)
+                    || menu.is_some();
+                if !open {
                     self.pages.pop();
                 }
                 vec![]
@@ -220,6 +252,7 @@ impl App {
             ("goBack", ..) => {
                 self.leaving = None;
                 self.picture = None;
+                self.help = false;
                 vec![]
             }
             ("openPicture", Some(address), _) => {
@@ -266,7 +299,33 @@ impl App {
                 self.kept.theme = (dark != window.dark).then(|| theme.to_owned());
                 vec![Step::Keep]
             }
+            ("search", ..) => self.follow(&self.search_address()),
+            ("key", Some(key), _) => match self.keys.read(key, window.now, !self.kept.no_keys) {
+                Some("home") => self.follow("/"),
+                Some("search") => vec![Step::Focus("search")],
+                Some("help") => {
+                    self.help = true;
+                    vec![]
+                }
+                Some(act) => {
+                    // Whatever a key closes was open a moment ago.
+                    self.menu = menu;
+                    self.act(act, &[], window)
+                }
+                None => {
+                    self.menu = menu;
+                    vec![]
+                }
+            },
+            ("switchKeys", ..) => {
+                self.kept.no_keys = !self.kept.no_keys;
+                vec![Step::Keep]
+            }
             ("loadMore", ..) => {
+                if let Some(Page::Search(page)) = self.pages.last_mut() {
+                    let more = page.load_more().map(Ask::Search);
+                    return more.into_iter().map(Step::Ask).collect();
+                }
                 let more = self.feed.load_more();
                 more.into_iter()
                     .map(|more| Step::Ask(Ask::Posts(more)))
@@ -274,9 +333,13 @@ impl App {
             }
             ("toTop", ..) => vec![Step::Top],
             ("reload", ..) => match self.pages.last_mut() {
-                Some(page) => {
-                    *page = Thread::new(page.id, None);
+                Some(Page::Post(page)) => {
+                    **page = Thread::new(page.id, None);
                     vec![Step::Ask(Ask::Thread(page.id))]
+                }
+                Some(Page::Search(page)) => {
+                    let asked = page.start().map(Ask::Search);
+                    asked.into_iter().map(Step::Ask).collect()
                 }
                 None => vec![Step::Ask(Ask::Posts(self.feed.reload()))],
             },
@@ -285,10 +348,39 @@ impl App {
                 vec![]
             }
             // Keys that only mean something on the page of a post.
-            ("nextCard" | "cardBefore", ..) if self.pages.is_empty() => vec![],
-            _ if !self.pages.is_empty() => self.act_on_page(name, id),
+            ("nextCard" | "cardBefore", ..) if self.post().is_none() => vec![],
+            _ if self.post().is_some() => self.act_on_page(name, id),
             _ => self.unknown(name),
         }
+    }
+
+    /// The post whose page is in front.
+    fn post(&self) -> Option<&Thread> {
+        match self.pages.last()? {
+            Page::Post(page) => Some(page),
+            Page::Search(_) => None,
+        }
+    }
+
+    /// Somebody typed in a text box: which one, and what's in it now.
+    fn typed(&mut self, name: Option<&str>, text: Option<&str>) {
+        let text = text.unwrap_or_default().to_owned();
+        match (name, self.pages.last_mut()) {
+            (Some("search"), _) => self.wanted = text,
+            (Some("filter"), Some(Page::Post(page))) => page.filter = text,
+            _ => {}
+        }
+    }
+
+    /// The website's search box goes to the search through every word when the
+    /// forum has it.
+    fn search_address(&self) -> String {
+        let full = self.site.is_on("search");
+        let words = self.wanted.trim();
+        if words.is_empty() {
+            return if full { "/search".into() } else { "/".into() };
+        }
+        Search::new(words, full, "", "", 0).address()
     }
 
     fn unknown(&mut self, name: &str) -> Vec<Step> {
@@ -298,13 +390,17 @@ impl App {
 
     /// What only the page of one post can do.
     fn act_on_page(&mut self, name: &str, id: Option<i64>) -> Vec<Step> {
-        let Some(page) = self.pages.last_mut() else {
+        let Some(Page::Post(page)) = self.pages.last_mut() else {
             return vec![];
         };
         let ask = |ask: Option<Ask>| ask.into_iter().map(Step::Ask).collect();
         let next = match (name, id) {
             ("loadOlder", _) => return ask(page.load_older()),
             ("toggleReplies", Some(id)) => return ask(page.toggle_under(id)),
+            ("clearFilter", _) => {
+                page.filter.clear();
+                return vec![Step::Focus("filter")];
+            }
             ("jumpToNew", _) => {
                 return vec![Step::Show {
                     id: "new".into(),
@@ -325,7 +421,7 @@ impl App {
     /// Where a post is on the website. On a post's page its replies have an
     /// address of their own.
     fn address(&self, id: i64) -> String {
-        let page = self.pages.last().filter(|page| page.id != id);
+        let page = self.post().filter(|page| page.id != id);
         let on_page = page.filter(|page| page.replies.iter().any(|reply| id_of(reply) == id));
         on_page.map_or_else(
             || format!("/posts/{id}"),
@@ -335,10 +431,12 @@ impl App {
 
     /// Which page is open. The window keeps each one scrolled where it was.
     pub fn place(&self) -> String {
-        self.pages.last().map_or_else(
-            || "feed".to_owned(),
-            |page| format!("post-{}-{}", page.id, self.pages.len()),
-        )
+        let depth = self.pages.len();
+        match self.pages.last() {
+            None => "feed".to_owned(),
+            Some(Page::Post(page)) => format!("post-{}-{depth}", page.id),
+            Some(Page::Search(page)) => format!("search-{}-{depth}", page.turn),
+        }
     }
 
     fn remember(&mut self, post: i64, newest: i64) -> Option<i64> {
@@ -354,17 +452,20 @@ impl App {
     }
 
     fn receive_thread(&mut self, id: i64, answer: Result<Value, ForumError>) -> Vec<Step> {
-        let Some(at) = self.pages.iter().rposition(|page| page.id == id) else {
+        let Some(page) = self.page(id) else {
             return vec![];
         };
-        let shown = self.pages[at].receive(answer);
-        if self.pages[at].status != Status::Ready {
+        let shown = page.receive(answer);
+        if page.status != Status::Ready {
             return vec![];
         }
-        let newest = self.pages[at].newest();
-        self.pages[at].seen = self.remember(id, newest);
+        let (newest, is_reply) = (page.newest(), page.is_reply());
+        let seen = self.remember(id, newest);
+        if let Some(page) = self.page(id) {
+            page.seen = seen;
+        }
         let mut steps = vec![Step::Keep];
-        if !self.pages[at].is_reply() {
+        if !is_reply {
             steps.push(Step::Ask(Ask::Tags(id)));
             if self.site.opted_in("suggested-topics") {
                 steps.push(Step::Ask(Ask::Suggested(id)));
@@ -375,7 +476,15 @@ impl App {
     }
 
     fn page(&mut self, id: i64) -> Option<&mut Thread> {
-        self.pages.iter_mut().rev().find(|page| page.id == id)
+        self.posts().find(|page| page.id == id)
+    }
+
+    /// The posts that are open, the one in front first.
+    fn posts(&mut self) -> impl Iterator<Item = &mut Thread> {
+        self.pages.iter_mut().rev().filter_map(|page| match page {
+            Page::Post(page) => Some(&mut **page),
+            Page::Search(_) => None,
+        })
     }
 
     /// Answers what's left to do with it.
@@ -394,9 +503,7 @@ impl App {
                     _ => Err(ForumError::Json("not a list of replies".into())),
                 });
                 let Some(page) = self
-                    .pages
-                    .iter_mut()
-                    .rev()
+                    .posts()
                     .find(|page| page.id == *to || page.under.contains_key(to))
                 else {
                     return vec![];
@@ -417,6 +524,19 @@ impl App {
             (Ask::Suggested(id), Ok(Answer::Suggested(Value::Array(posts)))) => {
                 if let Some(page) = self.page(*id) {
                     page.suggested = posts;
+                }
+            }
+            (Ask::Search(request), answer) => {
+                let found = answer.and_then(|answer| match answer {
+                    Answer::Search(found) => Ok(found),
+                    _ => Err(ForumError::Json("not what was found".into())),
+                });
+                let page = self.pages.iter_mut().find_map(|page| match page {
+                    Page::Search(page) if page.turn == request.turn => Some(page),
+                    _ => None,
+                });
+                if let Some(trouble) = page.and_then(|page| page.receive(request, found)) {
+                    self.trouble = Some(trouble);
                 }
             }
             (Ask::Posts(request), answer) => {
@@ -483,10 +603,22 @@ impl App {
                 .and_then(|part| part.strip_prefix("reply-")?.parse().ok());
             return self.open_post(id, reply);
         }
-        let newest = url
-            .query_pairs()
-            .any(|(name, value)| name == "view" && value == "new");
+        let asked = |wanted: &str| {
+            let mut pairs = url.query_pairs();
+            let found = pairs.find(|(name, _)| name == wanted);
+            found
+                .map(|(_, value)| value.trim().to_owned())
+                .unwrap_or_default()
+        };
+        let newest = asked("view") == "new";
+        let words = asked("q");
         match url.path() {
+            "/" if !words.is_empty() => {
+                self.look_for(&words, false, &asked("since"), &asked("sort"))
+            }
+            "/search" if self.site.is_on("search") => {
+                self.look_for(&words, true, "", &asked("sort"))
+            }
             "/" if url.query().is_none() || newest => self.open(None, newest),
             "/suggestions" => self.open(Some(IDEAS.into()), false),
             path => match path.strip_prefix("/c/") {
@@ -499,8 +631,20 @@ impl App {
     }
 
     fn open_post(&mut self, id: i64, reply: Option<i64>) -> Vec<Step> {
-        self.pages.push(Thread::new(id, reply));
+        self.pages
+            .push(Page::Post(Box::new(Thread::new(id, reply))));
         vec![Step::Top, Step::Ask(Ask::Thread(id))]
+    }
+
+    fn look_for(&mut self, words: &str, full: bool, since: &str, sort: &str) -> Vec<Step> {
+        self.searches += 1;
+        let mut page = Search::new(words, full, since, sort, self.searches);
+        self.wanted.clone_from(&page.query);
+        let asked = page.start().map(Ask::Search);
+        self.pages.push(Page::Search(page));
+        std::iter::once(Step::Top)
+            .chain(asked.map(Step::Ask))
+            .collect()
     }
 
     fn draw(
@@ -527,11 +671,10 @@ impl App {
     /// The page of one post.
     fn thread(&self, page: &Thread, window: &Window) -> Value {
         let (words, starter) = (&self.words, page.starter());
-        let (status, message) = said(&page.status);
+        let (status, message) = page.status.said();
         let first_new = page.replies.iter().find(|reply| page.is_new(reply));
         let replies: Vec<Value> = page
-            .replies
-            .iter()
+            .shown()
             .map(|reply| {
                 let count = reply["subReplyCount"].as_u64().unwrap_or_default();
                 let under = page.under.get(&id_of(reply)).filter(|under| under.open);
@@ -605,6 +748,10 @@ impl App {
             })
             .collect();
         let ready = page.status == Status::Ready;
+        let matches = page.is_filtered().then(|| {
+            let text = words.count("replyFilter.matches", page.shown().count() as u64);
+            text.replace("{total}", &page.replies.len().to_string())
+        });
         json!({
             "status": if page.gone { "gone" } else { status },
             "message": message,
@@ -624,6 +771,8 @@ impl App {
             "entries": entries,
             "news": (news > 0).then(|| words.count("catchUp.jump", news as u64)),
             "replies": replies,
+            "any": !page.replies.is_empty(),
+            "filter": page.can_filter().then(|| json!({ "text": page.filter, "matches": matches })),
             "hasOlder": page.has_older(),
             "loadingOlder": page.loading_older,
             "suggested": suggested,
@@ -631,15 +780,24 @@ impl App {
     }
 
     pub fn view(&self, window: &Window) -> Value {
-        let (status, message) = said(&self.feed.status);
-        let page = self.pages.last();
+        let (status, message) = self.feed.status.said();
+        let page = self.post();
+        let search = self.pages.last().and_then(|page| match page {
+            Page::Search(search) => Some(search),
+            Page::Post(_) => None,
+        });
+        let found: Vec<Value> = search
+            .iter()
+            .flat_map(|search| search.posts())
+            .map(|post| self.draw(post, window, None, None))
+            .collect();
         let board = self.feed.board.as_deref();
         let ideas = board == Some(IDEAS);
         let posts: Vec<Value> = self
             .feed
             .posts
             .iter()
-            .filter(|_| page.is_none())
+            .filter(|_| self.pages.is_empty())
             .enumerate()
             .map(|(index, post)| self.draw(post, window, ideas.then_some(index + 1), None))
             .collect();
@@ -664,6 +822,7 @@ impl App {
             "rightToLeft": self.words.right_to_left(),
             "dark": self.dark(window.dark),
             "wide": window.wide,
+            "lively": self.site.is_on("fun"),
             "announcement": self.site.text("global_notice").trim(),
             "boards": boards,
             "board": board,
@@ -682,6 +841,11 @@ impl App {
             "ended": self.feed.ended,
             "posts": posts,
             "thread": page.map(|page| self.thread(page, window)),
+            "wanted": self.wanted,
+            "search": search.map(|search| search.view(&self.words)),
+            "foundPosts": found,
+            "help": self.help,
+            "keysOn": !self.kept.no_keys,
         })
     }
 
@@ -722,14 +886,6 @@ impl App {
                 .fill("online.more", &[("count", &more.to_string())])
         });
         json!({ "count": people.len(), "groups": groups, "more": more })
-    }
-}
-
-fn said(status: &Status) -> (&'static str, Option<&str>) {
-    match status {
-        Status::Loading => ("loading", None),
-        Status::Ready => ("ready", None),
-        Status::Failed(message) => ("failed", Some(message)),
     }
 }
 
@@ -937,6 +1093,100 @@ mod tests {
         assert!(app.view(&WINDOW)["thread"].is_null());
         assert_eq!(app.act("nextCard", &[], &WINDOW), []);
         assert!(app.view(&WINDOW)["trouble"].is_null());
+    }
+
+    #[test]
+    fn the_search_box_searches_the_way_the_forum_does() {
+        let mut app = app();
+        let page = |off: &str| {
+            let page = format!("<meta name=\"site-modules-off\" content=\"{off}\">");
+            Ok(Answer::Site(Site::read(&page)))
+        };
+        app.receive(&Ask::Site, page("polls,search"));
+        app.act("typed", &["search".into(), " soup ".into()], &WINDOW);
+        assert_eq!(app.view(&WINDOW)["wanted"], " soup ", "it stays as typed");
+        let steps = app.act("search", &[], &WINDOW);
+        let [Step::Top, Step::Ask(ask @ Ask::Search(_))] = &steps[..] else {
+            panic!("{steps:?}");
+        };
+        assert_eq!(app.place(), "search-1-1");
+        assert_eq!(app.view(&WINDOW)["search"]["status"], "loading");
+        let found = json!({ "users": [], "replies": [], "posts": [{ "id": 7, "body": "soup" }] });
+        app.receive(ask, Ok(Answer::Search(found)));
+        let view = app.view(&WINDOW);
+        assert_eq!(view["foundPosts"][0]["id"], 7);
+        assert_eq!(view["posts"], json!([]), "the list waits behind it");
+
+        // Reading one and going back finds the results again.
+        open(&mut app, "/posts/7", post(7, &[]));
+        assert!(app.view(&WINDOW)["search"].is_null());
+        app.act("back", &[], &WINDOW);
+        assert_eq!(app.view(&WINDOW)["foundPosts"][0]["id"], 7);
+
+        app.receive(&Ask::Site, page("polls"));
+        app.act("search", &[], &WINDOW);
+        assert_eq!(app.view(&WINDOW)["search"]["full"], true);
+        app.act("typed", &["search".into(), "".into()], &WINDOW);
+        app.act("search", &[], &WINDOW);
+        assert_eq!(app.view(&WINDOW)["search"]["asked"], false);
+    }
+
+    #[test]
+    fn a_late_answer_does_not_land_in_another_search() {
+        let mut app = app();
+        let first = app.act("openLink", &["/?q=soup".into()], &WINDOW);
+        app.act("openLink", &["/?q=bread".into()], &WINDOW);
+        let Some(Step::Ask(ask)) = first.last() else {
+            panic!("{first:?}");
+        };
+        app.receive(ask, Err(ForumError::Network("no internet".into())));
+        assert_eq!(app.view(&WINDOW)["search"]["status"], "loading");
+        app.act("back", &[], &WINDOW);
+        assert_eq!(app.view(&WINDOW)["search"]["status"], "failed");
+        assert_eq!(app.act("reload", &[], &WINDOW).len(), 1);
+    }
+
+    #[test]
+    fn the_filter_hides_replies_without_the_words() {
+        let mut app = app();
+        let reply = |id: i64, body: &str| json!({ "id": id, "body": body });
+        let replies = [
+            reply(8, "Hot soup"),
+            reply(9, "a secret: ||soup||"),
+            reply(10, "soup, but cold"),
+        ];
+        let post = json!({ "id": 5, "parent": null, "replies": replies });
+        open(&mut app, "/posts/5", post);
+        app.act("typed", &["filter".into(), "SOUP  hot".into()], &WINDOW);
+        let shown = |app: &App| app.view(&WINDOW)["thread"].clone();
+        assert_eq!(shown(&app)["replies"].as_array().map(Vec::len), Some(1));
+        assert_eq!(shown(&app)["filter"]["matches"], "1 of 3 replies matches");
+        app.act("typed", &["filter".into(), "soup".into()], &WINDOW);
+        assert_eq!(shown(&app)["replies"].as_array().map(Vec::len), Some(2));
+        assert_eq!(app.act("key", &["j".into()], &WINDOW), [show(8, 5)]);
+        assert_eq!(app.act("key", &["j".into()], &WINDOW), [show(10, 5)]);
+        app.act("clearFilter", &[], &WINDOW);
+        assert_eq!(shown(&app)["replies"].as_array().map(Vec::len), Some(3));
+        assert!(shown(&app)["filter"]["matches"].is_null());
+    }
+
+    #[test]
+    fn escape_closes_one_thing_at_a_time() {
+        let mut app = app();
+        open(&mut app, "/posts/5", post(5, &[]));
+        app.act("key", &["?".into()], &WINDOW);
+        assert_eq!(app.view(&WINDOW)["help"], true);
+        app.act("switchKeys", &[], &WINDOW);
+        app.act("key", &["escape".into()], &WINDOW);
+        assert_eq!(app.view(&WINDOW)["help"], false);
+        app.act("toggleMenu", &["browse".into()], &WINDOW);
+        app.act("key", &["x".into()], &WINDOW);
+        assert_eq!(app.view(&WINDOW)["menu"], "browse", "x does nothing");
+        app.act("key", &["escape".into()], &WINDOW);
+        assert_eq!(app.place(), "post-5-1");
+        app.act("key", &["escape".into()], &WINDOW);
+        assert_eq!(app.place(), "feed");
+        assert_eq!(app.act("key", &["/".into()], &WINDOW), [], "switched off");
     }
 
     #[test]

@@ -18,11 +18,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
+import android.graphics.BitmapFactory
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -53,17 +56,18 @@ class PostsPicture {
   } }
 
   @Composable
-  private fun Posts(name: String, dark: Boolean) {
+  private fun Posts(name: String, dark: Boolean, still: Boolean = true) {
     val assets = LocalContext.current.assets
     val text = FontFamily(
       Font("wempos-forum-text-regular.ttf", assets, FontWeight.Normal),
       Font("wempos-forum-text-bold.ttf", assets, FontWeight.Bold),
     )
     val icons = FontFamily(Font("wempos-forum-icons.ttf", assets))
+    val crown = remember { BitmapFactory.decodeStream(assets.open("crown.png")).asImageBitmap() }
     val state = (example.field("states").field(name) as Value.Object).fields
     val words = example.field("words").field(state.getValue("language").asText().orEmpty())
     val screen = posts(Value.Object(state + ("words" to words) + ("dark" to Value.Bool(dark))))
-    Screen(STYLES, dark, mapOf("Wempos Forum Icons" to icons), { picture }, { _, _ -> }).Draw(screen, TextStyle(fontFamily = text))
+    Screen(STYLES, dark, mapOf("Wempos Forum Icons" to icons), { if (it == "art:crown") crown else picture }, still, { _, _ -> }).Draw(screen, TextStyle(fontFamily = text))
   }
 
   @Test fun light() = phone.snapshot { Posts("phone", dark = false) }

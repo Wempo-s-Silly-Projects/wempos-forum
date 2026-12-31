@@ -51,6 +51,10 @@ def lean(font):
     font["post"].italicAngle = -14
 
 
+# forum-font.css has these three numbers as size-adjust, ascent-override and
+# descent-override. Without them the text comes out smaller than the website's.
+LOOKS = {400: (1.084, 1.017, 0.269), 700: (1.0, 1.102, 0.292)}
+
 for source, weight, leans in (("comic-neue-bold", 400, False), ("comic-neue-bold", 400, True), ("comic-relief-bold-latin", 700, False), ("comic-relief-bold-latin", 700, True)):
     font = TTFont(WEBSITE / f"{source}.woff2", recalcTimestamp=False)
     font.flavor = None
@@ -64,6 +68,13 @@ for source, weight, leans in (("comic-neue-bold", 400, False), ("comic-neue-bold
     for number in (16, 17):
         font["name"].removeNames(nameID=number)
     font["name"].names = [name for name in font["name"].names if name.platformID == 3]
+    bigger, above, below = LOOKS[weight]
+    # The same shapes in a smaller square are bigger letters.
+    square = font["head"].unitsPerEm = round(font["head"].unitsPerEm / bigger)
+    font["hhea"].ascent = font["OS/2"].sTypoAscender = font["OS/2"].usWinAscent = round(above * square)
+    font["hhea"].descent = font["OS/2"].sTypoDescender = -round(below * square)
+    font["OS/2"].usWinDescent = round(below * square)
+    font["hhea"].lineGap = font["OS/2"].sTypoLineGap = 0
     font["OS/2"].usWeightClass = weight
     font["OS/2"].fsSelection = font["OS/2"].fsSelection & ~0x61 | (0x20 if bold else 0 if leans else 0x40) | (0x01 if leans else 0)
     font["head"].macStyle = (1 if bold else 0) | (2 if leans else 0)

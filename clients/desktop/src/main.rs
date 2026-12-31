@@ -25,6 +25,7 @@
 //! WEMPO_FORUM=http://localhost:8787 opens another forum, and
 //! WEMPO_THEME=dark or light doesn't ask the computer which one it uses.
 
+mod motion;
 mod screens;
 
 use std::cell::RefCell;
@@ -41,7 +42,7 @@ use gpui::{
 };
 use tokio::runtime::Runtime;
 use web_to_native::Value;
-use web_to_native_gpui::{Screen, Show};
+use web_to_native_gpui::{Entered, Face, Screen, Show, TextBoxes, Touched};
 use wempos_forum_core::session::ForumClient;
 use wempos_forum_core::{Ask, ForumError, Kept, Step, Timestamp};
 
@@ -55,6 +56,12 @@ const FONTS: [&[u8]; 5] = [
     include_bytes!("../../fonts/text/wempos-forum-text-bold-italic.ttf"),
     include_bytes!("../../fonts/text/wempos-forum-icons.ttf"),
 ];
+const ICON_FONT: &str = "Wempos Forum Icons";
+/// The website prefers the reader's own Comic Sans too; ours only stands in for it.
+const OWN_FONT: &str = "Comic Sans MS";
+/// The owner's crown, already tilted the way the website tilts it.
+const CROWN: &str = "art:crown";
+const CROWN_ART: &[u8] = include_bytes!("../../screens/art/crown.svg");
 const MONO: &str = if cfg!(target_os = "macos") {
     "Menlo"
 } else if cfg!(target_os = "windows") {
@@ -89,7 +96,19 @@ struct Forum {
     wanted: Rc<RefCell<Vec<String>>>,
     scroll: Rc<RefCell<HashMap<String, ScrollHandle>>>,
     show: Rc<RefCell<Option<Show>>>,
+    boxes: TextBoxes,
+    touched: Rc<RefCell<Touched>>,
+    entered: Rc<RefCell<Entered>>,
+    faces: Rc<Vec<Face>>,
+    font: &'static str,
     focus: FocusHandle,
+}
+
+/// The app's own fonts by name, in the order of `FONTS`.
+fn faces() -> Vec<Face> {
+    let looks = [(FONT, false, false), (FONT, true, false), (FONT, false, true), (FONT, true, true), (ICON_FONT, false, false)];
+    let made = looks.into_iter().zip(FONTS);
+    made.map(|((family, bold, italic), bytes)| Face { family: family.into(), bold, italic, bytes }).collect()
 }
 
 /// Where the reader's language and theme are kept.
@@ -139,10 +158,18 @@ impl Forum {
             network: Arc::new(network),
             theme: std::env::var("WEMPO_THEME").ok(),
             drawn: None,
-            pictures: Gallery::default(),
+            pictures: Rc::new(RefCell::new(HashMap::from([(
+                CROWN.to_owned(),
+                Some(Arc::new(Image::from_bytes(ImageFormat::Svg, CROWN_ART.to_vec()))),
+            )]))),
             wanted: Rc::default(),
             scroll: Rc::default(),
             show: Rc::default(),
+            boxes: TextBoxes::default(),
+            touched: Rc::default(),
+            entered: Rc::default(),
+            faces: Rc::new(faces()),
+            font: if cx.text_system().all_font_names().iter().any(|name| name == OWN_FONT) { OWN_FONT } else { FONT },
             focus: cx.focus_handle(),
         };
         window.focus(&forum.focus, cx);
@@ -152,14 +179,14 @@ impl Forum {
         cx.observe_window_appearance(window, |_, _, cx| cx.notify())
             .detach();
         let first = forum.app.start();
-        forum.run(first, cx);
+        forum.run(first, window, cx);
         // "5 minutes ago" has to move on by itself.
         cx.spawn_in(window, async move |this, cx| loop {
             cx.background_executor().timer(MINUTE).await;
             let gone = this.update_in(cx, |this, window, cx| {
                 if window.is_window_active() {
                     let steps = this.app.minute();
-                    this.run(steps, cx);
+                    this.run(steps, window, cx);
                 }
                 this.changed(cx);
             });
@@ -176,10 +203,10 @@ impl Forum {
         cx.notify();
     }
 
-    fn run(&mut self, steps: Vec<Step>, cx: &mut Context<Self>) {
+    fn run(&mut self, steps: Vec<Step>, window: &mut Window, cx: &mut Context<Self>) {
         for step in steps {
             match step {
-                Step::Ask(ask) => self.ask(ask, cx),
+                Step::Ask(ask) => self.ask(ask, window, cx),
                 Step::Browse(url) => cx.open_url(url.as_str()),
                 Step::Copy(text) => cx.write_to_clipboard(ClipboardItem::new_string(text)),
                 Step::Top => {
@@ -191,6 +218,11 @@ impl Forum {
                 Step::Show { id, middle } => {
                     self.show.replace(Some(Show { id, middle }));
                 }
+                Step::Focus(name) => {
+                    if let Some(text_box) = self.boxes.borrow().get(name) {
+                        text_box.focus(window, cx);
+                    }
+                }
                 Step::Keep => {
                     if let Err(error) = write_kept(self.app.kept()) {
                         eprintln!("couldn't remember your language and theme: {error}");
@@ -200,18 +232,18 @@ impl Forum {
         }
     }
 
-    fn ask(&self, ask: Ask, cx: &mut Context<Self>) {
+    fn ask(&self, ask: Ask, window: &Window, cx: &mut Context<Self>) {
         let client = self.client.clone();
         let asked = ask.clone();
         let answer = self.network.spawn(async move { client.ask(&asked).await });
-        cx.spawn(async move |this, cx| {
+        cx.spawn_in(window, async move |this, cx| {
             let answer = answer
                 .await
                 .unwrap_or_else(|error| Err(ForumError::Network(error.to_string())));
             // An error here only means the window is gone.
-            let _ = this.update(cx, |this, cx| {
+            let _ = this.update_in(cx, |this, window, cx| {
                 let steps = this.app.receive(&ask, answer);
-                this.run(steps, cx);
+                this.run(steps, window, cx);
                 this.changed(cx);
             });
         })
@@ -267,7 +299,7 @@ impl Forum {
         let with: Vec<serde_json::Value> = with.iter().map(Value::to_json).collect();
         let look = self.look(window);
         let steps = self.app.act(name, &with, &look);
-        self.run(steps, cx);
+        self.run(steps, window, cx);
         self.changed(cx);
     }
 }
@@ -309,6 +341,10 @@ impl Render for Forum {
             }),
             scroll: self.scroll.clone(),
             show: self.show.clone(),
+            boxes: self.boxes.clone(),
+            faces: self.faces.clone(),
+            touched: self.touched.clone(),
+            entered: self.entered.clone(),
             on_act: Rc::new(move |name, with, window, cx| {
                 // An error here only means the window is gone.
                 let _ = this.update(cx, |this, cx| this.act(name, with, window, cx));
@@ -324,14 +360,28 @@ impl Render for Forum {
             .track_focus(&self.focus)
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 let key = &event.keystroke;
-                let act = match key.key.as_str() {
-                    _ if key.modifiers.modified() => return,
-                    "j" => "nextCard",
-                    "k" => "cardBefore",
-                    "escape" => "close",
-                    _ => return,
+                let held = key.modifiers;
+                if held.control || held.alt || held.platform || event.is_held {
+                    return;
+                }
+                let boxes = this.boxes.clone();
+                if boxes
+                    .borrow()
+                    .values()
+                    .any(|text_box| text_box.is_focused(window, cx))
+                {
+                    if key.key == "escape" {
+                        window.focus(&this.focus, cx);
+                    }
+                    return;
+                }
+                let name = key.key_char.as_ref().unwrap_or(&key.key);
+                let name = if name.trim().is_empty() || key.key == "escape" {
+                    &key.key
+                } else {
+                    name
                 };
-                this.act(act, &[], window, cx);
+                this.act("key", &[Value::Text(name.as_str().into())], window, cx);
             }))
             // The button for "back" on the side of a mouse.
             .on_mouse_down(
@@ -340,7 +390,7 @@ impl Render for Forum {
             )
             .flex()
             .flex_col()
-            .font_family(FONT)
+            .font_family(self.font)
             .font_weight(FontWeight::NORMAL)
             .when(right_to_left, |look| look.text_right())
             .children(made)
@@ -352,6 +402,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let client = ForumClient::new(&forum)?;
     let network = Runtime::new()?;
     gpui_platform::application().run(move |cx: &mut App| {
+        web_to_native_gpui::init(cx);
+        cx.set_reduce_motion(motion::less());
         if let Err(error) = cx.text_system().add_fonts(FONTS.map(Into::into).to_vec()) {
             eprintln!("the forum's own font didn't load, using another one: {error}");
         }

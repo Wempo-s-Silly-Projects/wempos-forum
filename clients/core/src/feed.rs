@@ -73,6 +73,17 @@ pub enum Status {
     Failed(String),
 }
 
+impl Status {
+    /// Its name for a screen, and what went wrong.
+    pub fn said(&self) -> (&'static str, Option<&str>) {
+        match self {
+            Status::Loading => ("loading", None),
+            Status::Ready => ("ready", None),
+            Status::Failed(message) => ("failed", Some(message)),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct Feed {
     pub board: Option<String>,

@@ -18,8 +18,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Reads a small, strict part of CSS: one class per rule, and variables in
-// :root with a dark version. Anything else is an error, never skipped, so a
+// Reads a small, strict part of CSS: one class per rule (with :hover, :active
+// or :focus-visible behind it if you like), and variables in :root with a dark
+// version. Anything else is an error, never skipped, so a
 // screen can't quietly look different from what its author wrote.
 import { Untranslatable } from "./fault.js";
 
@@ -40,7 +41,17 @@ export const FIELDS = Object.freeze({
   shadowX: "size", shadowY: "size", shadowColor: "color", opacity: "size",
   fontSize: "size", lineHeight: "size", weight: "size", clamp: "size", textAlign: "word", font: "word", decoration: "word",
   floats: "bool", top: "size", right: "size", bottom: "size", left: "size",
+  // `tilt` is in degrees, `lift` moves the piece down that far, `letterSpacing` is a share of the text size.
+  tilt: "size", lift: "size", letterSpacing: "size", shadowBlur: "size", dashed: "bool",
+  // One side with a line of its own.
+  edge: "word", edgeWidth: "size", edgeColor: "color", edgeDashed: "bool",
+  // Ruled paper: a line of `ruleWidth` under every `ruleGap`. Dotted paper: a dot in the middle of every square.
+  ruleGap: "size", ruleWidth: "size", ruleColor: "color", dotGap: "size", dotSize: "size", dotColor: "color",
+  outlineWidth: "size", outlineColor: "color",
 });
+
+/** What has to be going on for a rule to count, by how CSS writes it. A disabled button never counts. */
+const WHEN = { "": "", ":hover": "hover", ":active": "active", ":focus-visible": "focus" };
 
 /** Comments become spaces, so every line keeps its number. */
 function withoutComments(text, stop) {
@@ -115,6 +126,26 @@ function word(value, allowed, fail) {
   return Object.hasOwn(allowed, value) ? allowed[value] : fail(`"${value}" isn't one of ${Object.keys(allowed).join(", ")}`);
 }
 
+const signed = (value, fail) => (value.startsWith("-") ? -size(value.slice(1), fail) : size(value, fail));
+
+/** "translateY(-1px) rotate(-0.3deg)", either half or "none". */
+function transform(value, fail) {
+  if (value === "none") return { tilt: 0, lift: 0 };
+  const match = /^(?:translateY\(([^)]+)\))? ?(?:rotate\((-?\d*\.?\d+)deg\))?$/.exec(value);
+  if (!match?.[0]) return fail("write a transform as: translateY(-1px) rotate(-0.3deg)");
+  return { ...(match[1] ? { lift: signed(match[1], fail) } : {}), ...(match[2] ? { tilt: Number(match[2]) } : {}) };
+}
+
+/** Paper with lines or with dots; the two kinds of gradient every app can draw. */
+function paper(value, color, fail) {
+  const rule = /^repeating-linear-gradient\(to bottom, transparent 0, transparent (\S+), (\S+) (\S+), transparent (\S+)\)$/.exec(value);
+  // The line fades in and out again, so a full one is half as wide.
+  if (rule) return { ruleGap: size(rule[4], fail), ruleWidth: Number(((size(rule[4], fail) - size(rule[1], fail)) / 2).toFixed(3)), ruleColor: color(rule[2], fail) };
+  const dot = /^radial-gradient\((\S+) (\S+), transparent (\S+)\)$/.exec(value);
+  if (dot && dot[2] === dot[3]) return { dotSize: size(dot[2], fail) * 2, dotColor: color(dot[1], fail) };
+  return fail("only lined paper (repeating-linear-gradient to bottom) and dotted paper (radial-gradient) can be translated");
+}
+
 /** Four fields out of "1", "1 2", "1 2 3" or "1 2 3 4": sides clockwise from the top, corners from the top left. */
 function four(names, value, fail) {
   const [first, second = first, third = first, fourth = second, ...more] = value.split(/\s+/).map((part) => size(part, fail));
@@ -135,7 +166,7 @@ function readProperty(name, value, color, fail) {
     "white-space": () => word(value, { "pre-wrap": { flow: true } }, fail),
     // Lies on top of the piece it's in, at the sides that are set, and takes no room there.
     position: () => word(value, { absolute: { floats: true } }, fail),
-    ...Object.fromEntries(["top", "right", "bottom", "left"].map((side) => [side, () => ({ [side]: value.startsWith("-") ? -size(value.slice(1), fail) : size(value, fail) })])),
+    ...Object.fromEntries(["top", "right", "bottom", "left"].map((side) => [side, () => ({ [side]: signed(value, fail) })])),
     margin: () => word(value, { 0: {}, "0 auto": { centered: true } }, fail),
     gap: () => ({ gap: size(value, fail) }),
     padding: () => four(SIDES, value, fail),
@@ -153,13 +184,27 @@ function readProperty(name, value, color, fail) {
     color: () => ({ color: color(value, fail) }),
     border: () => {
       if (value === "0" || value === "none") return { borderWidth: 0 };
-      const match = /^(\S+) solid (\S+)$/.exec(value);
-      return match ? { borderWidth: size(match[1], fail), borderColor: color(match[2], fail) } : fail("write a border as: 1px solid #1d2836");
+      const match = /^(\S+) (solid|dashed) (\S+)$/.exec(value);
+      return match ? { borderWidth: size(match[1], fail), borderColor: color(match[3], fail), dashed: match[2] === "dashed" } : fail("write a border as: 1px solid #1d2836");
     },
+    "border-style": () => ({ dashed: word(value, { dashed: "yes", solid: "no" }, fail) === "yes" }),
+    ...Object.fromEntries(["top", "bottom", "left"].map((side) => [`border-${side}`, () => {
+      const match = /^(\S+) (solid|dashed) (\S+)$/.exec(value);
+      return match ? { edge: side, edgeWidth: size(match[1], fail), edgeColor: color(match[3], fail), edgeDashed: match[2] === "dashed" } : fail("write a border as: 1px solid #1d2836");
+    }])),
+    outline: () => {
+      const match = /^(\S+) solid (\S+)$/.exec(value);
+      return match ? { outlineWidth: size(match[1], fail), outlineColor: color(match[2], fail) } : fail("write an outline as: 3px solid #1d2836");
+    },
+    transform: () => transform(value, fail),
+    "background-image": () => paper(value, color, fail),
+    "background-size": () => ({ dotGap: size(value, fail) }),
+    "letter-spacing": () => (/^-?\d*\.?\d+em$/.test(value) ? { letterSpacing: Number(value.slice(0, -2)) } : fail(`"${value}" isn't a size in em`)),
     "border-radius": () => four(CORNERS, value, fail),
     "box-shadow": () => {
-      const match = /^(\S+) (\S+) 0 (\S+)$/.exec(value);
-      return match ? { shadowX: size(match[1], fail), shadowY: size(match[2], fail), shadowColor: color(match[3], fail) } : fail("write a shadow as: 3px 4px 0 #1d2836");
+      const match = /^(\S+) (\S+) (\S+) (\S+)$/.exec(value);
+      if (!match) return fail("write a shadow as: 3px 4px 0 #1d2836");
+      return { shadowX: size(match[1], fail), shadowY: size(match[2], fail), shadowBlur: size(match[3], fail), shadowColor: color(match[4], fail) };
     },
     "font-family": () => {
       const name = value === "monospace" ? value : /^"([\w ]+)"$/.exec(value)?.[1];
@@ -178,7 +223,7 @@ function readProperty(name, value, color, fail) {
 
 const DARK = /^@media \(prefers-color-scheme: ?dark\)$/;
 
-/** CSS text -> [{ name, style }] in the order written; a color is [light, dark]. */
+/** CSS text -> [{ name, when, style }] in the order written; a color is [light, dark]. */
 export function readCss(text, file) {
   const { all, read, declarations, stop } = blocks(text, file);
   const variables = { light: new Map(), dark: new Map() };
@@ -203,11 +248,11 @@ export function readCss(text, file) {
     return light ? [light, variables.dark.get(name) ?? light] : fail(`${name} isn't set in :root`);
   };
   return all.filter(({ selector }) => selector !== ":root" && !DARK.test(selector)).map((block) => {
-    const name = /^\.([a-z][\w-]*)$/i.exec(block.selector)?.[1];
-    if (!name) stop(`"${block.selector}": a rule is for one class, like .card`, block.start);
+    const [, name, when = ""] = /^\.([a-z][\w-]*)(:[a-z-]+)?(?::not\(:disabled\))?$/i.exec(block.selector) ?? [];
+    if (!name || !Object.hasOwn(WHEN, when)) stop(`"${block.selector}": a rule is for one class, like .card or .card:hover`, block.start);
     const style = declarations(block).reduce((sofar, { name: property, value, start }) => ({
       ...sofar, ...readProperty(property, value, color, (message) => stop(message, start)),
     }), {});
-    return { name, style };
+    return { name, when: WHEN[when], style };
   });
 }

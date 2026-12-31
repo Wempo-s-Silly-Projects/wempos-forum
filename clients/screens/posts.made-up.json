@@ -3,6 +3,7 @@
   "now": "2026-12-30T23:30:00Z",
   "facts": {
     "site-name": "Demo forum",
+    "site-modules-off": "about",
     "site-modules-on": "hashtags,featured-link,discourse-cakeday,suggested-topics",
     "site-settings": "{\"global_notice\": \"snack night is on friday, bring snacks\", \"topic_views_heat_low\": 20, \"topic_views_heat_medium\": 100, \"topic_views_heat_high\": 500, \"topic_post_like_heat_low\": 0.5, \"topic_post_like_heat_medium\": 1, \"topic_post_like_heat_high\": 2}"
   },
@@ -27,6 +28,15 @@
       "editedAt": "2026-12-30T21:00:00.000Z"
     }
   ],
+  "search": {
+    "users": [{ "username": "SoupFan99", "bio": "ladle in hand since 2019" }],
+    "replies": [{ "threadId": 2, "parent": { "id": 2 }, "body": "tomato soup is a drink. ||soup all along||" }, { "threadId": 5, "parent": null, "body": "who took my soup" }]
+  },
+  "fullSearch": {
+    "terms": ["soup"],
+    "posts": [{ "threadId": 2, "excerpt": "is Soup a salad?", "author": "mossgoblin42", "createdAt": "2026-12-20T10:00:00.000Z" }],
+    "nextCursor": "more"
+  },
   "posts": [
     {
       "id": 1,

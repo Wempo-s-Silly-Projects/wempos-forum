@@ -21,7 +21,7 @@
 package webtonative
 
 /** What a class looks like. Sizes are pixels (dp), a color is 0xRRGGBBAA for a light and for a dark screen. */
-class Rule(val name: String, val style: Style)
+class Rule(val name: String, val `when`: String, val style: Style)
 
 data class Style(
   val row: Boolean? = null, val wrap: Boolean? = null, val scroll: Boolean? = null, val centered: Boolean? = null, val italic: Boolean? = null,
@@ -32,7 +32,11 @@ data class Style(
   val radiusTopRight: Float? = null, val radiusBottomRight: Float? = null, val radiusBottomLeft: Float? = null, val shadowX: Float? = null, val shadowY: Float? = null,
   val shadowColor: Pair<Long, Long>? = null, val opacity: Float? = null, val fontSize: Float? = null, val lineHeight: Float? = null, val weight: Float? = null,
   val clamp: Float? = null, val textAlign: String? = null, val font: String? = null, val decoration: String? = null, val floats: Boolean? = null,
-  val top: Float? = null, val right: Float? = null, val bottom: Float? = null, val left: Float? = null,
+  val top: Float? = null, val right: Float? = null, val bottom: Float? = null, val left: Float? = null, val tilt: Float? = null,
+  val lift: Float? = null, val letterSpacing: Float? = null, val shadowBlur: Float? = null, val dashed: Boolean? = null, val edge: String? = null,
+  val edgeWidth: Float? = null, val edgeColor: Pair<Long, Long>? = null, val edgeDashed: Boolean? = null, val ruleGap: Float? = null, val ruleWidth: Float? = null,
+  val ruleColor: Pair<Long, Long>? = null, val dotGap: Float? = null, val dotSize: Float? = null, val dotColor: Pair<Long, Long>? = null, val outlineWidth: Float? = null,
+  val outlineColor: Pair<Long, Long>? = null,
 ) {
   /** This style with a later one on top, like two rules in one CSS file. */
   fun with(later: Style) = Style(
@@ -44,12 +48,21 @@ data class Style(
     later.radiusTopRight ?: radiusTopRight, later.radiusBottomRight ?: radiusBottomRight, later.radiusBottomLeft ?: radiusBottomLeft, later.shadowX ?: shadowX, later.shadowY ?: shadowY,
     later.shadowColor ?: shadowColor, later.opacity ?: opacity, later.fontSize ?: fontSize, later.lineHeight ?: lineHeight, later.weight ?: weight,
     later.clamp ?: clamp, later.textAlign ?: textAlign, later.font ?: font, later.decoration ?: decoration, later.floats ?: floats,
-    later.top ?: top, later.right ?: right, later.bottom ?: bottom, later.left ?: left,
+    later.top ?: top, later.right ?: right, later.bottom ?: bottom, later.left ?: left, later.tilt ?: tilt,
+    later.lift ?: lift, later.letterSpacing ?: letterSpacing, later.shadowBlur ?: shadowBlur, later.dashed ?: dashed, later.edge ?: edge,
+    later.edgeWidth ?: edgeWidth, later.edgeColor ?: edgeColor, later.edgeDashed ?: edgeDashed, later.ruleGap ?: ruleGap, later.ruleWidth ?: ruleWidth,
+    later.ruleColor ?: ruleColor, later.dotGap ?: dotGap, later.dotSize ?: dotSize, later.dotColor ?: dotColor, later.outlineWidth ?: outlineWidth,
+    later.outlineColor ?: outlineColor,
   )
 }
 
-/** The look of class="card quiet". As in CSS, the order of the rules counts, not the order of the names. */
-fun styleOf(classes: String, rules: List<Rule>): Style {
+/**
+ * The look of class="card quiet". As in CSS, the order of the rules counts, not the order of the names.
+ * `now` names what's going on: "hover", "active" (it's being pressed) or "focus".
+ */
+fun styleOf(classes: String, rules: List<Rule>, now: Set<String> = emptySet()): Style {
   val names = classes.split(' ').toSet()
-  return rules.filter { it.name in names }.fold(Style()) { sofar, rule -> sofar.with(rule.style) }
+  // ".button:hover" wins from ".quiet", wherever they stand, as in CSS.
+  val (always, sometimes) = rules.filter { it.name in names }.partition { it.`when`.isEmpty() }
+  return (always + sometimes.filter { it.`when` in now }).fold(Style()) { sofar, rule -> sofar.with(rule.style) }
 }

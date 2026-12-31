@@ -22,18 +22,31 @@
 // `act` sends what was clicked to whoever listens with onAct().
 const { document, Node } = globalThis;
 
+// What's in a text box goes along as the last value, like in an app.
+let typed = [];
 let listener = () => {};
 export const onAct = (next) => { listener = next; };
-export const act = new Proxy({}, { get: (_, name) => (...given) => listener({ do: name, with: given }) });
+export const act = new Proxy({}, { get: (_, name) => (...given) => listener({ do: name, with: [...given, ...typed] }) });
 
 const skipped = (value) => value === null || value === undefined || value === false;
+
+function listen(node, event, handler) {
+  if (event !== "enter" && event !== "input") return node.addEventListener(event, handler);
+  return node.addEventListener(event === "enter" ? "keydown" : event, (happened) => {
+    const sends = happened.key === "Enter" && !happened.isComposing && (node.tagName !== "TEXTAREA" || happened.ctrlKey || happened.metaKey);
+    if (event === "enter" && !sends) return;
+    typed = [node.value];
+    handler();
+    typed = [];
+  });
+}
 
 export function el(tag, { on, text, class: classes, style, ...options } = {}, ...children) {
   const node = document.createElement(tag);
   if (!skipped(classes)) node.className = classes;
   Object.assign(node.style, style);
   for (const [name, value] of Object.entries(options)) if (!skipped(value)) node.setAttribute(name, value === true ? "" : value);
-  for (const [event, handler] of Object.entries(on ?? {})) node.addEventListener(event, handler);
+  for (const [event, handler] of Object.entries(on ?? {})) listen(node, event, handler);
   node.append(...[text, ...children].flat(Infinity).filter((child) => !skipped(child)).map((child) => (child instanceof Node ? child : String(child))));
   return node;
 }

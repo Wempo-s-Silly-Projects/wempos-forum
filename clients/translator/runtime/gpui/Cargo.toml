@@ -7,4 +7,6 @@ edition = "2021"
 
 [dependencies]
 gpui = "0.3.0"
+gpui-base = "1.2.0"
+ttf-parser = "0.25"
 web-to-native = { path = "../rust" }

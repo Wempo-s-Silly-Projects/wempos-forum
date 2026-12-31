@@ -22,9 +22,12 @@
 /// light and for a dark screen.
 public struct Rule: Sendable {
   public let name: String
+  /// "hover", "active" (it's being pressed) or "focus"; "" always counts.
+  public let when: String
   public let style: Style
-  public init(_ name: String, _ style: Style) {
+  public init(_ name: String, _ when: String, _ style: Style) {
     self.name = name
+    self.when = when
     self.style = style
   }
 }
@@ -32,10 +35,10 @@ public struct Rule: Sendable {
 public struct Style: Sendable {
   public typealias Shades = (light: UInt32, dark: UInt32)
 
-  public var row, wrap, scroll, centered, italic, flow, clip, floats: Bool?
-  public var gap, paddingTop, paddingRight, paddingBottom, paddingLeft, width, height, maxWidth, minHeight, maxHeight, grow, borderWidth, radiusTopLeft, radiusTopRight, radiusBottomRight, radiusBottomLeft, shadowX, shadowY, opacity, fontSize, lineHeight, weight, clamp, top, right, bottom, left: Double?
-  public var align, justify, textAlign, font, decoration: String?
-  public var background, color, borderColor, shadowColor: Shades?
+  public var row, wrap, scroll, centered, italic, flow, clip, floats, dashed, edgeDashed: Bool?
+  public var gap, paddingTop, paddingRight, paddingBottom, paddingLeft, width, height, maxWidth, minHeight, maxHeight, grow, borderWidth, radiusTopLeft, radiusTopRight, radiusBottomRight, radiusBottomLeft, shadowX, shadowY, opacity, fontSize, lineHeight, weight, clamp, top, right, bottom, left, tilt, lift, letterSpacing, shadowBlur, edgeWidth, ruleGap, ruleWidth, dotGap, dotSize, outlineWidth: Double?
+  public var align, justify, textAlign, font, decoration, edge: String?
+  public var background, color, borderColor, shadowColor, edgeColor, ruleColor, dotColor, outlineColor: Shades?
 
   public init(
     row: Bool? = nil, wrap: Bool? = nil, scroll: Bool? = nil, centered: Bool? = nil, italic: Bool? = nil,
@@ -46,7 +49,11 @@ public struct Style: Sendable {
     radiusTopRight: Double? = nil, radiusBottomRight: Double? = nil, radiusBottomLeft: Double? = nil, shadowX: Double? = nil, shadowY: Double? = nil,
     shadowColor: Shades? = nil, opacity: Double? = nil, fontSize: Double? = nil, lineHeight: Double? = nil, weight: Double? = nil,
     clamp: Double? = nil, textAlign: String? = nil, font: String? = nil, decoration: String? = nil, floats: Bool? = nil,
-    top: Double? = nil, right: Double? = nil, bottom: Double? = nil, left: Double? = nil
+    top: Double? = nil, right: Double? = nil, bottom: Double? = nil, left: Double? = nil, tilt: Double? = nil,
+    lift: Double? = nil, letterSpacing: Double? = nil, shadowBlur: Double? = nil, dashed: Bool? = nil, edge: String? = nil,
+    edgeWidth: Double? = nil, edgeColor: Shades? = nil, edgeDashed: Bool? = nil, ruleGap: Double? = nil, ruleWidth: Double? = nil,
+    ruleColor: Shades? = nil, dotGap: Double? = nil, dotSize: Double? = nil, dotColor: Shades? = nil, outlineWidth: Double? = nil,
+    outlineColor: Shades? = nil
   ) {
     self.row = row; self.wrap = wrap; self.scroll = scroll; self.centered = centered
     self.italic = italic; self.flow = flow; self.clip = clip; self.gap = gap
@@ -59,6 +66,11 @@ public struct Style: Sendable {
     self.fontSize = fontSize; self.lineHeight = lineHeight; self.weight = weight; self.clamp = clamp
     self.textAlign = textAlign; self.font = font; self.decoration = decoration; self.floats = floats
     self.top = top; self.right = right; self.bottom = bottom; self.left = left
+    self.tilt = tilt; self.lift = lift; self.letterSpacing = letterSpacing; self.shadowBlur = shadowBlur
+    self.dashed = dashed; self.edge = edge; self.edgeWidth = edgeWidth; self.edgeColor = edgeColor
+    self.edgeDashed = edgeDashed; self.ruleGap = ruleGap; self.ruleWidth = ruleWidth; self.ruleColor = ruleColor
+    self.dotGap = dotGap; self.dotSize = dotSize; self.dotColor = dotColor; self.outlineWidth = outlineWidth
+    self.outlineColor = outlineColor
   }
 
   /// This style with a later one on top, like two rules in one CSS file.
@@ -78,13 +90,21 @@ public struct Style: Sendable {
       lineHeight: later.lineHeight ?? lineHeight, weight: later.weight ?? weight, clamp: later.clamp ?? clamp,
       textAlign: later.textAlign ?? textAlign, font: later.font ?? font, decoration: later.decoration ?? decoration,
       floats: later.floats ?? floats, top: later.top ?? top, right: later.right ?? right,
-      bottom: later.bottom ?? bottom, left: later.left ?? left
+      bottom: later.bottom ?? bottom, left: later.left ?? left, tilt: later.tilt ?? tilt,
+      lift: later.lift ?? lift, letterSpacing: later.letterSpacing ?? letterSpacing, shadowBlur: later.shadowBlur ?? shadowBlur,
+      dashed: later.dashed ?? dashed, edge: later.edge ?? edge, edgeWidth: later.edgeWidth ?? edgeWidth,
+      edgeColor: later.edgeColor ?? edgeColor, edgeDashed: later.edgeDashed ?? edgeDashed, ruleGap: later.ruleGap ?? ruleGap,
+      ruleWidth: later.ruleWidth ?? ruleWidth, ruleColor: later.ruleColor ?? ruleColor, dotGap: later.dotGap ?? dotGap,
+      dotSize: later.dotSize ?? dotSize, dotColor: later.dotColor ?? dotColor, outlineWidth: later.outlineWidth ?? outlineWidth,
+      outlineColor: later.outlineColor ?? outlineColor
     )
   }
 }
 
 /// The look of class="card quiet". As in CSS, the order of the rules counts, not the order of the names.
-public func styleOf(_ classes: String, _ rules: [Rule]) -> Style {
+public func styleOf(_ classes: String, _ rules: [Rule], now: Set<String> = []) -> Style {
   let names = Set(classes.split(separator: " ").map(String.init))
-  return rules.filter { names.contains($0.name) }.reduce(Style()) { $0.with($1.style) }
+  let known = rules.filter { names.contains($0.name) }
+  // ".button:hover" wins from ".quiet", wherever they stand, as in CSS.
+  return (known.filter { $0.when.isEmpty } + known.filter { now.contains($0.when) }).reduce(Style()) { $0.with($1.style) }
 }

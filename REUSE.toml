@@ -433,6 +433,13 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 ItsWempo"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
 
+# Our own drawings for the native apps: the crown and the W on the badge.
+[[annotations]]
+path = ["clients/screens/art/*", "clients/fonts/mark.svg"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 ItsWempo"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
 # The website's text fonts as .ttf for the native apps (clients/fonts/build.py).
 [[annotations]]
 path = "clients/fonts/text/wempos-forum-text-*.ttf"

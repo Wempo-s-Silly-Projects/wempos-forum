@@ -30,6 +30,7 @@ use serde_json::Value;
 use crate::app::Ask;
 use crate::error::ForumError;
 use crate::feed::Status;
+use crate::text::mask_spoilers;
 
 /// From this many replies on there's something to jump over.
 pub const FEW: usize = 3;
@@ -62,6 +63,8 @@ pub struct Thread {
     pub seen: Option<i64>,
     /// The card you jumped to last.
     pub at: Option<i64>,
+    /// Only the replies with these words in them.
+    pub filter: String,
     /// The reply a link was about, until it's here.
     linked: Option<i64>,
 }
@@ -94,6 +97,28 @@ impl Thread {
 
     pub fn has_older(&self) -> bool {
         self.older.is_some()
+    }
+
+    /// Enough replies to look for one.
+    pub fn can_filter(&self) -> bool {
+        self.replies.len() + usize::from(self.has_older()) >= FEW
+    }
+
+    pub fn is_filtered(&self) -> bool {
+        !self.filter.trim().is_empty()
+    }
+
+    /// The replies to show. Hidden spoilers don't count as words.
+    pub fn shown(&self) -> impl Iterator<Item = &Value> {
+        let filter = self.filter.to_lowercase();
+        self.replies.iter().filter(move |reply| {
+            let mut words = filter.split_whitespace().peekable();
+            words.peek().is_none() || {
+                let body = reply["body"].as_str().unwrap_or_default();
+                let body = mask_spoilers(body).to_lowercase();
+                words.all(|word| body.contains(word))
+            }
+        })
     }
 
     pub fn newest(&self) -> i64 {
@@ -235,7 +260,7 @@ impl Thread {
 
     /// Every card on the page from top to bottom.
     fn cards(&self) -> Vec<i64> {
-        let replies = self.replies.iter().flat_map(|reply| {
+        let replies = self.shown().flat_map(|reply| {
             let id = id_of(reply);
             let under = self.under.get(&id).filter(|under| under.open);
             let under = under.and_then(|under| under.replies.as_ref());

@@ -42,6 +42,9 @@ GRID, SIZE, UNDER = 24, 1000, 130
 
 
 def drawing(name):
+    # Our own that the website has as a letter: the W on the forum's badge.
+    if name == "mark":
+        return (HERE / "mark.svg").read_text(encoding="utf-8")
     folder, _, file = name.rpartition("/")
     if folder:
         return (PUBLIC / "icons" / folder / f"{file}.svg").read_text(encoding="utf-8").replace("currentColor", "#000")

@@ -60,6 +60,12 @@ impl Site {
         on.split(',').any(|id| id.trim() == module)
     }
 
+    /// The page says which other features are off. Until it's here none is on.
+    pub fn is_on(&self, module: &str) -> bool {
+        let off = self.facts.get("site-modules-off");
+        off.is_some_and(|off| off.split(',').all(|id| id.trim() != module))
+    }
+
     pub fn number(&self, setting: &str) -> f64 {
         self.settings[setting].as_f64().unwrap_or_default()
     }

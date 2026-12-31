@@ -54,6 +54,13 @@ the pieces and does what `act.wave(...)` asks for.
   `style: { color, background, borderColor, width: "40%" }` is for what only the
   data knows, and `dir: "rtl"` on the outermost piece turns the screen around.
 
+- **Text boxes:** `el("input", { name: "search", value, on: { input: () =>
+  act.typed("search"), enter: () => act.search() } })`, and `textarea` for many
+  lines, where enter means Ctrl+Enter or ⌘+Enter. Both events get the text as
+  their last value. `type: "password"` hides it, `type: "search"` empties it on
+  Escape, and `placeholder` and `maxlength` work like on a page. The `name` is
+  how the app finds a box again, so it's the only one with that name.
+
 Everything else is an error with the file and line. It never guesses and never
 skips something quietly. There are no loops, classes, `async`, dates, timers
 or network calls in a screen: those belong to the app.

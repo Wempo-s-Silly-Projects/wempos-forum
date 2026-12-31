@@ -65,6 +65,8 @@ private struct Words {
   var background: Style.Shades?
   var align: String?
   var clamp: Double?
+  /// As a share of the text size.
+  var spacing = 0.0
 
   func with(_ own: Style, _ fonts: [String: String]) -> Words {
     var made = self
@@ -77,6 +79,7 @@ private struct Words {
     made.color = own.color ?? color
     made.align = own.textAlign ?? align
     made.clamp = own.clamp ?? clamp
+    made.spacing = own.letterSpacing ?? spacing
     made.background = nil
     return made
   }
@@ -90,8 +93,10 @@ private struct PieceView: View {
   let wide: Bool
   let tall: Bool
   @Environment(\.colorScheme) private var scheme
+  @Environment(\.layoutDirection) private var direction
+  @State private var over = false
 
-  private var style: Style { look(of: piece) }
+  private var style: Style { look(of: piece, now: over ? ["hover"] : []) }
   private var props: Value { piece.field("props") }
 
   var body: some View {
@@ -99,6 +104,10 @@ private struct PieceView: View {
       written(self.text(text, words), words)
     } else if piece.field("tag").asText == "img" {
       dressed(AnyView(picture))
+    } else if ["input", "textarea"].contains(piece.field("tag").asText ?? "") {
+      dressed(AnyView(TextBox(piece: piece, kit: kit, font: letters(words.with(style, kit.fonts)), color: (style.color ?? words.color).map(color))))
+    } else if props.field("data-enter").asText == "type", let text = piece.field("children").items.first?.asText {
+      dressed(AnyView(TypingText(text: text, size: words.with(style, kit.fonts).size) { written(Text($0), words.with(style, kit.fonts)) } plain: { attributed($0, words.with(style, kit.fonts), link: nil) }))
     } else if style.flow == true {
       dressed(AnyView(written(flowing(piece, words.with(style, kit.fonts)), words.with(style, kit.fonts))))
     } else {
@@ -108,11 +117,12 @@ private struct PieceView: View {
 
   // MARK: Looks
 
-  private func look(of piece: Value) -> Style {
+  /// `now` says whether the mouse is on it; see `styleOf` in Style.swift.
+  private func look(of piece: Value, now: Set<String> = []) -> Style {
     let props = piece.field("props")
     // `style: { ... }` is for what only the data knows: one color of its own.
     let own = props.field("style")
-    let known = styleOf(props.field("class").asText ?? "", kit.styles)
+    let known = styleOf(props.field("class").asText ?? "", kit.styles, now: now)
     return known.with(Style(background: hex(own.field("background").asText), color: hex(own.field("color").asText), borderColor: hex(own.field("borderColor").asText)))
   }
 
@@ -140,10 +150,16 @@ private struct PieceView: View {
     Text(attributed(text, words, link: nil))
   }
 
+  private func letters(_ words: Words) -> Font {
+    let font = Font.custom(words.font, fixedSize: words.size).weight(words.weight >= 600 ? .bold : .regular)
+    return words.italic ? font.italic() : font
+  }
+
   private func attributed(_ text: String, _ words: Words, link: URL?) -> AttributedString {
     var made = AttributedString(text)
-    let font = Font.custom(words.font, fixedSize: words.size).weight(words.weight >= 600 ? .bold : .regular)
-    made.font = words.italic ? font.italic() : font
+    made.font = letters(words)
+    // Letters that hang together can't be moved apart.
+    if words.spacing != 0 && !hangs(text) { made.kern = words.spacing * words.size }
     if let shades = words.color { made.foregroundColor = color(shades) }
     if let shades = words.background { made.backgroundColor = color(shades) }
     if words.decoration == "underline" { made.underlineStyle = .single }
@@ -285,23 +301,61 @@ private struct PieceView: View {
     let middle = style.justify == "center" && style.row == true ? HorizontalAlignment.center : .leading
     var made = AnyView(inside
       .padding(EdgeInsets(top: style.paddingTop ?? 0, leading: style.paddingLeft ?? 0, bottom: style.paddingBottom ?? 0, trailing: style.paddingRight ?? 0))
-      .padding(line)
+      .padding(EdgeInsets(top: room("top", line), leading: room("left", line), bottom: room("bottom", line), trailing: line))
       .frame(width: style.width.map { CGFloat($0) }, height: style.height.map { CGFloat($0) })
       .frame(maxWidth: wide && share(piece) == nil ? .infinity : nil, minHeight: style.minHeight.map { CGFloat($0) }, maxHeight: tall ? .infinity : style.maxHeight.map { CGFloat($0) },
              alignment: Alignment(horizontal: middle, vertical: style.minHeight == nil ? .top : .center)))
     if let share = share(piece) {
       made = AnyView(GeometryReader { room in made.frame(width: room.size.width * share, alignment: .leading) })
     }
+    made = AnyView(made.background(paper(line)))
     if let shades = style.background { made = AnyView(made.background(color(shades), in: shape)) }
-    if let shades = style.borderColor, line > 0 { made = AnyView(made.overlay(shape.strokeBorder(color(shades), lineWidth: line))) }
+    if let shades = style.borderColor, line > 0 {
+      let dash = style.dashed == true ? [line * 3, line * 2] : []
+      made = AnyView(made.overlay(shape.strokeBorder(color(shades), style: StrokeStyle(lineWidth: line, dash: dash)).allowsHitTesting(false)))
+    }
+    if let side = style.edge, let shades = style.edgeColor {
+      let edge = SideEdge(side: side, width: style.edgeWidth ?? 0, next: line, corners: shape, color: color(shades), dashed: style.edgeDashed == true, mirrored: direction == .rightToLeft)
+      made = AnyView(made.overlay(edge.allowsHitTesting(false)))
+    }
     if style.clip == true || piece.field("tag").asText == "img" { made = AnyView(made.clipShape(shape)) }
     made = AnyView(made.overlay(floating))
     if let shades = style.shadowColor {
-      made = AnyView(made.background(shape.fill(color(shades)).offset(x: style.shadowX ?? 0, y: style.shadowY ?? 0)))
+      made = AnyView(made.background(shape.fill(color(shades)).blur(radius: (style.shadowBlur ?? 0) / 2).offset(x: style.shadowX ?? 0, y: style.shadowY ?? 0)))
     }
+    if let tilt = style.tilt { made = AnyView(made.rotationEffect(.degrees(tilt))) }
+    if let lift = style.lift { made = AnyView(made.offset(y: lift)) }
     if let share = style.opacity { made = AnyView(made.opacity(share)) }
     if let name = props.field("aria-label").asText { made = AnyView(made.accessibilityLabel(Text(verbatim: name))) }
     return ["h1", "h2", "h3"].contains(piece.field("tag").asText ?? "") ? AnyView(made.accessibilityAddTraits(.isHeader)) : made
+  }
+
+  /// How much of the box a side takes: its own width, or the border's.
+  private func room(_ side: String, _ line: Double) -> Double { style.edge == side ? style.edgeWidth ?? 0 : line }
+
+  /// Ruled or dotted paper, inside the border.
+  @ViewBuilder private func paper(_ border: Double) -> some View {
+    let rules = style.ruleColor.map(color)
+    let dots = style.dotColor.map(color)
+    if rules != nil || dots != nil {
+      Canvas { canvas, size in
+        if let rules, let gap = style.ruleGap, gap > 0 {
+          let tall = style.ruleWidth ?? 1
+          for y in stride(from: border + gap - tall * 1.5, to: size.height - border, by: gap) {
+            canvas.fill(Path(CGRect(x: border, y: y, width: size.width - border * 2, height: tall)), with: .color(rules))
+          }
+        }
+        if let dots, let gap = style.dotGap, gap > 0 {
+          let wide = style.dotSize ?? 1
+          var path = Path()
+          for y in stride(from: gap / 2, to: size.height, by: gap) {
+            for x in stride(from: gap / 2, to: size.width, by: gap) { path.addEllipse(in: CGRect(x: x - wide / 2, y: y - wide / 2, width: wide, height: wide)) }
+          }
+          canvas.fill(path, with: .color(dots))
+        }
+      }
+      .allowsHitTesting(false)
+    }
   }
 
   // MARK: Clicks
@@ -317,9 +371,167 @@ private struct PieceView: View {
       view.opacity(disabled ? 0.6 : 1)
     } else {
       Button { run(calls) } label: { view }
-        .buttonStyle(.plain)
+        .buttonStyle(Pressed(lift: look(of: piece, now: ["active"]).lift ?? 0))
+        .onHover { over = $0 && !disabled }
         .disabled(disabled)
         .opacity(disabled ? 0.6 : 1)
+    }
+  }
+}
+
+/// A button goes down a little under a finger, as its `:active` rule says.
+private struct Pressed: ButtonStyle {
+  let lift: Double
+
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label.offset(y: configuration.isPressed ? lift : 0)
+  }
+}
+
+/// Arabic and Hebrew, where the letters of a word belong together.
+private func hangs(_ text: String) -> Bool {
+  text.unicodeScalars.contains { (0x590...0x8ff).contains($0.value) || (0xfb1d...0xfefc).contains($0.value) }
+}
+
+/// `data-enter="type"`: a text that types itself when it comes on the screen, and then goes up and down once like a
+/// wave. For someone who asked for less movement it's just there. It has its whole size from the start.
+private struct TypingText<Drawn: View>: View {
+  let text: String
+  let size: Double
+  let drawn: (AttributedString) -> Drawn
+  let plain: (String) -> AttributedString
+  @Environment(\.accessibilityReduceMotion) private var still
+  @State private var since = Date()
+
+  private static var letter: Double { 0.045 }
+  private static var waveLetter: Double { 0.03 }
+  private static var wave: Double { 0.6 }
+
+  init(text: String, size: Double, drawn: @escaping (AttributedString) -> Drawn, plain: @escaping (String) -> AttributedString) {
+    self.text = text
+    self.size = size
+    self.drawn = drawn
+    self.plain = plain
+  }
+
+  private var end: Double { Double(text.count) * (Self.letter + (hangs(text) ? 0 : Self.waveLetter)) + (hangs(text) ? 0 : Self.wave) }
+
+  var body: some View {
+    TimelineView(.animation(paused: still || Date().timeIntervalSince(since) > end)) { now in
+      drawn(still ? plain(text) : after(now.date.timeIntervalSince(since)))
+    }
+    .accessibilityLabel(Text(verbatim: text))
+    .onChange(of: text) { since = Date() }
+  }
+
+  private func after(_ passed: Double) -> AttributedString {
+    var made = plain(text)
+    guard passed < end else { return made }
+    var place = made.startIndex
+    for at in 0..<text.count {
+      let next = made.index(afterCharacter: place)
+      if passed < Self.letter * Double(at + 1) {
+        made[place...].foregroundColor = .clear
+        break
+      }
+      let share = (passed - Self.letter * Double(text.count) - Self.waveLetter * Double(at)) / Self.wave
+      if !hangs(text) && share > 0 && share < 1 {
+        let up = share < 0.4 ? easeOut(share / 0.4) : 1 - easeOut((share - 0.4) / 0.6)
+        made[place..<next].baselineOffset = up * 0.15 * size
+      }
+      place = next
+    }
+    return made
+  }
+
+  private func easeOut(_ share: Double) -> Double { 1 - pow(1 - share, 1.7) }
+}
+
+/// A text box. What's typed goes along as the last value of what it does.
+private struct TextBox: View {
+  let piece: Value
+  let kit: ScreenView.Kit
+  let font: Font
+  let color: Color?
+  @State private var typed = ""
+
+  private var props: Value { piece.field("props") }
+  private var given: String { props.field("value").asText ?? "" }
+
+  var body: some View {
+    let hint = Text(verbatim: props.field("placeholder").asText ?? "")
+    let type = props.field("type").asText
+    Group {
+      if type == "password" {
+        SecureField(text: $typed, prompt: hint) { hint }
+      } else {
+        TextField(text: $typed, prompt: hint, axis: piece.field("tag").asText == "input" ? .horizontal : .vertical) { hint }
+      }
+    }
+    .textFieldStyle(.plain)
+    .font(font)
+    .foregroundStyle(color ?? .primary)
+    .submitLabel(type == "search" ? .search : .done)
+    .disabled(props.field("disabled").truthy)
+    .onAppear { typed = given }
+    // The screen only changes what's typed by giving another value.
+    .onChange(of: given) { typed = given }
+    .onChange(of: typed) { if typed != given { say("input") } }
+    .onSubmit { say("enter") }
+  }
+
+  private func say(_ event: String) {
+    for call in piece.field("on").field(event).items {
+      if let name = call.field("do").asText { kit.onAct(name, call.field("with").items + [.text(typed)]) }
+    }
+  }
+}
+
+/// One side of a box with a color of its own: "left" is where the text starts. The border ends where that side begins,
+/// on the line from the outer corner to the inner one.
+private struct SideEdge: View {
+  let side: String
+  let width: Double
+  let next: Double
+  let corners: UnevenRoundedRectangle
+  let color: Color
+  let dashed: Bool
+  let mirrored: Bool
+
+  var body: some View {
+    Canvas { canvas, size in
+      if side != "left" {
+        let y = side == "top" ? width / 2 : size.height - width / 2
+        let line = Path { $0.move(to: CGPoint(x: 0, y: y)); $0.addLine(to: CGPoint(x: size.width, y: y)) }
+        canvas.stroke(line, with: .color(color), style: StrokeStyle(lineWidth: width, dash: dashed ? [width * 2, width] : []))
+        return
+      }
+      if mirrored {
+        canvas.translateBy(x: size.width, y: 0)
+        canvas.scaleBy(x: -1, y: 1)
+      }
+      let (top, bottom) = (corners.cornerRadii.topLeading, corners.cornerRadii.bottomLeading)
+      let whole = Path(roundedRect: CGRect(origin: .zero, size: size), cornerRadii: RectangleCornerRadii(topLeading: top, bottomLeading: bottom))
+      // The inside has an oval corner where the two sides are not as wide.
+      let inside = Path { path in
+        let (above, under) = (CGSize(width: max(top - width, 0), height: max(top - next, 0)), CGSize(width: max(bottom - width, 0), height: max(bottom - next, 0)))
+        path.move(to: CGPoint(x: size.width, y: next))
+        path.addLine(to: CGPoint(x: width + above.width, y: next))
+        path.addQuadCurve(to: CGPoint(x: width, y: next + above.height), control: CGPoint(x: width, y: next))
+        path.addLine(to: CGPoint(x: width, y: size.height - next - under.height))
+        path.addQuadCurve(to: CGPoint(x: width + under.width, y: size.height - next), control: CGPoint(x: width, y: size.height - next))
+        path.addLine(to: CGPoint(x: size.width, y: size.height - next))
+        path.closeSubpath()
+      }
+      let far = max(width, top, bottom)
+      let part = Path { path in
+        path.move(to: .zero)
+        path.addLine(to: CGPoint(x: far, y: far * next / width))
+        path.addLine(to: CGPoint(x: far, y: size.height - far * next / width))
+        path.addLine(to: CGPoint(x: 0, y: size.height))
+        path.closeSubpath()
+      }
+      canvas.fill(whole.subtracting(inside).intersection(part), with: .color(color))
     }
   }
 }

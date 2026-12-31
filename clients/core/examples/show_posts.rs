@@ -69,6 +69,15 @@ impl Forum {
                     Answer::Replies(self.made_up[name].clone())
                 }
                 Ask::Tags(_) => Answer::Tags(list("tags").into()),
+                Ask::Search(_) => {
+                    let mut found = self.made_up["search"].clone();
+                    if app.view(&self.window)["search"]["full"] == true {
+                        found = self.made_up["fullSearch"].clone();
+                    } else {
+                        found["posts"] = json!([self.made_up["posts"][0]]);
+                    }
+                    Answer::Search(found)
+                }
                 Ask::Suggested(_) => Answer::Suggested(list("suggested").into()),
             };
             let steps = app.receive(&ask, Ok(answer));
@@ -204,7 +213,35 @@ fn main() -> Outcome<()> {
         "lonely".into(),
         forum.after("en", &[("openLink", json!(["/posts/5"]))], phone)?,
     );
-    states.insert("arabicThread".into(), forum.after("ar", &[open], desk)?);
+    states.insert(
+        "arabicThread".into(),
+        forum.after("ar", std::slice::from_ref(&open), desk)?,
+    );
+    let search = ("openLink", json!(["/?q=soup&since=week"]));
+    states.insert(
+        "search".into(),
+        forum.after("en", std::slice::from_ref(&search), phone)?,
+    );
+    states.insert(
+        "fullSearch".into(),
+        forum.after("en", &[("openLink", json!(["/search?q=soup"]))], desk)?,
+    );
+    states.insert(
+        "nothingAsked".into(),
+        forum.after("en", &[("openLink", json!(["/search"]))], phone)?,
+    );
+    states.insert(
+        "filter".into(),
+        forum.after(
+            "en",
+            &[
+                open.clone(),
+                ("typed", json!(["filter", "lettuce"])),
+                ("key", json!(["?"])),
+            ],
+            desk,
+        )?,
+    );
     let mut gone = forum.app("en")?;
     gone.act("openLink", &[json!("/posts/9")], phone);
     let nothing = ForumError::Http(404, "couldn't find that.".into());
