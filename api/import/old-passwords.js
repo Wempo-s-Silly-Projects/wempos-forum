@@ -122,6 +122,9 @@ function entityForms(text) {
   return [Buffer.from(text.replace(/[^\0-\xff]/gu, (letter) => `&#${letter.codePointAt(0)};`), "latin1")];
 }
 
+/** Its pages cut the spaces around a password off, other ways in may not have. */
+const vbulletinTexts = (password) => unique([password, phpTrim(password)]);
+
 const replaceAll = (text, pairs) => pairs.reduce((done, [from, to]) => done.replaceAll(from, to), text);
 const HTML = [["&", "&amp;"], ['"', "&quot;"], ["<", "&lt;"], [">", "&gt;"]];
 const INVISION = [...HTML, ["\\", "&#092;"], ["!", "&#33;"], ["$", "&#036;"], ["'", "&#39;"]];
@@ -171,7 +174,7 @@ const QUICK = {
   md5: [32, ({ password }) => byteForms(password).map(md5)],
   "phpbb-md5": [32, ({ password }) => [...byteForms(password), ...byteForms(phpbbText(password)), ...phpbb2Forms(password)].map(md5)],
   "mybb-md5": [32, ({ password, salt }) => saltedTwice(byteForms(password), salt)],
-  vbulletin: [32, ({ password, salt }) => [...byteForms(password), ...entityForms(password)].map((form) => md5(md5(form) + salt))],
+  vbulletin: [32, ({ password, salt }) => vbulletinTexts(password).flatMap((text) => [...byteForms(text), ...entityForms(text)]).map((form) => md5(md5(form) + salt))],
   invision: [32, ({ password, salt }) =>
     saltedTwice([...byteForms(password), ...byteForms(replaceAll(password, INVISION))], salt)],
   "smf-sha1": [40, ({ password, name }) => nameAndPassword(name, password, (user, pass) => sha1(join(user, pass)))],
@@ -315,7 +318,7 @@ const SLOW = {
     return lower.length > MAX_NAME_IN_BCRYPT ? null : planBcrypt([join(lower, password)], hash);
   },
   "nodebb-bcrypt": ({ password, hash }) => planBcrypt([Buffer.from(hashHex("sha512", password))], hash),
-  "vbulletin-bcrypt": ({ password, hash }) => planBcrypt(byteForms(password).slice(0, 2).map((form) => Buffer.from(md5(form))), hash),
+  "vbulletin-bcrypt": ({ password, hash }) => planBcrypt(vbulletinTexts(password).flatMap((text) => byteForms(text).slice(0, 2)).map((form) => Buffer.from(md5(form))), hash),
   "wordpress-bcrypt": ({ password, hash }) => hash.startsWith("$wp$")
     ? planBcrypt([Buffer.from(createHmac("sha384", "wp-sha384").update(password).digest("base64"))], hash.slice(3)) : null,
   "woltlab-bcrypt": ({ password, hash }) => planBcrypt([Buffer.from(password)], hash, 2),
@@ -419,7 +422,7 @@ function work(plan, from) {
 const ARGON2 = {
   // phpBB cleans what was typed first; for most passwords that changes nothing.
   argon2: ({ password }) => unique([password, phpbbText(password)]),
-  "vbulletin-argon2": ({ password }) => unique(byteForms(password).slice(0, 2).map((form) => md5(form))),
+  "vbulletin-argon2": ({ password }) => unique(vbulletinTexts(password).flatMap((text) => byteForms(text).slice(0, 2)).map((form) => md5(form))),
 };
 
 /**

@@ -28,7 +28,7 @@
 // shelf takes nothing more for an import that was closed there: that happens
 // before it opens and before it is taken out.
 import { db, rows, unlessTableMissing, wroteRow } from "../core/db.js";
-import { MAX_DATABASE_BYTES, sizeAfter } from "../import/budget.js";
+import { databaseHolds, mostDatabaseBytes, sizeAfter } from "../import/budget.js";
 import { refuse, refuseState } from "../import/refusals.js";
 import { shelfDb, shelfFrom, shelvesIn } from "./store.js";
 
@@ -38,6 +38,7 @@ import { shelfDb, shelfFrom, shelvesIn } from "./store.js";
  * a shelf never grows once its import is in. A few uploads can be on their way.
  */
 export const SHELF_BYTES = 490_000_000;
+const shelfBytes = (env) => databaseHolds(env, SHELF_BYTES, 0.98);
 /** Databases a free account can have, the forum's own included. */
 const FREE_DATABASES = 10;
 /** What else an old forum brings (cards, lists, old addresses, members), next to its packs. */
@@ -54,7 +55,7 @@ async function roomOn(env) {
       if (!/no such table/i.test(String(error?.message))) throw error;
       return refuse(409, "import_shelf_empty", `the extra database PACKS_${shelf} has no tables yet. run "pnpm import:shelves 0" where you deploy from, then pick the same file again.`);
     });
-    return [shelf, Math.max(0, SHELF_BYTES - (sizeAfter([asked]) || 0))];
+    return [shelf, Math.max(0, shelfBytes(env) - (sizeAfter([asked]) || 0))];
   }));
 }
 
@@ -66,7 +67,7 @@ const ownShelf = (env, shelf) => (env[`PACKS_${shelf}`] ? shelfDb(env, shelf) : 
 const gigabytes = (bytes) => `${Math.max(0.1, bytes / 1e9).toFixed(1)} GB`;
 
 function refuseRoom(env, bytes, lacking) {
-  const more = Math.max(1, Math.ceil(lacking / SHELF_BYTES));
+  const more = Math.max(1, Math.ceil(lacking / shelfBytes(env)));
   const databases = more === 1 ? "one more free database" : `${more} more free databases`;
   if (shelvesIn(env).length + more >= FREE_DATABASES) {
     refuse(413, "import_too_big", `the old posts in this backup take ${gigabytes(bytes)}, and that's more than Cloudflare's free databases hold together. it won't fit, sorry :(`);
@@ -83,7 +84,7 @@ function refuseRoom(env, bytes, lacking) {
 export async function checkRoom(env, forum, bytes, size) {
   const shelves = shelvesIn(env);
   if (!shelves.length && !size) return;
-  const room = shelves.length ? (await roomOn(env)).reduce((sum, [, free]) => sum + free, 0) : Math.max(0, MAX_DATABASE_BYTES - size) / (1 + SHARE_BESIDES);
+  const room = shelves.length ? (await roomOn(env)).reduce((sum, [, free]) => sum + free, 0) : Math.max(0, mostDatabaseBytes(env) - size) / (1 + SHARE_BESIDES);
   if (bytes <= room) return;
   // Carrying on: what came before the break needs no more room.
   const sent = await Promise.all([...shelves.map(([, database]) => database), ...(shelves.length ? [] : [db(env)])].map((database) => database

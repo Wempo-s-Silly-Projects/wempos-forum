@@ -403,3 +403,13 @@ test("a backup that names no add-ons: posts from every board to compare, with th
     await says(status, say("import.upload.otherFile"));
   });
 });
+
+test("an old forum on its way out: one press asks the server until nothing is left", async () => {
+  const left = [2, 1, 0];
+  await onAPlayedPage("page2-import-remove", ({ path }) => (path === `${BASE}/packed/remove` ? { left: left.shift() } : undefined), async (page, asked) => {
+    await draw(page, "desk/import-packed", "packedForum", { id: 7, name: "Old Place", status: "removing" }, null);
+    await press(page.locator(".import-packed"), say("import.packed.keepRemoving"));
+    await eventually("it's gone", () => left.length === 0);
+    assert.deepEqual(asked.filter(startsWith("remove")).map(({ body }) => body), [{ id: 7 }, { id: 7 }, { id: 7 }]);
+  });
+});

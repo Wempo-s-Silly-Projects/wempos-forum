@@ -197,7 +197,7 @@ async function permalinkLocation(request, env, from, url, viewer) {
 // What only our own front page has in the query, and what old forums at the root of
 // a domain kept there: WordPress' /?p=12, SMF's /?topic=12.0, Invision's /?showtopic=12.
 const OUR_FRONT = ["q", "settings"];
-const OLD_FRONT = /[?&;](?:p|page_id|post_type|topic|threadid|forum|board|msg|action|showtopic|showforum|showuser|act|app|threadID|boardID|postID)=|^\?\/?[a-z]+\/\d/;
+const OLD_FRONT = /[?&;](?:p|page_id|post_type|topic|reply|threadid|forum|board|msg|action|showtopic|showforum|showuser|act|app|threadID|boardID|postID)=|^\?\/?[a-z]+\/\d/;
 
 /** Our front page, asked for the way an old forum's topic was. */
 export const isOldFront = ({ pathname, search, searchParams }) => pathname === "/" && OLD_FRONT.test(search) && !OUR_FRONT.some((name) => searchParams.has(name));

@@ -33,7 +33,7 @@ const at = (path, end = PAGE) => new RegExp(`^${path}${end}`);
 // that fits decides. `old`: the number may be from before an upgrade (vbulletin.js).
 // `search` is for addresses that keep more than "a=b&c=d" in the query: it has to
 // fit too, and the numbers are its groups.
-const XENFORO_TAIL = `(?:/page-\\d+|/post-${ID}|/latest|/unread)?`;
+const XENFORO_TAIL = `(?:/page-\\d+|/post-${ID}|/latest|/unread|/preview)?`;
 const XENFORO_WORDS = "account|albums|attachments|categories|conversations|direct-messages|find-new|forums|goto|help|link-forums|login|logout|" +
   "lost-password|media|members|misc|online|pages|posts|profile-posts|register|resources|search|search-forums|tags|watched|whats-new";
 
@@ -76,6 +76,7 @@ const RULES = {
     { path: at("/t/external_id/", "") }, // another system's id
     { path: at(`/raw/${ID}(?:/\\d+)?`), topic: 1 }, // a post's plain text
     { path: at(`/[tn]/0/${ID}(?:/\\d+)?`), topic: 1 }, // no topic is number 0, so that's the title
+    { path: at(`/posts/by_number/${ID}/\\d+(?:\\.json)?`), topic: 1 },
     { path: at(`/p/${ID}(?:/\\d+)?`), post: 1 },
     { path: at(`/[tn]/(?:[^/]*[^/\\d][^/]*/)?${ID}(?:/(?:\\d+|last|print|summary|unread))?(?:\\.(?:rss|json))?`), topic: 1 },
   ],
@@ -110,13 +111,13 @@ const RULES = {
     // bbPress 1.x, a program of its own.
     { path: at("/topic\\.php", "$"), topic: "id" },
     { path: at(`/topic/${ID}(?:/page/\\d+)?`), topic: 1 },
-    // WordPress' short form, ?post_type=topic&p=12: topics and replies share their numbers.
-    { path: /^\/(?:[^/]+\/)*(?:index\.php)?$/, post: "p" },
+    // WordPress' short form, ?post_type=topic&p=12: topics and replies share their numbers. A reply is called by its number: ?reply=12.
+    { path: /^\/(?:[^/]+\/)*(?:index\.php)?$/, post: ["p", "reply"] },
   ],
   burningboard: [
     { path: at("/index\\.php", "$"), topic: "threadID", post: "postID" },
     // Version 2, whose numbers stayed: https://manual.woltlab.com/en/migration-url-rewrites/
-    { path: at("/thread\\.php", "$"), topic: "threadid", post: "postid" },
+    { path: at("/(?:thread|print)\\.php", "$"), topic: "threadid", post: "postid" },
     { path: at(`/(?:index\\.php/)?[Tt]hread/(?:${ID}(?:-[^/]*)?)?`), topic: 1, post: "postID" },
     // Version 3's "SEO" add-on: /board3-news/12-title/, /p99-title/ and .html ones.
     { path: at(`/(?:${WBB_FOLDER})*p${ID}-[^/]*?(?:\\.html)?`), post: 1 },
@@ -129,7 +130,8 @@ const RULES = {
     { path: FRONT, search: new RegExp(`[?;&](?:topic|threadid)=${ID}(?:(?:\\.|%2e)(?:msg${ID}|\\w*))?(?=[;&]|$)`, "i"), topic: 1, post: 2 },
     { path: FRONT, search: new RegExp(`[?;&]msg=${ID}(?=[;&]|$)`, "i"), post: 1 },
     // Its "search engine friendly URLs", and the "Pretty URLs" add-on's replies.
-    { path: at(`(?:/index\\.php)?/topic,${ID}(?:\\.(?:msg${ID}|\\w+))?(?:\\.html)?`), topic: 1, post: 2 },
+    // The rest of the query follows as folders: /topic,12.0/all.html.
+    { path: at(`(?:/index\\.php)?(?:/action,[a-z]+)?/topic,${ID}(?:\\.(?:msg${ID}|\\w+))?(?:\\.html|/[^]*)?`), topic: 1, post: 2 },
     { path: new RegExp(`/msg${ID}/?$`), post: 1 },
   ],
   // Invision: ?showtopic=12&view=findpost&p=34 (2, 3), /topic/12-title/ (3 and
@@ -211,7 +213,7 @@ export function parseOldPath(pathname, search) {
   return [...new Map(hits.map((hit) => [`${hit.source}:${hit.kind}:${hit.id}`, hit])).values()];
 }
 
-const LATER_PAGE = /\/(?:page\/\d+|feed)$/;
+const LATER_PAGE = /\/(?:page\/\d+|feed|embed)$/;
 
 /**
  * Some topics had other addresses that follow no rule (Discourse permalinks,

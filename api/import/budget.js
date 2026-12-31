@@ -34,6 +34,9 @@ import { isModuleOn } from "../core/modules.js";
 
 export const DAILY_ROWS = 60_000;
 export const MAX_DATABASE_BYTES = 450 * 1024 * 1024;
+/** An owner whose databases hold more (a paid plan, a server of their own) says so in DATABASE_MB. */
+export const databaseHolds = (env, fallback, share) => (Number(env.DATABASE_MB) > 500 ? Math.floor(Number(env.DATABASE_MB) * 1_000_000 * share) : fallback);
+export const mostDatabaseBytes = (env) => databaseHolds(env, MAX_DATABASE_BYTES, 0.94);
 const MAX_STATEMENTS = 90;
 const MAX_BATCH_BYTES = 24 * 1024 * 1024;
 const IDS_PER_LOOKUP = 400;

@@ -259,6 +259,8 @@ test("letters outside English, as old boards stored them", async () => {
   await right({ scheme: "mybb-md5", hash: md5(md5("s") + md5(latin("grün"))), salt: "s" }, "grün");
   await right({ scheme: "vbulletin", hash: md5(md5(Buffer.from([0xef, 0xee, 0xed, 0xe8])) + "s"), salt: "s" }, "пони"); // windows-1251
   await right({ scheme: "vbulletin", hash: md5(md5(Buffer.from("caf\xe9&#8364;", "latin1")) + "s"), salt: "s" }, "café€"); // vBulletin's own script
+  await right({ scheme: "vbulletin", hash: md5(md5("a pony") + "s"), salt: "s" }, " a pony "); // it cut the spaces around it off
+  await right({ scheme: "vbulletin", hash: md5(md5(" a pony ") + "s"), salt: "s" }, " a pony ");
   await right({ scheme: "vbulletin", hash: md5(md5("&#23567;&#39340;") + "s"), salt: "s" }, "小馬");
   await right({ scheme: "vbulletin", hash: md5(md5(Buffer.from([0x80, 0x35])) + "s"), salt: "s" }, "€5"); // windows-1252
   await right({ scheme: "smf-sha1", hash: sha1(latin("jörgpäss")), name: "Jörg" }, "päss");
