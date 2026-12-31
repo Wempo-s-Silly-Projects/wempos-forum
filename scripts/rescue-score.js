@@ -31,7 +31,9 @@ import { join } from "node:path";
 import { coverage, rescuedBatches, surveyPages } from "../public/js/import-readers/pages/assemble.js";
 import { openSaved } from "../public/js/import-readers/pages/sources.js";
 
-const wordsOf = (text) => (text ?? "").normalize("NFKC").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+// An address is taken out on purpose, so it counts on neither side.
+const noEmail = (text) => (text ?? "").replace(/\S+@\S+\.\w+/g, " ").replaceAll("[email removed]", " ");
+const wordsOf = (text) => noEmail(text).normalize("NFKC").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 const withoutQuotes = (body) => body.split("\n").filter((line) => !line.startsWith(">")).join("\n");
 /** Share of the words of `want` that `got` has too. */
 function share(want, got) {
