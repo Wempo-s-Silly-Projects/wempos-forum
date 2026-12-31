@@ -1,0 +1,86 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// The real forum on this computer, for the time of one test. Everything stays
+// on 127.0.0.1. Run by hand it stays up, to try the commands on:
+//   node clients/cli/tests/server.js
+import { createServer } from "node:http";
+import { execFile } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import worker from "../../../worker.js";
+import { hashPassword } from "../../../api/core/passwords.js";
+import { ANN, BOB, OWNER, forum } from "../../../tests/helpers/forum.js";
+
+export const PASSWORD = "correct horse battery";
+
+/** What the admins' authenticator app has. */
+export const STAFF_KEY = "JBSWY3DPEHPK3PXP";
+
+/** A forum with some posts, on its own port: { forum, site, seen, close() }. `seen` is every request it got. */
+export async function startForum({ env = {} } = {}) {
+  const small = await forum();
+  Object.assign(small.env, { PASSWORD_PEPPER: "a pepper only the tests use, long enough" }, env);
+  const { hash, salt, version = 1 } = await hashPassword(PASSWORD, small.env.PASSWORD_PEPPER);
+  small.run("UPDATE users SET password_hash = ?, password_salt = ?, password_version = ?", hash, salt, version);
+  small.run("UPDATE users SET totp_secret = ? WHERE totp_enabled = 1", STAFF_KEY);
+  small.post(1, ANN, { body: "who's up for a movie night? ||the dog lives||" });
+  small.post(2, BOB, { parent: 1, body: "me!!" });
+  small.post(3, OWNER, { body: "new: a command line", board: "updates" });
+  const seen = [];
+  const server = createServer(async (incoming, outgoing) => {
+    const parts = [];
+    for await (const part of incoming) parts.push(part);
+    seen.push({ method: incoming.method, path: incoming.url, headers: incoming.headers });
+    const background = [];
+    const isRead = ["GET", "HEAD"].includes(incoming.method);
+    const reply = await worker.fetch(new Request(`http://${incoming.headers.host}${incoming.url}`, {
+      method: incoming.method, headers: incoming.headers, body: isRead || !parts.length ? undefined : Buffer.concat(parts),
+    }), small.env, { waitUntil: (task) => background.push(task) });
+    await Promise.allSettled(background);
+    outgoing.writeHead(reply.status, [...reply.headers].flat());
+    outgoing.end(Buffer.from(await reply.arrayBuffer()));
+  });
+  await new Promise((resolve) => { server.listen(0, "127.0.0.1", resolve); });
+  const close = () => { server.closeAllConnections(); return new Promise((resolve) => { server.close(resolve); }); };
+  return { forum: small, site: `http://127.0.0.1:${server.address().port}`, seen, close };
+}
+
+const NODE_VERSION = [process.execPath, "--no-warnings", fileURLToPath(new URL("../bin/wempos-forum.js", import.meta.url))];
+
+/** One computer with the program on it: run(["feed"], { input }) gives { code, out, trouble }. */
+export function computer(site, program = NODE_VERSION) {
+  const home = mkdtempSync(join(tmpdir(), "wempos-forum-home-"));
+  const run = (typed, { input = "", env = {} } = {}) => new Promise((resolve) => {
+    const [file, ...first] = program;
+    const child = execFile(file, [...first, ...typed], {
+      cwd: home, env: { PATH: process.env.PATH, HOME: home, XDG_CONFIG_HOME: home, WEMPOS_FORUM_SITE: site, ...env },
+    }, (error, out, trouble) => resolve({ code: error ? error.code : 0, out, trouble }));
+    child.stdin.end(input);
+  });
+  return { home, run, remove: () => rmSync(home, { recursive: true, force: true }) };
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const { site } = await startForum();
+  process.stdout.write(`a forum is up at ${site}\nsign in as Ann or Bob, or as an admin, Mia or Olu (the owner), with: ${PASSWORD}\nthe admins' authenticator app has this key: ${STAFF_KEY}\n`);
+}

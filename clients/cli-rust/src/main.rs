@@ -1,0 +1,721 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+//! Wempo's Forum in a terminal: the experimental Rust version of clients/cli.
+//! Both read the same commands.txt. Only here in Node: browse and completion.
+
+mod commands;
+mod forum;
+mod show;
+mod values;
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::io::{stderr, stdin, stdout, BufRead, IsTerminal, Read, Write};
+use std::path::PathBuf;
+use std::process::{Command as Program, ExitCode, Stdio};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use serde_json::{json, Value};
+
+use commands::{
+    find_command, oops, plain_usage, read_catalogue, sort_inputs, Command, Fine, Fixed, Kind, Oops,
+    Raw,
+};
+use forum::{site_origin, Forum};
+use show::{clean_text, safe_json, Show};
+use values::{build_request, fill, read_all, read_post, Body, Help, Request, Typed};
+
+const HOME: &str = "https://wempos-forum.com";
+/// Two minutes: everyone shares the forum's requests for the day.
+const WATCH: Duration = Duration::from_secs(120);
+
+fn now() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |time| time.as_secs() as i64)
+}
+fn at_keyboard() -> bool {
+    stdin().is_terminal() && stderr().is_terminal()
+}
+
+/// Prints a line. A reader that left early, like `head`, is fine.
+fn say(text: &str) {
+    if writeln!(stdout(), "{text}").is_err() {
+        std::process::exit(0);
+    }
+}
+
+fn ask_line(question: &str) -> Fine<String> {
+    if at_keyboard() {
+        eprint!("{question} ");
+        let _ = stderr().flush();
+    }
+    let mut line = String::new();
+    match stdin().lock().read_line(&mut line) {
+        Ok(0) | Err(_) => oops(format!("{question} (nobody's here to answer that)")),
+        Ok(_) => Ok(line.trim_end_matches(['\n', '\r']).into()),
+    }
+}
+
+fn ask_secret(question: &str, is_twice: bool) -> Fine<String> {
+    if stdin().is_terminal() && !stderr().is_terminal() {
+        return oops(
+            "i can't ask for that without it showing on your screen. run it again without the 2>.",
+        );
+    }
+    if !at_keyboard() {
+        return ask_line(question);
+    }
+    let hidden = |question: &str| {
+        rpassword::prompt_password(format!("{question} ")).map_err(|_| Oops::new("okay, stopped."))
+    };
+    let secret = hidden(question)?;
+    if is_twice && hidden("once more:")? != secret {
+        return oops("those two aren't the same, so nothing was changed.");
+    }
+    Ok(secret)
+}
+
+thread_local! {
+    /// What was written in the editor, until it's sent.
+    static DRAFT: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
+}
+
+/// Throws away what was written in the editor. After trouble it stays, and this says where.
+fn end_draft(is_lost: bool) -> Option<PathBuf> {
+    let file = DRAFT.take()?;
+    let has_words = std::fs::read_to_string(&file).is_ok_and(|text| !text.trim().is_empty());
+    if is_lost && has_words {
+        return Some(file);
+    }
+    let _ = std::fs::remove_dir_all(file.parent()?);
+    None
+}
+
+fn ask_long_text(name: &str, from_pipe: bool) -> Fine<String> {
+    let mut text = String::new();
+    if from_pipe || !at_keyboard() {
+        stdin()
+            .read_to_string(&mut text)
+            .map_err(|error| Oops::new(format!("couldn't read that: {error}.")))?;
+        return Ok(text.strip_suffix('\n').unwrap_or(&text).into());
+    }
+    let editor = ["VISUAL", "EDITOR"]
+        .iter()
+        .find_map(|key| {
+            std::env::var(key)
+                .ok()
+                .filter(|value| !value.trim().is_empty())
+        })
+        .unwrap_or_else(|| if cfg!(windows) { "notepad" } else { "vi" }.into());
+    let trouble = || {
+        Oops::new(format!(
+            "{editor} didn't work. set EDITOR, or type the text after the command."
+        ))
+    };
+    let folder = std::env::temp_dir().join(format!("wempos-forum-{}", uuid::Uuid::new_v4()));
+    let mut making = std::fs::DirBuilder::new();
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut making, 0o700);
+    making.create(&folder).map_err(|_| trouble())?;
+    let file = folder.join(format!("{name}.md"));
+    DRAFT.set(Some(file.clone()));
+    let mut words = editor.split_whitespace();
+    let status = Program::new(words.next().unwrap_or("vi"))
+        .args(words)
+        .arg(&file)
+        .status();
+    let text = std::fs::read_to_string(&file).unwrap_or_default();
+    if !status.is_ok_and(|status| status.success()) {
+        return Err(trouble());
+    }
+    Ok(text.strip_suffix('\n').unwrap_or(&text).into())
+}
+
+#[derive(Default)]
+struct Options {
+    json: bool,
+    yes: bool,
+    spoilers: bool,
+    help: bool,
+    version: bool,
+    site: Option<String>,
+}
+
+/// Takes the options every command has out of what was typed.
+fn global_options(typed: Vec<String>) -> (Options, Vec<String>) {
+    let mut found = Options::default();
+    let mut rest = vec![];
+    let mut words = typed.into_iter();
+    while let Some(word) = words.next() {
+        match word.as_str() {
+            "--" => {
+                rest.push(word);
+                rest.extend(words);
+                break;
+            }
+            "--json" => found.json = true,
+            "--yes" | "-y" => found.yes = true,
+            "--spoilers" => found.spoilers = true,
+            "--help" | "-h" => found.help = true,
+            "--version" => found.version = true,
+            "--site" => found.site = words.next(),
+            _ => match word.strip_prefix("--site=") {
+                Some(site) => found.site = Some(site.into()),
+                None => rest.push(word),
+            },
+        }
+    }
+    (found, rest)
+}
+
+struct Cli {
+    commands: Vec<Command>,
+    forum: Forum,
+    options: Options,
+    user: RefCell<Option<Value>>,
+}
+
+impl Help for Cli {
+    fn site(&self) -> String {
+        self.forum.site.clone()
+    }
+    fn now(&self) -> i64 {
+        now()
+    }
+    fn member_id(&self, name: &str) -> Fine<i64> {
+        self.forum.get(&format!(
+            "/api/users/{}",
+            values::encode(name.trim_start_matches('@'))
+        ))?["id"]
+            .as_i64()
+            .ok_or_else(|| Oops::new("couldn't find that member."))
+    }
+    fn tag_ids(&self, slugs: &[String]) -> Fine<Vec<i64>> {
+        if slugs.is_empty() {
+            return Ok(vec![]);
+        }
+        let all = self.forum.get("/api/tags")?;
+        slugs
+            .iter()
+            .map(|slug| {
+                all["tags"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .find(|tag| tag["slug"] == slug.as_str())
+                    .and_then(|tag| tag["id"].as_i64())
+                    .ok_or_else(|| {
+                        Oops::new(format!(
+                            "there's no tag \"{slug}\". see them all with: tags"
+                        ))
+                    })
+            })
+            .collect()
+    }
+    fn long_text(&self, raw: &str) -> Fine<String> {
+        if raw == "-" {
+            ask_long_text("text", true)
+        } else {
+            Ok(raw.into())
+        }
+    }
+}
+
+impl Cli {
+    fn show(&self, value: &Value) {
+        if self.options.json {
+            return say(&safe_json(value));
+        }
+        let looks = stdout().is_terminal()
+            && std::env::var_os("NO_COLOR").is_none_or(|value| value.is_empty());
+        say(&Show {
+            now: now(),
+            spoilers: self.options.spoilers,
+            looks,
+        }
+        .lines(value)
+        .join("\n"));
+    }
+
+    fn open_page(&self, path: &str) -> Fine<()> {
+        let url = reqwest::Url::parse(&self.forum.site)
+            .and_then(|site| site.join(path))
+            .ok()
+            .filter(|url| url.origin().ascii_serialization() == self.forum.site)
+            .ok_or_else(|| Oops::new("that page isn't on this forum."))?;
+        say(url.as_str());
+        if stdout().is_terminal() {
+            let (program, first): (&str, &[&str]) = if cfg!(target_os = "macos") {
+                ("open", &[])
+            } else if cfg!(windows) {
+                ("rundll32", &["url.dll,FileProtocolHandler"])
+            } else {
+                ("xdg-open", &[])
+            };
+            // No browser here is fine: the address is on the screen.
+            let _ = Program::new(program)
+                .args(first)
+                .arg(url.as_str())
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn();
+        }
+        Ok(())
+    }
+
+    /// Passwords and codes are asked for here, never taken from the command, where other programs could read them.
+    fn fixed(&self, command: &Command) -> Fine<Vec<(String, Value)>> {
+        let mut fixed = vec![];
+        for one in &command.fixed {
+            match one {
+                Fixed::Value(field, value) => fixed.push((field.clone(), value.clone())),
+                Fixed::Secret(field) => {
+                    let question = match field.as_str() {
+                        "currentPassword" => "your password:",
+                        "newPassword" => "the new password:",
+                        "token" => "the bot's token:",
+                        _ => "password:",
+                    };
+                    fixed.push((
+                        field.clone(),
+                        json!(ask_secret(question, field == "newPassword")?),
+                    ));
+                }
+                Fixed::Code { field, is_always } => {
+                    if self.user.borrow().is_none() {
+                        *self.user.borrow_mut() = Some(self.forum.session()?["user"].take());
+                    }
+                    let user = self.user.borrow().clone().unwrap_or_default();
+                    if user.is_object() && user["totpEnabled"] != true && !is_always {
+                        continue;
+                    }
+                    let code = ask_line(if user.is_object() {
+                        "the code from your authenticator app:"
+                    } else {
+                        "the code from your authenticator app (just enter if you don't have one):"
+                    })?;
+                    if !code.trim().is_empty() {
+                        fixed.push((field.clone(), json!(code.trim())));
+                    }
+                }
+            }
+        }
+        Ok(fixed)
+    }
+
+    fn save(&self, command: &Command, raw: &Raw, values: &HashMap<String, Typed>) -> Fine<()> {
+        let reply = self
+            .forum
+            .ask(&build_request(command, values, &[]), "*/*")?;
+        let out = raw.get("out").and_then(|out| out.first());
+        if out.is_some_and(|out| out == "-") {
+            let _ = stdout().write_all(&reply.bytes);
+            return Ok(());
+        }
+        let named = reply
+            .header("Content-Disposition")
+            .split_once("filename=")
+            .map(|(_, name)| {
+                name.split(';')
+                    .next()
+                    .unwrap_or_default()
+                    .trim_matches('"')
+                    .to_string()
+            });
+        let plain = || {
+            command
+                .words
+                .iter()
+                .cloned()
+                .chain(
+                    command
+                        .args
+                        .iter()
+                        .filter(|arg| arg.name != "out")
+                        .filter_map(|arg| raw.get(&arg.name)?.first().cloned()),
+                )
+                .collect::<Vec<_>>()
+                .join("-")
+        };
+        // The forum's name for it is only a name, never a folder to go to.
+        let name = named
+            .unwrap_or_else(plain)
+            .rsplit(['/', '\\'])
+            .next()
+            .unwrap_or_default()
+            .chars()
+            .map(|letter| {
+                if letter.is_ascii_alphanumeric() || "._-".contains(letter) {
+                    letter
+                } else {
+                    '_'
+                }
+            })
+            .collect::<String>();
+        let name = Some(name.trim_start_matches('.'))
+            .filter(|name| !name.is_empty())
+            .unwrap_or("file")
+            .to_string();
+        let ending = match reply
+            .header("Content-Type")
+            .split(';')
+            .next()
+            .unwrap_or_default()
+        {
+            "image/png" => ".png",
+            "image/jpeg" => ".jpg",
+            "image/webp" => ".webp",
+            "image/gif" => ".gif",
+            "text/css" => ".css",
+            "text/csv" => ".csv",
+            "application/json" => ".json",
+            _ => "",
+        };
+        let file = out.cloned().unwrap_or_else(|| {
+            if name.contains('.') {
+                name
+            } else {
+                name + ending
+            }
+        });
+        // Only for you: a download of your data has more in it than others here should read.
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true);
+        if self.options.yes {
+            options.create(true).truncate(true);
+        } else {
+            options.create_new(true);
+        }
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        options
+            .open(&file)
+            .and_then(|mut opened| opened.write_all(&reply.bytes))
+            .map_err(|error| {
+                Oops::new(if error.kind() == std::io::ErrorKind::AlreadyExists {
+                    format!("{file} is already there. use --out for another name, or --yes to write over it.")
+                } else {
+                    format!("couldn't write {file}: {error}.")
+                })
+            })?;
+        eprintln!("saved {file}");
+        Ok(())
+    }
+
+    /// The page guests get without the captcha, when the API won't answer.
+    fn guest_page(
+        &self,
+        command: &Command,
+        values: &HashMap<String, Typed>,
+        error: Oops,
+    ) -> Fine<()> {
+        let Some(page) = command.guest_page.as_ref().filter(|_| error.status == 401) else {
+            return Err(error);
+        };
+        let (path, names) = fill(page, values);
+        if values.keys().any(|name| !names.contains(name)) {
+            return Err(error);
+        }
+        let reply = self.forum.ask(
+            &Request {
+                method: "GET".into(),
+                path,
+                body: Body::None,
+            },
+            "text/markdown",
+        )?;
+        if !reply.header("Content-Type").contains("markdown") {
+            return Err(error);
+        }
+        say(clean_text(&String::from_utf8_lossy(&reply.bytes)).trim_end());
+        Ok(())
+    }
+
+    fn run(&self, typed: &[String]) -> Fine<()> {
+        let done = self.run_it(typed);
+        let kept = end_draft(done.is_err());
+        done.map_err(|mut error| {
+            if let Some(file) = kept {
+                error.message += &format!("\nwhat you wrote is still in {}", file.display());
+            }
+            error
+        })
+    }
+
+    fn run_it(&self, typed: &[String]) -> Fine<()> {
+        let Some(command) = find_command(&self.commands, typed) else {
+            return oops(format!(
+                "there's no \"{}\". see what there is with: help",
+                typed.join(" ")
+            ));
+        };
+        let raw = sort_inputs(command, &typed[command.words.len()..])?;
+        match command.method.as_str() {
+            "SELF" => return self.itself(&command.words[0], &raw),
+            "WEB" => return self.open_page(&command.path),
+            _ => {}
+        }
+        let mut values = read_all(command, &raw, self)?;
+        let has_picture = command
+            .args
+            .iter()
+            .any(|arg| arg.kind == Kind::File && raw.contains_key(&arg.name));
+        for arg in command
+            .args
+            .iter()
+            .filter(|arg| arg.kind == Kind::Text && !raw.contains_key(&arg.name) && !has_picture)
+        {
+            let text = ask_long_text(&arg.name, false)?;
+            if text.trim().is_empty() {
+                return oops("nothing was written, so nothing was sent.");
+            }
+            values.insert(arg.name.clone(), Typed::Json(json!(text)));
+        }
+        if command.asks_first && !self.options.yes {
+            if !at_keyboard() {
+                return oops(format!("{}. sure? add --yes if you're sure.", command.help));
+            }
+            let answer = ask_line(&format!("{}. sure? [y/N]", command.help))?;
+            if !["y", "yes"].contains(&answer.trim().to_lowercase().as_str()) {
+                eprintln!("okay, nothing happened.");
+                return Ok(());
+            }
+        }
+        if command.method == "SAVE" {
+            return self.save(command, &raw, &values);
+        }
+        let request = build_request(command, &values, &self.fixed(command)?);
+        match self.forum.ask(&request, "application/json") {
+            Ok(reply) => self.show(&without_token(reply.body)),
+            Err(error) if error.code == "not_found" && !command.path.contains('{') => {
+                return oops("this forum has that switched off.")
+            }
+            Err(error) => return self.guest_page(command, &values, error),
+        }
+        Ok(())
+    }
+
+    fn itself(&self, name: &str, raw: &Raw) -> Fine<()> {
+        let typed = |name: &str| raw.get(name).and_then(|values| values.first()).cloned();
+        match name {
+            "signin" => self.sign_in(typed("username")),
+            "signout" => {
+                let told = self.forum.post("/api/auth/logout", json!({}));
+                self.forum.forget()?;
+                told?;
+                say("signed out. bye!");
+                Ok(())
+            }
+            "help" => self.help(&typed("words").unwrap_or_default()),
+            "watch" => self.watch(),
+            "open" => {
+                let page = typed("page").unwrap_or("/".into());
+                let is_number = page.trim_start_matches('#').parse::<u64>().is_ok();
+                self.open_page(&if is_number {
+                    format!("/posts/{}", read_post(&page, &self.forum.site)?)
+                } else {
+                    page
+                })
+            }
+            "api" => {
+                let (method, path) = (
+                    typed("method").unwrap_or_default().to_uppercase(),
+                    typed("path").unwrap_or_default(),
+                );
+                if !path.starts_with("/api/") {
+                    return oops("the path starts with /api/.");
+                }
+                if !["GET", "POST", "PUT", "PATCH", "DELETE"].contains(&method.as_str()) {
+                    return oops("the method is GET, POST, PUT, PATCH or DELETE.");
+                }
+                let body = match typed("body").filter(|_| method != "GET") {
+                    Some(text) => Body::Json(
+                        serde_json::from_str(&text)
+                            .map_err(|_| Oops::new("body isn't valid JSON."))?,
+                    ),
+                    None => Body::None,
+                };
+                let reply = self
+                    .forum
+                    .ask(&Request { method, path, body }, "application/json")?;
+                if reply.body.is_null() {
+                    let _ = if stdout().is_terminal() {
+                        let text = clean_text(&String::from_utf8_lossy(&reply.bytes));
+                        stdout().write_all(text.as_bytes())
+                    } else {
+                        stdout().write_all(&reply.bytes)
+                    };
+                } else {
+                    self.show(&without_token(reply.body));
+                }
+                Ok(())
+            }
+            other => oops(format!(
+                "{other} is only in the Node version: pnpm add -g wempos-forum-cli"
+            )),
+        }
+    }
+
+    fn sign_in(&self, typed_name: Option<String>) -> Fine<()> {
+        if let Some(name) = self.forum.session()?["user"]["username"].as_str() {
+            return oops(format!(
+                "you're already signed in as {name}. sign out first: signout"
+            ));
+        }
+        let username = match typed_name {
+            Some(name) => name,
+            None => ask_line("username:")?.trim().to_string(),
+        };
+        let password = ask_secret("password:", false)?;
+        let mut sent = json!({ "username": username, "password": password });
+        if let Some(altcha) = self.forum.kept("altcha") {
+            sent["altcha"] = json!(altcha);
+        }
+        let answer = self.forum.post("/api/auth/login", sent)?;
+        if answer["totpRequired"] == true {
+            let code = ask_line("the code from your authenticator app, or a backup code:")?;
+            self.forum.post(
+                "/api/auth/totp",
+                json!({ "challenge": answer["challenge"], "code": code.trim() }),
+            )?;
+        }
+        match self.forum.session()?["user"]["username"].as_str() {
+            Some(name) => say(&format!("hi {} :3", clean_text(name))),
+            None => return oops("that didn't sign you in. try again."),
+        }
+        Ok(())
+    }
+
+    fn help(&self, words: &str) -> Fine<()> {
+        let wanted: Vec<String> = words
+            .to_lowercase()
+            .split_whitespace()
+            .map(String::from)
+            .collect();
+        let found: Vec<&Command> = self
+            .commands
+            .iter()
+            .filter(|one| {
+                let all = format!("{} {} {}", one.usage, one.help, one.section).to_lowercase();
+                wanted.iter().all(|word| all.contains(word))
+            })
+            .collect();
+        if found.is_empty() {
+            return oops(format!(
+                "nothing about \"{words}\". try one word, or just: help"
+            ));
+        }
+        let mut section = "";
+        for command in found {
+            if command.section != section {
+                section = &command.section;
+                say(&format!("\n{section}"));
+            }
+            say(&format!(
+                "  {}\n      {}",
+                plain_usage(command),
+                command.help
+            ));
+        }
+        say("\nwith every command: --json (the raw answer), --yes (don't ask if I'm sure), --spoilers (show them), --site <address>");
+        Ok(())
+    }
+
+    fn watch(&self) -> Fine<()> {
+        let mut before = 0;
+        eprintln!("watching. i'll look every two minutes. stop with ctrl+c.");
+        loop {
+            match self.look(before) {
+                Ok(unread) => before = unread,
+                Err(error) if (400..429).contains(&error.status) => return Err(error),
+                Err(error) => eprintln!("{}", clean_text(&error.message)),
+            }
+            std::thread::sleep(WATCH);
+        }
+    }
+
+    /// Shows what's new since there were `before` unread, and gives how many there are now.
+    fn look(&self, before: usize) -> Fine<usize> {
+        let session = self.forum.session()?;
+        if !session["user"].is_object() {
+            return Err(Oops {
+                message: "sign in first: signin".into(),
+                status: 401,
+                code: String::new(),
+            });
+        }
+        let unread = session["unreadNotifications"].as_u64().unwrap_or(0) as usize;
+        if unread > before {
+            let answer = self.forum.get("/api/me/notifications")?;
+            let fresh: Vec<Value> = answer["notifications"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|one| one["read"] != true)
+                .take(unread - before)
+                .cloned()
+                .collect();
+            self.show(&Value::from(fresh));
+        }
+        Ok(unread)
+    }
+}
+
+fn without_token(mut body: Value) -> Value {
+    if let Some(object) = body.as_object_mut() {
+        object.shift_remove("csrfToken");
+    }
+    body
+}
+
+fn start() -> Fine<()> {
+    let (options, mut rest) = global_options(std::env::args().skip(1).collect());
+    if options.version {
+        say(env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
+    let set = std::env::var("WEMPOS_FORUM_SITE")
+        .ok()
+        .filter(|site| !site.is_empty());
+    let site = site_origin(&options.site.clone().or(set).unwrap_or(HOME.into()))?;
+    if options.help || rest.is_empty() {
+        rest.insert(0, "help".into());
+    }
+    Cli {
+        commands: read_catalogue(),
+        forum: Forum::new(site)?,
+        options,
+        user: RefCell::new(None),
+    }
+    .run(&rest)
+}
+
+fn main() -> ExitCode {
+    match start() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("{}", clean_text(&error.message));
+            ExitCode::FAILURE
+        }
+    }
+}

@@ -1,0 +1,468 @@
+# SPDX-FileCopyrightText: 2026 ItsWempo
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Every command, for the Node version, the Rust version and tab completion.
+# One line each:   words and inputs | METHOD path | what it does
+#
+# Inputs:  <name>  has to be there      [name]  can be left out
+#          --name  an option            --name!  an option that has to be there
+#          name:type=field   what may be typed, and what the forum calls it
+# Types:   (none) one word or "some words"   text   long text: typed, "-" or your editor
+#          post   a number or a link to it   who    a member, sent as their id
+#          int  ints  list  json  a|b|c      on     on or off
+#          yes    true when it's there       say(x) sends x when it's there
+#          time   2h, 3d or 2027-01-31T18:00 file   files
+#          secret asked for, never typed in the command   code  a two-step code, asked for if you use them ("code!": always)
+#          tags   tag names, sent as ids     bytes  a file sent as it is
+# {field=json} after the path is sent unless an input says otherwise. An input the path doesn't use is
+# sent as ?name= on a GET and in the body on everything else.
+# Methods: "!" in front asks first. SAVE writes the answer to a file. SELF is
+# done by the program itself (and names the addresses it uses). WEB opens the
+# website, for what a terminal can't or shouldn't do. "md" after a path is the
+# page a guest gets when the forum wants its captcha.
+# "~ METHOD path | why" is an address that isn't a command, and why.
+
+## The program
+signin [username] | SELF GET /api/session POST /api/auth/login POST /api/auth/totp | sign in
+signout | SELF POST /api/auth/logout | sign out on this computer
+browse | SELF | the forum, full screen (Node only)
+watch | SELF GET /api/me/notifications | tell you when something new happens
+help [words] | SELF | every command, or the ones with a word in them
+open [page] | SELF | open a page of the website in your browser
+completion | SELF | print the tab completion for bash (Node only)
+api <method> <path> [body:json] | SELF | ask the forum's API anything
+
+## Reading
+feed --new:say(new)=sort --unanswered:say(1) --before | GET /api/posts md / | the newest posts
+board <board> --new:say(new)=sort --unanswered:say(1) --before | GET /api/posts md /c/{board} | one board: general, suggestions, game-dev, showcase, help, updates or polls
+mine --before | GET /api/posts {mine=1} | your own posts
+post <post:post> | GET /api/posts/{post} md /posts/{post} | a post and its replies
+replies <post:post> --before | GET /api/posts/{post}/replies | older replies
+post edits <post:post> | GET /api/posts/{post}/edits | what a post said before
+post more <post:post> | GET /api/posts/{post}/suggested | posts like this one
+post tags <post:post> | GET /api/posts/{post}/tags | a post's tags
+post translate <post:post> <from> <to> | GET /api/posts/{post}/translation | a post in another language, like: es en
+showcase | GET /api/traditions/showcase | the show & tell gallery
+welcome | GET /api/welcome | the welcome banner
+banner | GET /api/banner | the post on top of every page
+top [period:day|month|year|all] --page:int | GET /api/top-lists | the most liked posts
+filter <q> --page:int | GET /api/list-filter | posts by filter, like: "board:help solved:no"
+search <q> --by --replies:say(replies)=in --since:any|week|month|year --sort:relevant|new | GET /api/search | search posts and people
+search full <q> --sort:relevant|new --cursor | GET /api/search/full | word search over posts and replies
+tags | GET /api/tags | every tag
+tag <tag> --before | GET /api/tags/{tag}/posts | the posts of one tag
+leaderboard [period:all|month|week] | GET /api/leaderboard | who has the most points
+members --order:likes_received|likes_given|posts|replies|joined --period:all|year|month|week --page:int --name | GET /api/user-directory | the member list
+online | GET /api/presence | who's online
+rules | GET /api/rules | the rules
+about | GET /api/about | about the forum
+name | GET /api/branding | the forum's name and tagline
+version | GET /api/version | which version the forum runs
+page <page> | GET /api/published-pages/{page} | a post published as a page
+link <url> | GET /api/link-preview | what's behind a link
+
+## Writing
+post new [body:text] --board --picture:file=images --gif:list=gifIds | POST /api/posts | write a post
+reply <post:post> [body:text] --picture:file=images --gif:list=gifIds | POST /api/posts/{post}/replies | reply to a post or a reply
+post edit <post:post> [body:text] | PATCH /api/posts/{post} | change what you wrote
+post delete <post:post> | !DELETE /api/posts/{post} | delete a post or reply
+poll new <post:post> <question> --option!:list=options --hours:hours=closesIn | POST /api/posts/{post}/poll | put a poll on your post
+poll vote <post:post> <option:int=optionId> | PUT /api/posts/{post}/poll | vote, with the number in front of the option
+poll unvote <post:post> | DELETE /api/posts/{post}/poll | take your vote back
+poll close <post:post> | PATCH /api/posts/{post}/poll {closed=true} | end a poll
+poll reopen <post:post> | PATCH /api/posts/{post}/poll {closed=false} | let people vote again
+poll time <post:post> <hours:hours=closesIn> | PATCH /api/posts/{post}/poll | give a poll this many hours from now
+draft <key> | GET /api/drafts/{key} | a draft kept on the forum, like post:new:general or reply:42
+draft save <key> [body:text] | PUT /api/drafts/{key} | keep a draft on the forum
+draft delete <key> | DELETE /api/drafts/{key} | throw a draft away
+hint <post:post=postId> | GET /api/composer-messages | a hint before you reply
+gifs | GET /api/gifs | the GIF library
+gifs add <gif:file> | POST /api/gifs | add a GIF to the library
+templates | GET /api/board-templates | the starting text of each board
+canned | GET /api/canned-replies | canned replies
+canned use <id> | POST /api/canned-replies/{id}/use | count a canned reply as used
+
+## On a post
+like <post:post> | PUT /api/posts/{post}/reaction {value="like"} | like
+dislike <post:post> | PUT /api/posts/{post}/reaction {value="dislike"} | dislike
+unlike <post:post> | DELETE /api/posts/{post}/reaction | take a like or dislike back
+react <post:post> <emoji> | PUT /api/post-reactions?post={post} | react with an emoji
+unreact <post:post> | DELETE /api/post-reactions?post={post} | take your emoji back
+reactions <posts:ints> | GET /api/post-reactions | the emoji on some posts
+vote <post:post> <direction:up|down> | PUT /api/post-votes?post={post} | vote a question or an answer up or down
+unvote <post:post> | DELETE /api/post-votes?post={post} | take that vote back
+votes <posts:ints> | GET /api/post-votes | the votes on some posts
+save <post:post> | PUT /api/posts/{post}/bookmark | save a post
+unsave <post:post> | DELETE /api/posts/{post}/bookmark | stop saving it
+subscribe <post:post> | POST /api/posts/{post}/subscribe | hear about new replies
+unsubscribe <post:post> | DELETE /api/posts/{post}/subscribe | stop hearing about them
+mute <post:post> | PUT /api/posts/{post}/mute | never hear from a post
+unmute <post:post> | DELETE /api/posts/{post}/mute | hear from it again
+report <post:post> <reason> --law=illegal.law --good-faith:yes=illegal.goodFaith | POST /api/posts/{post}/reports | report a post (--law and --good-faith: it's against the law)
+post retag <post:post> [tags:tags=tagIds] | PUT /api/posts/{post}/tags {tagIds=[]} | set a post's tags, up to three: help,art
+post link <post:post> <url> | PUT /api/posts/{post}/featured-link | set the featured link
+post unlink <post:post> | DELETE /api/posts/{post}/featured-link | remove it
+unpin <post:post> | POST /api/threads/{post}/pin-clear | put a pinned post away, just for you
+solve <post:post> <reply:post=replyId> | PUT /api/solved?post={post} | mark the reply that answered it
+unsolve <post:post> | DELETE /api/solved?post={post} | unmark the answer
+solved <posts:ints> | GET /api/solved | which posts have an answer
+answer <post:post> | GET /api/solved | a post's answer
+wiki <posts:ints> | GET /api/wiki-posts | which posts are wikis
+wiki on <post:post> | PUT /api/wiki-posts?post={post} | let others edit a post
+wiki off <post:post> | DELETE /api/wiki-posts?post={post} | only you again
+policy <post:post> | GET /api/policy | a post people have to agree to
+policy agree <post:post> | POST /api/policy/accept | agree to it
+policy new <post:post> | PUT /api/policy | make a post a policy
+policy again <post:post> | POST /api/policy/bump | everyone has to agree again
+policy stop <post:post> | DELETE /api/policy?post={post} | it's a normal post again
+publish <post:post> <slug> | PUT /api/published-pages?post={post} | give a post its own page
+unpublish <post:post> | DELETE /api/published-pages?post={post} | take that page away
+published <post:post> | GET /api/published-pages | whether a post has a page
+timers <post:post> | GET /api/post-timers | when a post locks or opens by itself
+picture <id> --out | SAVE /api/attachments/{id} | save a post's picture
+gif <id> --out | SAVE /api/gifs/{id} | save a GIF
+
+## People
+member <name> | GET /api/users/{name} | a profile
+member card <name> | GET /api/user-card/{name} | the small card of a member
+member summary <name> | GET /api/user-summary/{name} | their likes, best posts and streaks
+member posts <member:who> | GET /api/users/{member}/threads | their posts
+member about <name> | GET /api/user-fields/u/{name} | their about me
+member css <member:who> --out | SAVE /api/users/{member}/profile.css | their profile's CSS
+avatar <member:who> --out | SAVE /api/avatars/{member} | save their picture
+wall <member:who> | GET /api/users/{member}/wall | their wall
+wall write <member:who> [body:text] | POST /api/users/{member}/wall | write on a wall
+wall pin <id:int> | POST /api/wall/{id}/pin | pin something on your wall
+wall unpin <id:int> | DELETE /api/wall/{id}/pin | unpin it
+follow <name> | POST /api/users/{name}/follow | follow someone
+unfollow <name> | DELETE /api/users/{name}/follow | stop
+follows <name> | GET /api/users/{name}/follow | whether you follow them
+following | GET /api/me/following | everyone you follow
+block <member:who> | POST /api/users/{member}/block | block someone
+unblock <member:who> | DELETE /api/users/{member}/block | unblock them
+blocked | GET /api/me/blocks | everyone you blocked
+member report <member:who> <reason> | POST /api/users/{member}/reports | report a profile
+invited <name:=ref> | POST /api/me/invite | say who invited you
+
+## Notifications
+notifications | GET /api/me/notifications | what happened
+notifications read <id:int> | POST /api/me/notifications/{id}/read | mark one as read
+notifications read post <post:post> | POST /api/me/notifications/read-thread/{post} | everything about one post
+notifications read all | POST /api/me/notifications/read-all | everything
+notifications kinds | GET /api/me/notification-prefs | which kinds you get
+notifications mute [kinds:list=muted] | PUT /api/me/notification-prefs {muted=[]} | the kinds you don't want: reply,mention (none: get them all)
+board watch <board> <level:watch|first|mute|normal> | PUT /api/board-watch | everything, new posts, nothing, or normal
+board watching | GET /api/board-watch | what you set for each board
+
+## Saved posts
+saved --before | GET /api/me/bookmarks | what you saved
+folders | GET /api/me/bookmark-folders | your folders
+folder new <name> | POST /api/me/bookmark-folders | make a folder
+folder rename <folder:int> <name> | PATCH /api/me/bookmark-folders/{folder} | rename it
+folder delete <folder:int> | !DELETE /api/me/bookmark-folders/{folder} | delete it (the posts stay saved)
+folder <folder:int> --before | GET /api/me/bookmark-folders/{folder}/items | what's in a folder
+folder add <folder:int> <post:post> | PUT /api/me/bookmark-folders/{folder}/items/{post} | put a saved post in it
+folder remove <folder:int> <post:post> | DELETE /api/me/bookmark-folders/{folder}/items/{post} | take it out
+reminders <posts:ints> | GET /api/bookmark-reminders | the reminders on some saved posts
+remind <post:post> <at:time> | PUT /api/bookmark-reminders?post={post} | remind you about a saved post
+unremind <post:post> | DELETE /api/bookmark-reminders?post={post} | never mind
+
+## You
+me | GET /api/session | who you are here
+me edit --bio --flair --color=profileAccent --banner-color=bannerColor --banner-text=bannerText --socials:json | PATCH /api/me | change your profile ("" clears something)
+me avatar <avatar:file> | POST /api/me/avatar | a new picture
+me status <text> --emoji! --for!:never|1h|4h|today|week=expiry | PUT /api/me/status | set your status
+me status clear | DELETE /api/me/status | clear it
+me pronouns [pronouns] | PUT /api/me/pronouns {pronouns=""} | set your pronouns (none: clear them)
+me header [style:tint|dots|stripes|grid] | PUT /api/me/profile-header {style=""} | your profile's pattern (none: plain)
+me pin <post:post=postId> | PUT /api/me/profile-pin | pin a post to your profile
+me unpin | DELETE /api/me/profile-pin | unpin it
+me css <css:bytes> | POST /api/me/css | send in your own CSS
+me css clear | DELETE /api/me/css | remove it
+me about | GET /api/me/user-fields | your about me fields
+me about set <values:json> | PUT /api/me/user-fields | fill them in: {"1":"crisps"}
+me hide <hidden:on> | PUT /api/me/hide-profile | hide your profile, or show it
+me hidden | GET /api/me/hide-profile | whether it's hidden
+me invisible <invisible:on> | POST /api/presence | stay out of who's online
+me translate <on:on> | PUT /api/me/auto-translate | translate posts by themselves
+me translating | GET /api/me/auto-translate | whether that's on
+me rewind [year:int] | GET /api/me/rewind | your year on the forum
+me start | GET /api/me/tutorial | the getting started list
+me export --out | SAVE /api/me/export | download everything the forum has about you
+me emoji | GET /api/emoji/mine | emoji you made
+me links | GET /api/sidebar-links | your menu links
+me links add <label> <href> --everyone:say(community)=scope | POST /api/sidebar-links {scope="mine"} | add one (--everyone: for the whole forum)
+me links delete <id:int> | DELETE /api/sidebar-links/{id} | remove one
+emoji | GET /api/emoji | the forum's own emoji
+emoji new <name> <image:file> | POST /api/emoji | send in an emoji
+emoji delete <id:int> | !DELETE /api/emoji/{id} | delete one of yours
+emoji picture <id:int> --out | SAVE /api/emoji/i/{id} | save an emoji's picture
+experiments | GET /api/experiments | the experiments you're in
+experiment vote <name> <vote:up|down> | POST /api/experiments/{name}/vote | say if you like one
+
+## Your account
+security | GET /api/me/security | two-step sign-in, backup codes, other devices
+password | PATCH /api/me/password {currentPassword:secret} {code:code} {newPassword:secret} | change your password
+email | GET /api/me/email | your recovery email
+email set <email> --i-agree:yes=consent | POST /api/me/email {currentPassword:secret} {code:code} | set it (--i-agree: the forum may keep it for that)
+email delete | !DELETE /api/me/email {currentPassword:secret} {code:code} | remove it
+2fa on | POST /api/me/totp/setup {currentPassword:secret} | start two-step sign-in: shows the key for your app
+2fa confirm | POST /api/me/totp/confirm {code:code!} | finish it with a code from the app
+2fa off | !POST /api/me/totp/disable {currentPassword:secret} {code:code} | switch it off
+2fa codes | POST /api/me/totp/backups/generate {currentPassword:secret} {code:code} | new backup codes
+passkeys | GET /api/me/passkeys | your passkeys
+passkey delete <id:int> | !DELETE /api/me/passkeys/{id} | remove one
+passkey new | WEB /?settings | add one (needs a browser)
+signout others | POST /api/me/sessions/sign-out-others | sign out everywhere else
+upgrade | POST /api/me/accounts-v2/upgrade {currentPassword:secret} {code:code} {newPassword:secret} | move an old account to Accounts v2
+upgrade status | GET /api/me/accounts-v2 | whether yours is old
+keys | GET /api/api-keys | your API keys
+keys new <name> --scope!:list=scopes | POST /api/api-keys | make one: whoami, unread
+keys delete <id:int> | !DELETE /api/api-keys/{id} | remove one
+cases | GET /api/me/cases | what the admins decided about you
+cases ok <case> | POST /api/me/cases/{case}/acknowledge | you read a warning
+cases seen <case> | POST /api/me/cases/{case}/seen | you read a notice
+cases appeal <case> [body:text] | POST /api/me/cases/{case}/appeal | ask them to look again
+appeal <username> [body:text] | POST /api/appeals {password:secret} {code:code} | ask to be unbanned
+facts | GET /api/me/facts | what the forum still wants to know about you
+push | GET /api/me/push | which devices get push messages
+push set --reply:on --mention:on | PUT /api/me/push/prefs | what they get
+push test | POST /api/me/push/test | send yourself one
+push delete <id:int> | DELETE /api/me/push/subscriptions/{id} | stop one device
+account delete | !POST /api/me/delete {currentPassword:secret} {code:code} | delete your account, for good
+
+## On the website
+signup | WEB /signin | make an account
+forgot | WEB /signin | get a new password
+facts tell | WEB / | answer those questions
+terms | WEB /terms | the terms
+privacy | WEB /privacy | the privacy page
+copyright | WEB /copyright | copyright
+take-it-down | WEB /take-it-down | ask for an intimate picture to be removed
+kids parent | WEB /kids/parent | the parent's page of a kid account
+connect | WEB /.well-known/mcp-setup | connect an AI app
+
+## Desk: what's waiting
+desk reports | GET /api/admin/reports | reported posts
+desk reports solve <report:int> <action:dismiss|hide_post> | POST /api/admin/reports/{report}/resolve | decide a report
+desk reports claim <report:int> | POST /api/admin/reports/{report}/claim | say you're on it
+desk reports unclaim <report:int> | DELETE /api/admin/reports/{report}/claim | let it go
+desk reports profiles | GET /api/admin/profile-reports | reported profiles
+desk reports profiles solve <report:int> <action> | POST /api/admin/profile-reports/{report}/resolve | decide one: dismiss, or what to clear
+desk reports illegal | GET /api/admin/dsa-reports | reports of illegal content, and what was decided
+desk appeals | GET /api/admin/appeals | appeals
+desk appeals approve <appeal:int> [reason] | POST /api/admin/appeals/{appeal}/approve | say yes
+desk appeals deny <appeal:int> [reason] | POST /api/admin/appeals/{appeal}/deny | say no
+desk posts | GET /api/admin/post-approvals | posts that wait
+desk posts approve <post:post> [reason] | POST /api/admin/post-approvals/{post}/approve | let one through
+desk posts reject <post:post> [reason] | POST /api/admin/post-approvals/{post}/reject | don't
+desk members | GET /api/admin/member-approvals | new members who wait
+desk members approve <member:who> [reason] | POST /api/admin/member-approvals/{member}/approve | let one in
+desk members reject <member:who> [reason] | POST /api/admin/member-approvals/{member}/reject | don't
+desk pictures | GET /api/admin/attachments | pictures that wait
+desk pictures approve <id> [reason] | POST /api/admin/attachments/{id}/approve | let one through
+desk pictures reject <id> [reason] | POST /api/admin/attachments/{id}/reject | don't
+desk gifs | GET /api/admin/gifs | GIFs that wait
+desk gifs approve <id> [reason] | POST /api/admin/gifs/{id}/approve | let one through
+desk gifs reject <id> [reason] | POST /api/admin/gifs/{id}/reject | don't
+desk emoji | GET /api/admin/emoji | emoji that wait
+desk emoji approve <id:int> [reason] | POST /api/admin/emoji/{id}/approve | let one through
+desk emoji reject <id:int> [reason] | POST /api/admin/emoji/{id}/reject | don't
+desk avatars | GET /api/admin/avatars | profile pictures that wait
+desk avatars approve <member:who> <version:=pendingVersion> [reason] | POST /api/admin/avatars/{member}/approve | let the version you looked at through
+desk avatars reject <member:who> <version:=pendingVersion> [reason] | POST /api/admin/avatars/{member}/reject | don't
+desk css | GET /api/admin/css | profile CSS that waits
+desk css approve <member:who> <version:=pendingVersion> [reason] | POST /api/admin/css/{member}/approve | let the version you looked at through
+desk css reject <member:who> <version:=pendingVersion> [reason] | POST /api/admin/css/{member}/reject | don't
+desk automod | GET /api/admin/automod | what AutoMod did
+desk hidden | GET /api/admin/hidden | hidden posts
+desk hide <ids:ints> [reason] | !POST /api/admin/bulk-hide | hide posts
+desk unhide <ids:ints> [reason] --release:ints | POST /api/admin/posts/unhide | bring posts back (--release: also let go of another admin's hold)
+
+## Desk: members
+desk find <q> | GET /api/admin/users/search | find a member
+desk member <username> | GET /api/admin/moderation/member | someone's record
+desk member record <member:who> | GET /api/admin/users/{member}/moderation | the same, by #id
+desk member posts <member:who> | GET /api/admin/users/{member}/recent-posts | their newest posts, hidden ones too
+desk member hide <member:who> <count:int> | !POST /api/admin/users/{member}/hide-recent | hide their newest posts
+desk notes <member:who> | GET /api/admin/members/{member}/notes | notes about a member
+desk notes add <member:who> [body:text] | POST /api/admin/members/{member}/notes | write one
+desk notes delete <member:who> <note:int> | !DELETE /api/admin/members/{member}/notes/{note} | delete one
+desk bans | GET /api/admin/bans | who's banned
+desk ban <member:who> <reason> --until:time=expiresAt --network:yes=ipBan | !POST /api/admin/users/{member}/bans | ban someone (--network: their network too)
+desk unban <member:who> <reason> | !DELETE /api/admin/users/{member}/bans | unban them
+desk silenced | GET /api/admin/silence | who's silenced
+desk silence <username> <hours:int> <reason> | POST /api/admin/silence | silence someone
+desk unsilence <member:who> | DELETE /api/admin/silence/{member} | let them talk again
+desk promote <member:who> <reason> | !POST /api/admin/users/{member}/promote | make someone an admin
+desk demote <member:who> <reason> | !POST /api/admin/users/{member}/demote | make them a member again
+desk erase <member:who> <confirm> | !POST /api/admin/users/{member}/erase | erase an account for good (type their name twice)
+desk age <member:who> <group:13-15|16-17|18+=ageGroup> | POST /api/admin/users/{member}/age-hold | after you checked it: their age group, like 18+
+desk cases --status | GET /api/admin/cases | cases
+desk cases log | GET /api/admin/case-events | everything that happened to cases
+desk case <case> | GET /api/admin/cases/{case} | one case
+desk case new <member:who=userId> <outcome:removal|warning|ban|permanent_ban> --reason!:spam|advertising|harassment|hate|nsfw|personal_info|ban_evasion|impersonation|other=infractions.0.reason --severity!:light|moderate|severe=infractions.0.severity --details=infractions.0.details --kind=infractions.0.contentKind --content:int=infractions.0.contentId --hours:int --note=moderatorNote --staff-note=staffNote --network:yes=ipBan --remove:yes=removeContent | !POST /api/admin/cases | open a case (--note is for them, --staff-note for admins)
+desk case amend <case> <reason> --outcome:removal|warning|ban|permanent_ban --hours:int --note=moderatorNote --staff-note=staffNote | POST /api/admin/cases/{case}/amend | change it
+desk case confirm <case> <reason> --outcome:removal|warning|ban|permanent_ban --hours:int | POST /api/admin/cases/{case}/confirm | agree with AutoMod
+desk case overturn <case> <reason> | !POST /api/admin/cases/{case}/overturn | take it back
+desk case notes <case> --note=moderatorNote --staff-note=staffNote | PATCH /api/admin/cases/{case}/notes | change the notes
+
+## Desk: on a post
+desk lock <post:post> [reason] | PUT /api/admin/threads/{post}/lock | lock a post
+desk locked <post:post> | GET /api/admin/threads/{post}/lock | who locked it and why
+desk unlock <post:post> | DELETE /api/admin/threads/{post}/lock | unlock it
+desk slow <post:post> <seconds:int> | PUT /api/admin/threads/{post}/slowmode | slow mode
+desk unslow <post:post> | DELETE /api/admin/threads/{post}/slowmode | switch it off
+desk pin <post:post> | POST /api/admin/threads/{post}/pin | pin a post
+desk unpin <post:post> | POST /api/admin/threads/{post}/unpin | unpin it
+desk pin options <post:post> --until:time --home:on=global | PUT /api/admin/threads/{post}/pin-options | until when, and on home too
+desk unlist <post:post> [reason] | PUT /api/admin/threads/{post}/unlist | keep it out of the lists
+desk list <post:post> | DELETE /api/admin/threads/{post}/unlist | back in the lists
+desk notice <post:post> <text> | PUT /api/admin/post-notices/{post} | a note above a post
+desk notice clear <post:post> | DELETE /api/admin/post-notices/{post} | remove it
+desk timer <post:post> <kind:close|open> <at:time> | PUT /api/admin/post-timers?post={post}&kind={kind} | lock or open a post later
+desk timer stop <post:post> <kind:close|open> | DELETE /api/admin/post-timers?post={post}&kind={kind} | never mind
+desk timers <post:post> | GET /api/admin/post-timers | a post's timers, and who set them
+desk assigned | GET /api/admin/assignments | posts handed to somebody
+desk assigned to <post:post> | GET /api/admin/assignments/post/{post} | who has a post
+desk assign <post:post> <username> | PUT /api/admin/assignments/post/{post} | hand a post to an admin
+desk unassign <post:post> | DELETE /api/admin/assignments/post/{post} | take it back
+desk banner <post:post=postId> | PUT /api/admin/banner | put a post on top of every page
+desk banner clear | DELETE /api/admin/banner | take it off
+desk whispers <root:post> | GET /api/whispers | what admins said under a post
+desk whisper <root:post=rootId> [body:text] | POST /api/whispers | say something only admins see
+desk whisper delete <id:int> | DELETE /api/whispers/{id} | delete it
+desk suggestion <post:post> <status> | POST /api/posts/{post}/suggestion-status | an idea: resolved, declined or open
+desk move <post:post=postId> <board> [reason] | POST /api/admin/move-board | move a post to another board
+desk moves | GET /api/admin/move-board | what was moved, and quiet boards
+desk move reply <reply:post=replyId> <to:post=rootId> [reason] | POST /api/admin/move-reply | move a reply under another post
+
+## Desk: the forum
+desk drafts | GET /api/shared-drafts | drafts admins share
+desk drafts new [body:text] --board | POST /api/shared-drafts | share one
+desk drafts edit <draft:int> [body:text] --board | PUT /api/shared-drafts/{draft} | change it
+desk drafts take <draft:int> | POST /api/shared-drafts/{draft}/claim | take it, to post it yourself
+desk drafts delete <draft:int> | !DELETE /api/shared-drafts/{draft} | delete it
+desk canned | GET /api/admin/canned-replies | canned replies
+desk canned new <title> [body:text] | POST /api/admin/canned-replies | write one
+desk canned edit <id> <title> [body:text] | PUT /api/admin/canned-replies?id={id} | change it
+desk canned delete <id> | !DELETE /api/admin/canned-replies?id={id} | delete it
+desk templates | GET /api/admin/board-templates | each board's starting text
+desk templates set <board> [template:text] | PUT /api/admin/board-templates?board={board} | set it
+desk templates clear <board> | DELETE /api/admin/board-templates?board={board} | clear it
+desk tags new <slug> <label> | POST /api/admin/tags | make a tag
+desk tags delete <tag:int> | !DELETE /api/admin/tags/{tag} | delete a tag
+desk rules [rules:text] | POST /api/rules | change the rules
+desk name [name] --tagline --footer | POST /api/admin/branding | the forum's name, tagline and footer
+desk filter | GET /api/admin/filter | the word filter
+desk filter set [words:text] | !PUT /api/admin/filter | replace the whole list
+desk filter add [entries:text] | POST /api/admin/filter/entries | add words, one on each line
+desk words | GET /api/admin/watched-words | watched words
+desk words set <action:block|require_approval|flag|replace|link> <word> [replacement] | PUT /api/admin/watched-words | watch a word
+desk words delete <action> <word> | DELETE /api/admin/watched-words?action={action}&word={word} | stop watching it
+desk links | GET /api/admin/screened-urls | screened links
+desk links add <url> [action:watch|flag] | POST /api/admin/screened-urls | screen one
+desk links delete <url> | DELETE /api/admin/screened-urls?url={url} | stop
+desk permalinks | GET /api/admin/permalinks | old addresses
+desk permalinks add <from> --post:post=postId --path --url | POST /api/admin/permalinks | send an old address somewhere
+desk permalinks delete <from> | DELETE /api/admin/permalinks?from={from} | stop
+desk invites | GET /api/admin/invite-codes | invite codes
+desk invites new --uses:int --days:int | POST /api/admin/invite-codes | make one
+desk invites delete <code> | DELETE /api/admin/invite-codes/{code} | delete one
+desk fields | GET /api/admin/user-fields | the about me fields
+desk fields new <label> <kind:text|dropdown|checkbox> --option:list=options --show:on=showOnProfile --editable:on | POST /api/admin/user-fields | add one
+desk fields edit <field:int> --label --option:list=options --show:on=showOnProfile --editable:on | PATCH /api/admin/user-fields/{field} | change one
+desk fields delete <field:int> | !DELETE /api/admin/user-fields/{field} | delete one
+fields | GET /api/user-fields | the about me questions
+desk texts | GET /api/admin/site-texts | your own wording
+desk texts set <locale> <key> <value> | PUT /api/admin/site-texts | change a text of the website
+desk texts clear <locale> <key> | DELETE /api/admin/site-texts?locale={locale}&key={key} | the normal text again
+desk settings | GET /api/admin/settings | every setting
+desk settings set <key> <value:json> | PUT /api/admin/settings | change one
+desk settings reset <key> | PUT /api/admin/settings {reset=true} | the normal value again
+desk modules | GET /api/admin/modules | every module
+desk modules set <id> <enabled:on> | PUT /api/admin/modules | switch one on or off
+desk maintenance | GET /api/admin/maintenance | whether the forum is closed for maintenance
+desk maintenance set <enabled:on> | !PUT /api/admin/maintenance | close or open it
+desk experiments | GET /api/admin/experiments | experiments and their results
+desk experiments set <name> --on:on --share:int --restart:yes | PUT /api/admin/experiments/{name} | change one
+desk fools | GET /api/admin/saturday-fools | Saturday Fools
+desk fools stop <stop:on=forcedOff> | POST /api/admin/saturday-fools | keep it off
+desk visits [days:7|30] | GET /api/admin/analytics | visits
+desk health | GET /api/admin/site-health | how fast the website is for people
+desk errors | GET /api/admin/client-errors | what broke in people's browsers
+desk push [days:int] | GET /api/admin/push-stats | push messages
+desk log --before | GET /api/admin/actions | what admins did
+desk search rebuild [after:int] | POST /api/search/backfill | rebuild the search index, one step
+
+## Desk: only the owner
+desk takedowns | GET /api/admin/take-it-down | take it down requests, soonest deadline first
+desk takedowns remove <request:int> <posts:ints=postIds> | !POST /api/admin/take-it-down/{request}/remove | remove the picture everywhere
+desk takedowns decline <request:int> | !POST /api/admin/take-it-down/{request}/decline | it isn't one
+desk holds | GET /api/admin/legal-holds | legal holds
+desk holds add <kind> <target:int> | POST /api/admin/legal-holds | keep a post or a member from being deleted
+desk holds delete <hold:int> | !DELETE /api/admin/legal-holds/{hold} | let it go
+desk kids | GET /api/admin/kid-requests | kid account requests
+desk kids approve <request:int> <code> | !POST /api/admin/kid-requests/{request}/approve | the signed form is right (the code is on it)
+desk kids refuse <request:int> <code> | !POST /api/admin/kid-requests/{request}/refuse | it isn't
+owner | GET /api/ownership | an offer to take over the forum
+owner offer <username> | !POST /api/ownership/offer {currentPassword:secret} {code:code} | hand the forum to an admin
+owner accept | !POST /api/ownership/accept {currentPassword:secret} {code:code} | take it over
+owner cancel | POST /api/ownership/cancel | never mind
+import | GET /api/admin/import/status | how bringing your old community in is going
+import members | GET /api/admin/import/members | members who came along
+import missing --out | SAVE /api/admin/import/missing.csv | what couldn't come along
+import discord check | POST /api/admin/import/discord/check {token:secret} | which servers your bot is in
+import discord <server:=guildId> --i-own-it:yes=consent.ownerOfServer --members-know:yes=consent.membersTold --nothing-private:yes=consent.noPrivate | POST /api/admin/import/discord/start {token:secret} | bring a Discord server in
+import nodebb <address> --i-own-it:yes=consent.ownerOfForum --members-know:yes=consent.membersTold | POST /api/admin/import/nodebb/start | bring a NodeBB forum in
+import upload | WEB /admin/import | bring another forum in (the browser reads the files)
+import go | !POST /api/admin/import/go | start writing it
+import pause | POST /api/admin/import/pause | pause
+import resume | POST /api/admin/import/resume | go on
+import cancel | !POST /api/admin/import/cancel | stop
+import claim <job:int=jobId> <member:=sourceId> | POST /api/admin/import/claim-link | a link for a member to get their old account
+
+## Not commands
+~ POST /api/auth/register | sign-up asks for an age and an ok to the terms, which stays on the website
+~ POST /api/auth/passkey | passkeys need a browser
+~ POST /api/auth/passkey/options | passkeys need a browser
+~ POST /api/me/passkeys | passkeys need a browser
+~ POST /api/me/passkeys/options | passkeys need a browser
+~ GET /api/auth/consent | part of signing up
+~ GET /api/auth/recovery | part of a forgotten password
+~ POST /api/auth/password/forgot | the letter leads to the website
+~ POST /api/auth/password/reset | the letter leads to the website
+~ POST /api/auth/email/verify | the letter leads to the website
+~ POST /api/auth/owner-recovery | /recover-owner on the website
+~ POST /api/auth/claim | the claim link leads to the website
+~ POST /api/setup | /setup on the website
+~ GET /api/setup/status | /setup on the website
+~ POST /api/me/facts | asks for an age, which stays on the website
+~ POST /api/auth/kid-request | kid accounts stay on the website
+~ POST /api/auth/kid-setup | kid accounts stay on the website
+~ GET /api/kids/consent | kid accounts stay on the website
+~ POST /api/kids/consent | kid accounts stay on the website
+~ GET /api/kids/parent | kid accounts stay on the website
+~ POST /api/kids/parent | kid accounts stay on the website
+~ POST /api/kids/parent/link | kid accounts stay on the website
+~ POST /api/take-it-down | the form stays on the website, with its legal text
+~ POST /api/admin/import/upload/* | the browser reads the old forum's files
+~ PUT /api/admin/import/upload/chunk | the browser reads the old forum's files
+~ POST /api/me/push/subscriptions | only a browser can get push messages
+~ POST /api/me/push/unsubscribe | only a browser can get push messages
+~ POST /api/me/push/opened | only a browser can get push messages
+~ POST /api/client-errors | the website reports its own errors
+~ POST /api/vitals | the website measures its own speed
+~ POST /api/experiments/{name}/seen | the website counts who saw an experiment
+~ POST /api/posts/still-visible | for posts the website keeps offline
+~ GET /api/translate-models/* | the browser's own translator
+~ GET /api/site | settings for the website's pages
+~ GET /api/site-texts | the website's own words
+~ GET /api/version/schema | for the release train
+~ GET /api/live | the website's live connection
+~ GET /api/key/* | for API keys: "me" says the same
+~ GET /api/automod* | for the moderation program the owner runs
+~ POST /api/automod/action | for the moderation program the owner runs
+~ POST /api/relay/* | for Wempo's Blog
+~ POST /mcp | for AI apps
+~ POST /a2a | for AI apps

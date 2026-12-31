@@ -1,0 +1,20 @@
+# The experimental Rust version of clients/cli. It reads the same list of
+# commands (../cli/commands.txt), so it does the same things.
+[package]
+name = "wempos-forum-cli"
+description = "Wempo's Forum, but in your terminal (the experimental Rust version)."
+version = "0.1.0"
+license.workspace = true
+edition.workspace = true
+publish = false
+
+[[bin]]
+name = "wf-rs"
+path = "src/main.rs"
+
+[dependencies]
+wempos-forum-core = { path = "../core" }
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "multipart", "rustls-tls"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+rpassword = "7"
+uuid = { version = "1", features = ["v4"] }

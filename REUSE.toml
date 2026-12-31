@@ -426,9 +426,10 @@ SPDX-FileCopyrightText = ["2026 ItsWempo", "2014 Twitter, Inc and other contribu
 SPDX-License-Identifier = "AGPL-3.0-or-later AND CC-BY-4.0"
 
 # The clients' Rust workspace files, and our list of awesome lists with the
-# script that copies them (only names and addresses, nobody's text).
+# script that copies them (only names and addresses, nobody's text). And the
+# files of the command line version that can't hold a comment.
 [[annotations]]
-path = ["clients/**/Cargo.toml", "clients/Cargo.toml", "clients/Cargo.lock", "awesome/awesome-index.md", "awesome/pull-all.sh", "awesome/repo-list.txt"]
+path = ["clients/**/Cargo.toml", "clients/Cargo.toml", "clients/Cargo.lock", "clients/cli/package.json", "clients/cli/README.md", "clients/cli/tests/*.json", "awesome/awesome-index.md", "awesome/pull-all.sh", "awesome/repo-list.txt"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 ItsWempo"
 SPDX-License-Identifier = "AGPL-3.0-or-later"

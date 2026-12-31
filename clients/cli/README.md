@@ -1,0 +1,75 @@
+# wempos-forum-cli
+
+[Wempo's Forum](https://wempos-forum.com), but in your terminal :3
+
+```sh
+pnpm add -g wempos-forum-cli
+wempos-forum          # the whole forum, full screen
+wf feed               # wf is the short name
+wf post 12
+wf reply 12 "same here"
+```
+
+You need Node 22.18 or newer. It has no dependencies.
+
+## What it does
+
+Pretty much everything the website does: reading, posting, polls, pictures, likes, walls, bookmarks, notifications, settings, two-step sign-in, and the whole admin desk if you're an admin.
+
+```sh
+wf help               # everything there is
+wf help poll          # the ones about polls
+```
+
+A few things open the website instead, because a terminal can't or shouldn't do them: making an account, passkeys, kid accounts, and the take it down form.
+
+With every command:
+
+- `--json` gives you the raw answer, for scripts
+- `--yes` skips the "sure?"
+- `--spoilers` shows ||spoilers||
+- `--site https://...` uses another forum (or set `WEMPOS_FORUM_SITE`)
+
+For a long post, leave the text out and your own editor opens (`$EDITOR`). Or pipe it in: `cat post.md | wf post new -`.
+
+## Signing in
+
+```sh
+wf signin
+```
+
+**Right now this only works on forums that let apps in.** wempos-forum.com checks people with a captcha only a browser can do, so there you can read but not sign in yet. A forum that uses the ALTCHA captcha is fine: the app solves that one itself.
+
+Your password is never saved. What's saved is the same session cookie a browser would keep, in `~/.config/wempos-forum/sessions.json`, and only you can read that file. `wf signout` ends it.
+
+## Tab completion (bash)
+
+Put this in your `~/.bashrc`:
+
+```sh
+source <(wempos-forum completion)
+PS1='$(wempos_forum_unread)'"$PS1"   # shows how many notifications wait, if you like that
+```
+
+## The Rust version
+
+There's an experimental one that does the same things, minus the full screen mode and tab completion. It shares your sign-in with this one.
+
+```sh
+git clone https://github.com/Wempo-s-Silly-Projects/wempos-forum
+cd wempos-forum/clients
+cargo build --release -p wempos-forum-cli   # makes target/release/wf-rs
+```
+
+## Working on it
+
+Every command is one line in `commands.txt`, and both versions read that file. The tests fail when the forum gets something new that has no command yet.
+
+```sh
+node --test clients/cli/tests/*.test.js     # from the forum's folder
+node clients/cli/tests/server.js            # a little forum on your computer, to try things on
+```
+
+## Licence
+
+AGPL-3.0-or-later, made by ItsWempo.

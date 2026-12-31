@@ -72,7 +72,7 @@ export default defineConfig([
     languageOptions: { globals: { ...globals.serviceworker } },
   },
   {
-    files: ['tests/**/*.{js,mjs}', 'handover/**/*.js', 'scripts/**/*.{js,mjs}', 'deploy/**/*.{js,mjs}', '*.config.{js,mjs}'],
+    files: ['tests/**/*.{js,mjs}', 'handover/**/*.js', 'scripts/**/*.{js,mjs}', 'deploy/**/*.{js,mjs}', 'clients/cli/**/*.js', '*.config.{js,mjs}'],
     languageOptions: { globals: { ...globals.node } },
   },
 ]);

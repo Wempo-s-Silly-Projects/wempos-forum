@@ -1,0 +1,301 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// The command line itself: finds the command, asks for what's missing, sends it
+// and shows the answer.
+import { spawn } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+import { basename, extname } from "node:path";
+import { stripVTControlCharacters } from "node:util";
+import { askLine, askLongText, askSecret, askSure, endDraft, isAtKeyboard } from "./ask.js";
+import { findCommand, plainUsage, readCatalogue, sortInputs } from "./commands.js";
+import { Forum, siteOrigin } from "./forum.js";
+import { keepSession, readKept } from "./keep.js";
+import { Oops } from "./oops.js";
+import { cleanText, makeShow, safeJson } from "./show.js";
+import { buildRequest, readPost, readValue } from "./values.js";
+
+const HOME = "https://wempos-forum.com";
+/** Two minutes: everyone shares the forum's requests for the day. */
+const WATCH_MS = 120_000;
+const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+const ENDINGS = { "image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif", "text/css": ".css", "text/csv": ".csv", "application/json": ".json" };
+const ASKED_FOR = { currentPassword: "your password:", password: "password:", newPassword: "the new password:", token: "the bot's token:" };
+
+const say = (text) => process.stdout.write(`${text}\n`);
+const whisper = (text) => process.stderr.write(`${text}\n`);
+const nowSeconds = () => Math.floor(Date.now() / 1000);
+
+/** Takes the options every command has out of what was typed. */
+export function globalOptions(typed) {
+  const found = { json: false, yes: false, spoilers: false, help: false, version: false, site: undefined };
+  const rest = [];
+  const short = { "-y": "yes", "-h": "help" };
+  for (let index = 0; index < typed.length; index += 1) {
+    const word = typed[index];
+    if (word === "--") return { ...found, rest: [...rest, ...typed.slice(index)] };
+    const name = short[word] ?? (/^--(?:json|yes|spoilers|help|version)$/.test(word) ? word.slice(2) : null);
+    if (name) found[name] = true;
+    else if (word === "--site") { index += 1; found.site = typed[index]; } else if (word.startsWith("--site=")) found.site = word.slice(7);
+    else rest.push(word);
+  }
+  return { ...found, rest };
+}
+
+/** An answer without the token that lets writes through: nobody needs to see it. */
+const withoutToken = (body) => (body?.csrfToken ? Object.fromEntries(Object.entries(body).filter(([key]) => key !== "csrfToken")) : body);
+
+/** Opens a page of the forum in the browser, and says where it is. */
+function openPage(site, path) {
+  const url = new URL(path, site);
+  if (url.origin !== site) throw new Oops("that page isn't on this forum.");
+  say(url.href);
+  if (!process.stdout.isTTY) return;
+  const [program, ...options] = { darwin: ["open"], win32: ["rundll32", "url.dll,FileProtocolHandler"] }[process.platform] ?? ["xdg-open"];
+  // No browser here is fine: the address is on the screen.
+  spawn(program, [...options, url.href], { stdio: "ignore", detached: true }).on("error", () => {}).unref();
+}
+
+export class Cli {
+  constructor({ site, json = false, yes = false, spoilers = false }) {
+    this.catalogue = readCatalogue();
+    this.site = site;
+    this.options = { json, yes, spoilers };
+    this.forum = new Forum(site, { kept: readKept()[site], keep: (change) => keepSession(site, change), version });
+  }
+
+  show(value) {
+    if (this.options.json) return say(safeJson(value));
+    const isPlain = !process.stdout.isTTY || Boolean(process.env.NO_COLOR);
+    const look = (code) => (isPlain ? undefined : (text) => `\u001b[${code}m${text}\u001b[0m`);
+    const lines = makeShow({ now: nowSeconds(), spoilers: this.options.spoilers, bold: look(1), dim: look(2) })(value);
+    return say(lines.join("\n"));
+  }
+
+  async #session() {
+    this.session ??= await this.forum.session();
+    return this.session;
+  }
+
+  /** What readValue() needs from the outside. */
+  #help() {
+    return {
+      site: this.site, now: nowSeconds(),
+      memberId: async (name) => (await this.forum.ask({ method: "GET", path: `/api/users/${encodeURIComponent(name.replace(/^@/, ""))}` })).body.id,
+      tagIds: async (slugs) => {
+        if (!slugs.length) return [];
+        const { tags } = (await this.forum.ask({ method: "GET", path: "/api/tags" })).body;
+        return slugs.map((slug) => tags.find((tag) => tag.slug === slug)?.id ?? (() => { throw new Oops(`there's no tag "${slug}". see them all with: tags`); })());
+      },
+      longText: (arg, raw) => (raw === "-" ? askLongText(arg.name, { fromPipe: true }) : raw),
+    };
+  }
+
+  /** Passwords and codes are asked for here, never taken from the command, where other programs could read them. */
+  async #fixed(command) {
+    const fixed = {};
+    for (const { field, type, value, isAlways } of command.fixed) {
+      if (type === "secret") fixed[field] = await askSecret(ASKED_FOR[field] ?? `${field}:`, { isTwice: field === "newPassword" });
+      else if (type === "code") {
+        const { user } = await this.#session();
+        if (user && !user.totpEnabled && !isAlways) continue;
+        const code = (await askLine(user ? "the code from your authenticator app:" : "the code from your authenticator app (just enter if you don't have one):")).trim();
+        if (code) fixed[field] = code;
+      } else fixed[field] = value;
+    }
+    return fixed;
+  }
+
+  async #values(command, raw) {
+    const help = this.#help();
+    const values = {};
+    for (const arg of command.args) {
+      if (raw[arg.name] !== undefined) values[arg.name] = await readValue(arg, raw[arg.name], help);
+      else if (arg.type === "text") {
+        // A picture can go without words.
+        if (command.args.some((one) => one.type === "file" && raw[one.name])) continue;
+        const text = await askLongText(arg.name);
+        if (!text.trim()) throw new Oops("nothing was written, so nothing was sent.");
+        values[arg.name] = text;
+      }
+    }
+    return values;
+  }
+
+  async #save(command, raw, values) {
+    const reply = await this.forum.ask({ ...buildRequest(command, values, {}), accept: "*/*" });
+    if (values.out === "-") return void process.stdout.write(reply.bytes);
+    const type = (reply.headers.get("Content-Type") ?? "").split(";")[0];
+    const named = /filename="?([^";]+)"?/.exec(reply.headers.get("Content-Disposition") ?? "")?.[1];
+    const plain = `${command.words.join("-")}${Object.entries(raw).map(([name, value]) => (name === "out" ? "" : `-${value}`)).join("")}`;
+    // The forum's name for it is only a name, never a folder to go to.
+    const suggested = cleanText(basename(named ?? plain).replace(/[^\w.-]/g, "_")).replace(/^\.+/, "") || "file";
+    const file = values.out ?? (extname(suggested) ? suggested : suggested + (ENDINGS[type] ?? ""));
+    try {
+      // Only for you: a download of your data has more in it than others here should read.
+      writeFileSync(file, reply.bytes, { flag: this.options.yes ? "w" : "wx", mode: 0o600 });
+    } catch (error) {
+      throw new Oops(error.code === "EEXIST" ? `${file} is already there. use --out for another name, or --yes to write over it.` : `couldn't write ${file}: ${error.code}.`);
+    }
+    return whisper(`saved ${file}`);
+  }
+
+  /** The page guests get without the captcha, when the API won't answer. */
+  async #guestPage(command, values, error) {
+    if (!command.guestPage || error.status !== 401 || Object.keys(values).some((name) => !command.guestPage.includes(`{${name}}`) && !command.path.includes(`{${name}}`))) throw error;
+    const path = command.guestPage.replace(/\{([\w-]+)\}/g, (_, name) => encodeURIComponent(values[name]));
+    const { bytes, headers } = await this.forum.ask({ method: "GET", path, accept: "text/markdown" });
+    if (!headers.get("Content-Type")?.includes("markdown")) throw error;
+    say(cleanText(bytes.toString("utf8")).trimEnd());
+  }
+
+  async run(typed) {
+    try {
+      return await this.#run(typed);
+    } catch (error) {
+      const file = endDraft({ isLost: true });
+      if (file && error instanceof Oops) error.message += `\nwhat you wrote is still in ${file}`;
+      throw error;
+    } finally {
+      endDraft();
+    }
+  }
+
+  async #run(typed) {
+    const command = findCommand(this.catalogue.commands, typed);
+    if (!command) throw new Oops(`there's no "${typed.join(" ")}". see what there is with: help`);
+    const raw = sortInputs(command, typed.slice(command.words.length));
+    if (command.method === "SELF") return this.#self(command.words[0], raw);
+    if (command.method === "WEB") return openPage(this.site, command.path);
+    const values = await this.#values(command, raw);
+    if (command.asksFirst && !this.options.yes && !(await askSure(`${command.help}. sure?`))) return whisper("okay, nothing happened.");
+    if (command.method === "SAVE") return this.#save(command, raw, values);
+    const request = buildRequest(command, values, await this.#fixed(command));
+    let reply;
+    try {
+      reply = await this.forum.ask(request);
+    } catch (error) {
+      if (error.status === 404 && error.body?.body?.code === "not_found" && !command.path.includes("{")) throw new Oops("this forum has that switched off.");
+      return this.#guestPage(command, values, error);
+    }
+    return this.show(withoutToken(reply.body));
+  }
+
+  #self(name, raw) {
+    const does = {
+      signin: () => this.#signIn(raw.username), signout: () => this.#signOut(), help: () => this.#showHelp(raw.words),
+      watch: () => this.#watch(), open: () => openPage(this.site, /^#?\d+$/.test(raw.page ?? "") ? `/posts/${readPost(raw.page, this.site)}` : raw.page ?? "/"),
+      api: () => this.#api(raw), browse: async () => (await import("./browse.js")).browse(this),
+      completion: () => say(readFileSync(new URL("../bash/wempos-forum.bash", import.meta.url), "utf8").replace("@COMMANDS@", () => this.catalogue.commands.map(({ usage }) => usage.replaceAll("'", "")).join("\n"))),
+    };
+    return does[name]();
+  }
+
+  async #signIn(typedName) {
+    const { user } = await this.forum.session();
+    if (user) throw new Oops(`you're already signed in as ${user.username}. sign out first: signout`);
+    const username = typedName ?? (await askLine("username:")).trim();
+    const password = await askSecret("password:");
+    const { altcha } = this.forum;
+    const { body } = await this.forum.ask({ method: "POST", path: "/api/auth/login", json: { username, password, ...(altcha && { altcha }) } });
+    if (body?.totpRequired) {
+      const code = (await askLine("the code from your authenticator app, or a backup code:")).trim();
+      await this.forum.ask({ method: "POST", path: "/api/auth/totp", json: { challenge: body.challenge, code } });
+    }
+    const { user: now } = await this.forum.session();
+    if (!now) throw new Oops("that didn't sign you in. try again.");
+    say(`hi ${cleanText(now.username)} :3`);
+  }
+
+  async #signOut() {
+    try {
+      await this.forum.ask({ method: "POST", path: "/api/auth/logout", json: {} });
+    } finally {
+      this.forum.forget();
+    }
+    say("signed out. bye!");
+  }
+
+  #showHelp(words = "") {
+    const wanted = words.toLowerCase().split(" ").filter(Boolean);
+    const found = this.catalogue.commands.filter(({ usage, help, section }) => wanted.every((word) => `${usage} ${help} ${section}`.toLowerCase().includes(word)));
+    if (!found.length) throw new Oops(`nothing about "${words}". try one word, or just: help`);
+    const isShort = !wanted.length;
+    if (isShort) say("wempos-forum: the forum, but in your terminal\n\nthe start of every command. for more about one: help <word>");
+    for (const section of new Set(found.map((one) => one.section))) {
+      const inHere = found.filter((one) => one.section === section);
+      say(`\n${section}`);
+      if (isShort) say(`  ${[...new Set(inHere.map(({ words: [first, second] }) => (section.startsWith("Desk") && second ? `${first} ${second}` : first)))].join(", ")}`);
+      else for (const { usage, help } of inHere) say(`  ${plainUsage(usage)}\n      ${help}`);
+    }
+    say("\nwith every command: --json (the raw answer), --yes (don't ask if I'm sure), --spoilers (show them), --site <address>");
+  }
+
+  async #api({ method, path, body }) {
+    if (!path.startsWith("/api/")) throw new Oops("the path starts with /api/.");
+    const verb = method.toUpperCase();
+    if (!["GET", "POST", "PUT", "PATCH", "DELETE"].includes(verb)) throw new Oops("the method is GET, POST, PUT, PATCH or DELETE.");
+    const json = body === undefined ? undefined : await readValue({ type: "json", name: "body" }, body, {});
+    const reply = await this.forum.ask({ method: verb, path, json: verb === "GET" ? undefined : json });
+    if (!reply.body) return process.stdout.write(process.stdout.isTTY ? cleanText(reply.bytes.toString("utf8")) : reply.bytes);
+    return this.show(withoutToken(reply.body));
+  }
+
+  async #watch() {
+    let before = 0;
+    whisper("watching. i'll look every two minutes. stop with ctrl+c.");
+    for (;;) {
+      try {
+        const { user, unreadNotifications: unread = 0 } = await this.forum.session();
+        if (!user) throw new Oops("sign in first: signin", { status: 401 });
+        if (unread > before) {
+          const { notifications } = (await this.forum.ask({ method: "GET", path: "/api/me/notifications" })).body;
+          if (process.stdout.isTTY) process.stdout.write("\u0007");
+          this.show(notifications.filter(({ read }) => !read).slice(0, unread - before));
+        }
+        before = unread;
+      } catch (error) {
+        if (!(error instanceof Oops) || (error.status >= 400 && error.status < 429)) throw error;
+        whisper(cleanText(error.message));
+      }
+      await new Promise((resolve) => { setTimeout(resolve, WATCH_MS); });
+    }
+  }
+}
+
+export async function main(argv) {
+  // A reader that left early, like `head`, is fine.
+  process.stdout.on("error", (error) => { if (error.code === "EPIPE") process.exit(0); throw error; });
+  try {
+    const { rest, site, help, version: isVersion, ...options } = globalOptions(argv);
+    if (isVersion) {
+      say(version);
+      return 0;
+    }
+    const cli = new Cli({ site: siteOrigin(site ?? process.env.WEMPOS_FORUM_SITE ?? HOME), ...options });
+    if (help) await cli.run(["help", ...rest]);
+    else await cli.run(rest.length ? rest : [isAtKeyboard() && process.stdout.isTTY ? "browse" : "help"]);
+    return 0;
+  } catch (error) {
+    if (!(error instanceof Oops)) throw error;
+    whisper(stripVTControlCharacters(cleanText(error.message)));
+    return 1;
+  }
+}

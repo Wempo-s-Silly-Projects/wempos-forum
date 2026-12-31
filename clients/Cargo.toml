@@ -3,7 +3,7 @@
 # it. Deliberately separate from the root pnpm workspace: this is Rust with
 # its own toolchain and lockfile.
 [workspace]
-members = ["core"]
+members = ["core", "cli-rust"]
 resolver = "2"
 
 [workspace.package]
