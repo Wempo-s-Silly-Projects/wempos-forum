@@ -47,7 +47,7 @@
 // forums/functions.php, topics/functions.php, replies/functions.php, core/
 // options.php; https://github.com/WordPress/WordPress; GD bbPress Attachments
 // 4 code/class.php and front.php from wordpress.org. All read 2026-12-31.
-import { AddonMarks } from "./addon-marks.js";
+import { AddonMarks, fieldHides } from "./addon-marks.js";
 import { convertBbpressText } from "./bbpress-markup.js";
 import { isBbpress1, readBbpress1 } from "./bbpress1.js";
 import { attachmentParts, Batcher, DEFAULT_BATCH_SIZE, guestId, HIDDEN_DETAIL, markupMissing, MemberBook, num, siteBase, splitTable, str, TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer } from "./common.js";
@@ -57,7 +57,9 @@ import { CustomCodes } from "./hidden-text.js";
 import { htmlText } from "./html-tree.js";
 import { wordpressPasswordHash } from "./old-passwords.js";
 import { unserialize } from "./php-value.js";
-import { ClosedBoards, closedBoardItem, closedPostItem, listPrivateMessages, needPermissionTables } from "./privacy.js";
+import {
+  closedBoardItem, ClosedBoards, closedPostItem, listPrivateMessages, needColumns, needPermissionTables, SeenColumns,
+} from "./privacy.js";
 import { rows } from "./sql-dump.js";
 
 const PASS1 = ["bp_messages_messages", "postmeta", "usermeta", "sitemeta", "options", "blogs", "posts", "users"];
@@ -65,6 +67,14 @@ const PASS1 = ["bp_messages_messages", "postmeta", "usermeta", "sitemeta", "opti
 const ADDONS = { topic: [], post: ["post_id", "reply_id", "topic_id"], known: new Set(["bp_messages_messages", "options", "posts", "users", "usermeta", "sitemeta", "blogs"]) };
 /** bbPress' own counters, not a mark on the post itself. */
 const OWN_META = /^_bbp_(?:subscription_notification_pending|(?:total_)?(?:topic|reply)_count_hidden)$/;
+/** Who may read what stands in these, in every WordPress
+ *  (wp-admin/includes/schema.php, https://github.com/WordPress/WordPress, read
+ *  2026-12-31). Only a meta_key or meta_value may be NULL there. */
+const COLUMNS = {
+  have: { postmeta: ["meta_key", "meta_value"] },
+  filled: { posts: ["ID", "post_type", "post_status", "post_parent", "post_password"], postmeta: ["post_id"], options: ["option_name", "option_value"] },
+};
+const NETWORK_COLUMNS = { filled: { blogs: ["blog_id", "deleted", "archived", "spam"] } };
 const TOPIC_SHOWS = new Set(["publish", "closed"]);
 const NO_FORUM = "0";
 const NEWS_NAME = /announce|news|updates/i;
@@ -75,7 +85,7 @@ const OPTIONS = new Set(["active_plugins", "blog_public", "home", "siteurl", "pe
 function emptySite() {
   return {
     forums: new Map(), topics: new Map(), replies: 0, orphans: new Set(), files: new Map(), polls: [], options: new Map(), guests: new Map(), replyTo: new Map(),
-    closedForums: new Set(), categories: new Set(), sticky: new Set(), fileRules: new Map(), revised: new Set(), forumOf: new Map(), topicOf: new Map(), encoding: new Encoding(),
+    closedForums: new Set(), categories: new Set(), sticky: new Set(), fileRules: new Map(), revised: new Set(), unclear: new Set(), forumOf: new Map(), topicOf: new Map(), encoding: new Encoding(),
   };
 }
 
@@ -112,6 +122,8 @@ const fileName = (url) => url.split(/[?#]/)[0].split("/").pop();
 function collectMeta(site, row) {
   const id = str(row.post_id);
   const value = str(row.meta_value);
+  // A line without its name, or "private" without a yes or no.
+  if (row.meta_key === null || (row.meta_value === null && fieldHides(str(row.meta_key), "1"))) site.unclear.add(id);
   switch (str(row.meta_key)) {
     case "_bbp_anonymous_name": return void site.guests.set(id, value);
     case "_bbp_reply_to": if (/^[1-9]\d*$/.test(value)) site.replyTo.set(id, value); return;
@@ -147,6 +159,7 @@ const subsite = (table) => /^.*?_\d+_/.exec(table)?.[0] ?? "";
 async function firstPass(reopen) {
   const tables = new Map();
   const sites = new Map();
+  const seen = new SeenColumns();
   const books = new Map();
   const nets = new Map();
   const at = (map, key, make) => {
@@ -160,7 +173,7 @@ async function firstPass(reopen) {
     tables.set(t, columns);
     net(t).create(t, columns);
   };
-  for await (const { table, row } of rows(reopen(), want, { onCreateTable })) {
+  for await (const { table, row } of rows(reopen(), want, { onCreateTable, onColumns: seen.hear })) {
     if (!tables.has(table)) tables.set(table, Object.keys(row));
     if (!OWN_META.test(str(row.meta_key))) net(table).add(table, row);
     const where = whereIs(table);
@@ -180,19 +193,21 @@ async function firstPass(reopen) {
     } else if (suffix === "bp_messages_messages") at(books, prefix, people).messages += 1;
     else collectUser(at(books, prefix, people), suffix, row);
   }
-  return { tables, sites, books, nets };
+  return { tables, sites, books, nets, seen };
 }
 
 const sizeOf = (site) => site.topics.size + site.replies;
 
 /** The site to read: the owner's choice, else the one with the most posts. */
-function pickSite({ tables, sites }, given) {
+function pickSite({ tables, sites, seen }, given) {
   const forums = [...sites].filter(([, site]) => site.forums.size + sizeOf(site) > 0).sort((a, b) => sizeOf(b[1]) - sizeOf(a[1]) || (a[0] < b[0] ? -1 : 1));
   const prefix = given ?? forums[0]?.[0];
   if (prefix === undefined || !tables.has(`${prefix}posts`)) {
     throw new Error("This backup has no bbPress forum in it: no WordPress posts of the types forum, topic or reply. Is it the right file?");
   }
   needPermissionTables(new Set(tables.keys()), prefix, ["postmeta", "options"], "WordPress");
+  needColumns(seen, prefix, COLUMNS, "WordPress");
+  needColumns(seen, prefix.replace(/\d+_$/, ""), NETWORK_COLUMNS, "WordPress");
   return { prefix, others: forums.filter(([name]) => name !== prefix) };
 }
 
@@ -335,7 +350,7 @@ export async function* readBbpress(reopen, options = {}) {
     if (book.converted.has(m.sourceId)) delete known.passwordHash;
     members.add(known);
   }
-  const marked = found.nets.get(subsite(`${prefix}posts`))?.marked("post", prefix) ?? new Set();
+  const marked = new Set([...(found.nets.get(subsite(`${prefix}posts`))?.marked("post", prefix) ?? []), ...site.unclear]);
   // Below 0 a network's site was for its members or staff only.
   const shut = num(site.options.get("blog_public") ?? 1) < 0 || (book.isNetwork && book.shutSites.has(number ?? "1"));
   const places = new Places(site, shut, marked);

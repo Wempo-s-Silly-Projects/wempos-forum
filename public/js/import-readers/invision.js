@@ -48,11 +48,13 @@ import {
   attachmentParts, Batcher, DEFAULT_BATCH_SIZE, guestId, HIDDEN_DETAIL, markupMissing, MemberBook, num, pickPrefix, siteBase, splitTable, str, TOPIC_GONE_DETAIL,
   TOPIC_HIDDEN_DETAIL, TopicOrderer,
 } from "./common.js";
-import { INVISION_PERMISSION_TABLES, InvisionGuest } from "./invision-guest.js";
+import { INVISION_PERMISSION_TABLES, invisionColumns, InvisionGuest } from "./invision-guest.js";
 import { addInvisionCode, convertInvisionText, invisionCodes } from "./invision-markup.js";
 import { guessCharset, LegacyText } from "./legacy-text.js";
 import { decodeEntities } from "./markup.js";
-import { ClosedBoards, closedBoardItem, closedPostItem, listPrivateMessages, needPermissionTables } from "./privacy.js";
+import {
+  closedBoardItem, ClosedBoards, closedPostItem, columnsNeeded, isKept, isShown, listPrivateMessages, needColumns, needPermissionTables, SeenColumns,
+} from "./privacy.js";
 import { rows } from "./sql-dump.js";
 
 export const INVISION_DEFAULT_PREFIX = "ibf_";
@@ -133,7 +135,7 @@ function collectTopic(c, row) {
   c.topics.set(id, {
     id, forumId: str(row.forum_id), title: str(row.title), firstPostId: first === "0" ? "" : first, pinned: num(row.pinned) === 1, locked: LOCKED.has(state), isLink,
     // 0 waits, -1 is hidden, 2 and up are on their way out.
-    hidden: num(row.approved ?? 1) !== 1 || num(row.tdelete_time) > 0 || num(row.is_future_entry) !== 0 || saysHidden(row, OWN_COLUMNS),
+    hidden: !isShown(row.approved) || isKept(row.tdelete_time) || isKept(row.is_future_entry) || num(row.start_date) * 1000 > Date.now() || saysHidden(row, OWN_COLUMNS),
     seo: str(row.title_seo), archived: num(row.topic_archive_status) !== 0, ...(/^[1-9]\d*$/.test(poll) ? { poll } : {}),
   });
 }
@@ -143,7 +145,7 @@ function collectAttachment(c, row) {
   const id = str(row.attach_id);
   const file = {
     id, filename: str(row.attach_file), size: num(row.attach_filesize), mime: "", key: str(row.attach_security_key),
-    hidden: row.attach_approved !== undefined && row.attach_approved !== null && num(row.attach_approved) !== 1,
+    hidden: !isShown(row.attach_approved),
   };
   const post = str(row.attach_rel_id ?? row.attach_pid);
   if (post === "") c.files.set(id, file);
@@ -224,13 +226,14 @@ function pickTables(tables, given) {
 async function firstPass(reopen, options) {
   const tables = new Set();
   const buckets = new Map();
+  const seen = new SeenColumns();
   const marks = new AddonMarks(ADDONS);
   const want = (t) => splitTable(t, PASS1, options.prefix) !== null || marks.wants(t);
   const onCreateTable = (t, columns) => {
     tables.add(t);
     marks.create(t, columns);
   };
-  for await (const { table, row } of rows(reopen(), want, { onCreateTable })) {
+  for await (const { table, row } of rows(reopen(), want, { onCreateTable, onColumns: seen.hear })) {
     tables.add(table);
     marks.add(table, row);
     const where = splitTable(table, PASS1, options.prefix);
@@ -248,23 +251,26 @@ async function firstPass(reopen, options) {
   const needs = isNew ? INVISION_PERMISSION_TABLES.now : has("permission_index") || has("core_applications") ? INVISION_PERMISSION_TABLES.v3 : INVISION_PERMISSION_TABLES.v2;
   needPermissionTables(tables, prefix, needs, "Invision");
   const data = buckets.get(prefix) ?? emptyCollected();
+  if (data.guest.moduleRows.size > 0) needPermissionTables(tables, prefix, ["core_modules"], "Invision");
+  const columns = invisionColumns(names, needs, seen.has(prefix + names.topics, "tdelete_time"));
+  needColumns(seen, prefix, columns.first, "Invision");
   data.guest.era = needs;
   options.onAddons?.(invisionAddons(data, isNew, has));
   for (const row of data.codeRows) addInvisionCode(data.codes, row);
   tieFiles(data);
   hideMarked(data.topics, marks.marked("topic", prefix));
   data.markedPosts = marks.marked("post", prefix);
-  return { prefix, names, isNew, data, postTables: [names.posts, ARCHIVE].filter(has) };
+  return { prefix, names, isNew, data, postColumns: columns.posts, postTables: [names.posts, ARCHIVE].filter(has) };
 }
 
 /** One post, whichever table and version it's from. */
 const onePost = (row) => (row.archive_id === undefined ? {
   id: str(row.pid), topicId: str(row.topic_id), authorId: str(row.author_id), author: str(row.author_name), createdAt: num(row.post_date), editedAt: num(row.edit_time),
-  body: str(row.post), isFirst: num(row.new_topic) === 1, parent: str(row.post_parent), hidden: num(row.queued) !== 0 || num(row.pdelete_time) > 0 || saysHidden(row, OWN_COLUMNS),
+  body: str(row.post), isFirst: num(row.new_topic) === 1, parent: str(row.post_parent), hidden: isKept(row.queued) || isKept(row.pdelete_time) || saysHidden(row, OWN_COLUMNS),
 } : {
   id: str(row.archive_id), topicId: str(row.archive_topic_id), authorId: str(row.archive_author_id), author: str(row.archive_author_name),
   createdAt: num(row.archive_content_date), editedAt: num(row.archive_edit_time), body: str(row.archive_content), isFirst: num(row.archive_is_first) === 1, parent: "",
-  hidden: num(row.archive_queued) !== 0 || saysHidden(row, OWN_COLUMNS),
+  hidden: isKept(row.archive_queued) || saysHidden(row, OWN_COLUMNS),
 });
 
 class Places {
@@ -350,7 +356,7 @@ function memberBook(ctx) {
 
 /** Stream an Invision backup as bundle batches. */
 export async function* readInvision(reopen, options = {}) {
-  const { prefix, isNew, data, postTables } = await firstPass(reopen, options);
+  const { prefix, isNew, data, postTables, postColumns } = await firstPass(reopen, options);
   const text = textFixer(data, isNew);
   const out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
   out.perPage(data.settings.get("display_max_posts") ?? data.settings.get("forums_posts_per_page"));
@@ -364,7 +370,7 @@ export async function* readInvision(reopen, options = {}) {
   emitPolls(ctx);
   const emit = (posts) => posts.forEach((p) => out.post(p));
 
-  for await (const { row } of rows(reopen(), new Set(postTables.map((t) => prefix + t)))) {
+  for await (const { row } of rows(reopen(), new Set(postTables.map((t) => prefix + t)), { onColumns: columnsNeeded(prefix, postColumns, "Invision") })) {
     const post = onePost(row);
     const topic = data.topics.get(post.topicId);
     if (!topic) out.missing({ kind: "post", reason: "unsupported", sourceId: post.id, detail: TOPIC_GONE_DETAIL });

@@ -42,6 +42,31 @@ export const INVISION_PERMISSION_TABLES = { v2: ["groups"], v3: ["groups", "perm
 /** conf_global.php can name another group, but a backup doesn't have it. */
 const GUEST_GROUP = "2";
 
+/** Who may read what stands in these. Every open converter reads the delete
+ *  times of 3.x and the one of a post in 4.x (WoltLab's IPB3xExporter.class.php
+ *  and IPB4xExporter.class.php, https://github.com/WoltLab/com.woltlab.wcf.exporter;
+ *  https://github.com/jahan-ggn/Invision-V4-Migration/blob/main/ipboard4.rb;
+ *  read 2026-12-31). No public source says in which 2.x or 3.x they came, so a
+ *  version without them is refused as well. */
+const FORUM = ["password", "min_posts_view", "can_view_others"];
+const [IN_BIN, POST_IN_BIN] = ["tdelete_time", "pdelete_time"];
+export function invisionColumns({ groups, forums, topics, posts }, era, hasDeleteTimes) {
+  const { v2, v3, now } = INVISION_PERMISSION_TABLES;
+  const index = era === v3 ? "permission_index" : "core_permission_index";
+  const settings = era === v3 || era === now ? "core_sys_conf_settings" : "conf_settings";
+  const isTimed = era === v3 || hasDeleteTimes;
+  return {
+    first: {
+      have: { [forums]: FORUM, [topics]: ["approved", ...(isTimed && era !== now ? [IN_BIN] : [])], [settings]: ["conf_value"] },
+      filled: {
+        [groups]: ["g_id", "g_view_board", "g_other_topics", ...(era === now ? [] : ["g_perm_id"])], [forums]: ["id", "parent_id"], [topics]: ["tid", "forum_id"], [settings]: ["conf_key"],
+        ...(era === v2 ? {} : { [index]: ["app", "perm_type", "perm_type_id"], core_modules: ["sys_module_id", "sys_module_application", "sys_module_key"] }),
+      },
+    },
+    posts: { have: { [posts]: ["queued", ...(isTimed || era === now ? [POST_IN_BIN] : [])], forums_archive_posts: ["archive_queued"] } },
+  };
+}
+
 const items = (list) => str(list).split(",").map((s) => s.trim()).filter(Boolean);
 /** The serialized list called `name`: s:10:"read_perms";s:3:"2,4"; */
 function fromArray(serialized, name) {
@@ -63,7 +88,7 @@ export class InvisionGuest {
   }
 
   addGroup(row) {
-    this.groups.set(str(row.g_id), { masks: items(row.g_perm_id), mayLook: num(row.g_view_board) !== 0, others: row.g_other_topics === undefined || num(row.g_other_topics) !== 0 });
+    this.groups.set(str(row.g_id), { masks: items(row.g_perm_id), mayLook: num(row.g_view_board) !== 0, others: num(row.g_other_topics) !== 0 });
   }
 
   addPermission(row) {
@@ -82,7 +107,9 @@ export class InvisionGuest {
     const list = (name) => fromArray(array, name) ?? row[name];
     return {
       show: list("show_perms"), read: list("read_perms"), download: list("download_perms"), password: str(row.password),
-      freeGroups: items(row.password_override), minPosts: num(row.min_posts_view), others: row.can_view_others === undefined || row.can_view_others === null || num(row.can_view_others) !== 0,
+      freeGroups: items(row.password_override), others: num(row.can_view_others) !== 0,
+      // No number: nobody knows how many posts it took.
+      minPosts: row.min_posts_view === null ? Infinity : num(row.min_posts_view),
     };
   }
 

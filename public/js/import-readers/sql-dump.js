@@ -450,6 +450,8 @@ function parseInsert(sql, known) {
     throw new Error(`The backup has rows for the table "${table}" but not its layout (CREATE TABLE). Export again with "structure and data".`);
   }
   const rows = [];
+  /** Columns with a NULL in at least one of these rows. */
+  const nulls = new Set();
   do {
     lx.expect("(");
     const row = {};
@@ -459,13 +461,19 @@ function parseInsert(sql, known) {
         const value = readValue(lx);
         const name = columns[col];
         if (name !== undefined) row[name] = value;
+        if (value === null) nulls.add(name);
         col += 1;
       } while (lx.eat(","));
       lx.expect(")");
     }
+    // A row that is cut short doesn't say what its last columns hold.
+    for (; col < columns.length; col += 1) {
+      row[columns[col]] = null;
+      nulls.add(columns[col]);
+    }
     rows.push(row);
   } while (lx.eat(","));
-  return { table, rows };
+  return { table, rows, columns, nulls };
 }
 
 function makeTest(filter) {
@@ -473,7 +481,10 @@ function makeTest(filter) {
   return (t) => filter.has(t);
 }
 
-/** Every row of the wanted tables, in file order. */
+/** Every row of the wanted tables, in file order. `options.onCreateTable(table,
+ *  columns)` hears every CREATE TABLE, `options.onColumns(table, columns, nulls)`
+ *  what each INSERT brings, before its rows: the columns it fills and the ones
+ *  among them that are NULL in some row. */
 export async function* rows(
   chunks,
   wantTables,
@@ -495,6 +506,7 @@ export async function* rows(
     for (const sql of statements) {
       if (new Lexer(sql).word().text.toUpperCase() === "CREATE") continue;
       const parsed = parseInsert(sql, columns);
+      if (parsed.rows.length > 0) options.onColumns?.(parsed.table, parsed.columns, parsed.nulls);
       for (const row of parsed.rows) yield { table: parsed.table, row };
     }
   }

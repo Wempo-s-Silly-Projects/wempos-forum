@@ -168,6 +168,33 @@ test("Burning Board: 'never' and missing rights keep the whole forum shut", asyn
   assert.ok(!(await collect(readBurningboard, wbb4({ change: { wbb1_board: priv } }))).posts.some((p) => p.placeId === "2"));
 });
 
+test("Burning Board: a board's setting that can't be read in full shuts that board", async () => {
+  const onBoard2 = async (text) => (await collect(readBurningboard, text)).posts.some((p) => p.placeId === "2");
+  const acl = (row) => ({ wcf1_acl_option_to_group: (cols, list) => [cols, [...list, { optionID: 1, objectID: 2, groupID: 7, optionValue: 1, ...row }]] });
+  assert.ok(await onBoard2(wbb4({ change: acl({}) })), "somebody else's right");
+  assert.ok(!(await onBoard2(wbb4({ change: acl({ optionID: 99 }) }))), "an option nobody knows");
+  assert.ok(!(await onBoard2(wbb4({ change: acl({ groupID: null }) }))), "nobody knows whose");
+  const typeless = { wcf1_acl_option: (cols, list) => [cols, [...list, { optionID: 98, objectTypeID: 77, optionName: "canViewBoard" }]] };
+  assert.ok(!(await onBoard2(wbb4({ change: { ...typeless, ...acl({ optionID: 98 }) } }))), "a type nobody knows");
+  const three = (row) => wbb3({ change: { wbb1_1_board_to_group: (cols, list) => [cols, [...list, { boardID: 2, groupID: 7, canViewBoard: -1, canEnterBoard: -1, canReadThread: -1, canDownloadAttachment: -1, ...row }]] } });
+  assert.ok(await onBoard2(three({})));
+  for (const row of [{ groupID: null }, { canViewBoard: null }, { canEnterBoard: null }, { groupID: 2, canReadThread: null }]) assert.ok(!(await onBoard2(three(row))), JSON.stringify(row));
+});
+
+test("Burning Board: rights nobody can name stop the import", async () => {
+  const empty = (cols) => [cols, []];
+  const without = (name) => (cols, list) => [cols, list.filter((row) => !row.optionName.endsWith(name))];
+  const refused = (text) => assert.rejects(collect(readBurningboard, text), /^Error: This backup doesn't say what the WoltLab Burning Board rights/);
+  for (const name of ["wcf1_acl_option", "wcf1_object_type", "wcf1_user_group_option"]) await refused(wbb4({ change: { [name]: empty } }));
+  for (const right of ["canViewBoard", "canEnterBoard", "canReadThread"]) {
+    await refused(wbb4({ change: { wcf1_acl_option: without(right) } }));
+    await refused(wbb4({ change: { wcf1_user_group_option: without(right) } }));
+    await refused(wbb3({ change: { wcf1_group_option: without(right) } }));
+  }
+  const plain = await collect(readBurningboard, wbb4({ change: { wcf1_acl_option: empty, wcf1_acl_option_to_group: empty } }));
+  assert.ok(plain.posts.length > 0, "no board has settings of its own");
+});
+
 test("Burning Board: titles, text, quotes, moved threads, polls, files, edits", async () => {
   for (const [text, isV3] of [[wbb3(), true], [wbb4(), false]]) {
     const r = await collect(readBurningboard, text, SITE);
@@ -304,7 +331,7 @@ test("Burning Board: 50 MB of posts stream through with flat memory", async (t) 
   const reopen = async function* () {
     yield wbb4({ posts: [POSTS[1]] });
     for (let at = 0; at < BIG_POSTS; at += 100) {
-      yield `INSERT INTO \`wbb1_post\` (postID,threadID,userID,username,message,time) VALUES ${Array.from({ length: 100 }, (_, i) => `(${1000 + at + i},10,1,'Ann','${at + i} ${words}',${1300000000 + at})`).join(",")};\n`;
+      yield `INSERT INTO \`wbb1_post\` (postID,threadID,userID,username,message,time,isDeleted,isDisabled) VALUES ${Array.from({ length: 100 }, (_, i) => `(${1000 + at + i},10,1,'Ann','${at + i} ${words}',${1300000000 + at},0,0)`).join(",")};\n`;
     }
   };
   let size = 0;
