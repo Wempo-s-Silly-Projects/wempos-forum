@@ -32,6 +32,7 @@
 // reload) never doubles anything.
 import { needKnownAddons, UNLISTED_ADDONS, UnknownAddonsError } from "./addons.js";
 import { sqlTextOpener } from "./archive.js";
+import { readBurningboard } from "./burningboard.js";
 import { BACKUP_FILE_PREFIX, readDiscourse } from "./discourse.js";
 import { readFlarum } from "./flarum.js";
 import { readMybb } from "./mybb.js";
@@ -43,6 +44,7 @@ import { gunzipIfNeeded, readTar } from "./tar.js";
 import {
   encodeImageFrame, gzipBytes, imageSeq, MAX_UPLOAD_PIECE_BYTES, RECORDS_PIECE_TEXT_BYTES, recordLines, STAGE_IMAGE_PREFIX,
 } from "./upload-format.js";
+import { readVbulletin } from "./vbulletin.js";
 import { readXenforo } from "./xenforo.js";
 
 const RETRIES = 6;
@@ -82,7 +84,7 @@ async function* fileBytes(file, onBytes) {
   }
 }
 
-const SQL_READERS = { phpbb: readPhpbb, xenforo: readXenforo, mybb: readMybb, flarum: readFlarum };
+const SQL_READERS = { phpbb: readPhpbb, xenforo: readXenforo, mybb: readMybb, flarum: readFlarum, vbulletin: readVbulletin, burningboard: readBurningboard };
 
 function readerFor({ source, oldSiteUrl, harmlessAddons }, reopen) {
   const onAddons = (on) => needKnownAddons(source, on, harmlessAddons);
