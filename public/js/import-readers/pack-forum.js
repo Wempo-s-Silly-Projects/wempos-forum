@@ -175,6 +175,7 @@ class RowSender {
   static LIMIT = 1_700_000;
   #rows = new Map();
   #going = new Set();
+  #failure = null;
   #send;
   #width;
 
@@ -197,15 +198,20 @@ class RowSender {
     waiting.rows = [];
     waiting.size = 0;
     while (this.#going.size >= this.#width) await Promise.race(this.#going);
-    const going = this.#send(table, body).finally(() => this.#going.delete(going));
-    // The error comes out of the race above or of finish(), whichever is first.
-    going.catch(() => {});
+    this.#stopIfFailed();
+    // Nobody may be waiting when a request fails, so the first failure is kept.
+    const going = this.#send(table, body).catch((error) => { this.#failure ??= { error }; }).finally(() => this.#going.delete(going));
     this.#going.add(going);
+  }
+
+  #stopIfFailed() {
+    if (this.#failure) throw this.#failure.error;
   }
 
   async finish() {
     for (const [table, waiting] of this.#rows) if (waiting.rows.length) await this.#put(table, waiting);
     await Promise.all(this.#going);
+    this.#stopIfFailed();
   }
 }
 

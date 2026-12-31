@@ -267,6 +267,18 @@ test("an old member signs in with the old password, by either name, and keeps th
   assert.notEqual(row(env, "SELECT password_hash FROM users WHERE username = 'ann'").password_hash, "!");
 });
 
+test("a forum with a piece the server turned down never opens", async () => {
+  for (const table of ["threads", "cards", "lists", "links", "members", "names", "missing"]) {
+    const { env, io } = await importWorld();
+    const put = async (path, body) => {
+      if (path.includes(`table=${table}`)) throw Object.assign(new Error("turned down"), { status: 400 });
+      return io.put(path, body);
+    };
+    await assert.rejects(runPackedUpload(fileOf(MYBB), REQUEST, { ...io, put }), /turned down/, table);
+    assert.equal(row(env, "SELECT status FROM packed_forums").status, "filling", table);
+  }
+});
+
 test("a slow old password takes more requests, and a wrong one still fails", async () => {
   const rounds = 64_000;
   const hash = pbkdf2Sync("correct horse", "salty", rounds, 32, "sha256").toString("hex");
