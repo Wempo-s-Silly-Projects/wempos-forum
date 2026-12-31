@@ -276,6 +276,12 @@ test("maintenance: everybody but the owner is out, feeds included, and only the 
       for (const path of ["/api/posts", "/api/site", "/feed.xml", "/llms.txt"]) assert.deepEqual(await lookAt(person, path), closed, `${path} for ${person.name}`);
       assert.equal((await lookAt(person, "/api/version"))[0], 200);
     }
+    // An agent that asks for the problem format is told the same, and when to come back.
+    assert.deepEqual(await guest.page.evaluate(async () => {
+      const answer = await fetch("/api/posts", { cache: "no-store", headers: { Accept: "application/problem+json" } });
+      const { status, code, retryable, retry_after: wait } = await answer.json();
+      return [answer.headers.get("content-type").split(";")[0], status, code, retryable, wait];
+    }), ["application/problem+json", 503, "maintenance_mode", true, 60]);
     assert.deepEqual([(await lookAt(guest, "/api/session"))[0], await lookAt(me.person, "/api/session")], [200, closed]);
     assert.equal((await asks(owner, "GET", "/api/posts")).posts.length > 0, true, "the owner looks around");
     for (const name of [me.username, "admin_c"]) {
@@ -317,6 +323,9 @@ test("a forum that needs signing in tells a guest nothing it wrote, not even its
       });
       assert.deepEqual(Object.values(forGuest).map(({ status }) => status), [403, 403, 403, 403, 403, 200]);
       assert.equal(JSON.stringify(forGuest).includes(notice), false);
+      // Whoever is in a picture may ask for it to be gone without an account.
+      const asked = await callAs(guest, "POST", "/api/take-it-down", {});
+      assert.ok(asked.status === 400 && asked.data.code !== "sign_in_required", JSON.stringify(asked));
       // The page itself carries the settings a guest needs to sign up, and no more.
       const shell = (await textOf(guest, "/signin")).text;
       const carried = await guest.page.evaluate((html) =>
