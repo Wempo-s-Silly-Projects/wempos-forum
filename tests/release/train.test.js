@@ -302,6 +302,17 @@ test("a site in maintenance on purpose stays there, and the build is still teste
   assert.equal(world.versions.get("new-1")?.vars["MAINTENANCE_MODE"], "off");
   assert.equal(world.shareOf(report.candidate ?? ""), 100);
   assert.match(report.warnings.join(), /in maintenance/);
+  assert.deepEqual(world.shares, [{ versionId: report.candidate, percentage: 100 }], "the open test copy doesn't stay behind");
+});
+
+test("a test copy that can't be put away is a warning, not a rollback", async () => {
+  const world = new World({ MAINTENANCE_MODE: "on" });
+  const alone = (shares) => shares.length === 1 && shares[0].versionId !== OLD;
+  world.deployFails = (shares) => (alone(shares) ? "before" : "no");
+  const report = await ship(world);
+  assert.equal(report.outcome, "shipped", report.reason);
+  assert.equal(world.shareOf(report.candidate), 100);
+  assert.match(report.warnings.join(), /test copy/);
 });
 
 test("a release that finds a split already running stops", async () => {

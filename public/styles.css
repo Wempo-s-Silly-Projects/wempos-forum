@@ -972,7 +972,8 @@ textarea,
 
 .button-danger {
   color: #fff;
-  background: var(--coral);
+  /* a touch darker than the red text, so white on it reaches 4.5:1 */
+  background: color-mix(in srgb, var(--coral) 95%, #000);
 }
 
 .button-danger:hover:not(:disabled) {
