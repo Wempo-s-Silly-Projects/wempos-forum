@@ -99,6 +99,24 @@ export function card(person, postId) {
   return person.page.locator(`article.post-card[data-post-id="${postId}"]`).first();
 }
 
+// Opens a list of posts and says whether this one is in it. Other specs post at
+// the same time and a page holds twenty, so it loads older posts until a whole
+// page is older than this one: then a "no" is a real no. (One old post further up
+// doesn't count, a new reply lifts those.)
+export async function isListed(person, postId, path = "/") {
+  await person.goto(path);
+  const cards = person.page.locator("article.post-card");
+  const older = person.page.locator('[data-action="load-more"]');
+  for (let seen = 0; ;) {
+    await cards.nth(seen).waitFor();
+    const ids = await cards.evaluateAll((all) => all.map((one) => Number(one.dataset.postId)));
+    if (ids.includes(postId)) return true;
+    if (ids.slice(seen).every((id) => id < postId) || await older.count() === 0) return false;
+    seen = ids.length;
+    await older.click();
+  }
+}
+
 // A control on a card: in sight, or tucked into the card's More menu (the
 // thread root's grouped More or a reply's ⋯ menu). Opens the menu if needed.
 // After an action the page redraws the card and may open More again by itself,
