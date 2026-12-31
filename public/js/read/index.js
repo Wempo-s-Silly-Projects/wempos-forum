@@ -72,7 +72,7 @@ export default {
     [() => import("./feed.js"), { pages: ["home", "category", "mine"], actions: ["load-more"] }],
     [() => import("./post.js"), {
       pages: ["post"], forms: ["thread-slowmode", "thread-tags"],
-      actions: ["load-older-replies", "reply-to", "expand-sub-replies", "poll-vote", "poll-unvote", "poll-close", "poll-deadline"],
+      actions: ["load-older-replies", "load-newer-replies", "reply-to", "expand-sub-replies", "poll-vote", "poll-unvote", "poll-close", "poll-deadline"],
     }],
     [() => import("./card-actions.js"), {
       actions: ["reaction", "toggle-bookmark", "toggle-subscribe", "toggle-thread-mute", "pin-clear", "featured-link-edit", "suggestion-status", "delete-post", "edit-history"],

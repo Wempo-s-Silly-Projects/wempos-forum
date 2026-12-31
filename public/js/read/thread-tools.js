@@ -20,7 +20,7 @@
 
 // Finding your way in a long conversation: who's in it, a list of its
 // replies, jumps, a filter, what's new since last time, and the j and k keys.
-import { el, isPickingWord, isTyping, jumpTo, reducedMotion } from "../core/dom.js";
+import { el, isPickingWord, isTyping, jumpTo, reducedMotion, setMessage } from "../core/dom.js";
 import { t, tn } from "../core/i18n.js";
 import { device } from "../core/storage.js";
 import { timeAgo } from "../core/time.js";
@@ -41,16 +41,19 @@ export const topReply = (replies) => replies.filter(({ likeCount }) => Number(li
   .reduce((best, reply) => (best && best.likeCount >= reply.likeCount ? best : reply), null);
 export const peopleIn = (posts) => new Set(posts.map(({ author }) => author?.username?.toLowerCase()).filter(Boolean)).size;
 
-export function glance(post, replies, root) {
+export function glance(post, replies, root, { isLong = false } = {}) {
   const top = topReply(replies);
+  if (isLong && !top) return null;
   const show = () => {
     const card = cardFor(root, top.id);
+    if (!card) return;
     jumpTo(card, "center");
     card.classList.add("post-spotlight");
     setTimeout(() => card.classList.remove("post-spotlight"), SPOTLIGHT_MS);
   };
   return el("div", { class: "thread-glance", role: "group", "aria-label": t("glance.label") },
-    el("span", { class: "thread-glance-fact", text: tn("glance.people", peopleIn([post, ...replies])) }),
+    // Only some of a long thread is here, so its people can't be counted.
+    !isLong && el("span", { class: "thread-glance-fact", text: tn("glance.people", peopleIn([post, ...replies])) }),
     top && plainButton("button-quiet thread-glance-top", "award", tn("glance.topReply", Number(top.likeCount), { name: top.author?.username ?? t("glance.aMember") }), show));
 }
 
@@ -60,6 +63,20 @@ const FEW = 3;
 const ENOUGH_TO_LIST = 8;
 const OPEN_KEY = "forum-thread-outline:u";
 export const forgetOutline = () => device.removeAll(OPEN_KEY);
+
+/** In a long thread most replies aren't on the page, so these ask the forum (thread-jumps.js). */
+function farJumps(far, rootCard, { userId, userName, starterName }) {
+  const button = (name, picture, text, go) => plainButton(`button-quiet ${name}`, picture, t(text), () => {
+    go().then((found) => { if (!found) setMessage(t("threadJumps.nothingMember")); }, ({ message }) => setMessage(message, true));
+  });
+  return [
+    button("latest-reply-jump", "arrow-down", "post.latestReply", far.latest),
+    button("first-reply-jump", "history", "threadJumps.firstReply", far.first),
+    userId && button("my-reply-jump", "person", "post.myReply", () => far.next("by", userName, true)),
+    starterName && button("author-reply-jump", "user-round", "post.nextAuthorReply", () => far.next("by", starterName)),
+    plainButton("button-quiet first-post-jump", "arrow-up", t("post.firstPost"), () => jumpTo(rootCard)),
+  ].filter(Boolean);
+}
 
 function jumps(list, replies, rootCard, { userId, starterId }) {
   const button = (name, picture, text, find, block = "center") => plainButton(`button-quiet ${name}`, picture, t(text), () => jumpTo(find(), block));
@@ -92,11 +109,13 @@ function followReading(list, entries, signal) {
     const card = cardFor(list, dataset.replyId);
     if (card) watcher.observe(card);
   }
-  signal.addEventListener("abort", () => watcher.disconnect());
+  const stop = () => watcher.disconnect();
+  signal.addEventListener("abort", stop);
+  return stop;
 }
 
 function outline(list, replies, rootCard, options) {
-  const quick = jumps(list, replies, rootCard, options);
+  const quick = options.far ? farJumps(options.far, rootCard, options) : jumps(list, replies, rootCard, options);
   const listed = replies.length >= ENOUGH_TO_LIST;
   if (!quick.length && !listed) return null;
   const entries = listed ? replies.map(({ id, author, createdAt }) => el("button", {
@@ -123,9 +142,10 @@ function outline(list, replies, rootCard, options) {
     for (const part of parts) part.hidden = !open;
   };
   toggle.setAttribute("aria-controls", parts.map(({ id }) => id).join(" "));
-  setOpen(Boolean(options.userId) && device.get(OPEN_KEY + options.userId) === "open");
-  if (listed) followReading(list, entries, options.signal);
-  return el("nav", { class: "thread-outline", "aria-label": t("outline.label") }, toggle, parts);
+  setOpen(options.isOpen ?? (Boolean(options.userId) && device.get(OPEN_KEY + options.userId) === "open"));
+  const stop = listed ? followReading(list, entries, options.signal) : () => {};
+  const nav = el("nav", { class: "thread-outline", "aria-label": t("outline.label") }, toggle, parts);
+  return { nav, stop };
 }
 
 // ---- Filter
@@ -177,9 +197,26 @@ function replyFilter(list) {
   return el("div", { class: "reply-filter", role: "search", "aria-label": t("replyFilter.label") }, input, clear, status);
 }
 
-/** The bar above the replies, or null when there are only a few. hasOlder: more replies than the ones on the page. */
+const redraws = new WeakMap();
+/** Other replies are on the page now: the list of them is made again. */
+export const toolsAgain = (list) => redraws.get(list)?.();
+
+/**
+ * The bar above the replies, or null when there are only a few. far and form: the
+ * jumps of a thread that's longer than the page (thread-jumps.js).
+ */
 export function threadTools(list, replies, rootCard, options) {
-  const tools = [outline(list, replies, rootCard, options), replies.length + (options.hasOlder ? 1 : 0) >= FEW && replyFilter(list)].filter(Boolean);
+  const { far, form } = options;
+  let now = outline(list, replies, rootCard, options);
+  const tools = [now?.nav, far ? form : replies.length >= FEW && replyFilter(list)].filter(Boolean);
+  if (far) {
+    redraws.set(list, () => {
+      const again = outline(list, cardsOf(list).map(({ reply }) => reply), rootCard, { ...options, isOpen: now.nav.firstElementChild.getAttribute("aria-expanded") === "true" });
+      now.stop();
+      now.nav.replaceWith(again.nav);
+      now = again;
+    });
+  }
   return tools.length ? el("div", { class: "thread-tools" }, tools) : null;
 }
 
@@ -200,13 +237,22 @@ function readSeen(key) {
 
 /** The newest reply seen in a post, added to what's remembered; the ones not opened for longest go. */
 export function addSeen(seen, postId, id, at = Date.now()) {
-  const next = { ...seen, [postId]: { id: Math.max(id, seen[postId]?.id ?? 0), at } };
+  const next = { ...seen, [postId]: { ...seen[postId], id: Math.max(id, seen[postId]?.id ?? 0), at } };
   return Object.fromEntries(Object.entries(next).sort(([, a], [, b]) => (b?.at ?? 0) - (a?.at ?? 0)).slice(0, MOST_THREADS));
 }
 
+const seenKey = (userId) => (userId ? `${SEEN_KEY}:u${userId}` : SEEN_KEY);
+
+/** Where somebody was in a long thread, for next time. */
+export function rememberPlace(postId, place, userId) {
+  const seen = addSeen(readSeen(seenKey(userId)), postId, 0);
+  device.set(seenKey(userId), JSON.stringify({ ...seen, [postId]: { ...seen[postId], place } }));
+}
+export const placeIn = (postId, userId) => Number(readSeen(seenKey(userId))[postId]?.place) || null;
+
 /** Marks what's new since the last visit, and remembers this one. */
 export function markNew(postId, replies, list, userId) {
-  const key = userId ? `${SEEN_KEY}:u${userId}` : SEEN_KEY;
+  const key = seenKey(userId);
   const seen = readSeen(key);
   const last = seen[postId]?.id;
   device.set(key, JSON.stringify(addSeen(seen, postId, Math.max(0, ...replies.map(({ id }) => id)))));

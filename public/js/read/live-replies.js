@@ -25,6 +25,7 @@ import { api } from "../core/api.js";
 import { emit } from "../core/bus.js";
 import { el } from "../core/dom.js";
 import { onLive, watchPost } from "../core/live.js";
+import { edgesOf, setEdges } from "./thread-window.js";
 import { announce, cardId, cardOf, finishReplies, listOf, markStarter, repliesText, replyCards, replyList, subReplies, subRepliesOf } from "./reply-cards.js";
 
 // Everybody with the page open hears it at once; they don't all ask at once.
@@ -89,9 +90,9 @@ function keepWriting(change) {
 function addReplies(page, fresh) {
   const { main, postId } = page;
   const shown = [...listOf(main, postId)?.children ?? []].map(cardId).filter(Boolean);
-  const missing = missingReplies(fresh, shown, Boolean(main.querySelector("[data-action='load-older-replies']")));
-  if (!missing.length) return;
   const list = listOf(main, postId) ?? replyList(page);
+  const missing = missingReplies(fresh, shown, edgesOf(list).before !== null);
+  if (!missing.length) return;
   // The first reply takes the place of "no replies yet".
   if (!list.isConnected) page.emptyNote?.replaceWith(list);
   const cards = replyCards(missing, postId);
@@ -102,12 +103,13 @@ function addReplies(page, fresh) {
       else list.append(card);
     }
     finishReplies(list, cards, missing, cardOf(main, postId));
+    setEdges(list, {});
   });
   announce(list);
   emit("replies-added", list);
 }
 
-function addSubReplies(page, parent, fresh) {
+function addSubReplies(page, parent, { replies: fresh, nextBefore }) {
   if (!fresh.length) return;
   const id = cardId(parent);
   let button = parent.querySelector("[data-action='expand-sub-replies']");
@@ -117,14 +119,19 @@ function addSubReplies(page, parent, fresh) {
     row.insertBefore(button, more);
   }
   const group = subRepliesOf(page.main, id);
-  button.dataset.replyCount = fresh.length;
-  button.textContent = repliesText(fresh.length, Boolean(group && !group.hidden));
-  const missing = group ? missingReplies(fresh, [...group.children].map(cardId), false) : [];
+  // One page isn't all of them when there are many: then this one is one more.
+  const count = nextBefore === null ? fresh.length : Number(button.dataset.replyCount) + 1;
+  button.dataset.replyCount = count;
+  button.textContent = repliesText(count, Boolean(group && !group.hidden));
+  // With newer ones still behind a button, that button brings this one too.
+  if (!group || edgesOf(group).after !== null) return;
+  const missing = missingReplies(fresh, [...group.children].map(cardId).filter(Boolean), edgesOf(group).before !== null);
   if (!missing.length) return;
   keepWriting(() => {
     group.querySelector(":scope > .empty-state")?.remove();
     group.append(...subReplies(id, missing).children);
   });
+  setEdges(group, {});
   markStarter(group, missing, page.starterId);
   announce(group);
 }
@@ -132,17 +139,20 @@ function addSubReplies(page, parent, fresh) {
 async function catchUp(page, news, everything) {
   const { main, postId, signal } = page;
   const isNew = ({ id }) => !cardOf(main, id);
-  if (everything || news.some((reply) => reply.parent === postId && isNew(reply))) {
-    const shown = [...listOf(main, postId)?.children ?? []].map(cardId);
+  const list = listOf(main, postId);
+  // Somewhere in the middle of a long thread: the button for newer ones brings them.
+  const isAtEnd = !list || edgesOf(list).after === null;
+  if (isAtEnd && (everything || news.some((reply) => reply.parent === postId && isNew(reply)))) {
+    const shown = [...list?.children ?? []].map(cardId);
     const fresh = await newest(postId, Math.max(0, ...shown));
     if (signal.aborted) return;
     addReplies(page, fresh);
   }
   const parents = [...new Set(news.filter((reply) => reply.parent !== postId && isNew(reply)).map(({ parent }) => parent))].slice(-MOST_PARENTS);
   for (const parent of parents.map((id) => cardOf(main, id)).filter(Boolean)) {
-    const { replies } = await read(cardId(parent));
+    const answer = await read(cardId(parent));
     if (signal.aborted) return;
-    addSubReplies(page, parent, replies);
+    addSubReplies(page, parent, answer);
   }
 }
 

@@ -62,7 +62,7 @@ const READING = [
       errors: [400],
     }),
   get("/api/posts/{id}", "getPost", "One post or reply with its newest replies", Schema.PostDetail, { ...read, ...gone }),
-  get("/api/posts/{id}/replies", "listReplies", "Older replies to a post, 100 at a time, or the ones around a reply, a time, a member's reply or a text",
+  get("/api/posts/{id}/replies", "listReplies", "Older replies to a post, 80 at a time, or the ones around a reply, a time, a member's reply or a text",
     shape({
       replies: list(Schema.Reply), nextBefore: maybe(whole),
       "nextAfter?": note("send it back as `after` for the replies that follow", maybe(whole)),
@@ -71,7 +71,7 @@ const READING = [
       ...read,
       query: {
         before: id, after: id, around: id, at: note("a time in seconds since 1970", whole), by: note("a username", text), word: note("up to 100 characters", text),
-        past: note("with by or word: go on from this reply", id), dir: note("with by or word", words("next", "prev")), limit: note("1 to 100", whole),
+        past: note("with by or word: go on from this reply", id), dir: note("with by or word", words("next", "prev")), limit: note("1 to 80", whole),
       },
       errors: [400, 404],
     }),

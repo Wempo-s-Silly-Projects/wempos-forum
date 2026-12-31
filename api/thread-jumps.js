@@ -36,6 +36,7 @@ const MAX_WORD_CHARS = 100;
 const FIRST_TRIP = 2;
 const MOST_ROWS = 128;
 const CHECKS = 12;
+const CROWD = 60;
 const SEPARATOR = String.fromCharCode(30);
 const TEXT_AFTER = String.fromCharCode(31);
 
@@ -48,20 +49,42 @@ function thread(env, viewer, opened) {
   return { env, viewer, opened: Number(opened.id), root: nested ? Number(opened.parent_id) : Number(opened.id), nested, openAuthors: new Map() };
 }
 
-// Asks which of these members' replies the viewer may read, unless known.
+// Everybody whose replies this viewer may not read, or null when there are more than `most`.
+async function shutAuthors(env, viewer, most) {
+  const blocks = blockBinds(viewer);
+  const [banned, blocked] = await Promise.all([
+    rows(db(env).prepare("SELECT user_id AS id FROM bans LIMIT ?").bind(most + 1)),
+    blocks.length
+      ? rows(db(env).prepare("SELECT blocked_id AS id FROM blocks WHERE blocker_id = ? UNION ALL SELECT blocker_id FROM blocks WHERE blocked_id = ? LIMIT ?").bind(...blocks, most + 1))
+      : [],
+  ]);
+  return banned.length + blocked.length > most ? null : new Set([...banned, ...blocked].map(({ id }) => Number(id)));
+}
+
+/** Which of these members' replies the viewer may read, as a set of ids. */
+export async function openAuthors(env, viewer, ids) {
+  // For a crowd it's cheaper to read who was ever banned or blocked, as long as those are fewer.
+  const maybeShut = ids.length > CROWD ? await shutAuthors(env, viewer, Math.floor(ids.length / 2)) : null;
+  const asked = maybeShut ? ids.filter((id) => maybeShut.has(id)) : ids;
+  // The public part of the filter is the index's own; this is about the author.
+  const open = asked.length ? await rows(db(env).prepare(
+    `SELECT a.author_id AS id FROM (SELECT value AS author_id, 'public' AS visibility FROM json_each(?)) a WHERE ${openReplySql("a", viewer)}`,
+  ).bind(JSON.stringify(asked), ...blockBinds(viewer))) : [];
+  return new Set([...open.map(({ id }) => Number(id)), ...(maybeShut ? ids.filter((id) => !maybeShut.has(id)) : [])]);
+}
+
 async function learnAuthors(place, ids) {
   const unknown = [...new Set(ids)].filter((id) => !place.openAuthors.has(id));
   if (!unknown.length) return;
-  // The public part of the filter is the index's own; this is about the author.
-  const open = await rows(db(place.env).prepare(
-    `SELECT a.author_id AS id FROM (SELECT value AS author_id, 'public' AS visibility FROM json_each(?)) a WHERE ${openReplySql("a", place.viewer)}`,
-  ).bind(JSON.stringify(unknown), ...blockBinds(place.viewer)));
-  const found = new Set(open.map(({ id }) => Number(id)));
-  for (const id of unknown) place.openAuthors.set(id, found.has(id));
+  const open = await openAuthors(place.env, place.viewer, unknown);
+  for (const id of unknown) place.openAuthors.set(id, open.has(id));
 }
 
-/** Every indexed reply from `from` on, a trip at a time, in order. `needles` narrows it to rows holding one of them. */
-async function* indexed(place, { from, isNext, column = "who", needles }) {
+/**
+ * Every indexed reply from `from` on, a trip at a time, in order. `needles` narrows
+ * it to rows holding one of them, `since` to rows with something that new.
+ */
+async function* indexed(place, { from, isNext, column = "who", needles, since = 0 }) {
   const order = isNext ? "" : " DESC";
   const holds = needles.map(() => `instr(${column}, ?)`).join(" OR ");
   const start = !isNext || from === 0 ? from : Number(await scalar(db(place.env)
@@ -70,8 +93,8 @@ async function* indexed(place, { from, isNext, column = "who", needles }) {
   for (let size = FIRST_TRIP, isFirst = true; ; size = Math.min(size * 4, MOST_ROWS), isFirst = false) {
     const compare = isNext ? (isFirst ? ">=" : ">") : (isFirst ? "<=" : "<");
     const found = await rows(db(place.env).prepare(
-      `SELECT first_id, who${column === "who" ? "" : `, ${column}`} FROM thread_index WHERE root_id = ? AND first_id ${compare} ? AND (${holds}) ORDER BY first_id${order} LIMIT ${size}`,
-    ).bind(place.root, edge, ...needles));
+      `SELECT first_id, who${column === "who" ? "" : `, ${column}`} FROM thread_index WHERE root_id = ? AND first_id ${compare} ? AND newest >= ? AND (${holds}) ORDER BY first_id${order} LIMIT ${size}`,
+    ).bind(place.root, edge, since, ...needles));
     if (found.length) yield found.flatMap((row) => entriesOf(row, isNext));
     if (found.length < size) return;
     edge = Number(found.at(-1).first_id);
@@ -84,19 +107,19 @@ function entriesOf(row, isNext) {
     return [Number(entry.slice(0, at)), entry.slice(at + 1)];
   }));
   return row.who.split(SEPARATOR).filter(Boolean).map((entry) => {
-    const [parent, author, id] = entry.split(" ");
-    return { id: Number(id), parent: Number(parent), author: Number(author.slice(1)), text: texts?.get(Number(id)) ?? "" };
+    const [parent, author, id, at] = entry.split(" ");
+    return { id: Number(id), parent: Number(parent), author: Number(author.slice(1)), at: Number(at), text: texts?.get(Number(id)) ?? "" };
   }).sort((a, b) => (isNext ? a.id - b.id : b.id - a.id));
 }
 
 const beyond = (from, isNext, isInclusive) => ({ id }) => (isInclusive && id === from) || (isNext ? id > from : id < from);
 
-/** Up to `want` ids of readable replies right on the opened post, going away from `from`. */
-async function directIds(place, { from, isNext, isInclusive = false, want }) {
+/** Up to `want` ids of readable replies right on the opened post and no older than `since`, going away from `from`. */
+async function directIds(place, { from, isNext, isInclusive = false, want, since = 0 }) {
   const ids = [];
   const isBeyond = beyond(from, isNext, isInclusive);
-  for await (const entries of indexed(place, { from, isNext, needles: [`${SEPARATOR}${place.opened} @`] })) {
-    let left = entries.filter((entry) => entry.parent === place.opened && isBeyond(entry));
+  for await (const entries of indexed(place, { from, isNext, needles: [`${SEPARATOR}${place.opened} @`], since })) {
+    let left = entries.filter((entry) => entry.parent === place.opened && entry.at >= since && isBeyond(entry));
     for (let checks = want; left.length && ids.length < want; checks *= 2) {
       left = left.filter(({ author }) => place.openAuthors.get(author) !== false);
       const next = left.slice(0, checks);
@@ -174,9 +197,8 @@ async function exactly(place, id) {
   return row ? asTarget(place, row) : null;
 }
 
-const firstSince = async (place, seconds) => Number(await scalar(db(place.env).prepare(
-  "SELECT id FROM posts WHERE parent_id = ? AND visibility = 'public' AND created_at >= ? ORDER BY created_at, id LIMIT 1",
-).bind(place.opened, seconds)) ?? END); // later than everything: the end
+// In the order of the thread, also when replies that were moved here are older than their place.
+const firstSince = async (place, since) => (await directIds(place, { from: 0, isNext: true, want: 1, since }))[0] ?? END;
 
 // ---- the window around it --------------------------------------------------------
 

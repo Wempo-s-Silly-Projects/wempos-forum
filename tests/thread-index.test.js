@@ -31,13 +31,13 @@ const lower = (text) => text.replace(/[A-Z]/g, (letter) => letter.toLowerCase())
 
 /** What the index should hold, worked out from the posts. */
 function expected(run) {
-  const posts = new Map(run("SELECT id, parent_id, author_id, body, visibility FROM posts").map((post) => [post.id, post]));
+  const posts = new Map(run("SELECT id, parent_id, author_id, body, visibility, created_at FROM posts").map((post) => [post.id, post]));
   const entries = [];
   const under = {};
   for (const post of posts.values()) {
     if (!post.parent_id || post.visibility !== "public") continue;
     const above = posts.get(post.parent_id);
-    entries.push({ root: above.parent_id ?? above.id, id: post.id, parent: post.parent_id, author: post.author_id, text: lower(post.body.replaceAll(RS, " ").slice(0, 20_000)) });
+    entries.push({ root: above.parent_id ?? above.id, id: post.id, parent: post.parent_id, author: post.author_id, at: post.created_at, text: lower(post.body.replaceAll(RS, " ").slice(0, 20_000)) });
     if (above.parent_id) under[`${post.parent_id}/${post.author_id}`] = (under[`${post.parent_id}/${post.author_id}`] ?? 0) + 1;
   }
   return { entries: entries.sort((a, b) => a.id - b.id), under };
@@ -46,13 +46,15 @@ function expected(run) {
 function held(run) {
   const entries = [];
   for (const row of run("SELECT * FROM thread_index ORDER BY root_id, first_id")) {
-    const who = row.who.split(RS).filter(Boolean).map((entry) => /^(\d+) @(\d+) (\d+)$/.exec(entry).slice(1).map(Number));
+    const who = row.who.split(RS).filter(Boolean).map((entry) => /^(\d+) @(\d+) (\d+) (\d+)$/.exec(entry).slice(1).map(Number));
     const words = new Map(row.words.split(RS).filter(Boolean).map((entry) => [Number(entry.split(US, 1)[0]), entry.slice(entry.indexOf(US) + 1)]));
     assert.equal(who.length, row.n, "a row knows how many replies it holds");
     assert.equal(words.size, row.n);
-    for (const [parent, author, id] of who) entries.push({ root: row.root_id, id, parent, author, text: words.get(id) });
+    for (const [parent, author, id, at] of who) entries.push({ root: row.root_id, id, parent, author, at, text: words.get(id) });
+    assert.ok(row.newest >= Math.max(...who.map(([, , , at]) => at)), "a row says how new it gets");
   }
-  const under = Object.fromEntries(run("SELECT * FROM thread_index_under").map((row) => [`${row.parent_id}/${row.author_id}`, row.n]));
+  const under = Object.fromEntries(run("SELECT * FROM thread_index_under")
+    .flatMap((row) => Object.entries(JSON.parse(row.who)).map(([author, n]) => [`${row.parent_id}/${author}`, n])));
   return { entries: entries.sort((a, b) => a.id - b.id), under };
 }
 
@@ -72,6 +74,7 @@ test("the index follows every write to a reply", async () => {
     ["hiding", "UPDATE posts SET visibility = 'hidden' WHERE id = 14"],
     ["showing", "UPDATE posts SET visibility = 'public' WHERE id IN (13, 14)"],
     ["editing while hiding", "UPDATE posts SET visibility = 'hidden', body = 'secret' WHERE id = 13"],
+    ["another time", "UPDATE posts SET created_at = created_at + 500 WHERE id IN (11, 12)"],
     ["another author", `UPDATE posts SET author_id = ${BOB} WHERE id = 12`],
     ["nothing", "UPDATE posts SET body = body, visibility = visibility"],
     ["moving a reply with the ones under it", "UPDATE posts SET parent_id = 20 WHERE id = 11"],

@@ -34,7 +34,7 @@ after(closeBrowser);
 const LIST = ".replies-list";
 const SHOW = '[data-action="expand-sub-replies"]';
 
-test("a hundred replies at a time, hidden ones left out, and a locked post has no reply buttons", async () => {
+test("forty replies at a time, hidden ones left out, and a locked post has no reply buttons", async () => {
   const { person: me, id: mine } = await newMember("starter");
   const { person: other, id: theirs } = await newMember("chatty");
   await other.close();
@@ -49,10 +49,10 @@ test("a hundred replies at a time, hidden ones left out, and a locked post has n
       const subs = await putPosts([false, true, false].map((hidden, index) => ({ by: index ? theirs : mine, under: open[60], body: `under ${index}`, hidden })));
 
       const first = await asks(me, "GET", `/api/posts/${post}`);
-      assert.deepEqual([idsOf(first.replies), first.repliesNextBefore], [open.slice(3), open[3]], "the newest hundred, oldest first, without the hidden one");
-      const older = await asks(me, "GET", `/api/posts/${post}/replies?before=${open[3]}`);
-      assert.deepEqual([idsOf(older.replies), older.nextBefore], [open.slice(0, 3), null], "the rest, each once");
-      assert.equal(first.replies.find(({ id }) => id === open[60]).subReplyCount, 2, "a hidden one isn't counted");
+      assert.deepEqual([idsOf(first.replies), first.repliesNextBefore], [open.slice(-40), open.at(-40)], "the newest forty, oldest first, without the hidden one");
+      const older = await asks(me, "GET", `/api/posts/${post}/replies?before=${open.at(-40)}`);
+      assert.deepEqual([idsOf(older.replies), older.nextBefore], [open.slice(0, -40), null], "the rest, each once");
+      assert.equal(older.replies.find(({ id }) => id === open[60]).subReplyCount, 2, "a hidden one isn't counted");
       assert.deepEqual(idsOf((await asks(me, "GET", `/api/posts/${open[60]}/replies`)).replies), [subs[0], subs[2]]);
       await asks(me, "GET", `/api/posts/${post}/replies?before=0`, {}, 400);
       await asks(me, "GET", `/api/posts/${replies[50]}`, {}, 404);
@@ -60,6 +60,8 @@ test("a hundred replies at a time, hidden ones left out, and a locked post has n
       const more = page.locator('[data-action="load-older-replies"]');
       const openAll = async () => {
         await me.goto(`/posts/${post}`);
+        await more.click();
+        await eventually("the next forty", async () => (await cardIds(me, LIST)).length === 80);
         await more.click();
         await more.waitFor({ state: "detached" });
         assert.deepEqual(await cardIds(me, LIST), open, "all of them, in the order they were written");

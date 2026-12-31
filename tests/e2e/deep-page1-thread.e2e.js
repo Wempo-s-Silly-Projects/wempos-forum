@@ -201,16 +201,16 @@ test("older replies come above, in their order, until there are none; a reply's 
     await me.person.goto(`/posts/${thread}`);
     const shown = () => page.locator(".replies-list > article").evaluateAll((all) => all.map((node) => Number(node.dataset.postId)));
     const older = page.locator('[data-action="load-older-replies"]');
-    let count = (await shown()).length;
-    assert.ok(count < 210, "all replies came at once");
-    assert.deepEqual(await shown(), replies.slice(-count), "the newest ones come first of all");
-    for (let presses = 0; presses < 5 && await older.count(); presses += 1) {
+    assert.deepEqual(await shown(), replies.slice(-40), "the newest ones come first of all");
+    // Forty more a press. The page never holds more than 120: then the newest ones leave.
+    for (const from of [130, 90, 50, 10, 0]) {
       await older.click();
-      await eventually("older replies", async () => (await shown()).length > count);
-      count = (await shown()).length;
-      assert.deepEqual(await shown(), replies.slice(-count), "older replies came in the wrong place, or twice");
+      await eventually("older replies", async () => (await shown())[0] === replies[from]);
+      const wanted = replies.slice(from, from + 120).slice(0, Math.min(120, 210 - from));
+      assert.deepEqual(await shown(), from === 0 ? replies.slice(0, 120) : wanted, "older replies came in the wrong place, or twice");
     }
-    assert.deepEqual([count, await older.count()], [210, 0]);
+    assert.equal(await older.count(), 0);
+    assert.equal(await page.locator('[data-action="load-newer-replies"]').count(), 1);
 
     const wanted = replies.at(-10);
     await me.person.goto(`/posts/${thread}#reply-${wanted}`);

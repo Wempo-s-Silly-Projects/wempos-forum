@@ -32,12 +32,14 @@ import { composer } from "../write/composer.js";
 import { attachToCards } from "./card-extras.js";
 import { followReplies } from "./live-replies.js";
 import { postCard } from "./post-card.js";
-import { announce, cardOf, dropReplyButtons, finishReplies, listOf, markStarter, repliesText, replyCards, replyList, showLinkedReply, subReplies, subRepliesOf } from "./reply-cards.js";
+import { announce, cardOf, dropReplyButtons, markStarter, repliesText, repliesTo, replyCards, replyList, subRepliesOf } from "./reply-cards.js";
 import { aboveButtons, addTagEditor, sortRootCard } from "./root-card.js";
 import { shareButton, shareCopiesLink } from "./share.js";
 import { tagChips, tagEditor } from "./tags.js";
 import { attachToThread } from "./thread-extras.js";
-import { glance, markNew, readingLine, stepKeys, suggestions, threadTools } from "./thread-tools.js";
+import { followPlace, jumpForm, jumpsOn, openAt, placeButton } from "./thread-jumps.js";
+import { glance, markNew, placeIn, readingLine, stepKeys, suggestions, threadTools } from "./thread-tools.js";
+import { ACTIONS as WINDOW_ACTIONS, AT_ONCE, goToReply, openSubReplies, setEdges, showAnswer } from "./thread-window.js";
 
 // Most people never need these, so they're not in the first download.
 const staffTools = () => import("./thread-staff.js");
@@ -69,7 +71,7 @@ const lockNotes = (post, tools) => post.locked === true && [
 ];
 
 /** The replies with everything around them. Answers what goes on the page, and the list on its own. */
-function repliesPart(post, card, { user, signal, main, locked, starterId }) {
+function repliesPart(post, card, { user, signal, main, locked, starterId, isLong }) {
   const { replies } = post;
   if (!replies.length) {
     const emptyNote = el("p", { class: "empty-state", text: t("post.noReplies") });
@@ -79,15 +81,25 @@ function repliesPart(post, card, { user, signal, main, locked, starterId }) {
   list.append(...replyCards(replies, post.id));
   if (locked) dropReplyButtons(list);
   markStarter(list, replies, starterId);
-  return { list, emptyNote: null, parts: [
-    glance(post, replies, main), heading({ icon: "messages-square", text: t("post.repliesTitle") }, 2), el("p", { class: "post-keys-hint", text: t("post.keysHint") }), shortcutSheet(),
-    threadTools(list, replies, card, { userId: user?.id, starterId, signal, hasOlder: Boolean(post.repliesNextBefore) }), list,
+  // Sliding replies in and out would move the page while it's being held still.
+  if (isLong) list.dataset.autoAnimate = "off";
+  const far = isLong ? jumpsOn(main, post.id) : null;
+  return { list, far, emptyNote: null, parts: [
+    glance(post, replies, main, { isLong }), heading({ icon: "messages-square", text: t("post.repliesTitle") }, 2), el("p", { class: "post-keys-hint", text: t("post.keysHint") }), shortcutSheet(),
+    threadTools(list, replies, card, {
+      userId: user?.id, userName: user?.username, starterId, starterName: post.author?.username, signal, far, form: far && jumpForm(far, { startedAt: post.createdAt }),
+    }), list,
   ] };
 }
 
-const olderReplies = (postId, before) => el("button", {
-  type: "button", class: "button button-secondary", icon: "history", data: { action: "load-older-replies", postId, before }, text: t("post.loadOlderReplies"),
-});
+/** The part of a long thread this page opens with: the newest replies, or the ones around the reply it should open at. */
+async function openingWindow(opened, wanted, signal) {
+  const newest = { replies: opened.replies, nextBefore: opened.repliesNextBefore, nextAfter: null, target: null };
+  const isHere = opened.replies.some(({ id }) => id === wanted);
+  if (!wanted || !opened.repliesNextBefore || isHere) return newest;
+  const around = await api(`/api/posts/${opened.id}/replies?around=${wanted}&limit=${AT_ONCE}`, { signal }).catch(() => newest);
+  return around.target ? around : newest;
+}
 
 /** The box for an answer to postId, on the page of threadId. */
 function replyBox(postId, threadId, label) {
@@ -101,6 +113,13 @@ async function suggested(postId, signal) {
   return posts?.length ? [suggestions(posts)] : [];
 }
 
+/** Goes to a reply that's on the page, or in a short thread also under one. */
+async function goToWanted(main, postId, wanted, isLinked) {
+  if (isLinked) return goToReply(main, postId, wanted);
+  cardOf(main, wanted)?.scrollIntoView({ behavior: "instant", block: "center" });
+  return null;
+}
+
 async function post({ main, route, user, signal }) {
   const [opened, tools] = await Promise.all([api(`/api/posts/${route.id}`, { signal }), isStaff(user) ? staffTools() : null]);
   // Left before the staff tools were here: the page belongs to something else now.
@@ -108,8 +127,14 @@ async function post({ main, route, user, signal }) {
   const { id, parent } = opened;
   const locked = opened.locked === true && !isStaff(user);
   const starterId = opened.author?.id ?? null;
+  // More replies than fit on the page. Then it also opens where you were.
+  const isLong = Boolean(opened.repliesNextBefore);
+  const linked = Number(repliesTo(location.hash)) || null;
+  const wanted = isLong ? openAt() : linked;
+  const shown = await openingWindow(opened, wanted, signal);
+  if (signal.aborted) return;
   const card = rootCard(opened, user, tools);
-  const { parts, list, emptyNote } = repliesPart(opened, card, { user, signal, main, locked, starterId });
+  const { parts, list, far, emptyNote } = repliesPart({ ...opened, replies: shown.replies }, card, { user, signal, main, locked, starterId, isLong });
   // Notes between staff (the desk fills it).
   const whispers = isStaff(user) && el("div", { class: "whispers-slot" });
   // Replies that couldn't be sent yet (the offline area fills it).
@@ -118,7 +143,6 @@ async function post({ main, route, user, signal }) {
   main.append(...[
     heading({ icon: "messages-square", text: t("post.conversationTitle") }), card, whispers, slowNote(opened.slowModeSeconds), lockNotes(opened, tools),
     !parent && moduleOptedIn("topic-timers") && later(staffTools().then(({ timerParts }) => timerParts(opened, user, signal))), parts,
-    opened.repliesNextBefore && olderReplies(id, opened.repliesNextBefore),
     moduleOptedIn("fediverse") && later(outside().then(({ outsideReplies }) => outsideReplies(id, user, signal))),
     waiting, canReply && replyBox(id, id, t("post.replyPlaceholder")),
     !parent && moduleOptedIn("suggested-topics") && later(suggested(id, signal)),
@@ -126,8 +150,11 @@ async function post({ main, route, user, signal }) {
 
   if (whispers) emit("place", "whispers", whispers, opened);
   if (waiting) emit("place", "waiting-replies", waiting, id);
+  if (list) setEdges(list, { before: shown.nextBefore, after: shown.nextAfter });
   emit("post-opened", opened);
-  markNew(id, opened.replies, list, user?.id);
+  const place = isLong ? placeIn(id, user?.id) : null;
+  if (place && !wanted && place < opened.replies[0].id) list.before(placeButton(far, place));
+  if (shown.nextAfter === null) markNew(id, shown.replies, list, user?.id);
   stepKeys(main, [card, list]);
   attachToCards([card, ...list?.querySelectorAll(":scope > article") ?? []]);
   attachToThread(card, list);
@@ -135,26 +162,18 @@ async function post({ main, route, user, signal }) {
   if (!parent) addTags(card, opened, user, signal).catch(() => {});
   followReplies({ main, postId: id, starterId, locked, emptyNote, signal });
   readingLine(main, signal);
-  showLinkedReply(main);
-  addEventListener("hashchange", () => showLinkedReply(main), { signal });
+  if (list) {
+    const go = wanted && (shown.target ? showAnswer(main, id, shown, { isQuiet: wanted !== linked }) : goToWanted(main, id, wanted, wanted === linked));
+    await Promise.resolve(go).catch(() => {});
+    if (signal.aborted) return;
+    addEventListener("hashchange", () => goToReply(main, id, repliesTo(location.hash)).catch(() => {}), { signal });
+  }
+  if (isLong) followPlace(list, { postId: id, userId: user?.id, signal });
 }
 
 // ---- Buttons and forms
 
 const page = () => document.querySelector("#main-content");
-
-async function loadOlder(button) {
-  const { postId, before } = button.dataset;
-  const { replies, nextBefore } = await api(`/api/posts/${postId}/replies?before=${before}`);
-  const list = listOf(page(), postId);
-  if (!list) throw new Error(t("post.replyListGone"));
-  const cards = replyCards(replies, Number(postId));
-  list.prepend(...cards);
-  finishReplies(list, cards, replies, cardOf(page(), postId));
-  announce(list);
-  if (nextBefore) button.dataset.before = nextBefore;
-  else button.remove();
-}
 
 /** The small box under a reply. The same button closes it again. */
 function replyTo(button) {
@@ -184,13 +203,7 @@ async function toggleSubReplies(button) {
   }
   button.disabled = true;
   try {
-    const { replies } = await api(`/api/posts/${postId}/replies`);
-    const fresh = subReplies(postId, replies);
-    cardOf(page(), postId)?.after(fresh);
-    markStarter(fresh, replies, page().querySelector(".replies-list")?.dataset.starterId);
-    announce(fresh);
-    button.dataset.replyCount = replies.length;
-    show(true, replies.length);
+    await openSubReplies(page(), postId);
   } finally {
     button.disabled = false;
   }
@@ -221,7 +234,7 @@ async function saveTags(form, _, values) {
 
 export const PAGES = { post };
 export const ACTIONS = {
-  "load-older-replies": loadOlder,
+  ...WINDOW_ACTIONS,
   "reply-to": replyTo,
   "expand-sub-replies": toggleSubReplies,
   "poll-vote": ({ dataset }) => changePoll({ method: "PUT", body: { optionId: Number(dataset.optionId) } }),

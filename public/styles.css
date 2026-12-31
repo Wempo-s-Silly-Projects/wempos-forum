@@ -3209,8 +3209,43 @@ mark.search-hit {
   font-weight: 700;
 }
 
-.catch-up-jump {
+.catch-up-jump,
+.place-jump,
+.unsent-reply-jump,
+.replies-edge {
   margin: 0 0 10px;
+}
+.replies-list + .replies-edge { margin-block: 10px; }
+
+/* The jumps of a thread that's longer than the page (thread-jumps.js). */
+.thread-jump {
+  display: flex;
+  flex: 1 1 20rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+}
+.thread-jump-input { flex: 1 1 10rem; min-width: 0; max-width: 24rem; }
+.thread-jump-kind,
+.thread-jump-input {
+  width: auto;
+  min-height: 2.6rem;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid var(--field-line);
+  border-radius: 0.4rem 0.7rem 0.45rem 0.65rem;
+  color: var(--ink);
+  background: var(--field);
+}
+.thread-jump-status { flex-basis: 100%; margin: 0; color: var(--muted); font-size: 0.85rem; }
+.thread-jump-status:empty,
+.thread-jump [hidden] { display: none; }
+
+/* The word somebody jumped to. Underlined too, so it isn't told by color alone. */
+::highlight(thread-jump-hit) {
+  color: #1c1917;
+  background-color: #fde047;
+  text-decoration: underline 2px;
 }
 
 /* Thread at a glance (wave 2026-11-21 F4): the summary strip above replies

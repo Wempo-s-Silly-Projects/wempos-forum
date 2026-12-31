@@ -108,6 +108,8 @@ async function sendReply(form, text) {
     await keepForLater(form, draft, error);
     return;
   }
+  // A long thread is drawn again around the new reply, not at its end.
+  if (!made.held && document.querySelector(".replies-list[data-auto-animate='off']")) history.replaceState(null, "", `#reply-${made.id}`);
   await rerender();
   setMessage(t(made.held ? "composer.replyHeld" : "composer.replyAdded"));
 }

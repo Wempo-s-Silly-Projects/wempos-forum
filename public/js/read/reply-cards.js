@@ -19,9 +19,9 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // The replies under a post: their cards, their own addresses (#reply-12), and
-// what every new batch of them needs.
+// what every new batch of them needs. Which ones are on the page: thread-window.js.
 import { emit } from "../core/bus.js";
-import { el, jumpTo, reducedMotion } from "../core/dom.js";
+import { el } from "../core/dom.js";
 import { t, tn } from "../core/i18n.js";
 import { chip } from "../core/people.js";
 import { state } from "../core/state.js";
@@ -30,14 +30,18 @@ import { postCard } from "./post-card.js";
 import { showSolved } from "./thread-extras.js";
 import { filterAgain } from "./thread-tools.js";
 
-const LIT_MS = 2400;
-
 export const cardId = (node) => (node.matches("article.post-card") ? Number(node.dataset.postId) : 0);
 export const cardOf = (root, id) => root.querySelector(`article[data-post-id="${Number(id)}"]`);
 export const listOf = (root, postId) => root.querySelector(`.replies-list[data-replies-for="${Number(postId)}"]`);
 
 /** Cards for replies to this post. */
-export const replyCards = (replies, postId) => replies.map((reply) => postCard(reply, { viewer: state.user, threadId: postId }));
+/** The card keeps what the forum said about its reply, for the lists and jumps above it. */
+function replyCard(reply, options = {}) {
+  const card = postCard(reply, { viewer: state.user, ...options });
+  card.reply = reply;
+  return card;
+}
+export const replyCards = (replies, postId) => replies.map((reply) => replyCard(reply, { threadId: postId }));
 
 /** A locked post takes no replies, so its reply buttons go too. */
 export function dropReplyButtons(root) {
@@ -55,7 +59,7 @@ export function markStarter(root, replies, starterId) {
 
 /** The box around the replies. */
 export const replyList = ({ postId, locked, starterId }) => el("div", {
-  class: "post-list replies-list", data: { repliesFor: postId, locked: locked ? "true" : null, starterId },
+  class: "post-list replies-list", role: "feed", "aria-label": t("post.repliesTitle"), data: { repliesFor: postId, locked: locked ? "true" : null, starterId },
 });
 
 /** Everything a list needs once new cards are in it. */
@@ -72,7 +76,7 @@ export function finishReplies(list, cards, replies, rootCard) {
 export const repliesText = (count, open) => tn(open ? "post.hideReplies" : "post.showReplies", count);
 
 export const subReplies = (parentId, replies) => el("div", { class: "sub-replies cascade-replies", data: { subRepliesFor: parentId } },
-  replies.length ? replies.map((reply) => postCard(reply, { viewer: state.user })) : el("p", { class: "empty-state", text: t("render.noReplies") }));
+  replies.length ? replies.map((reply) => replyCard(reply)) : el("p", { class: "empty-state", text: t("render.noReplies") }));
 
 export const subRepliesOf = (root, id) => root.querySelector(`[data-sub-replies-for="${Number(id)}"]`);
 
@@ -82,14 +86,3 @@ export const announce = (root) => emit("cards-drawn", root);
 // ---- #reply-12
 
 export const repliesTo = (hash) => /^#reply-(\d{1,15})$/.exec(hash)?.[1] ?? null;
-
-/** Goes to the reply in the address and lights it up for a moment. */
-export function showLinkedReply(root) {
-  const id = repliesTo(location.hash);
-  const card = id && root.querySelector(`#reply-${id}`);
-  if (!card || card.closest("[hidden], [data-filtered-out]")) return;
-  jumpTo(card, "center");
-  const lit = ["reply-target", ...(reducedMotion() ? [] : ["reply-target-fade"])];
-  card.classList.add(...lit);
-  setTimeout(() => card.classList.remove(...lit), LIT_MS);
-}

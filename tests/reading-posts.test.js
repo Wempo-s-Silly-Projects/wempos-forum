@@ -124,10 +124,12 @@ test("an opened post has its replies, and more of them a page at a time", async 
   post(200, ANN, { parent: 131 });
   const { status, body } = await guest("posts/1");
   assert.equal(status, 200);
-  assert.deepEqual([body.replies.length, body.replies[0].id, body.replies.at(-1).id, body.repliesNextBefore], [100, 32, 131, 32]);
+  assert.deepEqual([body.replies.length, body.replies[0].id, body.replies.at(-1).id, body.repliesNextBefore], [40, 92, 131, 92]);
   assert.deepEqual([body.publicLevel, body.replies[0].publicLevel, body.replies.at(-1).subReplyCount], [0, 1, 1]);
-  const rest = await guest("posts/1/replies?before=32");
-  assert.deepEqual([rest.body.replies.length, rest.body.nextBefore], [30, null]);
+  const older = await guest("posts/1/replies?before=92");
+  assert.deepEqual([older.body.replies.length, older.body.nextBefore], [80, 12]);
+  const rest = await guest("posts/1/replies?before=12");
+  assert.deepEqual([rest.body.replies.length, rest.body.nextBefore], [10, null]);
   assert.equal((await guest("posts/1/replies?before=0")).status, 400);
 });
 
@@ -290,7 +292,7 @@ test("opening a post costs the same few statements however long it is", async (t
   for (const asker of ["guest", "ann", "owner"]) {
     const [short, long] = [await cost(3, asker), await cost(130, asker)];
     assert.equal(long, short);
-    assert.ok(long <= 9, `${asker} took ${long} statements`);
+    assert.ok(long <= 11, `${asker} took ${long} statements`);
   }
 });
 

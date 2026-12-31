@@ -73,6 +73,17 @@ test("a date, a member, a word", async () => {
   assert.deepEqual(await (await guest("posts/350/replies?word=nested")).body.target, { id: 355, under: null });
 });
 
+test("a date leads to the first reply in the thread that's no older, also past ones with an older date", async () => {
+  const { guest, post } = await longThread();
+  const at = async (when) => (await guest(`posts/10/replies?at=${when}`)).body.target.id;
+  post(800, BOB, { parent: 10, body: "brought over from an old forum", at: 5000 });
+  post(801, BOB, { parent: 10, body: "new again", at: NOW - 10 });
+  post(802, BOB, { parent: 10, body: "older than the one before it", at: NOW - 20 });
+  assert.deepEqual([await at(4000), await at(NOW - 30), await at(NOW - 10), await at(NOW)], [100, 801, 801, 802]);
+  post(150 + 5, BANNED, { parent: 10, body: "not for anybody", at: NOW + 5 });
+  assert.equal(await at(NOW), 802, "one nobody may read changes nothing");
+});
+
 test("what isn't there and what may not be seen answer the same", async () => {
   const { guest, ann, bob, run, post } = await longThread();
   post(301, BANNED, { parent: 10, body: "zebra" });
@@ -106,7 +117,7 @@ test("a long run of replies nobody may read is stepped over", async () => {
 
 test("wrong questions are refused", async () => {
   const { guest } = await longThread();
-  for (const query of ["after=x", "around=0", "at=yesterday", "word=", `word=${"x".repeat(101)}`, "by=ann&dir=up", "by=ann&past=x", "after=1&word=a", "before=5&at=5", "after=1&limit=0", "after=1&limit=101"]) {
+  for (const query of ["after=x", "around=0", "at=yesterday", "word=", `word=${"x".repeat(101)}`, "by=ann&dir=up", "by=ann&past=x", "after=1&word=a", "before=5&at=5", "after=1&limit=0", "after=1&limit=81"]) {
     assert.equal((await guest(`posts/10/replies?${query}`)).status, 400, query);
   }
 });

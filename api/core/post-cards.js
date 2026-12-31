@@ -34,6 +34,7 @@ import { ACTIVE_BAN_SQL, banFilterSql } from "./visibility.js";
 
 const SNIPPET_CHARS = 80;
 const NEWEST_REPLIES = 3;
+const MOST_BINDS = 100;
 
 const IDS_SQL = "(SELECT value FROM json_each(?))";
 
@@ -51,7 +52,10 @@ export const openReplySql = (alias, viewer) =>
  */
 export async function loadPosts(env, viewer, ids, select = POST_SELECT) {
   if (!ids.length) return [];
-  const found = await rows(db(env).prepare(`${select}WHERE p.id IN ${IDS_SQL}`).bind(viewer?.id ?? -1, JSON.stringify(ids)));
+  // One by one while D1 takes that many (100 a query): a JSON list costs a row read more for each.
+  const isShort = ids.length < MOST_BINDS;
+  const wanted = isShort ? `(${ids.map(() => "?").join(", ")})` : IDS_SQL;
+  const found = await rows(db(env).prepare(`${select}WHERE p.id IN ${wanted}`).bind(viewer?.id ?? -1, ...(isShort ? ids : [JSON.stringify(ids)])));
   const byId = new Map(found.map((row) => [Number(row.id), row]));
   return ids.map((id) => byId.get(id)).filter(Boolean);
 }
