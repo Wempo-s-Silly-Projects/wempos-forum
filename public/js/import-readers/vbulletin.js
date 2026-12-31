@@ -422,7 +422,10 @@ const COLLECT = {
   postedithistory: (c, row) => { if (!isSet(row.original)) editedAt(c, row); },
   bbcode: (c, row) => addCode(c.codes, row),
   language: (c, row) => c.languages.set(str(row.languageid), str(row.charset)),
-  setting: (c, row) => { if (str(row.varname) === "languageid") c.defaultLanguage = str(row.value); },
+  setting(c, row) {
+    if (str(row.varname) === "languageid") c.defaultLanguage = str(row.value);
+    if (str(row.varname) === "maxposts") c.perPage = str(row.value);
+  },
   product: (c, row) => { if (isSet(row.active)) c.products.push({ id: str(row.productid), name: str(row.title) || str(row.productid) }); },
   plugin: (c, row) => ownPlugin(c, row.active, row.product, row.title),
   hook: (c, row) => ownPlugin(c, row.hookstatus ?? row.active, row.product, row.title ?? row.hookname),
@@ -508,6 +511,7 @@ function addStubs(data, topicOf) {
 
 function newContext(options, data, places) {
   const out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
+  out.perPage(data.perPage);
   places.all(out);
   return { out, places, members: membersOf(data), orderer: new TopicOrderer() };
 }

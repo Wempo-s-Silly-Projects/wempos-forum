@@ -28,12 +28,13 @@
 //
 // A very long thread can be partly awake (wake.js): then `posts` has some of
 // it, and what it says about a post always wins.
-import { openPack } from "../../public/js/shared/thread-pack.js";
+import { openLines, openPack } from "../../public/js/shared/thread-pack.js";
 import { db } from "../core/db.js";
-import { hiddenAuthors } from "../core/post-cards.js";
+import { hiddenAuthors, hiddenAuthorsFrom, hiddenAuthorStatements } from "../core/post-cards.js";
 import { isStaffViewer } from "../core/roles.js";
 import { AUTHOR_COLUMNS_SQL } from "../core/shapers.js";
-import { isPackedPostId, rowWith } from "./store.js";
+import { viewableBySql } from "../core/visibility.js";
+import { bytesFromHex, isPackedPostId, rowsWith, rowWith } from "./store.js";
 
 /** How many packs one request may open for a page of replies. The page is shorter then, never wrong. */
 const MAX_PACKS = 4;
@@ -49,6 +50,7 @@ class PackedThread {
   #env;
   #packs = [];
   #parts = new Map(); // first id of a part -> the part
+  #rootAlone = null;
 
   constructor(env, part, pack) {
     this.#env = env;
@@ -66,6 +68,21 @@ class PackedThread {
     const pack = bytes && await openPack(bytes);
     const part = pack?.part(id);
     return part ? new PackedThread(env, part, pack) : null;
+  }
+
+  /** The thread with this post, out of packs that are open already. */
+  static among(env, packs, id) {
+    const pack = packs.find((open) => open.parts.some(([first, last]) => first <= id && id <= last));
+    const part = pack?.part(id);
+    if (!part) return null;
+    const thread = new PackedThread(env, part, pack);
+    for (const other of packs) if (other !== pack && other.parts.some(([first, last]) => part.root <= last && first <= part.last)) thread.#packs.push(other);
+    return thread;
+  }
+
+  /** Is this post in a pack that is open already? */
+  holds(id) {
+    return this.root <= id && id <= this.last && this.#packs.some((pack) => pack.parts.some(([first, last]) => first <= id && id <= last));
   }
 
   #keep(part, pack) {
@@ -89,7 +106,13 @@ class PackedThread {
     return part ?? null;
   }
 
+  /** Whose the first post is, without opening its pack: enough to tell who may see what is under it. */
+  knowsRoot(authorId) {
+    if (authorId !== undefined) this.#rootAlone = { id: this.root, parentId: null, authorId, body: "" };
+  }
+
   async post(id) {
+    if (id === this.root && this.#rootAlone) return this.#rootAlone;
     return (await this.partWith(id))?.posts.find((post) => post.id === id) ?? null;
   }
 
@@ -107,19 +130,27 @@ class PackedThread {
 
   /** What the database says about it: is it all awake, which posts are, which are gone, and whose must not show. */
   async loadState() {
+    this.takeState((await db(this.#env).batch(this.stateStatements())).map((result) => result.results ?? []));
+    return this;
+  }
+
+  /** The questions of loadState, for a batch that asks more. takeState reads the answers. */
+  stateStatements() {
     const database = db(this.#env);
-    const [awake, live, gone, erased] = (await database.batch([
+    return [
       database.prepare("SELECT is_whole, left_json FROM packed_awake WHERE root_id = ?").bind(this.root),
       database.prepare("SELECT id, author_id, visibility FROM posts WHERE id BETWEEN ? AND ?").bind(this.root, this.last),
       database.prepare("SELECT post_id FROM packed_gone WHERE post_id BETWEEN ? AND ?").bind(this.root, this.last),
       database.prepare("SELECT member_id FROM packed_erased"),
-    ])).map((result) => result.results ?? []);
+    ];
+  }
+
+  takeState([awake, live, gone, erased]) {
     this.isWhole = Number(awake[0]?.is_whole) === 1;
     this.left = awake[0]?.left_json ?? null;
     this.live = new Map(live.map((row) => [Number(row.id), { authorId: Number(row.author_id), isHidden: row.visibility !== "public" }]));
     this.gone = new Set(gone.map((row) => Number(row.post_id)));
     this.erased = new Set(erased.map((row) => Number(row.member_id)));
-    return this;
   }
 
   /** Is it still the pack that has this post? */
@@ -176,6 +207,63 @@ export async function packedPost(env, id, viewer) {
   if (unseen.has(post.authorId) || !(await hasOpenParents(thread, post, unseen, isStaffViewer(viewer)))) return null;
   const [row] = await thread.rows([post], post.parentId ? await thread.bodyOf(post.parentId) : undefined);
   return row;
+}
+
+const CARD_SQL = "SELECT hex(data) AS data FROM packed_cards WHERE first_id <= ? AND last_id >= ? ORDER BY first_id DESC LIMIT 1";
+
+/**
+ * For old links (links.js): of each group { ids, root? } the first post this
+ * viewer may see, as { root, id, pictures } or null. With `root`, the ids are
+ * places in that topic, and the topic itself is the last one tried.
+ *
+ * It takes two trips to the database, whatever is found: the packs, then
+ * everything about who may see them. (The post above one deep in a long topic
+ * can be in yet another pack. That is one more.)
+ */
+export async function firstOpenPosts(env, groups, viewer) {
+  const database = db(env);
+  const wanted = [...new Set(groups.flatMap(({ ids, root }) => [ids[0], root ?? ids[0]]))];
+  const packs = await Promise.all((await rowsWith(env, "packed_threads", wanted)).map(openPack));
+  const threads = groups.map(({ ids, root }) => {
+    const thread = PackedThread.among(env, packs, ids[0]);
+    return root === undefined || thread?.root === root ? thread : PackedThread.among(env, packs, root);
+  });
+  const viewable = viewableBySql("p", viewer);
+  const statements = [
+    database.prepare(`SELECT p.id, COALESCE(q.parent_id, p.parent_id, p.id) AS root FROM posts p LEFT JOIN posts q ON q.id = p.parent_id WHERE p.id IN (SELECT value FROM json_each(?)) AND ${viewable.sql}`)
+      .bind(JSON.stringify(groups.flatMap(({ ids, root }) => [...ids, ...(root === undefined ? [] : [root])])), ...viewable.binds),
+    ...hiddenAuthorStatements(env, viewer),
+  ];
+  const ownFrom = statements.length;
+  // A reply far down a long topic is in another pack than the post at the top. Its card says whose that is.
+  for (const thread of threads) if (thread) statements.push(...thread.stateStatements(), database.prepare(CARD_SQL).bind(thread.root, thread.root));
+  const answers = (await database.batch(statements)).map((result) => result.results ?? []);
+  const seesAll = isStaffViewer(viewer);
+  const unseen = new Set(seesAll ? [] : hiddenAuthorsFrom(answers.slice(1, ownFrom)).all);
+  const awake = new Map(answers[0].map(({ id, root }) => [Number(id), Number(root)]));
+  const found = [];
+  let at = ownFrom;
+  for (const [index, { ids, root }] of groups.entries()) {
+    const thread = threads[index];
+    if (thread) {
+      const [card] = answers[at + 4];
+      thread.takeState(answers.slice(at, at + 4));
+      if (card && !thread.holds(thread.root)) thread.knowsRoot((await openLines(bytesFromHex(card.data))).line(thread.root)?.value.author);
+      at += 5;
+    }
+    found.push(await firstOpen(thread, root === undefined ? ids : [...ids, ...(thread ? [thread.last] : []), root], { root, awake, unseen, seesAll }));
+  }
+  return found;
+}
+
+async function firstOpen(thread, ids, { root, awake, unseen, seesAll }) {
+  for (const id of ids) {
+    const post = thread?.holds(id) ? await thread.post(id) : null;
+    // An awake post is judged by its own row, everything above it included.
+    if (awake.has(id) && (root ?? awake.get(id)) === awake.get(id)) return { root: awake.get(id), id, pictures: post?.pictures ?? [] };
+    if (post && !thread.isWhole && thread.isPacked(post) && !unseen.has(post.authorId) && await hasOpenParents(thread, post, unseen, seesAll)) return { root: thread.root, id, pictures: post.pictures };
+  }
+  return null;
 }
 
 /**

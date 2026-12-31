@@ -22,7 +22,11 @@
 // name, the links that let them in (api/import/claim.js), and which names are
 // taken. "Asleep" is a member with a line in a pack and no row in users.
 import { packKey, readPackedRow } from "../../public/js/shared/packed-rows.js";
+import { blockPairSql } from "../core/blocks.js";
 import { db, nowSeconds, rows } from "../core/db.js";
+import { hiddenProfileSql } from "../core/post-flags.js";
+import { isStaffViewer } from "../core/roles.js";
+import { ACTIVE_BAN_SQL } from "../core/visibility.js";
 import { NO_PASSWORD } from "../import/writer.js";
 import { takeOver } from "./sign-in.js";
 import { bytesFromHex, hasPackedForums, isPackedMemberId } from "./store.js";
@@ -70,6 +74,23 @@ export async function asleepByName(env, name) {
 }
 
 export const asleepById = async (env, id) => ((await isPackedMemberId(env, id)) ? (await asleepOf(env, [id]))[0] ?? null : null);
+
+/**
+ * For old links (links.js): the name of the first of these members whose
+ * profile this viewer may open, or null. The same rules as readGatedMember,
+ * and always two trips to the database.
+ */
+export async function firstOpenProfile(env, ids, viewer) {
+  const viewerId = Number(viewer?.id ?? 0);
+  const found = await rows(db(env).prepare(
+    `SELECT m.value AS id, u.username, ${ACTIVE_BAN_SQL("m.value")} AS banned, ${hiddenProfileSql("m.value")} AS hidden, ${blockPairSql("?2", "m.value")} AS blocked, ` +
+      "EXISTS (SELECT 1 FROM packed_erased e WHERE e.member_id = m.value) AS erased FROM json_each(?1) m LEFT JOIN users u ON u.id = m.value ORDER BY m.key",
+  ).bind(JSON.stringify(ids), viewerId));
+  const asleep = await packedMembers(env, ids);
+  const open = found.find(({ id, username, banned, hidden, blocked, erased }) => !erased && (username || asleep.has(Number(id))) &&
+    (isStaffViewer(viewer) || Number(id) === viewerId || !(banned || hidden || blocked)));
+  return open ? open.username ?? asleep.get(Number(open.id)).name : null;
+}
 
 // ---- links -----------------------------------------------------------------------
 

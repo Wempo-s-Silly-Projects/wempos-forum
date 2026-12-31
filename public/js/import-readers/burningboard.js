@@ -395,6 +395,9 @@ function collectOptionValue(c, row) {
   if (group === EVERYONE || group === GUESTS) c.optionValues.push([str(row.optionID), num(row.optionValue)]);
 }
 
+/** Burning Board 3 calls it without the "wbb_". */
+const POSTS_PER_PAGE = /^(?:wbb_)?thread_posts_per_page$/i;
+
 const WCF_COLLECT = {
   user(c, row) {
     c.charset.hear(str(row.username));
@@ -420,7 +423,11 @@ const WCF_COLLECT = {
     if (id !== "" && !id.startsWith(OWN_PACKAGE)) c.packages.push({ id, name: str(row.packageName) || id });
   },
   bbcode: (c, row) => addCode(c.codes, row),
-  option: (c, row) => { if (str(row.optionName).startsWith("encryption_")) c.options.set(str(row.optionName), str(row.optionValue)); },
+  option(c, row) {
+    const name = str(row.optionName);
+    if (name.startsWith("encryption_")) c.options.set(name, str(row.optionValue));
+    if (POSTS_PER_PAGE.test(name)) c.perPage = str(row.optionValue);
+  },
   language(c, row) {
     if (c.defaultLanguage === "" || num(row.isDefault) === 1) {
       c.defaultLanguage = str(row.languageID);
@@ -602,6 +609,7 @@ export async function* readBurningboard(reopen, options = {}) {
   const guest = guestOf(found, boards);
   const closed = new ClosedBoards(boards, (id, asParent) => boards.get(id)?.shut !== true && guest.canRead(id, asParent));
   const out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
+  out.perPage(base.perPage);
   const places = new BoardPlaces(boards, closed);
   const members = membersOf(base);
   const orderer = new TopicOrderer();

@@ -46,7 +46,7 @@ import {
 import { rows } from "./sql-dump.js";
 
 export const XENFORO_DEFAULT_PREFIX = "xf_";
-const PASS1 = [...XENFORO_PERMISSION_TABLES, "conversation_message", "bb_code", "thread_redirect", "attachment_data", "attachment", "addon", "thread", "node", "user_authenticate", "user"];
+const PASS1 = [...XENFORO_PERMISSION_TABLES, "conversation_message", "bb_code", "thread_redirect", "attachment_data", "attachment", "addon", "thread", "node", "user_authenticate", "user", "option"];
 const CORE = ["post", "thread", "user"];
 const ADDONS = { topic: ["thread_id"], post: ["post_id"], known: new Set([...PASS1, ...CORE]), types: { topic: "thread", post: "post" } };
 /** Columns of the forum's own that the reader judges itself. */
@@ -120,7 +120,7 @@ function collect(c, suffix, row) {
     c.logins.set(str(row.user_id), xenforoPassword(row));
   } else if (suffix === "node") {
     c.nodes.set(str(row.node_id), {
-      id: str(row.node_id), title: str(row.title), parentId: str(row.parent_node_id), type: str(row.node_type_id),
+      id: str(row.node_id), title: str(row.title), parentId: str(row.parent_node_id), type: str(row.node_type_id), word: str(row.node_name),
     });
   } else if (suffix === "thread") {
     if (str(row.discussion_type) === "redirect") return;
@@ -136,6 +136,8 @@ function collect(c, suffix, row) {
   } else if (suffix === "thread_redirect") {
     const to = /^thread-(\d+)-/.exec(str(row.redirect_key))?.[1];
     if (to) c.stubs.set(to, [...(c.stubs.get(to) ?? []), str(row.thread_id)]);
+  } else if (suffix === "option") {
+    if (str(row.option_id) === "messagesPerPage") c.perPage = str(row.option_value);
   } else if (suffix === "bb_code") {
     c.codes.addXenforo(row);
   } else if (suffix === "addon") {
@@ -195,6 +197,7 @@ function placeOf(node, nodes, id) {
   return {
     sourceId: id, name, kind: NEWS_NAME.test(name) ? "announcements" : "forum",
     ...(parent ? { category: parent.title } : {}),
+    ...(node?.word ? { slugs: [node.word] } : {}),
   };
 }
 
@@ -213,6 +216,7 @@ function threadStartExtras(t, stubs) {
 export async function* readXenforo(reopen, options = {}) {
   const { prefix, data, attachments } = await firstPass(reopen, options);
   const out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
+  out.perPage(data.perPage);
   const members = new MemberBook();
   for (const [id, u] of data.users) {
     members.add({ sourceId: id, displayName: u.name, sourceUsername: u.name, ...(u.joinedAt > 0 ? { joinedAt: u.joinedAt } : {}), ...data.logins.get(id) });
@@ -271,6 +275,7 @@ function convertPost(row, thread, place, ctx) {
   const extra = [...missing, ...markupMissing(rendered, id, place.name)];
   if (rendered.text === "" && images.length === 0 && !isFirst) {
     ctx.out.missing({ kind: "post", reason: "empty_message", sourceId: id, place: place.name });
+    ctx.out.hole(thread.id, id, num(row.post_date));
     extra.forEach((m) => ctx.out.missing(m));
     return [];
   }

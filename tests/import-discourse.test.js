@@ -329,3 +329,11 @@ test("members sign in with their old password, wherever the version kept it", as
   assert.equal((await alice("")).passwordHash, undefined);
   assert.equal((await alice(passwords(T("1 00:00:00")))).passwordHash, undefined, "an expired password opened nothing there either");
 });
+
+test("Discourse: posts keep their number, members their address, categories their words", async () => {
+  const { posts, members, places } = flat(await readAll(backupTarGz()));
+  assert.deepEqual(["1000", "1001", "1007"].map((id) => byId(posts, id).position), [1, 2, 8]);
+  assert.equal(members.find((m) => m.sourceId === "1").handle, "alice");
+  assert.deepEqual(places.find((p) => p.sourceId === "14").slugs, ["general/help", "help"]);
+  assert.deepEqual(places.find((p) => p.sourceId === "10").slugs, ["general"]);
+});

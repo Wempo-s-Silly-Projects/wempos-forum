@@ -277,6 +277,7 @@ function convertPost(row, topic, ctx) {
   const extra = [...missing, ...markupMissing(rendered, id, place.name)];
   if (rendered.text === "" && images.length === 0 && !isFirst) {
     ctx.out.missing({ kind: "post", reason: "empty_message", sourceId: id, place: place.name });
+    ctx.out.hole(topic.id, id, num(row.post_time));
     extra.forEach((m) => ctx.out.missing(m));
     return [];
   }

@@ -321,3 +321,10 @@ test("Invision: 50 MB goes through without piling up", async () => {
   assert.equal(posts, total);
   assert.ok(peak < 200_000_000, `heap grew by ${Math.round(peak / 1e6)} MB`);
 });
+
+test("Invision: the empty post keeps its place, and pages their length", async () => {
+  const setting = (conf_key, conf_value, conf_default) => ({ conf_key, conf_value, conf_default });
+  const r = await read({ ...IPB3, ibf_core_sys_conf_settings: [...IPB3.ibf_core_sys_conf_settings, setting("display_max_posts", "", "25")] });
+  assert.deepEqual(r.holes, [{ topic: "1", sourceId: "7", createdAt: 1200000007 }]);
+  assert.equal(r.perPage, 25);
+});

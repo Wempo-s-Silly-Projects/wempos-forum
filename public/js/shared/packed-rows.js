@@ -29,6 +29,7 @@ import { gunzipCapped, gzipBytes } from "../import-readers/upload-format.js";
 
 const KEYS_PER_ROW = 4000;
 const THREADS_PER_LIST_ROW = 1000;
+const VALUES_ROW_CHARS = 128 * 1024;
 const MAX_ROW_TEXT_BYTES = 4 * 1024 * 1024;
 const MAX_TEXT_BYTES = 16 * 1024 * 1024;
 const NUMBER_DIGITS = 15;
@@ -118,6 +119,25 @@ export class KeyMap {
       yield { firstKey: part[0][0], bytes: await packRow({ k: part.map(([key]) => key), v: part.map(([, id]) => id) }) };
     }
   }
+}
+
+/** Any values by old id or name, [[text, value], ...], as the rows of a key map: { firstKey, bytes }. */
+export async function* valueRows(entries) {
+  const sorted = entries.map(([text, value]) => [packKey(text), value]).sort(([a], [b]) => (a < b ? -1 : Number(a > b)));
+  let part = [];
+  let size = 0;
+  const row = async () => ({ firstKey: part[0][0], bytes: await packRow({ k: part.map(([key]) => key), v: part.map(([, value]) => value) }) });
+  for (const entry of sorted) {
+    const length = JSON.stringify(entry).length;
+    if (part.length && (part.length >= KEYS_PER_ROW || size + length > VALUES_ROW_CHARS)) {
+      yield await row();
+      part = [];
+      size = 0;
+    }
+    part.push(entry);
+    size += length;
+  }
+  if (part.length) yield await row();
 }
 
 /** The ids a key leads to, in the row that would hold it. Usually one, or none. */
