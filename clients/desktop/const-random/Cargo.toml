@@ -1,0 +1,9 @@
+[package]
+name = "const-random"
+description = "A random number picked at build time, without tiny-keccak (CC0-1.0)."
+license.workspace = true
+version = "0.1.20"
+edition.workspace = true
+
+[lib]
+proc-macro = true

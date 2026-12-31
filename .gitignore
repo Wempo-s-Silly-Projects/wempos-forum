@@ -109,8 +109,8 @@ yarn-error.log
 
 # Rust client workspace build output
 clients/target/
-clients/translator/runtime/**/target/
-clients/translator/runtime/**/Cargo.lock
+clients/wempiler/runtime/**/target/
+clients/wempiler/runtime/**/Cargo.lock
 clients/mobile/android/.gradle/
 clients/mobile/android/build/
 clients/mobile/android/.kotlin/

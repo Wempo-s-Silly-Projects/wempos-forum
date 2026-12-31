@@ -1,0 +1,3619 @@
+{
+  "appeals": {
+    "busy": false,
+    "desk": {
+      "again": {
+        "icon": "",
+        "look": "quiet",
+        "press": {
+          "do": "reload"
+        },
+        "text": "try again"
+      },
+      "bar": [
+        {
+          "count": null,
+          "icon": "",
+          "picked": true,
+          "press": {
+            "do": "root",
+            "slug": "dashboard"
+          },
+          "text": "overview"
+        },
+        {
+          "count": "3",
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "root",
+            "slug": "reports"
+          },
+          "text": "reports"
+        },
+        {
+          "count": null,
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "root",
+            "slug": "cases"
+          },
+          "text": "cases"
+        },
+        {
+          "count": null,
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "root",
+            "slug": "bans"
+          },
+          "text": "people"
+        },
+        {
+          "count": null,
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "menu",
+            "menu": "more"
+          },
+          "text": "more"
+        }
+      ],
+      "body": {
+        "groups": [
+          {
+            "bars": [],
+            "cards": [
+              {
+                "buttons": [
+                  {
+                    "icon": "",
+                    "look": "primary",
+                    "press": {
+                      "call": {
+                        "ask": null,
+                        "body": null,
+                        "method": "POST",
+                        "opens_case": false,
+                        "path": "/api/admin/appeals/7/approve",
+                        "said": [
+                          {
+                            "count": null,
+                            "from": [],
+                            "key": "appeals.approved",
+                            "with": []
+                          }
+                        ]
+                      },
+                      "do": "send"
+                    },
+                    "text": "approve appeal"
+                  },
+                  {
+                    "icon": "",
+                    "look": "danger",
+                    "press": {
+                      "do": "form",
+                      "form": {
+                        "call": {
+                          "ask": null,
+                          "body": null,
+                          "method": "POST",
+                          "opens_case": false,
+                          "path": "/api/admin/appeals/7/deny",
+                          "said": [
+                            {
+                              "count": null,
+                              "from": [],
+                              "key": "appeals.denied",
+                              "with": []
+                            }
+                          ]
+                        },
+                        "kind": "sure",
+                        "title": "desk.appeals.denyButton"
+                      }
+                    },
+                    "text": "deny appeal"
+                  }
+                ],
+                "icon": "",
+                "lines": [
+                  {
+                    "look": "muted",
+                    "text": "ban appeal"
+                  },
+                  {
+                    "look": "plain",
+                    "text": "ban reason: posted the same meme 40 times"
+                  },
+                  {
+                    "look": "quote",
+                    "text": "sorry about the meme. i got excited. it won't happen again"
+                  },
+                  {
+                    "look": "muted",
+                    "text": "waiting for review, filed 7 hours ago"
+                  }
+                ],
+                "mark": null,
+                "title": "appeal #7 — loudlemur",
+                "tone": "orange"
+              }
+            ],
+            "empty": null,
+            "entries": [],
+            "lede": null,
+            "tiles": [],
+            "title": null
+          }
+        ],
+        "lede": "second looks at bans a user appealed. approve to revoke the ban:3",
+        "tabs": [],
+        "tools": []
+      },
+      "deep": true,
+      "loading": false,
+      "older": false,
+      "place": "page-2-appeals",
+      "title": "appeals",
+      "trouble": null
+    },
+    "door": null,
+    "form": null,
+    "icons": {
+      "back": "",
+      "check": "",
+      "clock": "",
+      "cross": "",
+      "empty": "",
+      "mark": "",
+      "older": "",
+      "open": "",
+      "plus": "",
+      "warning": ""
+    },
+    "menu": null,
+    "notice": null,
+    "rightToLeft": false,
+    "said": {
+      "another": "add another reason",
+      "back": "back",
+      "cancel": "cancel",
+      "loading": "loading…",
+      "navigation": "moderation desk sections",
+      "older": "load older"
+    }
+  },
+  "arabic": {
+    "busy": false,
+    "desk": {
+      "again": {
+        "icon": "",
+        "look": "quiet",
+        "press": {
+          "do": "reload"
+        },
+        "text": "حاول مجددًا"
+      },
+      "bar": [
+        {
+          "count": null,
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "root",
+            "slug": "dashboard"
+          },
+          "text": "نظرة عامة"
+        },
+        {
+          "count": "3",
+          "icon": "",
+          "picked": true,
+          "press": {
+            "do": "root",
+            "slug": "reports"
+          },
+          "text": "البلاغات"
+        },
+        {
+          "count": null,
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "root",
+            "slug": "cases"
+          },
+          "text": "القضايا"
+        },
+        {
+          "count": null,
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "root",
+            "slug": "bans"
+          },
+          "text": "الأشخاص"
+        },
+        {
+          "count": null,
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "menu",
+            "menu": "more"
+          },
+          "text": "المزيد"
+        }
+      ],
+      "body": {
+        "groups": [
+          {
+            "bars": [],
+            "cards": [
+              {
+                "buttons": [
+                  {
+                    "icon": "",
+                    "look": "secondary",
+                    "press": {
+                      "call": {
+                        "ask": null,
+                        "body": {
+                          "action": "dismiss"
+                        },
+                        "method": "POST",
+                        "opens_case": false,
+                        "path": "/api/admin/reports/31/resolve",
+                        "said": [
+                          {
+                            "count": null,
+                            "from": [],
+                            "key": "admin.msg.reportUpdated",
+                            "with": []
+                          }
+                        ]
+                      },
+                      "do": "send"
+                    },
+                    "text": "تجاهل"
+                  },
+                  {
+                    "icon": "",
+                    "look": "danger",
+                    "press": {
+                      "call": {
+                        "ask": null,
+                        "body": {
+                          "action": "hide_post"
+                        },
+                        "method": "POST",
+                        "opens_case": false,
+                        "path": "/api/admin/reports/31/resolve",
+                        "said": [
+                          {
+                            "count": null,
+                            "from": [],
+                            "key": "admin.msg.reportUpdated",
+                            "with": []
+                          }
+                        ]
+                      },
+                      "do": "send"
+                    },
+                    "text": "إخفاء المنشور"
+                  },
+                  {
+                    "icon": "",
+                    "look": "quiet",
+                    "press": {
+                      "call": {
+                        "ask": null,
+                        "body": null,
+                        "method": "POST",
+                        "opens_case": false,
+                        "path": "/api/admin/reports/31/claim",
+                        "said": [
+                          {
+                            "count": null,
+                            "from": [],
+                            "key": "desk.claim.claimed",
+                            "with": []
+                          }
+                        ]
+                      },
+                      "do": "send"
+                    },
+                    "text": "استلام"
+                  },
+                  {
+                    "icon": "",
+                    "look": "quiet",
+                    "press": {
+                      "do": "go",
+                      "place": {
+                        "at": "member",
+                        "id": 912,
+                        "name": "bargainbeetle"
+                      }
+                    },
+                    "text": "الملف الشخصي — ⁨bargainbeetle⁩"
+                  },
+                  {
+                    "icon": "",
+                    "look": "quiet",
+                    "press": {
+                      "do": "web",
+                      "path": "/posts/812"
+                    },
+                    "text": "فتح المنشور"
+                  }
+                ],
+                "icon": "",
+                "lines": [
+                  {
+                    "look": "plain",
+                    "text": "أبلغ عنه ⁨fernpixel⁩: ⁨it's the same link in four posts⁩"
+                  },
+                  {
+                    "look": "quote",
+                    "text": "منشور من ⁨bargainbeetle⁩: ⁨BEST socks on the whole internet!! click my page for socks⁩"
+                  }
+                ],
+                "mark": null,
+                "title": "البلاغ رقم ⁨31⁩",
+                "tone": "red"
+              },
+              {
+                "buttons": [
+                  {
+                    "icon": "",
+                    "look": "secondary",
+                    "press": {
+                      "call": {
+                        "ask": null,
+                        "body": {
+                          "action": "dismiss"
+                        },
+                        "method": "POST",
+                        "opens_case": false,
+                        "path": "/api/admin/reports/30/resolve",
+                        "said": [
+                          {
+                            "count": null,
+                            "from": [],
+                            "key": "admin.msg.reportUpdated",
+                            "with": []
+                          }
+                        ]
+                      },
+                      "do": "send"
+                    },
+                    "text": "تجاهل"
+                  },
+                  {
+                    "icon": "",
+                    "look": "danger",
+                    "press": {
+                      "call": {
+                        "ask": null,
+                        "body": {
+                          "action": "hide_post"
+                        },
+                        "method": "POST",
+                        "opens_case": false,
+                        "path": "/api/admin/reports/30/resolve",
+                        "said": [
+                          {
+                            "count": null,
+                            "from": [],
+                            "key": "admin.msg.reportUpdated",
+                            "with": []
+                          }
+                        ]
+                      },
+                      "do": "send"
+                    },
+                    "text": "إخفاء المنشور"
+                  },
+                  {
+                    "icon": "",
+                    "look": "quiet",
+                    "press": {
+                      "call": {
+                        "ask": null,
+                        "body": null,
+                        "method": "DELETE",
+                        "opens_case": false,
+                        "path": "/api/admin/reports/30/claim",
+                        "said": [
+                          {
+                            "count": null,
+                            "from": [],
+                            "key": "desk.claim.released",
+                            "with": []
+                          }
+                        ]
+                      },
+                      "do": "send"
+                    },
+                    "text": "إلغاء الاستلام"
+                  },
+                  {
+                    "icon": "",
+                    "look": "quiet",
+                    "press": {
+                      "do": "go",
+                      "place": {
+                        "at": "member",
+                        "id": 906,
+                        "name": "tinytoad"
+                      }
+                    },
+                    "text": "الملف الشخصي — ⁨tinytoad⁩"
+                  },
+                  {
+                    "icon": "",
+                    "look": "quiet",
+                    "press": {
+                      "do": "web",
+                      "path": "/posts/806"
+                    },
+                    "text": "فتح المنشور"
+                  }
+                ],
+                "icon": "",
+                "lines": [
+                  {
+                    "look": "plain",
+                    "text": "أبلغ عنه ⁨mossy_max⁩: ⁨wrong board, belongs in game dev⁩"
+                  },
+                  {
+                    "look": "quote",
+                    "text": "منشور من ⁨tinytoad⁩: ⁨how do i make my slime jump higher? it only does a tiny hop⁩"
+                  },
+                  {
+                    "look": "muted",
+                    "text": "استلمه @⁨wempo⁩"
+                  }
+                ],
+                "mark": null,
+                "title": "البلاغ رقم ⁨30⁩",
+                "tone": "red"
+              }
+            ],
+            "empty": null,
+            "entries": [],
+            "lede": null,
+            "tiles": [],
+            "title": "بلاغات المنشورات"
+          },
+          {
+            "bars": [],
+            "cards": [
+              {
+                "buttons": [
+                  {
+                    "icon": "",
+                    "look": "primary",
+                    "press": {
+                      "call": {
+                        "ask": null,
+                        "body": null,
+                        "method": "POST",
+                        "opens_case": false,
+                        "path": "/api/admin/profile-reports/4/resolve",
+                        "said": [
+                          {
+                            "count": null,
+                            "from": [],
+                            "key": "admin.msg.reportResolved",
+                            "with": []
+                          }
+                        ]
+                      },
+                      "do": "send"
+                    },
+                    "text": "حسم"
+                  },
+                  {
+                    "icon": "",
+                    "look": "quiet",
+                    "press": {
+                      "do": "go",
+                      "place": {
+                        "at": "member",
+                        "id": 912,
+                        "name": "bargainbeetle"
+                      }
+                    },
+                    "text": "الملف الشخصي — ⁨bargainbeetle⁩"
+                  },
+                  {
+                    "icon": "",
+                    "look": "quiet",
+                    "press": {
+                      "do": "web",
+                      "path": "/users/bargainbeetle"
+                    },
+                    "text": "عرض الملف الشخصي"
+                  }
+                ],
+                "icon": "",
+                "lines": [
+                  {
+                    "look": "quote",
+                    "text": "the whole bio is a sock ad"
+                  }
+                ],
+                "mark": null,
+                "title": "⁨bargainbeetle⁩ (أبلغ عنه ⁨fernpixel⁩)",
+                "tone": "red"
+              }
+            ],
+            "empty": null,
+            "entries": [],
+            "lede": null,
+            "tiles": [],
+            "title": "بلاغات الملفات الشخصية"
+          }
+        ],
+        "lede": "ما أبلغ عنه المستخدمون :3",
+        "tabs": [
+          {
+            "picked": true,
+            "press": {
+              "do": "turn",
+              "view": "all"
+            },
+            "text": "الكل"
+          },
+          {
+            "picked": false,
+            "press": {
+              "do": "turn",
+              "view": "posts"
+            },
+            "text": "بلاغات المنشورات"
+          },
+          {
+            "picked": false,
+            "press": {
+              "do": "turn",
+              "view": "profiles"
+            },
+            "text": "بلاغات الملفات الشخصية"
+          }
+        ],
+        "tools": []
+      },
+      "deep": false,
+      "loading": false,
+      "older": false,
+      "place": "page-1-البلاغات",
+      "title": "البلاغات",
+      "trouble": null
+    },
+    "door": null,
+    "form": null,
+    "icons": {
+      "back": "",
+      "check": "",
+      "clock": "",
+      "cross": "",
+      "empty": "",
+      "mark": "",
+      "older": "",
+      "open": "",
+      "plus": "",
+      "warning": ""
+    },
+    "menu": null,
+    "notice": null,
+    "rightToLeft": true,
+    "said": {
+      "another": "أضف سببًا آخر",
+      "back": "رجوع",
+      "cancel": "إلغاء",
+      "loading": "جارٍ التحميل…",
+      "navigation": "أقسام مكتب الإشراف",
+      "older": "تحميل الأقدم"
+    }
+  },
+  "ban": {
+    "busy": false,
+    "desk": {
+      "again": {
+        "icon": "",
+        "look": "quiet",
+        "press": {
+          "do": "reload"
+        },
+        "text": "try again"
+      },
+      "bar": [
+        {
+          "count": null,
+          "icon": "",
+          "picked": true,
+          "press": {
+            "do": "root",
+            "slug": "dashboard"
+          },
+          "text": "overview"
+        },
+        {
+          "count": "3",
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "root",
+            "slug": "reports"
+          },
+          "text": "reports"
+        },
+        {
+          "count": null,
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "root",
+            "slug": "cases"
+          },
+          "text": "cases"
+        },
+        {
+          "count": null,
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "root",
+            "slug": "bans"
+          },
+          "text": "people"
+        },
+        {
+          "count": null,
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "menu",
+            "menu": "more"
+          },
+          "text": "more"
+        }
+      ],
+      "body": {
+        "groups": [
+          {
+            "bars": [],
+            "cards": [
+              {
+                "buttons": [
+                  {
+                    "icon": "",
+                    "look": "danger",
+                    "press": {
+                      "do": "form",
+                      "form": {
+                        "id": 912,
+                        "kind": "ban",
+                        "name": "bargainbeetle"
+                      }
+                    },
+                    "text": "ban member"
+                  },
+                  {
+                    "icon": "",
+                    "look": "danger",
+                    "press": {
+                      "do": "form",
+                      "form": {
+                        "id": 912,
+                        "kind": "hideRecent",
+                        "name": "bargainbeetle"
+                      }
+                    },
+                    "text": "hide posts"
+                  },
+                  {
+                    "icon": "",
+                    "look": "secondary",
+                    "press": {
+                      "do": "form",
+                      "form": {
+                        "kind": "openCase",
+                        "name": "bargainbeetle"
+                      }
+                    },
+                    "text": "open a case"
+                  },
+                  {
+                    "icon": "",
+                    "look": "quiet",
+                    "press": {
+                      "do": "form",
+                      "form": {
+                        "id": 912,
+                        "kind": "promote",
+                        "name": "bargainbeetle"
+                      }
+                    },
+                    "text": "promote to admin"
+                  },
+                  {
+                    "icon": "",
+                    "look": "quiet",
+                    "press": {
+                      "do": "go",
+                      "place": {
+                        "at": "history",
+                        "name": "bargainbeetle"
+                      }
+                    },
+                    "text": "cases"
+                  },
+                  {
+                    "icon": "",
+                    "look": "quiet",
+                    "press": {
+                      "do": "web",
+                      "path": "/users/bargainbeetle"
+                    },
+                    "text": "view profile"
+                  }
+                ],
+                "icon": "",
+                "lines": [
+                  {
+                    "look": "muted",
+                    "text": "3 public posts"
+                  }
+                ],
+                "mark": null,
+                "title": "bargainbeetle",
+                "tone": "green"
+              }
+            ],
+            "empty": null,
+            "entries": [],
+            "lede": null,
+            "tiles": [],
+            "title": null
+          },
+          {
+            "bars": [],
+            "cards": [
+              {
+                "buttons": [
+                  {
+                    "icon": "",
+                    "look": "quiet",
+                    "press": {
+                      "do": "form",
+                      "form": {
+                        "call": {
+                          "ask": null,
+                          "body": null,
+                          "method": "DELETE",
+                          "opens_case": false,
+                          "path": "/api/admin/members/912/notes/1",
+                          "said": [
+                            {
+                              "count": null,
+                              "from": [],
+                              "key": "desk.notes.deleted",
+                              "with": []
+                            }
+                          ]
+                        },
+                        "kind": "sure",
+                        "title": "desk.notes.delete"
+                      }
+                    },
+                    "text": "delete note"
+                  }
+                ],
+                "icon": "",
+                "lines": [
+                  {
+                    "look": "quote",
+                    "text": "asked nicely about the sock links once already"
+                  },
+                  {
+                    "look": "muted",
+                    "text": "by mossy_max on December 29, 2026 at 10:00 AM"
+                  }
+                ],
+                "mark": null,
+                "title": "mossy_max",
+                "tone": "blue"
+              }
+            ],
+            "empty": null,
+            "entries": [],
+            "lede": "only admins can see these notes.",
+            "tiles": [],
+            "title": "admin notes"
+          },
+          {
+            "bars": [],
+            "cards": [
+              {
+                "buttons": [
+                  {
+                    "icon": "",
+                    "look": "quiet",
+                    "press": {
+                      "do": "web",
+                      "path": "/posts/812"
+                    },
+                    "text": "open post"
+                  }
+                ],
+                "icon": "",
+                "lines": [
+                  {
+                    "look": "quote",
+                    "text": "BEST socks on the whole internet!! click my page for socks"
+                  }
+                ],
+                "mark": null,
+                "title": "December 30, 2026 at 4:12 PM",
+                "tone": "green"
+              },
+              {
+                "buttons": [
+                  {
+                    "icon": "",
+                    "look": "quiet",
+                    "press": {
+                      "do": "web",
+                      "path": "/posts/790"
+                    },
+                    "text": "open post"
+                  }
+                ],
+                "icon": "",
+                "lines": [
+                  {
+                    "look": "quote",
+                    "text": "socks socks socks"
+                  }
+                ],
+                "mark": "hidden",
+                "title": "December 30, 2026 at 4:00 AM",
+                "tone": "orange"
+              }
+            ],
+            "empty": null,
+            "entries": [],
+            "lede": null,
+            "tiles": [],
+            "title": "recent posts by bargainbeetle"
+          }
+        ],
+        "lede": null,
+        "tabs": [],
+        "tools": [
+          {
+            "icon": "",
+            "look": "secondary",
+            "press": {
+              "do": "form",
+              "form": {
+                "id": 912,
+                "kind": "note",
+                "name": "bargainbeetle"
+              }
+            },
+            "text": "add note"
+          }
+        ]
+      },
+      "deep": true,
+      "loading": false,
+      "older": false,
+      "place": "page-2-bargainbeetle",
+      "title": "bargainbeetle",
+      "trouble": null
+    },
+    "door": null,
+    "form": {
+      "another": false,
+      "away": true,
+      "fields": [
+        {
+          "choices": [],
+          "help": null,
+          "hint": "",
+          "input": "text",
+          "label": "reason to ban bargainbeetle",
+          "most": 500,
+          "name": "reason",
+          "on": false,
+          "value": ""
+        },
+        {
+          "choices": [
+            {
+              "picked": true,
+              "text": "permanent",
+              "value": "0"
+            },
+            {
+              "picked": false,
+              "text": "1 day",
+              "value": "24"
+            },
+            {
+              "picked": false,
+              "text": "3 days",
+              "value": "72"
+            },
+            {
+              "picked": false,
+              "text": "7 days",
+              "value": "168"
+            },
+            {
+              "picked": false,
+              "text": "30 days",
+              "value": "720"
+            }
+          ],
+          "help": "timed bans let the account back in on their own when they run out.",
+          "hint": "",
+          "input": "choice",
+          "label": "ban duration",
+          "most": 0,
+          "name": "hours",
+          "on": false,
+          "value": "0"
+        },
+        {
+          "choices": [],
+          "help": "blocks sign-in and new accounts from every network they've signed in from. unbanning removes it. shared connections (school or home networks) get blocked too, so use this with care.",
+          "hint": "",
+          "input": "tick",
+          "label": "also block this member's known networks (IP ban)",
+          "most": 0,
+          "name": "network",
+          "on": false,
+          "value": ""
+        }
+      ],
+      "icon": "",
+      "lede": null,
+      "look": "danger",
+      "ready": false,
+      "send": "ban member",
+      "title": "ban member: bargainbeetle",
+      "trouble": null
+    },
+    "icons": {
+      "back": "",
+      "check": "",
+      "clock": "",
+      "cross": "",
+      "empty": "",
+      "mark": "",
+      "older": "",
+      "open": "",
+      "plus": "",
+      "warning": ""
+    },
+    "menu": null,
+    "notice": null,
+    "rightToLeft": false,
+    "said": {
+      "another": "add another reason",
+      "back": "back",
+      "cancel": "cancel",
+      "loading": "loading…",
+      "navigation": "moderation desk sections",
+      "older": "load older"
+    }
+  },
+  "case": {
+    "busy": false,
+    "desk": {
+      "again": {
+        "icon": "",
+        "look": "quiet",
+        "press": {
+          "do": "reload"
+        },
+        "text": "try again"
+      },
+      "bar": [
+        {
+          "count": null,
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "root",
+            "slug": "dashboard"
+          },
+          "text": "overview"
+        },
+        {
+          "count": "3",
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "root",
+            "slug": "reports"
+          },
+          "text": "reports"
+        },
+        {
+          "count": null,
+          "icon": "",
+          "picked": true,
+          "press": {
+            "do": "root",
+            "slug": "cases"
+          },
+          "text": "cases"
+        },
+        {
+          "count": null,
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "root",
+            "slug": "bans"
+          },
+          "text": "people"
+        },
+        {
+          "count": null,
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "menu",
+            "menu": "more"
+          },
+          "text": "more"
+        }
+      ],
+      "body": {
+        "groups": [
+          {
+            "bars": [],
+            "cards": [
+              {
+                "buttons": [
+                  {
+                    "icon": "",
+                    "look": "secondary",
+                    "press": {
+                      "do": "go",
+                      "place": {
+                        "at": "case",
+                        "id": "K7Q2"
+                      }
+                    },
+                    "text": "show"
+                  }
+                ],
+                "icon": "",
+                "lines": [
+                  {
+                    "look": "plain",
+                    "text": "why: advertising"
+                  },
+                  {
+                    "look": "muted",
+                    "text": "AutoMod asked for 72 hours; only 24 apply until confirmed."
+                  }
+                ],
+                "mark": null,
+                "title": "case K7Q2 — bargainbeetle — temporary ban (waiting for an admin to confirm)",
+                "tone": "orange"
+              }
+            ],
+            "empty": null,
+            "entries": [],
+            "lede": null,
+            "tiles": [],
+            "title": "waiting for confirmation"
+          },
+          {
+            "bars": [],
+            "cards": [
+              {
+                "buttons": [],
+                "icon": "",
+                "lines": [
+                  {
+                    "look": "muted",
+                    "text": "December 30, 2026 at 4:30 PM · AutoMod · open · case K7Q2 · bargainbeetle advertising"
+                  }
+                ],
+                "mark": null,
+                "title": "4 hours ago",
+                "tone": "blue"
+              }
+            ],
+            "empty": null,
+            "entries": [],
+            "lede": null,
+            "tiles": [],
+            "title": "mod log"
+          }
+        ],
+        "lede": "open cases, confirm what AutoMod left waiting, and read the mod log.",
+        "tabs": [],
+        "tools": [
+          {
+            "icon": "",
+            "look": "primary",
+            "press": {
+              "do": "form",
+              "form": {
+                "kind": "openCase",
+                "name": ""
+              }
+            },
+            "text": "open a case"
+          },
+          {
+            "icon": "",
+            "look": "quiet",
+            "press": {
+              "do": "form",
+              "form": {
+                "kind": "findCase"
+              }
+            },
+            "text": "find a case"
+          },
+          {
+            "icon": "",
+            "look": "quiet",
+            "press": {
+              "do": "form",
+              "form": {
+                "kind": "findHistory"
+              }
+            },
+            "text": "look up a member"
+          }
+        ]
+      },
+      "deep": false,
+      "loading": false,
+      "older": false,
+      "place": "page-1-cases",
+      "title": "cases",
+      "trouble": null
+    },
+    "door": null,
+    "form": {
+      "another": true,
+      "away": true,
+      "fields": [
+        {
+          "choices": [],
+          "help": null,
+          "hint": "",
+          "input": "text",
+          "label": "username",
+          "most": 24,
+          "name": "name",
+          "on": false,
+          "value": "bargainbeetle"
+        },
+        {
+          "choices": [
+            {
+              "picked": true,
+              "text": "content removed",
+              "value": "removal"
+            },
+            {
+              "picked": false,
+              "text": "warning",
+              "value": "warning"
+            },
+            {
+              "picked": false,
+              "text": "temporary ban",
+              "value": "ban"
+            },
+            {
+              "picked": false,
+              "text": "permanent ban",
+              "value": "permanent_ban"
+            }
+          ],
+          "help": null,
+          "hint": "",
+          "input": "choice",
+          "label": "outcome",
+          "most": 0,
+          "name": "outcome",
+          "on": false,
+          "value": "removal"
+        },
+        {
+          "choices": [
+            {
+              "picked": true,
+              "text": "spam",
+              "value": "spam"
+            },
+            {
+              "picked": false,
+              "text": "advertising",
+              "value": "advertising"
+            },
+            {
+              "picked": false,
+              "text": "harassment",
+              "value": "harassment"
+            },
+            {
+              "picked": false,
+              "text": "hate",
+              "value": "hate"
+            },
+            {
+              "picked": false,
+              "text": "NSFW content",
+              "value": "nsfw"
+            },
+            {
+              "picked": false,
+              "text": "personal info",
+              "value": "personal_info"
+            },
+            {
+              "picked": false,
+              "text": "ban evasion",
+              "value": "ban_evasion"
+            },
+            {
+              "picked": false,
+              "text": "impersonation",
+              "value": "impersonation"
+            },
+            {
+              "picked": false,
+              "text": "other",
+              "value": "other"
+            }
+          ],
+          "help": null,
+          "hint": "",
+          "input": "choice",
+          "label": "reason",
+          "most": 0,
+          "name": "why0",
+          "on": false,
+          "value": "spam"
+        },
+        {
+          "choices": [
+            {
+              "picked": true,
+              "text": "light (1 point)",
+              "value": "light"
+            },
+            {
+              "picked": false,
+              "text": "moderate (3 points)",
+              "value": "moderate"
+            },
+            {
+              "picked": false,
+              "text": "severe (6 points)",
+              "value": "severe"
+            }
+          ],
+          "help": null,
+          "hint": "",
+          "input": "choice",
+          "label": "severity",
+          "most": 0,
+          "name": "severity0",
+          "on": false,
+          "value": "light"
+        },
+        {
+          "choices": [],
+          "help": null,
+          "hint": "",
+          "input": "text",
+          "label": "details (required for other)",
+          "most": 500,
+          "name": "details0",
+          "on": false,
+          "value": ""
+        },
+        {
+          "choices": [],
+          "help": null,
+          "hint": "",
+          "input": "text",
+          "label": "content (optional, e.g. post:42)",
+          "most": 40,
+          "name": "content0",
+          "on": false,
+          "value": ""
+        },
+        {
+          "choices": [],
+          "help": null,
+          "hint": "",
+          "input": "area",
+          "label": "note the member sees",
+          "most": 1000,
+          "name": "seen",
+          "on": false,
+          "value": ""
+        },
+        {
+          "choices": [],
+          "help": null,
+          "hint": "",
+          "input": "area",
+          "label": "admin-only note (needed when you skip the suggestion)",
+          "most": 1000,
+          "name": "own",
+          "on": false,
+          "value": ""
+        },
+        {
+          "choices": [],
+          "help": null,
+          "hint": "",
+          "input": "tick",
+          "label": "remove the content",
+          "most": 0,
+          "name": "remove",
+          "on": false,
+          "value": ""
+        },
+        {
+          "choices": [],
+          "help": null,
+          "hint": "",
+          "input": "tick",
+          "label": "also ban their network",
+          "most": 0,
+          "name": "network",
+          "on": false,
+          "value": ""
+        }
+      ],
+      "icon": "",
+      "lede": null,
+      "look": "danger",
+      "ready": true,
+      "send": "open case",
+      "title": "open a case",
+      "trouble": null
+    },
+    "icons": {
+      "back": "",
+      "check": "",
+      "clock": "",
+      "cross": "",
+      "empty": "",
+      "mark": "",
+      "older": "",
+      "open": "",
+      "plus": "",
+      "warning": ""
+    },
+    "menu": null,
+    "notice": null,
+    "rightToLeft": false,
+    "said": {
+      "another": "add another reason",
+      "back": "back",
+      "cancel": "cancel",
+      "loading": "loading…",
+      "navigation": "moderation desk sections",
+      "older": "load older"
+    }
+  },
+  "cases": {
+    "busy": false,
+    "desk": {
+      "again": {
+        "icon": "",
+        "look": "quiet",
+        "press": {
+          "do": "reload"
+        },
+        "text": "try again"
+      },
+      "bar": [
+        {
+          "count": null,
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "root",
+            "slug": "dashboard"
+          },
+          "text": "overview"
+        },
+        {
+          "count": "3",
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "root",
+            "slug": "reports"
+          },
+          "text": "reports"
+        },
+        {
+          "count": null,
+          "icon": "",
+          "picked": true,
+          "press": {
+            "do": "root",
+            "slug": "cases"
+          },
+          "text": "cases"
+        },
+        {
+          "count": null,
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "root",
+            "slug": "bans"
+          },
+          "text": "people"
+        },
+        {
+          "count": null,
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "menu",
+            "menu": "more"
+          },
+          "text": "more"
+        }
+      ],
+      "body": {
+        "groups": [
+          {
+            "bars": [],
+            "cards": [
+              {
+                "buttons": [
+                  {
+                    "icon": "",
+                    "look": "secondary",
+                    "press": {
+                      "do": "go",
+                      "place": {
+                        "at": "case",
+                        "id": "K7Q2"
+                      }
+                    },
+                    "text": "show"
+                  }
+                ],
+                "icon": "",
+                "lines": [
+                  {
+                    "look": "plain",
+                    "text": "why: advertising"
+                  },
+                  {
+                    "look": "muted",
+                    "text": "AutoMod asked for 72 hours; only 24 apply until confirmed."
+                  }
+                ],
+                "mark": null,
+                "title": "case K7Q2 — bargainbeetle — temporary ban (waiting for an admin to confirm)",
+                "tone": "orange"
+              }
+            ],
+            "empty": null,
+            "entries": [],
+            "lede": null,
+            "tiles": [],
+            "title": "waiting for confirmation"
+          },
+          {
+            "bars": [],
+            "cards": [
+              {
+                "buttons": [],
+                "icon": "",
+                "lines": [
+                  {
+                    "look": "muted",
+                    "text": "December 30, 2026 at 4:30 PM · AutoMod · open · case K7Q2 · bargainbeetle advertising"
+                  }
+                ],
+                "mark": null,
+                "title": "4 hours ago",
+                "tone": "blue"
+              }
+            ],
+            "empty": null,
+            "entries": [],
+            "lede": null,
+            "tiles": [],
+            "title": "mod log"
+          }
+        ],
+        "lede": "open cases, confirm what AutoMod left waiting, and read the mod log.",
+        "tabs": [],
+        "tools": [
+          {
+            "icon": "",
+            "look": "primary",
+            "press": {
+              "do": "form",
+              "form": {
+                "kind": "openCase",
+                "name": ""
+              }
+            },
+            "text": "open a case"
+          },
+          {
+            "icon": "",
+            "look": "quiet",
+            "press": {
+              "do": "form",
+              "form": {
+                "kind": "findCase"
+              }
+            },
+            "text": "find a case"
+          },
+          {
+            "icon": "",
+            "look": "quiet",
+            "press": {
+              "do": "form",
+              "form": {
+                "kind": "findHistory"
+              }
+            },
+            "text": "look up a member"
+          }
+        ]
+      },
+      "deep": false,
+      "loading": false,
+      "older": false,
+      "place": "page-1-cases",
+      "title": "cases",
+      "trouble": null
+    },
+    "door": null,
+    "form": null,
+    "icons": {
+      "back": "",
+      "check": "",
+      "clock": "",
+      "cross": "",
+      "empty": "",
+      "mark": "",
+      "older": "",
+      "open": "",
+      "plus": "",
+      "warning": ""
+    },
+    "menu": null,
+    "notice": null,
+    "rightToLeft": false,
+    "said": {
+      "another": "add another reason",
+      "back": "back",
+      "cancel": "cancel",
+      "loading": "loading…",
+      "navigation": "moderation desk sections",
+      "older": "load older"
+    }
+  },
+  "door": {
+    "busy": false,
+    "desk": null,
+    "door": {
+      "buttons": [
+        {
+          "icon": "",
+          "look": "quiet",
+          "press": {
+            "do": "form",
+            "form": {
+              "kind": "address",
+              "origin": "https://wempos-forum.com"
+            }
+          },
+          "text": "wempos-forum.com"
+        }
+      ],
+      "name": "Wempo's Forum",
+      "text": "",
+      "title": "moderation desk"
+    },
+    "form": {
+      "another": false,
+      "away": false,
+      "fields": [
+        {
+          "choices": [],
+          "help": null,
+          "hint": "",
+          "input": "text",
+          "label": "username",
+          "most": 100,
+          "name": "name",
+          "on": false,
+          "value": ""
+        },
+        {
+          "choices": [],
+          "help": null,
+          "hint": "",
+          "input": "password",
+          "label": "password",
+          "most": 1000,
+          "name": "password",
+          "on": false,
+          "value": ""
+        }
+      ],
+      "icon": "",
+      "lede": null,
+      "look": "primary",
+      "ready": false,
+      "send": "sign in",
+      "title": "moderation desk",
+      "trouble": null
+    },
+    "icons": {
+      "back": "",
+      "check": "",
+      "clock": "",
+      "cross": "",
+      "empty": "",
+      "mark": "",
+      "older": "",
+      "open": "",
+      "plus": "",
+      "warning": ""
+    },
+    "menu": null,
+    "notice": null,
+    "rightToLeft": false,
+    "said": {
+      "another": "add another reason",
+      "back": "back",
+      "cancel": "cancel",
+      "loading": "loading…",
+      "navigation": "moderation desk sections",
+      "older": "load older"
+    }
+  },
+  "member": {
+    "busy": false,
+    "desk": {
+      "again": {
+        "icon": "",
+        "look": "quiet",
+        "press": {
+          "do": "reload"
+        },
+        "text": "try again"
+      },
+      "bar": [
+        {
+          "count": null,
+          "icon": "",
+          "picked": true,
+          "press": {
+            "do": "root",
+            "slug": "dashboard"
+          },
+          "text": "overview"
+        },
+        {
+          "count": "3",
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "root",
+            "slug": "reports"
+          },
+          "text": "reports"
+        },
+        {
+          "count": null,
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "root",
+            "slug": "cases"
+          },
+          "text": "cases"
+        },
+        {
+          "count": null,
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "root",
+            "slug": "bans"
+          },
+          "text": "people"
+        },
+        {
+          "count": null,
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "menu",
+            "menu": "more"
+          },
+          "text": "more"
+        }
+      ],
+      "body": {
+        "groups": [
+          {
+            "bars": [],
+            "cards": [
+              {
+                "buttons": [
+                  {
+                    "icon": "",
+                    "look": "danger",
+                    "press": {
+                      "do": "form",
+                      "form": {
+                        "id": 912,
+                        "kind": "ban",
+                        "name": "bargainbeetle"
+                      }
+                    },
+                    "text": "ban member"
+                  },
+                  {
+                    "icon": "",
+                    "look": "danger",
+                    "press": {
+                      "do": "form",
+                      "form": {
+                        "id": 912,
+                        "kind": "hideRecent",
+                        "name": "bargainbeetle"
+                      }
+                    },
+                    "text": "hide posts"
+                  },
+                  {
+                    "icon": "",
+                    "look": "secondary",
+                    "press": {
+                      "do": "form",
+                      "form": {
+                        "kind": "openCase",
+                        "name": "bargainbeetle"
+                      }
+                    },
+                    "text": "open a case"
+                  },
+                  {
+                    "icon": "",
+                    "look": "quiet",
+                    "press": {
+                      "do": "form",
+                      "form": {
+                        "id": 912,
+                        "kind": "promote",
+                        "name": "bargainbeetle"
+                      }
+                    },
+                    "text": "promote to admin"
+                  },
+                  {
+                    "icon": "",
+                    "look": "quiet",
+                    "press": {
+                      "do": "go",
+                      "place": {
+                        "at": "history",
+                        "name": "bargainbeetle"
+                      }
+                    },
+                    "text": "cases"
+                  },
+                  {
+                    "icon": "",
+                    "look": "quiet",
+                    "press": {
+                      "do": "web",
+                      "path": "/users/bargainbeetle"
+                    },
+                    "text": "view profile"
+                  }
+                ],
+                "icon": "",
+                "lines": [
+                  {
+                    "look": "muted",
+                    "text": "3 public posts"
+                  }
+                ],
+                "mark": null,
+                "title": "bargainbeetle",
+                "tone": "green"
+              }
+            ],
+            "empty": null,
+            "entries": [],
+            "lede": null,
+            "tiles": [],
+            "title": null
+          },
+          {
+            "bars": [],
+            "cards": [
+              {
+                "buttons": [
+                  {
+                    "icon": "",
+                    "look": "quiet",
+                    "press": {
+                      "do": "form",
+                      "form": {
+                        "call": {
+                          "ask": null,
+                          "body": null,
+                          "method": "DELETE",
+                          "opens_case": false,
+                          "path": "/api/admin/members/912/notes/1",
+                          "said": [
+                            {
+                              "count": null,
+                              "from": [],
+                              "key": "desk.notes.deleted",
+                              "with": []
+                            }
+                          ]
+                        },
+                        "kind": "sure",
+                        "title": "desk.notes.delete"
+                      }
+                    },
+                    "text": "delete note"
+                  }
+                ],
+                "icon": "",
+                "lines": [
+                  {
+                    "look": "quote",
+                    "text": "asked nicely about the sock links once already"
+                  },
+                  {
+                    "look": "muted",
+                    "text": "by mossy_max on December 29, 2026 at 10:00 AM"
+                  }
+                ],
+                "mark": null,
+                "title": "mossy_max",
+                "tone": "blue"
+              }
+            ],
+            "empty": null,
+            "entries": [],
+            "lede": "only admins can see these notes.",
+            "tiles": [],
+            "title": "admin notes"
+          },
+          {
+            "bars": [],
+            "cards": [
+              {
+                "buttons": [
+                  {
+                    "icon": "",
+                    "look": "quiet",
+                    "press": {
+                      "do": "web",
+                      "path": "/posts/812"
+                    },
+                    "text": "open post"
+                  }
+                ],
+                "icon": "",
+                "lines": [
+                  {
+                    "look": "quote",
+                    "text": "BEST socks on the whole internet!! click my page for socks"
+                  }
+                ],
+                "mark": null,
+                "title": "December 30, 2026 at 4:12 PM",
+                "tone": "green"
+              },
+              {
+                "buttons": [
+                  {
+                    "icon": "",
+                    "look": "quiet",
+                    "press": {
+                      "do": "web",
+                      "path": "/posts/790"
+                    },
+                    "text": "open post"
+                  }
+                ],
+                "icon": "",
+                "lines": [
+                  {
+                    "look": "quote",
+                    "text": "socks socks socks"
+                  }
+                ],
+                "mark": "hidden",
+                "title": "December 30, 2026 at 4:00 AM",
+                "tone": "orange"
+              }
+            ],
+            "empty": null,
+            "entries": [],
+            "lede": null,
+            "tiles": [],
+            "title": "recent posts by bargainbeetle"
+          }
+        ],
+        "lede": null,
+        "tabs": [],
+        "tools": [
+          {
+            "icon": "",
+            "look": "secondary",
+            "press": {
+              "do": "form",
+              "form": {
+                "id": 912,
+                "kind": "note",
+                "name": "bargainbeetle"
+              }
+            },
+            "text": "add note"
+          }
+        ]
+      },
+      "deep": true,
+      "loading": false,
+      "older": false,
+      "place": "page-2-bargainbeetle",
+      "title": "bargainbeetle",
+      "trouble": null
+    },
+    "door": null,
+    "form": null,
+    "icons": {
+      "back": "",
+      "check": "",
+      "clock": "",
+      "cross": "",
+      "empty": "",
+      "mark": "",
+      "older": "",
+      "open": "",
+      "plus": "",
+      "warning": ""
+    },
+    "menu": null,
+    "notice": null,
+    "rightToLeft": false,
+    "said": {
+      "another": "add another reason",
+      "back": "back",
+      "cancel": "cancel",
+      "loading": "loading…",
+      "navigation": "moderation desk sections",
+      "older": "load older"
+    }
+  },
+  "more": {
+    "busy": false,
+    "desk": {
+      "again": {
+        "icon": "",
+        "look": "quiet",
+        "press": {
+          "do": "reload"
+        },
+        "text": "try again"
+      },
+      "bar": [
+        {
+          "count": null,
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "root",
+            "slug": "dashboard"
+          },
+          "text": "overview"
+        },
+        {
+          "count": "3",
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "root",
+            "slug": "reports"
+          },
+          "text": "reports"
+        },
+        {
+          "count": null,
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "root",
+            "slug": "cases"
+          },
+          "text": "cases"
+        },
+        {
+          "count": null,
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "root",
+            "slug": "bans"
+          },
+          "text": "people"
+        },
+        {
+          "count": null,
+          "icon": "",
+          "picked": true,
+          "press": {
+            "do": "menu",
+            "menu": "more"
+          },
+          "text": "more"
+        }
+      ],
+      "body": {
+        "groups": [
+          {
+            "bars": [],
+            "cards": [],
+            "empty": null,
+            "entries": [
+              {
+                "count": null,
+                "hot": false,
+                "icon": "",
+                "outside": false,
+                "press": {
+                  "do": "go",
+                  "place": {
+                    "at": "section",
+                    "slug": "approvals",
+                    "view": null
+                  }
+                },
+                "text": "approvals"
+              },
+              {
+                "count": null,
+                "hot": false,
+                "icon": "",
+                "outside": false,
+                "press": {
+                  "do": "go",
+                  "place": {
+                    "at": "section",
+                    "slug": "held-posts",
+                    "view": null
+                  }
+                },
+                "text": "held posts"
+              },
+              {
+                "count": null,
+                "hot": false,
+                "icon": "",
+                "outside": false,
+                "press": {
+                  "do": "go",
+                  "place": {
+                    "at": "section",
+                    "slug": "assigned",
+                    "view": null
+                  }
+                },
+                "text": "assigned"
+              },
+              {
+                "count": null,
+                "hot": false,
+                "icon": "",
+                "outside": false,
+                "press": {
+                  "do": "go",
+                  "place": {
+                    "at": "section",
+                    "slug": "cases",
+                    "view": null
+                  }
+                },
+                "text": "cases"
+              },
+              {
+                "count": null,
+                "hot": false,
+                "icon": "",
+                "outside": false,
+                "press": {
+                  "do": "go",
+                  "place": {
+                    "at": "section",
+                    "slug": "bans",
+                    "view": null
+                  }
+                },
+                "text": "bans & members"
+              },
+              {
+                "count": null,
+                "hot": false,
+                "icon": "",
+                "outside": false,
+                "press": {
+                  "do": "go",
+                  "place": {
+                    "at": "section",
+                    "slug": "automod",
+                    "view": null
+                  }
+                },
+                "text": "AutoMod"
+              },
+              {
+                "count": null,
+                "hot": false,
+                "icon": "",
+                "outside": false,
+                "press": {
+                  "do": "go",
+                  "place": {
+                    "at": "section",
+                    "slug": "tags",
+                    "view": null
+                  }
+                },
+                "text": "tags"
+              },
+              {
+                "count": null,
+                "hot": false,
+                "icon": "",
+                "outside": false,
+                "press": {
+                  "do": "go",
+                  "place": {
+                    "at": "section",
+                    "slug": "rules",
+                    "view": null
+                  }
+                },
+                "text": "rules"
+              },
+              {
+                "count": null,
+                "hot": false,
+                "icon": "",
+                "outside": false,
+                "press": {
+                  "do": "go",
+                  "place": {
+                    "at": "section",
+                    "slug": "filter",
+                    "view": null
+                  }
+                },
+                "text": "word filter"
+              },
+              {
+                "count": null,
+                "hot": false,
+                "icon": "",
+                "outside": false,
+                "press": {
+                  "do": "go",
+                  "place": {
+                    "at": "section",
+                    "slug": "watched-words",
+                    "view": null
+                  }
+                },
+                "text": "watched words"
+              },
+              {
+                "count": null,
+                "hot": false,
+                "icon": "",
+                "outside": false,
+                "press": {
+                  "do": "go",
+                  "place": {
+                    "at": "section",
+                    "slug": "branding",
+                    "view": null
+                  }
+                },
+                "text": "branding"
+              },
+              {
+                "count": null,
+                "hot": false,
+                "icon": "",
+                "outside": false,
+                "press": {
+                  "do": "go",
+                  "place": {
+                    "at": "section",
+                    "slug": "silence",
+                    "view": null
+                  }
+                },
+                "text": "silence members"
+              },
+              {
+                "count": null,
+                "hot": false,
+                "icon": "",
+                "outside": false,
+                "press": {
+                  "do": "go",
+                  "place": {
+                    "at": "section",
+                    "slug": "board-moves",
+                    "view": null
+                  }
+                },
+                "text": "board moves"
+              },
+              {
+                "count": null,
+                "hot": false,
+                "icon": "",
+                "outside": false,
+                "press": {
+                  "do": "go",
+                  "place": {
+                    "at": "section",
+                    "slug": "site-health",
+                    "view": null
+                  }
+                },
+                "text": "site health"
+              },
+              {
+                "count": null,
+                "hot": false,
+                "icon": "",
+                "outside": false,
+                "press": {
+                  "do": "go",
+                  "place": {
+                    "at": "section",
+                    "slug": "staff-log",
+                    "view": null
+                  }
+                },
+                "text": "staff log"
+              },
+              {
+                "count": null,
+                "hot": false,
+                "icon": "",
+                "outside": true,
+                "press": {
+                  "do": "web",
+                  "path": "/admin/experiments"
+                },
+                "text": "experiments"
+              },
+              {
+                "count": null,
+                "hot": false,
+                "icon": "",
+                "outside": true,
+                "press": {
+                  "do": "web",
+                  "path": "/admin/settings"
+                },
+                "text": "site settings"
+              }
+            ],
+            "lede": null,
+            "tiles": [
+              {
+                "count": "3",
+                "hot": true,
+                "icon": "",
+                "outside": false,
+                "press": {
+                  "do": "go",
+                  "place": {
+                    "at": "section",
+                    "slug": "reports",
+                    "view": null
+                  }
+                },
+                "text": "reports"
+              },
+              {
+                "count": "1",
+                "hot": true,
+                "icon": "",
+                "outside": false,
+                "press": {
+                  "do": "go",
+                  "place": {
+                    "at": "section",
+                    "slug": "appeals",
+                    "view": null
+                  }
+                },
+                "text": "appeals"
+              },
+              {
+                "count": "0",
+                "hot": false,
+                "icon": "",
+                "outside": true,
+                "press": {
+                  "do": "web",
+                  "path": "/admin/media"
+                },
+                "text": "media"
+              },
+              {
+                "count": "0",
+                "hot": false,
+                "icon": "",
+                "outside": false,
+                "press": {
+                  "do": "go",
+                  "place": {
+                    "at": "section",
+                    "slug": "css",
+                    "view": null
+                  }
+                },
+                "text": "profile CSS"
+              },
+              {
+                "count": "1",
+                "hot": true,
+                "icon": "",
+                "outside": false,
+                "press": {
+                  "do": "go",
+                  "place": {
+                    "at": "section",
+                    "slug": "hidden",
+                    "view": null
+                  }
+                },
+                "text": "hidden posts"
+              }
+            ],
+            "title": null
+          }
+        ],
+        "lede": null,
+        "tabs": [],
+        "tools": []
+      },
+      "deep": false,
+      "loading": false,
+      "older": false,
+      "place": "page-1-overview",
+      "title": "overview",
+      "trouble": null
+    },
+    "door": null,
+    "form": null,
+    "icons": {
+      "back": "",
+      "check": "",
+      "clock": "",
+      "cross": "",
+      "empty": "",
+      "mark": "",
+      "older": "",
+      "open": "",
+      "plus": "",
+      "warning": ""
+    },
+    "menu": {
+      "items": [
+        {
+          "icon": "",
+          "outside": false,
+          "picked": false,
+          "press": {
+            "do": "go",
+            "place": {
+              "at": "section",
+              "slug": "appeals",
+              "view": null
+            }
+          },
+          "text": "appeals"
+        },
+        {
+          "icon": "",
+          "outside": false,
+          "picked": false,
+          "press": {
+            "do": "go",
+            "place": {
+              "at": "section",
+              "slug": "approvals",
+              "view": null
+            }
+          },
+          "text": "approvals"
+        },
+        {
+          "icon": "",
+          "outside": false,
+          "picked": false,
+          "press": {
+            "do": "go",
+            "place": {
+              "at": "section",
+              "slug": "held-posts",
+              "view": null
+            }
+          },
+          "text": "held posts"
+        },
+        {
+          "icon": "",
+          "outside": false,
+          "picked": false,
+          "press": {
+            "do": "go",
+            "place": {
+              "at": "section",
+              "slug": "assigned",
+              "view": null
+            }
+          },
+          "text": "assigned"
+        },
+        {
+          "icon": "",
+          "outside": true,
+          "picked": false,
+          "press": {
+            "do": "web",
+            "path": "/admin/media"
+          },
+          "text": "media"
+        },
+        {
+          "icon": "",
+          "outside": false,
+          "picked": false,
+          "press": {
+            "do": "go",
+            "place": {
+              "at": "section",
+              "slug": "css",
+              "view": null
+            }
+          },
+          "text": "profile CSS"
+        },
+        {
+          "icon": "",
+          "outside": false,
+          "picked": false,
+          "press": {
+            "do": "go",
+            "place": {
+              "at": "section",
+              "slug": "hidden",
+              "view": null
+            }
+          },
+          "text": "hidden posts"
+        },
+        {
+          "icon": "",
+          "outside": false,
+          "picked": false,
+          "press": {
+            "do": "go",
+            "place": {
+              "at": "section",
+              "slug": "automod",
+              "view": null
+            }
+          },
+          "text": "AutoMod"
+        },
+        {
+          "icon": "",
+          "outside": false,
+          "picked": false,
+          "press": {
+            "do": "go",
+            "place": {
+              "at": "section",
+              "slug": "tags",
+              "view": null
+            }
+          },
+          "text": "tags"
+        },
+        {
+          "icon": "",
+          "outside": false,
+          "picked": false,
+          "press": {
+            "do": "go",
+            "place": {
+              "at": "section",
+              "slug": "rules",
+              "view": null
+            }
+          },
+          "text": "rules"
+        },
+        {
+          "icon": "",
+          "outside": false,
+          "picked": false,
+          "press": {
+            "do": "go",
+            "place": {
+              "at": "section",
+              "slug": "filter",
+              "view": null
+            }
+          },
+          "text": "word filter"
+        },
+        {
+          "icon": "",
+          "outside": false,
+          "picked": false,
+          "press": {
+            "do": "go",
+            "place": {
+              "at": "section",
+              "slug": "watched-words",
+              "view": null
+            }
+          },
+          "text": "watched words"
+        },
+        {
+          "icon": "",
+          "outside": false,
+          "picked": false,
+          "press": {
+            "do": "go",
+            "place": {
+              "at": "section",
+              "slug": "branding",
+              "view": null
+            }
+          },
+          "text": "branding"
+        },
+        {
+          "icon": "",
+          "outside": false,
+          "picked": false,
+          "press": {
+            "do": "go",
+            "place": {
+              "at": "section",
+              "slug": "silence",
+              "view": null
+            }
+          },
+          "text": "silence members"
+        },
+        {
+          "icon": "",
+          "outside": false,
+          "picked": false,
+          "press": {
+            "do": "go",
+            "place": {
+              "at": "section",
+              "slug": "board-moves",
+              "view": null
+            }
+          },
+          "text": "board moves"
+        },
+        {
+          "icon": "",
+          "outside": false,
+          "picked": false,
+          "press": {
+            "do": "go",
+            "place": {
+              "at": "section",
+              "slug": "site-health",
+              "view": null
+            }
+          },
+          "text": "site health"
+        },
+        {
+          "icon": "",
+          "outside": false,
+          "picked": false,
+          "press": {
+            "do": "go",
+            "place": {
+              "at": "section",
+              "slug": "staff-log",
+              "view": null
+            }
+          },
+          "text": "staff log"
+        },
+        {
+          "icon": "",
+          "outside": true,
+          "picked": false,
+          "press": {
+            "do": "web",
+            "path": "/admin/experiments"
+          },
+          "text": "experiments"
+        },
+        {
+          "icon": "",
+          "outside": true,
+          "picked": false,
+          "press": {
+            "do": "web",
+            "path": "/admin/settings"
+          },
+          "text": "site settings"
+        },
+        {
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "theme"
+          },
+          "text": "switch to dark theme"
+        },
+        {
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "menu",
+            "menu": "language"
+          },
+          "text": "language"
+        },
+        {
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "signOut"
+          },
+          "text": "sign out"
+        }
+      ],
+      "title": "signed in as wempo"
+    },
+    "notice": null,
+    "rightToLeft": false,
+    "said": {
+      "another": "add another reason",
+      "back": "back",
+      "cancel": "cancel",
+      "loading": "loading…",
+      "navigation": "moderation desk sections",
+      "older": "load older"
+    }
+  },
+  "overview": {
+    "busy": false,
+    "desk": {
+      "again": {
+        "icon": "",
+        "look": "quiet",
+        "press": {
+          "do": "reload"
+        },
+        "text": "try again"
+      },
+      "bar": [
+        {
+          "count": null,
+          "icon": "",
+          "picked": true,
+          "press": {
+            "do": "root",
+            "slug": "dashboard"
+          },
+          "text": "overview"
+        },
+        {
+          "count": "3",
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "root",
+            "slug": "reports"
+          },
+          "text": "reports"
+        },
+        {
+          "count": null,
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "root",
+            "slug": "cases"
+          },
+          "text": "cases"
+        },
+        {
+          "count": null,
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "root",
+            "slug": "bans"
+          },
+          "text": "people"
+        },
+        {
+          "count": null,
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "menu",
+            "menu": "more"
+          },
+          "text": "more"
+        }
+      ],
+      "body": {
+        "groups": [
+          {
+            "bars": [],
+            "cards": [],
+            "empty": null,
+            "entries": [
+              {
+                "count": null,
+                "hot": false,
+                "icon": "",
+                "outside": false,
+                "press": {
+                  "do": "go",
+                  "place": {
+                    "at": "section",
+                    "slug": "approvals",
+                    "view": null
+                  }
+                },
+                "text": "approvals"
+              },
+              {
+                "count": null,
+                "hot": false,
+                "icon": "",
+                "outside": false,
+                "press": {
+                  "do": "go",
+                  "place": {
+                    "at": "section",
+                    "slug": "held-posts",
+                    "view": null
+                  }
+                },
+                "text": "held posts"
+              },
+              {
+                "count": null,
+                "hot": false,
+                "icon": "",
+                "outside": false,
+                "press": {
+                  "do": "go",
+                  "place": {
+                    "at": "section",
+                    "slug": "assigned",
+                    "view": null
+                  }
+                },
+                "text": "assigned"
+              },
+              {
+                "count": null,
+                "hot": false,
+                "icon": "",
+                "outside": false,
+                "press": {
+                  "do": "go",
+                  "place": {
+                    "at": "section",
+                    "slug": "cases",
+                    "view": null
+                  }
+                },
+                "text": "cases"
+              },
+              {
+                "count": null,
+                "hot": false,
+                "icon": "",
+                "outside": false,
+                "press": {
+                  "do": "go",
+                  "place": {
+                    "at": "section",
+                    "slug": "bans",
+                    "view": null
+                  }
+                },
+                "text": "bans & members"
+              },
+              {
+                "count": null,
+                "hot": false,
+                "icon": "",
+                "outside": false,
+                "press": {
+                  "do": "go",
+                  "place": {
+                    "at": "section",
+                    "slug": "automod",
+                    "view": null
+                  }
+                },
+                "text": "AutoMod"
+              },
+              {
+                "count": null,
+                "hot": false,
+                "icon": "",
+                "outside": false,
+                "press": {
+                  "do": "go",
+                  "place": {
+                    "at": "section",
+                    "slug": "tags",
+                    "view": null
+                  }
+                },
+                "text": "tags"
+              },
+              {
+                "count": null,
+                "hot": false,
+                "icon": "",
+                "outside": false,
+                "press": {
+                  "do": "go",
+                  "place": {
+                    "at": "section",
+                    "slug": "rules",
+                    "view": null
+                  }
+                },
+                "text": "rules"
+              },
+              {
+                "count": null,
+                "hot": false,
+                "icon": "",
+                "outside": false,
+                "press": {
+                  "do": "go",
+                  "place": {
+                    "at": "section",
+                    "slug": "filter",
+                    "view": null
+                  }
+                },
+                "text": "word filter"
+              },
+              {
+                "count": null,
+                "hot": false,
+                "icon": "",
+                "outside": false,
+                "press": {
+                  "do": "go",
+                  "place": {
+                    "at": "section",
+                    "slug": "watched-words",
+                    "view": null
+                  }
+                },
+                "text": "watched words"
+              },
+              {
+                "count": null,
+                "hot": false,
+                "icon": "",
+                "outside": false,
+                "press": {
+                  "do": "go",
+                  "place": {
+                    "at": "section",
+                    "slug": "branding",
+                    "view": null
+                  }
+                },
+                "text": "branding"
+              },
+              {
+                "count": null,
+                "hot": false,
+                "icon": "",
+                "outside": false,
+                "press": {
+                  "do": "go",
+                  "place": {
+                    "at": "section",
+                    "slug": "silence",
+                    "view": null
+                  }
+                },
+                "text": "silence members"
+              },
+              {
+                "count": null,
+                "hot": false,
+                "icon": "",
+                "outside": false,
+                "press": {
+                  "do": "go",
+                  "place": {
+                    "at": "section",
+                    "slug": "board-moves",
+                    "view": null
+                  }
+                },
+                "text": "board moves"
+              },
+              {
+                "count": null,
+                "hot": false,
+                "icon": "",
+                "outside": false,
+                "press": {
+                  "do": "go",
+                  "place": {
+                    "at": "section",
+                    "slug": "site-health",
+                    "view": null
+                  }
+                },
+                "text": "site health"
+              },
+              {
+                "count": null,
+                "hot": false,
+                "icon": "",
+                "outside": false,
+                "press": {
+                  "do": "go",
+                  "place": {
+                    "at": "section",
+                    "slug": "staff-log",
+                    "view": null
+                  }
+                },
+                "text": "staff log"
+              },
+              {
+                "count": null,
+                "hot": false,
+                "icon": "",
+                "outside": true,
+                "press": {
+                  "do": "web",
+                  "path": "/admin/experiments"
+                },
+                "text": "experiments"
+              },
+              {
+                "count": null,
+                "hot": false,
+                "icon": "",
+                "outside": true,
+                "press": {
+                  "do": "web",
+                  "path": "/admin/settings"
+                },
+                "text": "site settings"
+              }
+            ],
+            "lede": null,
+            "tiles": [
+              {
+                "count": "3",
+                "hot": true,
+                "icon": "",
+                "outside": false,
+                "press": {
+                  "do": "go",
+                  "place": {
+                    "at": "section",
+                    "slug": "reports",
+                    "view": null
+                  }
+                },
+                "text": "reports"
+              },
+              {
+                "count": "1",
+                "hot": true,
+                "icon": "",
+                "outside": false,
+                "press": {
+                  "do": "go",
+                  "place": {
+                    "at": "section",
+                    "slug": "appeals",
+                    "view": null
+                  }
+                },
+                "text": "appeals"
+              },
+              {
+                "count": "0",
+                "hot": false,
+                "icon": "",
+                "outside": true,
+                "press": {
+                  "do": "web",
+                  "path": "/admin/media"
+                },
+                "text": "media"
+              },
+              {
+                "count": "0",
+                "hot": false,
+                "icon": "",
+                "outside": false,
+                "press": {
+                  "do": "go",
+                  "place": {
+                    "at": "section",
+                    "slug": "css",
+                    "view": null
+                  }
+                },
+                "text": "profile CSS"
+              },
+              {
+                "count": "1",
+                "hot": true,
+                "icon": "",
+                "outside": false,
+                "press": {
+                  "do": "go",
+                  "place": {
+                    "at": "section",
+                    "slug": "hidden",
+                    "view": null
+                  }
+                },
+                "text": "hidden posts"
+              }
+            ],
+            "title": null
+          }
+        ],
+        "lede": null,
+        "tabs": [],
+        "tools": []
+      },
+      "deep": false,
+      "loading": false,
+      "older": false,
+      "place": "page-1-overview",
+      "title": "overview",
+      "trouble": null
+    },
+    "door": null,
+    "form": null,
+    "icons": {
+      "back": "",
+      "check": "",
+      "clock": "",
+      "cross": "",
+      "empty": "",
+      "mark": "",
+      "older": "",
+      "open": "",
+      "plus": "",
+      "warning": ""
+    },
+    "menu": null,
+    "notice": null,
+    "rightToLeft": false,
+    "said": {
+      "another": "add another reason",
+      "back": "back",
+      "cancel": "cancel",
+      "loading": "loading…",
+      "navigation": "moderation desk sections",
+      "older": "load older"
+    }
+  },
+  "reports": {
+    "busy": false,
+    "desk": {
+      "again": {
+        "icon": "",
+        "look": "quiet",
+        "press": {
+          "do": "reload"
+        },
+        "text": "try again"
+      },
+      "bar": [
+        {
+          "count": null,
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "root",
+            "slug": "dashboard"
+          },
+          "text": "overview"
+        },
+        {
+          "count": "3",
+          "icon": "",
+          "picked": true,
+          "press": {
+            "do": "root",
+            "slug": "reports"
+          },
+          "text": "reports"
+        },
+        {
+          "count": null,
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "root",
+            "slug": "cases"
+          },
+          "text": "cases"
+        },
+        {
+          "count": null,
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "root",
+            "slug": "bans"
+          },
+          "text": "people"
+        },
+        {
+          "count": null,
+          "icon": "",
+          "picked": false,
+          "press": {
+            "do": "menu",
+            "menu": "more"
+          },
+          "text": "more"
+        }
+      ],
+      "body": {
+        "groups": [
+          {
+            "bars": [],
+            "cards": [
+              {
+                "buttons": [
+                  {
+                    "icon": "",
+                    "look": "secondary",
+                    "press": {
+                      "call": {
+                        "ask": null,
+                        "body": {
+                          "action": "dismiss"
+                        },
+                        "method": "POST",
+                        "opens_case": false,
+                        "path": "/api/admin/reports/31/resolve",
+                        "said": [
+                          {
+                            "count": null,
+                            "from": [],
+                            "key": "admin.msg.reportUpdated",
+                            "with": []
+                          }
+                        ]
+                      },
+                      "do": "send"
+                    },
+                    "text": "dismiss"
+                  },
+                  {
+                    "icon": "",
+                    "look": "danger",
+                    "press": {
+                      "call": {
+                        "ask": null,
+                        "body": {
+                          "action": "hide_post"
+                        },
+                        "method": "POST",
+                        "opens_case": false,
+                        "path": "/api/admin/reports/31/resolve",
+                        "said": [
+                          {
+                            "count": null,
+                            "from": [],
+                            "key": "admin.msg.reportUpdated",
+                            "with": []
+                          }
+                        ]
+                      },
+                      "do": "send"
+                    },
+                    "text": "hide post"
+                  },
+                  {
+                    "icon": "",
+                    "look": "quiet",
+                    "press": {
+                      "call": {
+                        "ask": null,
+                        "body": null,
+                        "method": "POST",
+                        "opens_case": false,
+                        "path": "/api/admin/reports/31/claim",
+                        "said": [
+                          {
+                            "count": null,
+                            "from": [],
+                            "key": "desk.claim.claimed",
+                            "with": []
+                          }
+                        ]
+                      },
+                      "do": "send"
+                    },
+                    "text": "claim"
+                  },
+                  {
+                    "icon": "",
+                    "look": "quiet",
+                    "press": {
+                      "do": "go",
+                      "place": {
+                        "at": "member",
+                        "id": 912,
+                        "name": "bargainbeetle"
+                      }
+                    },
+                    "text": "profile — bargainbeetle"
+                  },
+                  {
+                    "icon": "",
+                    "look": "quiet",
+                    "press": {
+                      "do": "web",
+                      "path": "/posts/812"
+                    },
+                    "text": "open post"
+                  }
+                ],
+                "icon": "",
+                "lines": [
+                  {
+                    "look": "plain",
+                    "text": "reported by fernpixel: it's the same link in four posts"
+                  },
+                  {
+                    "look": "quote",
+                    "text": "post by bargainbeetle: BEST socks on the whole internet!! click my page for socks"
+                  }
+                ],
+                "mark": null,
+                "title": "report #31",
+                "tone": "red"
+              },
+              {
+                "buttons": [
+                  {
+                    "icon": "",
+                    "look": "secondary",
+                    "press": {
+                      "call": {
+                        "ask": null,
+                        "body": {
+                          "action": "dismiss"
+                        },
+                        "method": "POST",
+                        "opens_case": false,
+                        "path": "/api/admin/reports/30/resolve",
+                        "said": [
+                          {
+                            "count": null,
+                            "from": [],
+                            "key": "admin.msg.reportUpdated",
+                            "with": []
+                          }
+                        ]
+                      },
+                      "do": "send"
+                    },
+                    "text": "dismiss"
+                  },
+                  {
+                    "icon": "",
+                    "look": "danger",
+                    "press": {
+                      "call": {
+                        "ask": null,
+                        "body": {
+                          "action": "hide_post"
+                        },
+                        "method": "POST",
+                        "opens_case": false,
+                        "path": "/api/admin/reports/30/resolve",
+                        "said": [
+                          {
+                            "count": null,
+                            "from": [],
+                            "key": "admin.msg.reportUpdated",
+                            "with": []
+                          }
+                        ]
+                      },
+                      "do": "send"
+                    },
+                    "text": "hide post"
+                  },
+                  {
+                    "icon": "",
+                    "look": "quiet",
+                    "press": {
+                      "call": {
+                        "ask": null,
+                        "body": null,
+                        "method": "DELETE",
+                        "opens_case": false,
+                        "path": "/api/admin/reports/30/claim",
+                        "said": [
+                          {
+                            "count": null,
+                            "from": [],
+                            "key": "desk.claim.released",
+                            "with": []
+                          }
+                        ]
+                      },
+                      "do": "send"
+                    },
+                    "text": "release"
+                  },
+                  {
+                    "icon": "",
+                    "look": "quiet",
+                    "press": {
+                      "do": "go",
+                      "place": {
+                        "at": "member",
+                        "id": 906,
+                        "name": "tinytoad"
+                      }
+                    },
+                    "text": "profile — tinytoad"
+                  },
+                  {
+                    "icon": "",
+                    "look": "quiet",
+                    "press": {
+                      "do": "web",
+                      "path": "/posts/806"
+                    },
+                    "text": "open post"
+                  }
+                ],
+                "icon": "",
+                "lines": [
+                  {
+                    "look": "plain",
+                    "text": "reported by mossy_max: wrong board, belongs in game dev"
+                  },
+                  {
+                    "look": "quote",
+                    "text": "post by tinytoad: how do i make my slime jump higher? it only does a tiny hop"
+                  },
+                  {
+                    "look": "muted",
+                    "text": "claimed by @wempo"
+                  }
+                ],
+                "mark": null,
+                "title": "report #30",
+                "tone": "red"
+              }
+            ],
+            "empty": null,
+            "entries": [],
+            "lede": null,
+            "tiles": [],
+            "title": "post reports"
+          },
+          {
+            "bars": [],
+            "cards": [
+              {
+                "buttons": [
+                  {
+                    "icon": "",
+                    "look": "primary",
+                    "press": {
+                      "call": {
+                        "ask": null,
+                        "body": null,
+                        "method": "POST",
+                        "opens_case": false,
+                        "path": "/api/admin/profile-reports/4/resolve",
+                        "said": [
+                          {
+                            "count": null,
+                            "from": [],
+                            "key": "admin.msg.reportResolved",
+                            "with": []
+                          }
+                        ]
+                      },
+                      "do": "send"
+                    },
+                    "text": "resolve"
+                  },
+                  {
+                    "icon": "",
+                    "look": "quiet",
+                    "press": {
+                      "do": "go",
+                      "place": {
+                        "at": "member",
+                        "id": 912,
+                        "name": "bargainbeetle"
+                      }
+                    },
+                    "text": "profile — bargainbeetle"
+                  },
+                  {
+                    "icon": "",
+                    "look": "quiet",
+                    "press": {
+                      "do": "web",
+                      "path": "/users/bargainbeetle"
+                    },
+                    "text": "view profile"
+                  }
+                ],
+                "icon": "",
+                "lines": [
+                  {
+                    "look": "quote",
+                    "text": "the whole bio is a sock ad"
+                  }
+                ],
+                "mark": null,
+                "title": "bargainbeetle (reported by fernpixel)",
+                "tone": "red"
+              }
+            ],
+            "empty": null,
+            "entries": [],
+            "lede": null,
+            "tiles": [],
+            "title": "profile reports"
+          }
+        ],
+        "lede": "what users reported:3",
+        "tabs": [
+          {
+            "picked": true,
+            "press": {
+              "do": "turn",
+              "view": "all"
+            },
+            "text": "all"
+          },
+          {
+            "picked": false,
+            "press": {
+              "do": "turn",
+              "view": "posts"
+            },
+            "text": "post reports"
+          },
+          {
+            "picked": false,
+            "press": {
+              "do": "turn",
+              "view": "profiles"
+            },
+            "text": "profile reports"
+          }
+        ],
+        "tools": []
+      },
+      "deep": false,
+      "loading": false,
+      "older": false,
+      "place": "page-1-reports",
+      "title": "reports",
+      "trouble": null
+    },
+    "door": null,
+    "form": null,
+    "icons": {
+      "back": "",
+      "check": "",
+      "clock": "",
+      "cross": "",
+      "empty": "",
+      "mark": "",
+      "older": "",
+      "open": "",
+      "plus": "",
+      "warning": ""
+    },
+    "menu": null,
+    "notice": null,
+    "rightToLeft": false,
+    "said": {
+      "another": "add another reason",
+      "back": "back",
+      "cancel": "cancel",
+      "loading": "loading…",
+      "navigation": "moderation desk sections",
+      "older": "load older"
+    }
+  }
+}

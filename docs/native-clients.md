@@ -25,7 +25,7 @@ without the parts that made Phoenix hard for them (voice, video, calls).
 | 4 | Scope | **Full parity v1**: read, write (composer), uploads, settings, moderation views. No chat or DMs: the forum doesn't have them anymore. |
 | 5 | Mobile | **Rust core first.** iOS (SwiftUI) and Android (Kotlin) come later through UniFFI bindings of the same core. The Capacitor scaffold is parked, not shipped. |
 | 6 | GPUI tracking | **Track releases**, not a pin. The crate is pre-1.0 with breaking changes between versions; bump deliberately, eat the churn consciously. |
-| 7 | Screens | **Written once, in JavaScript and CSS**, and translated to Rust, Kotlin and Swift source. No JavaScript engine in the app. The translator is its own project (`clients/translator`, no forum code inside) and moves to its own repo later. |
+| 7 | Screens | **Written once, in JavaScript and CSS**, and translated to Rust, Kotlin and Swift source. No JavaScript engine in the app. The translator, Wempiler, is its own project (`clients/wempiler`, no forum code inside) and moves to its own repo later. |
 
 ## Architecture
 
@@ -61,10 +61,10 @@ the network, so the same file runs in a browser and as Rust, Kotlin or Swift.
 
 ```
 clients/screens/posts.js + posts.css
-   │  node clients/screens/build.js   (clients/translator does the work)
-   ├─▶ desktop/src/screens/posts.rs          drawn by translator/runtime/gpui
-   ├─▶ mobile/android/screens/.../Posts.kt   drawn by translator/runtime/compose
-   └─▶ mobile/ios/Screens/Posts.swift        drawn by translator/runtime/swiftui
+   │  node clients/screens/build.js   (clients/wempiler does the work)
+   ├─▶ desktop/src/screens/posts.rs          drawn by wempiler/runtime/gpui
+   ├─▶ mobile/android/screens/.../Posts.kt   drawn by wempiler/runtime/compose
+   └─▶ mobile/ios/Screens/Posts.swift        drawn by wempiler/runtime/swiftui
 ```
 
 - `core/src/app.rs` is the whole app without a window: it keeps what was opened,
@@ -80,18 +80,100 @@ clients/screens/posts.js + posts.css
   the Android pictures use it.
 - The made files are committed, so building an app needs no Node. A test fails
   when they are older than the screen.
-- `node --test clients/core/*.native.js clients/screens/*.native.js clients/translator/tests/*.native.js`
+- `node --test clients/core/*.native.js clients/screens/*.native.js clients/wempiler/tests/*.native.js`
   (not part of `pnpm test`) builds real Rust, Kotlin and Swift programs and compares their answers with
   JavaScript's. A language whose compiler isn't installed is skipped.
-- So far there's one screen, the post list, and it only reads: nobody is signed
-  in, and a post, a profile or the search opens in the browser.
+- What works in the apps: reading, searching, signing in with the second
+  step, liking, voting, sharing, quoting, the alerts, and writing posts and replies
+  with pictures, GIFs, a poll, @names and the website's smaller tools: the emoji
+  picker, the note about capitals, link previews, hints, a board's starting text and
+  saved replies (`src/tools.rs`, `src/app/tools.rs`). Tags, the leaderboard, top posts,
+  the filter, the member list, folders for saved posts and the last searches, which stay on
+  the device (`src/lists.rs`, `src/app/lists.rs`). Profiles too, with the wall, the
+  summary and the small card behind a name (`src/profile.rs`, `src/app/profiles.rs`); a
+  member's own CSS and header pattern stay on the website. The settings and making an
+  account open in the browser.
+- The emoji in the picker are the website's: `node clients/core/emoji.js` writes
+  `core/src/emoji.json`. They're drawn with the device's own emoji font. On Linux only
+  one made of pictures (CBDT, like Noto Color Emoji) has colours, because GPUI can't draw
+  the newer layered ones; `desktop/src/emoji.rs` says why it gets a name of its own.
+- Pictures: `src/picture.rs` makes them smaller and keeps only the parts that say
+  how one looks, so where a photo was taken never leaves the device. Whatever it
+  can't read isn't sent. `src/compose.rs` and `src/app/extras.rs` are what goes
+  along with a text.
+- Who's signed in: `src/session/account.rs` has the requests, `src/member.rs` what
+  a member can change. The session goes where the computer keeps passwords (the
+  macOS keychain, Windows Credential Manager, or the Secret Service on Linux) and
+  never in a plain file; without one of those you sign in again each time, and the app
+  says so. Texts you didn't send yet are in `settings.json` until you send them or
+  sign out.
+- The questions about age and country before a first post are only asked on the
+  website. The app sends people there.
+- `clients/mobile/android/forum/` is the member app for Android phones and tablets:
+  `gradle :forum:assembleDebug`. It's a window around `Forum` in `clients/uniffi`, which
+  is `core/src/app.rs` with a session for every forum, encrypted by `Vault`. It does what
+  the desktop app does. `TEST_FORUM=http://localhost:8787 gradle :forum:testDebugUnitTest`
+  signs in on a local forum as `TEST_MEMBER`, who needs an alert to read, and posts,
+  replies and shares. It leaves pictures in `/tmp/forum`.
+  The browser brings a sign-in back to `wempos-forum://app-signin`, which any app on the
+  phone can claim, so a release needs the checked https link here too.
+  It has not been on a real phone yet.
 - iOS: the translated Swift is compiled and tested on Linux, but SwiftUI needs
   a Mac, so `runtime/swiftui` has never been built or seen on a screen.
 
 Try the desktop: `cd clients && WEMPO_FORUM=http://localhost:8787 cargo run -p
 wempos-forum-desktop` next to `pnpm dev`. Linux needs `libxkbcommon-dev`,
-`libxkbcommon-x11-dev` and Vulkan. The pictures of the Android version:
+`libxkbcommon-x11-dev`, `libasound2-dev` (sounds) and Vulkan. The pictures of the Android version:
 `cd clients/mobile/android && gradle :screens:recordPaparazziDebug`.
+
+## The moderation desk
+
+The desk (`/admin`) is an app of its own for phones, built from the same parts:
+
+- `clients/admin/` is the desk without a window: `src/pages.rs` has every page,
+  `src/forms.rs` every sheet that asks something first, `src/lib.rs` the flow.
+  It keeps no rules of its own: the forum decides who may do what. It opens for
+  staff with two-step sign-in only, like the website.
+- `clients/admin/desk.js` + `desk.css` is the screen. The CSS starts with the
+  member apps' own (`@import`), so both look the same.
+- `clients/uniffi/` is the way from Kotlin and Swift into Rust. One `Desk` takes
+  taps and hands back whole screens as JSON; `Forum` does that for the member app.
+- `clients/mobile/android/shell/` is what every Android app of ours needs around
+  its screens: it builds the Rust side, has the fonts, and `Vault` keeps the
+  session encrypted with a key from the Android Keystore, out of every backup.
+- `clients/mobile/android/admin/` is the app: `gradle :admin:assembleDebug`, with
+  the Rust targets `aarch64-linux-android` and `x86_64-linux-android`.
+- Media, shared drafts, site texts, user fields, experiments, the import and the
+  settings open on the website.
+- Signing in happens in the reader's browser when the forum has that switched on
+  (see below), and with a password and a code in the app when it doesn't. The
+  password way needs a forum whose captcha an app can solve, `CAPTCHA=altcha`.
+- The browser comes back to `wempos-forum-admin://app-signin`. Any app on the
+  phone can claim that address and start a sign-in of its own that looks like
+  ours, so before the app is given out it has to move to a checked https link,
+  which needs a signing key.
+
+Try it on a local forum (`pnpm dev`): `node scripts/desk-test-forum.js` makes the
+people, then `DESK_FORUM=http://localhost:8787 DESK_CODE=<the code it says> cargo
+test -p wempos-forum-admin --test forum` goes through every page and sheet, and
+`DESK_FORUM=http://localhost:8787 gradle :admin:testDebugUnitTest` uses the real
+app, with pictures in `/tmp/desk`.
+
+## Signing in through the browser
+
+`clients/core/src/session/browser.rs` is the app's half for every client. A
+`BrowserTry` makes the address of the forum's `/app-signin` page and reads the
+address the browser comes back with; `ForumClient::redeem` trades the code in it
+for a session. The try's secret (PKCE) and state stay in memory, so an app that
+was closed in the meantime starts over. `has_browser_sign_in` says whether a
+forum can do it. An app without a session hears 401 "captcha required" from a
+forum with Anubis, on every address: that means signed out, not broken.
+
+`src/app/browser.rs` is the member app around it: the password boxes only show on a
+forum that can't do this. The desktop waits for the answer on a port of its own
+(`src/listen.rs`, only this computer can reach it, for a few minutes), the phone app
+gets opened with the address. Everything the website doesn't let an app session do
+(the password, two-step, passkeys, API keys, deleting the account) opens there.
 
 ## The Altcha flow (desktop instead of Anubis)
 
@@ -257,7 +339,7 @@ tested against and show the site's stale-build warning if versions drift.
   research builds; both are dead ends by decisions 1 and 5.
 - New workspace lives in `clients/`:
   `clients/core/`, `clients/desktop/`, `clients/mobile/`, `clients/screens/`,
-  `clients/translator/`, `clients/fonts/`, later `clients/uniffi/` (bindings
+  `clients/wempiler/`, `clients/fonts/`, later `clients/uniffi/` (bindings
   crate).
 - The root repo stays Node/pnpm for the server, scripts and tests. The Rust
   workspace is separate toolchain, separate lockfile, own CI job.

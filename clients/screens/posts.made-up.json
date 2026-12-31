@@ -1,13 +1,48 @@
 {
+  "marked": "packing for the trip^[nobody else will] on [date=2027-01-09 time=18:00 timezone=\"Europe/Paris\"]. bring soup[^soup]!\n\n- [x] the hat\n- [ ] snacks\n- [X] the duck\n\n[details=\"the script\" open]\n```js\n// how many snacks\nconst snacks = 3;\nif (snacks < 2) {\n  throw new Error(\"soup?\");\n}\n```\n[/details]\n[details=a surprise]\nnothing here\n[/details]\n```console\n$ ls snacks\nsoup.txt\n```\n```json\n{\n  \"snacks\": [\"soup\", \"more soup\"],\n  \"enough\": false\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n}\n```\nthe pond is $x^2 + y^2 = r^2$, $5 to swim\n$$\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}$$\n- $\\nope$ stays\n\n[^soup]: **not** in a bag\n\nhttps://youtu.be/moss-stair5?t=90\n\n[the stairs, up close](/files/stairs.glb)",
+  "abroad": "Este pato tiene un sombrero pequeño y vive en mi mochila. No le gusta nada la lluvia, pero le encanta la sopa de tomate.",
+  "translation": { "body": "This duck has a small hat and lives in my backpack. It doesn't like the rain at all, but it loves tomato soup." },
   "about": "Made-up posts that use everything a card can show. clients/core/examples/show_posts.rs turns them into posts.example.json.",
+  "me": { "id": 9, "username": "pixelpickle", "role": "admin", "avatarUrl": null, "unreadNotifications": 2 },
   "now": "2026-12-30T23:30:00Z",
   "facts": {
     "app-build": "5.3XTENDED@1a2b3c4",
     "site-name": "Demo forum",
-    "site-modules-off": "about",
-    "site-modules-on": "hashtags,featured-link,discourse-cakeday,suggested-topics",
-    "site-settings": "{\"global_notice\": \"snack night is on friday, bring snacks\", \"topic_views_heat_low\": 20, \"topic_views_heat_medium\": 100, \"topic_views_heat_high\": 500, \"topic_post_like_heat_low\": 0.5, \"topic_post_like_heat_medium\": 1, \"topic_post_like_heat_high\": 2}"
+    "site-modules-off": "search",
+    "site-modules-on": "hashtags,top-lists,list-filter,user-directory,discourse-gamification,featured-link,discourse-cakeday,suggested-topics,composer-messages,topic-templates,discourse-templates,user-summary,user-fields,user-card,discourse-rewind,welcome,server-drafts",
+    "site-settings": "{\"canned_replies_groups\": \"members\", \"global_notice\": \"snack night is on friday, bring snacks\", \"topic_views_heat_low\": 20, \"topic_views_heat_medium\": 100, \"topic_views_heat_high\": 500, \"topic_post_like_heat_low\": 0.5, \"topic_post_like_heat_medium\": 1, \"topic_post_like_heat_high\": 2}"
   },
+  "people": {
+    "profile": {
+      "id": 2, "username": "mossgoblin42", "role": "member", "avatarUrl": null, "pronouns": "they/them", "flair": "certified swamp dweller", "joinedAt": "2025-12-30T09:00:00.000Z",
+      "postsCount": 31, "repliesCount": 84, "status": { "emoji": "🐸", "text": "in the pond until noon" }, "bannerText": "welcome to my swamp", "bannerColor": "#3d6b52", "profileAccent": "#d48764",
+      "bio": "i collect moss and strong opinions about soup.\nask me about either.", "socials": { "github": "mossgoblin42", "discord": "mossgoblin#0042", "youtube": "mossgoblin" },
+      "pinnedThread": { "id": 2, "body": "soup or **sandwich**?", "createdAt": "2026-12-20T10:00:00.000Z" }
+    },
+    "own": {
+      "id": 9, "username": "pixelpickle", "role": "admin", "avatarUrl": null, "joinedAt": "2026-02-03T09:00:00.000Z", "postsCount": 11, "repliesCount": 4, "bio": "",
+      "pinnedThread": { "id": 3, "body": "the stairs are too steep", "createdAt": "2026-12-29T10:00:00.000Z" }
+    },
+    "wall": { "wall": [
+      { "id": 60, "body": "best moss on the whole forum", "pinnedAt": "2026-12-28T10:00:00.000Z", "createdAt": "2026-12-27T10:00:00.000Z", "author": { "id": 1, "username": "Wempo", "role": "owner" } },
+      { "id": 61, "body": "is it true that ||the frog talks||?", "pinnedAt": null, "createdAt": "2026-12-30T20:30:00.000Z", "author": { "id": 12, "username": "snaccoon", "role": "member" } }
+    ] },
+    "summary": {
+      "available": true, "stats": { "posts": 31, "replies": 84, "likesReceived": 205, "likesGiven": 77 },
+      "topPosts": [{ "id": 2, "rootId": 2, "body": "soup or sandwich?", "createdAt": "2026-12-20T10:00:00.000Z", "likes": 12 }], "topReplies": [],
+      "topBoards": [{ "board": "general", "count": 40 }, { "board": "polls", "count": 9 }]
+    },
+    "year": {
+      "year": 2026, "years": [2026, 2025], "busiestMonth": 11, "topBoard": "general", "topPost": { "id": 2, "rootId": 2, "body": "soup or sandwich?", "createdAt": "2026-12-20T10:00:00.000Z", "likes": 12 },
+      "stats": { "posts": 12, "replies": 40, "likesReceived": 96, "likesGiven": 31, "activeDays": 58 }
+    },
+    "fields": { "available": true, "fields": [{ "label": "favorite soup", "kind": "text", "value": "tomato, obviously" }, { "label": "has a frog", "kind": "checkbox", "value": "1" }] },
+    "card": { "username": "mossgoblin42", "avatarUrl": null, "role": "member", "minimal": false, "bio": "i collect moss and strong opinions about soup.", "joinedAt": "2025-12-30T09:00:00.000Z", "postCount": 31 }
+  },
+  "showcase": [
+    { "id": 2, "body": "a tiny house for my duck\n(it has a slide)", "authorName": "mossgoblin42", "image": { "id": "12-ab", "version": "1", "mime": "image/png" } },
+    { "id": 3, "body": "soup, but ||it's a drawing||", "authorName": "snaccoon", "image": { "id": "13-ab", "version": "1", "mime": "image/png" } }
+  ],
   "online": [
     {
       "username": "Wempo",
@@ -21,6 +56,12 @@
       "username": "snaccoon",
       "role": "member"
     }
+  ],
+  "notifications": [
+    { "id": 34, "targetPostId": 3, "replyId": 40, "createdAt": "2026-12-30T23:10:00.000Z", "read": false, "postPreview": "the **stairs** are too steep", "label": null },
+    { "id": 33, "targetPostId": 3, "replyId": 39, "createdAt": "2026-12-30T22:50:00.000Z", "read": true, "postPreview": "wow", "label": null },
+    { "id": 31, "targetPostId": 2, "replyId": 12, "createdAt": "2026-12-29T18:00:00.000Z", "read": false, "postPreview": "soup", "label": "solved:answer" },
+    { "id": 30, "targetPostId": null, "replyId": null, "createdAt": "2026-12-20T18:00:00.000Z", "read": true, "postPreview": "", "label": "welcome:" }
   ],
   "edits": [
     {
@@ -41,7 +82,7 @@
   "posts": [
     {
       "id": 1,
-      "body": "# welcome!\n\nthis is a **demo**, so *nothing* here is ~~real~~ serious. say hi to @mossgoblin42 and read https://wempos-forum.com/rules first.\n\n- be nice\n- bring snacks\n1. post something\n2. come back tomorrow\n\n> somebody asked what this place is\n\n```js\nconst snacks = 3;\n```\n\nuse `:3` when you mean it\n\nhave fun looking around!",
+      "body": "# welcome!\n\nthis is a **demo**, so *nothing* here is ~~real~~ serious. say hi to @mossgoblin42 and read https://wempos-forum.com/rules first.\n\n- be nice\n- bring snacks\n1. post something\n2. come back tomorrow\n\n> somebody asked what this place is\n\n[look at this list](https://snacks.example/soup)\n\n```js\nconst snacks = 3;\n```\n\nuse `:3` when you mean it\n\nhave fun looking around!",
       "board": "updates",
       "visibility": "public",
       "suggestionStatus": null,
@@ -106,7 +147,7 @@
         }
       ],
       "poll": {
-        "question": "soup or sandwich?",
+        "canManage": true, "question": "soup or sandwich?",
         "totalVotes": 3,
         "closed": false,
         "closesAt": "2026-12-31T02:30:00.000Z",
@@ -134,6 +175,7 @@
       "createdAt": "2026-12-25T18:37:01.000Z",
       "editedAt": null,
       "author": {
+        "id": 9,
         "username": "pixelpickle",
         "role": "admin",
         "flair": null,
@@ -242,7 +284,7 @@
     "attachments": [],
     "replyCount": 3,
     "poll": {
-      "question": "soup or sandwich?",
+      "question": "soup or sandwich?", "canManage": true,
       "totalVotes": 3,
       "closed": false,
       "closesAt": "2026-12-31T02:30:00.000Z",
@@ -685,5 +727,80 @@
       "author": null,
       "excerpt": ""
     }
-  ]
+  ],
+  "gallery": [
+    { "id": "dance", "url": "/api/gifs/dance", "useCount": 4 },
+    { "id": "wave", "url": "/api/gifs/wave", "useCount": 9 },
+    { "id": "sleep", "url": "/api/gifs/sleep", "useCount": 0 }
+  ],
+  "names": [{ "username": "mossgoblin42" }, { "username": "sleepy_cactus" }],
+  "saved": {
+    "replies": [
+      { "id": "0a1b2c3d4e5f", "title": "be nice", "body": "hey, keep it friendly please. **snacks** are for everyone." },
+      { "id": "5f4e3d2c1b0a", "title": "wrong board", "body": "this fits better in games, so I moved it there :3" }
+    ],
+    "canManage": false
+  },
+  "extras": {
+    "reactions": { "2": [{ "emoji": "👍", "count": 2, "mine": true }, { "emoji": "🎉", "count": 1, "mine": false }], "12": [{ "emoji": "😆", "count": 3, "mine": false }] },
+    "wiki": [13], "canEdit": [13], "canToggle": [2, 13],
+    "reminders": { "2": "2026-12-31T14:00:00.000Z" },
+    "scores": { "11": 1, "12": 5, "13": 0 }, "mine": { "12": 1 }, "votable": [11, 12, 13], "own": [], "canVote": true,
+    "solved": [2, 3]
+  },
+  "answer": { "eligible": true, "canMark": true, "solved": true, "answerId": 12 },
+  "policy": { "policy": { "version": 2, "acceptedCount": 3, "accepted": false, "members": [{ "username": "snaccoon", "acceptedAt": "2026-12-30T20:00:00.000Z" }] }, "canManage": true, "canAccept": true },
+  "published": { "slug": "what-s-for-lunch", "canPublish": true },
+  "folders": [{ "id": 1, "name": "soup research" }, { "id": 2, "name": "stairs" }],
+  "lists": {
+    "rules": { "rules": "## the short one\n\nbe nice. yes, also to **the soup people**.\n\n- no spam\n- no being mean", "updatedAt": "2026-12-28T10:00:00Z" },
+    "legal": { "body": "## made-up terms\n\nthis page is only here to try the app.", "updated": "2026-12-20" },
+    "about": { "description": "a forum about stairs and soup.", "staff": [{ "username": "mossgoblin42", "role": "owner" }, { "username": "pixelpickle", "role": "admin" }], "stats": { "topics": 1200, "topicsWeek": 12, "replies": 9000, "repliesWeek": 80, "members": 340, "membersWeek": 4 } },
+    "tags": { "tags": [{ "id": 1, "slug": "soup", "label": "soup" }, { "id": 2, "slug": "stairs", "label": "stairs" }, { "id": 3, "slug": "houseplants", "label": "houseplants" }] },
+    "tag": { "tag": { "label": "soup" }, "nextBefore": 4, "threads": [
+      { "id": 2, "excerpt": "soup or sandwich? ||the soup all along||", "board": "general", "authorName": "mossgoblin42", "replyCount": 8, "createdAt": "2026-12-29T10:00:00Z" },
+      { "id": 6, "excerpt": "what goes in a soup of only leftovers?", "board": "help", "authorName": null, "replyCount": 0, "createdAt": "2026-12-20T10:00:00Z" }] },
+    "leaders": { "period": "all", "weights": { "thread": 5, "reply": 2, "reaction": 1 }, "board": { "leaderboard": [
+      { "userId": 2, "username": "mossgoblin42", "threads": 31, "replies": 84, "reactionsReceived": 120, "score": 443 },
+      { "userId": 9, "username": "pixelpickle", "threads": 12, "replies": 40, "reactionsReceived": 33, "score": 173 },
+      { "userId": 4, "username": "snaccoon", "threads": 6, "replies": 51, "reactionsReceived": 8, "score": 140 },
+      { "userId": 5, "username": "quietfrog", "threads": 1, "replies": 3, "reactionsReceived": 0, "score": 11 }] } },
+    "top": { "period": "month", "page": 0, "hasMore": true, "rows": [
+      { "id": 2, "board": "general", "author": "mossgoblin42", "excerpt": "soup or sandwich?", "createdAt": "2026-12-29T10:00:00Z", "replies": 8, "likes": 12 },
+      { "id": 7, "board": "showcase", "author": "snaccoon", "excerpt": "i built a tiny house for my snail", "createdAt": "2026-12-11T10:00:00Z", "replies": 5, "likes": 9 },
+      { "id": 8, "board": "game-dev", "author": "pixelpickle", "excerpt": "my stairs simulator has an elevator now", "createdAt": "2026-12-05T10:00:00Z", "replies": 3 }] },
+    "filter": { "page": 0, "hasMore": false, "ignored": ["colour:red"], "rows": [
+      { "id": 2, "board": "general", "author": "mossgoblin42", "excerpt": "soup or sandwich?", "createdAt": "2026-12-29T10:00:00Z", "replies": 8, "likes": 12 }] },
+    "members": { "more": true, "members": [
+      { "id": 4, "username": "snaccoon", "posts": 6, "replies": 51, "likesReceived": 8, "likesGiven": 70, "joinedAt": "2026-11-02T00:00:00Z" },
+      { "id": 2, "username": "mossgoblin42", "posts": 31, "replies": 84, "joinedAt": "2025-01-02T00:00:00Z" }] }
+  },
+  "templates": { "general": "what's on your mind:\n\nwhich snack goes with it:", "help": "what broke:" },
+  "hint": { "message": { "id": "dominating_topic" } },
+  "preview": { "ok": true, "preview": { "url": "https://snacks.example/soup", "title": "soup, ranked", "description": "every soup there is, from fine to very good.", "siteName": "Snacks", "host": "snacks.example" } },
+  "settings": {
+    "banner": { "banner": { "postId": 4, "author": "pixelpickle", "excerpt": "a pinned list of games made by people here" } },
+    "welcome": { "banner": { "text": "", "name": "pixelpickle" } },
+    "fields": { "fields": [
+      { "id": 1, "label": "favorite soup", "kind": "text", "editable": true, "showOnProfile": true },
+      { "id": 2, "label": "tea or cocoa", "kind": "dropdown", "options": ["tea", "cocoa"], "editable": true, "showOnProfile": true },
+      { "id": 3, "label": "is a frog", "kind": "checkbox", "editable": true, "showOnProfile": false },
+      { "id": 4, "label": "first pet", "kind": "text", "editable": false, "showOnProfile": true }
+    ], "values": { "1": "tomato", "2": "cocoa", "4": "a snail" } },
+    "tutorial": { "steps": [{ "id": "avatar", "done": true }, { "id": "bio", "done": true }, { "id": "post", "done": false }] },
+    "hidden": { "hidden": false },
+    "fediverse": { "allowed": true },
+    "safety": { "totpEnabled": true, "otherSessions": 2, "backupCodesLeft": 1 },
+    "keys": { "keys": [{ "id": 4, "name": "my soup bot", "prefix": "made", "lastUsedAt": "2026-12-28T10:00:00.000Z" }], "max": 5, "scopes": ["whoami", "unread"] },
+    "hooks": { "webhooks": [{ "id": 2, "url": "https://bot.example/soup", "events": ["reply.created"], "isOff": true }], "max": 5, "events": ["thread.created", "reply.created"] },
+    "passkeys": { "passkeys": [{ "id": 7, "name": "my laptop", "createdAt": "2026-11-02T10:00:00.000Z" }] },
+    "links": { "community": [], "mine": [{ "id": 3, "label": "soup board", "href": "/c/general" }], "max": { "mine": 10 } },
+    "emoji": { "emoji": [{ "id": 5, "name": "soup_bowl", "status": "pending", "url": "/api/emoji/5" }] },
+    "kinds": { "muted": ["mention"], "kinds": ["reply", "mention"] },
+    "blocks": { "blocks": [{ "id": 9, "username": "wasp", "ownDirection": true }, { "id": 10, "username": "bee", "ownDirection": false }] },
+    "following": { "following": [{ "id": 3, "username": "mossgoblin42" }] },
+    "presence": { "invisible": true },
+    "cases": { "cases": [{ "id": "C12", "outcome": "warning", "status": "active", "createdAt": "2026-12-01T10:00:00.000Z", "infractions": [{ "reason": "spam", "snapshot": "SOUP SOUP SOUP" }], "moderatorNote": "one soup is enough" }] },
+    "twoStep": { "secret": "MADEUPMADEUP", "otpauth": "otpauth://totp/Demo:pixelpickle?secret=MADEUPMADEUP" }
+  }
 }

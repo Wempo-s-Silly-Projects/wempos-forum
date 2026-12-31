@@ -27,12 +27,14 @@ use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
 use crate::error::ForumError;
+use crate::text::mask_spoilers;
 
 /// The answer of `GET /api/posts`. Posts stay the JSON the forum sent, since
 /// the screen reads the API's own field names.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FeedPage {
+    #[serde(alias = "bookmarks")]
     pub posts: Vec<Value>,
     /// Older forums send a number.
     #[serde(default, deserialize_with = "cursor")]
@@ -47,22 +49,51 @@ fn cursor<'de, D: Deserializer<'de>>(from: D) -> Result<Option<String>, D::Error
     })
 }
 
+/// A list that's the member's own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Own {
+    /// What they wrote.
+    Mine,
+    /// What they saved, posts and replies.
+    Saved,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct FeedRequest {
     board: Option<String>,
     newest: bool,
+    own: Option<Own>,
+    folder: Option<i64>,
     before: Option<String>,
     turn: u64,
 }
 
 impl FeedRequest {
-    /// Adds `/api/posts` and what to ask for to the forum's address.
+    /// Not the ones after the posts that are here.
+    pub fn is_first(&self) -> bool {
+        self.before.is_none()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn is_newest(&self) -> bool {
+        self.newest
+    }
+
+    /// Adds where the list is and what to ask for to the forum's address.
     pub(crate) fn url(&self, origin: &Url) -> Result<Url, ForumError> {
+        let folder = self
+            .folder
+            .map(|folder| format!("/api/me/bookmark-folders/{folder}/items"));
         let mut url = origin
-            .join("/api/posts")
+            .join(match (self.own, &folder) {
+                (Some(Own::Saved), Some(folder)) => folder,
+                (Some(Own::Saved), None) => "/api/me/bookmarks",
+                _ => "/api/posts",
+            })
             .map_err(|error| ForumError::Network(error.to_string()))?;
         let asked = [
             ("board", self.board.as_deref()),
+            ("mine", (self.own == Some(Own::Mine)).then_some("1")),
             ("sort", self.newest.then_some("new")),
             ("before", self.before.as_deref()),
         ];
@@ -99,10 +130,17 @@ pub struct Feed {
     pub board: Option<String>,
     /// The newest first, instead of where something last happened.
     pub newest: bool,
+    pub own: Option<Own>,
+    /// The folder of saved posts that's open.
+    pub folder: Option<i64>,
+    /// Only the posts that are here with these words in them.
+    pub filter: String,
     pub posts: Vec<Value>,
     next: Option<String>,
     pub status: Status,
     pub loading_more: bool,
+    /// There was no line to load it.
+    pub offline: bool,
     /// Older posts were asked for and there are none left.
     pub ended: bool,
     /// Counts the lists asked for, so a slow answer for a board you already
@@ -122,7 +160,18 @@ impl Feed {
     }
 
     pub fn reload(&mut self) -> FeedRequest {
-        self.open(self.board.clone(), self.newest)
+        let (own, folder) = (self.own, self.folder);
+        let filter = std::mem::take(&mut self.filter);
+        self.open(self.board.clone(), self.newest);
+        (self.own, self.folder, self.filter) = (own, folder, filter);
+        self.request(None)
+    }
+
+    /// The member's own posts, or the ones they saved.
+    pub fn open_own(&mut self, own: Own, folder: Option<i64>) -> FeedRequest {
+        self.open(None, false);
+        (self.own, self.folder) = (Some(own), folder);
+        self.request(None)
     }
 
     /// Nothing to ask when everything is here or already on its way.
@@ -133,6 +182,19 @@ impl Feed {
         let next = self.next.clone()?;
         self.loading_more = true;
         Some(self.request(Some(next)))
+    }
+
+    /// The posts to show.
+    pub fn shown(&self) -> impl Iterator<Item = &Value> {
+        self.posts.iter().filter(|post| {
+            let of = |text: &Value| text.as_str().unwrap_or_default().to_owned();
+            self.filter.trim().is_empty() || {
+                let name = of(&post["author"]["username"]);
+                let body = mask_spoilers(&of(&post["body"]));
+                let poll = mask_spoilers(&of(&post["poll"]["question"]));
+                has_words(&format!("{name} {body} {poll}"), &self.filter)
+            }
+        })
     }
 
     pub fn has_more(&self) -> bool {
@@ -149,6 +211,8 @@ impl Feed {
             return None;
         }
         self.loading_more = false;
+        let is_first = request.before.is_none();
+        self.offline = is_first && matches!(answer, Err(ForumError::Network(_)));
         match answer {
             Ok(page) => {
                 // A post that got a reply in between can come twice.
@@ -177,10 +241,46 @@ impl Feed {
         FeedRequest {
             board: self.board.clone(),
             newest: self.newest,
+            own: self.own,
+            folder: self.folder,
             before,
             turn: self.turn,
         }
     }
+}
+
+fn words_of(text: &str) -> Vec<Vec<char>> {
+    let text = text.to_lowercase();
+    let words = text.split(|letter: char| !letter.is_alphanumeric());
+    let words = words.filter(|word| !word.is_empty());
+    words.map(|word| word.chars().collect()).collect()
+}
+
+/// How many letters are different.
+fn typos(one: &[char], other: &[char]) -> usize {
+    let mut row: Vec<usize> = (0..=other.len()).collect();
+    for (at, letter) in one.iter().enumerate() {
+        let mut before = std::mem::replace(&mut row[0], at + 1);
+        for (to, wanted) in other.iter().enumerate() {
+            let same = before + usize::from(letter != wanted);
+            before = row[to + 1];
+            row[to + 1] = same.min(before + 1).min(row[to] + 1);
+        }
+    }
+    row[other.len()]
+}
+
+/// Whether each wanted word is there, or the start of one, or almost: one
+/// typo for every five letters, as on the website.
+fn has_words(text: &str, wanted: &str) -> bool {
+    let words = words_of(text);
+    words_of(wanted).iter().all(|wanted| {
+        let most = (wanted.len() + 2) / 5;
+        words.iter().any(|word| {
+            let near = word.len().abs_diff(wanted.len()) <= most;
+            word.starts_with(wanted) || most > 0 && near && typos(word, wanted) <= most
+        })
+    })
 }
 
 #[cfg(test)]
@@ -227,6 +327,41 @@ mod tests {
     }
 
     #[test]
+    fn a_search_forgives_small_typos() {
+        let text = "Where do you buy *houseplants*, moss?";
+        for wanted in ["house", "MOSS buy", "housepants", "housplant", " "] {
+            assert!(has_words(text, wanted), "{wanted}");
+        }
+        for wanted in ["moth", "house soup", "plants"] {
+            assert!(!has_words(text, wanted), "{wanted}");
+        }
+    }
+
+    #[test]
+    fn a_covered_spoiler_is_not_found() {
+        let mut feed = Feed::default();
+        let request = feed.open_own(Own::Saved, Some(4));
+        let origin: Url = "https://forum.example".parse().expect("a url");
+        let url = request.url(&origin).expect("joins");
+        assert_eq!(url.path(), "/api/me/bookmark-folders/4/items");
+        let poll = json!({ "question": "more ||nougat||?" });
+        let post = json!({ "id": 1, "body": "it was ||marzipan|| all along", "poll": poll });
+        let page = FeedPage {
+            posts: vec![post],
+            next_before: None,
+        };
+        feed.receive(&request, Ok(page));
+        feed.filter = "along".into();
+        assert_eq!(feed.shown().count(), 1);
+        feed.filter = "nougat".into();
+        assert_eq!(feed.shown().count(), 0);
+        feed.filter = "marzipan".into();
+        assert_eq!(feed.shown().count(), 0);
+        feed.reload();
+        assert_eq!((feed.folder, feed.filter.as_str()), (Some(4), "marzipan"));
+    }
+
+    #[test]
     fn a_late_answer_for_a_board_you_left_is_dropped() {
         let mut feed = Feed::default();
         let slow = feed.open(Some("help".into()), false);
@@ -242,15 +377,12 @@ mod tests {
         let mut feed = Feed::default();
         let request = feed.reload();
         feed.receive(&request, down());
-        assert_eq!(feed.status, Status::Failed("503: back in a bit".into()));
+        assert_eq!(feed.status, Status::Failed("back in a bit".into()));
         let again = feed.reload();
         feed.receive(&again, page(&[1], Some("x")));
         assert_eq!(feed.status, Status::Ready);
         let more = feed.load_more().expect("there is more");
-        assert_eq!(
-            feed.receive(&more, down()),
-            Some("503: back in a bit".into())
-        );
+        assert_eq!(feed.receive(&more, down()), Some("back in a bit".into()));
         assert_eq!(ids(&feed), [1], "the posts that are here stay");
         assert!(feed.load_more().is_some(), "and the next try can work");
     }

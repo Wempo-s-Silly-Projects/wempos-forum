@@ -59,6 +59,14 @@ struct Sentences {
     day: String,
 }
 
+/// Days, hours and minutes, each in every plural form, and how two or three go together.
+#[derive(Deserialize)]
+struct Durations {
+    units: [[String; 6]; 3],
+    pair: String,
+    three: String,
+}
+
 #[derive(Deserialize)]
 struct Times {
     calendar: String,
@@ -67,11 +75,14 @@ struct Times {
     forms: Vec<String>,
     ago: Sentences,
     until: Sentences,
+    left: Durations,
     /// "30 seconds", for every pause slow mode can have.
     pauses: HashMap<u64, String>,
     date: Vec<String>,
     full: Vec<String>,
     hours: Vec<String>,
+    /// The names of the months, by themselves.
+    months: Vec<String>,
 }
 
 fn languages() -> &'static [Language] {
@@ -178,15 +189,19 @@ impl Words {
         })
     }
 
-    /// The text for a count: "1 vote", "3 votes".
-    pub fn count(&self, key: &str, number: u64) -> String {
+    /// Which plural form a number takes, by its place in `FORMS`.
+    fn form(&self, number: u64) -> usize {
         let place = if number < 200 {
             number
         } else {
             100 + number % 100
         };
-        let form = self.language.plurals.as_bytes()[place as usize] - b'0';
-        let named = format!("{key}.{}", FORMS[usize::from(form)]);
+        usize::from(self.language.plurals.as_bytes()[place as usize] - b'0')
+    }
+
+    /// The text for a count: "1 vote", "3 votes".
+    pub fn count(&self, key: &str, number: u64) -> String {
+        let named = format!("{key}.{}", FORMS[self.form(number)]);
         let key = if self.raw(&named).is_some() {
             named
         } else {
@@ -223,7 +238,7 @@ impl Words {
             .collect()
     }
 
-    fn number(&self, number: i64, digits: usize) -> String {
+    pub fn number(&self, number: i64, digits: usize) -> String {
         let own: Vec<char> = self.language.times.digits.chars().collect();
         format!("{number:0digits$}")
             .chars()
@@ -239,7 +254,11 @@ impl Words {
     }
 
     fn date(&self, months: &[String], when: Timestamp) -> String {
-        let local = when.to_zoned(self.zone.clone());
+        self.date_in(months, when, &self.zone)
+    }
+
+    fn date_in(&self, months: &[String], when: Timestamp, zone: &TimeZone) -> String {
+        let local = when.to_zoned(zone.clone());
         let (year, month, day) = (
             i64::from(local.year()),
             i64::from(local.month()),
@@ -273,10 +292,57 @@ impl Words {
         }
     }
 
+    /// Which heading a time goes under, by the reader's own midnight.
+    pub fn day(&self, then: Timestamp, now: Timestamp) -> &'static str {
+        let date = |time: Timestamp| time.to_zoned(self.zone.clone()).date();
+        let (then, today) = (date(then), date(now));
+        match today.yesterday() {
+            _ if then >= today => "bell.dayToday",
+            Ok(yesterday) if then == yesterday => "bell.dayYesterday",
+            _ => "bell.dayEarlier",
+        }
+    }
+
+    /// "January", for 1.
+    pub fn month(&self, number: u64) -> Option<&str> {
+        let at = usize::try_from(number).ok()?.checked_sub(1)?;
+        self.language.times.months.get(at).map(String::as_str)
+    }
+
     /// "5 minutes", or nothing for a pause slow mode doesn't have.
     pub fn pause(&self, seconds: u64) -> Option<&str> {
         let pauses = &self.language.times.pauses;
         pauses.get(&seconds).map(String::as_str)
+    }
+
+    /// The date on its own.
+    pub fn on(&self, then: Timestamp) -> String {
+        self.date(&self.language.times.date, then)
+    }
+
+    /// The date on its own, for a day that's the same everywhere.
+    pub fn on_day(&self, then: Timestamp) -> String {
+        self.date_in(&self.language.times.date, then, &TimeZone::UTC)
+    }
+
+    /// "3d 2h 14m" until then. Zeroes in front are left out, the minutes never are.
+    pub fn left(&self, end: Timestamp, now: Timestamp) -> String {
+        let all = (end.as_millisecond() - now.as_millisecond()).max(0) / 60_000;
+        let parts = [all / 1440, all / 60 % 24, all % 60];
+        let from = parts.iter().position(|part| *part > 0).unwrap_or(2);
+        let Durations { units, pair, three } = &self.language.times.left;
+        let said = parts.iter().zip(units).skip(from).map(|(part, forms)| {
+            let form = &forms[self.form(part.unsigned_abs())];
+            form.replace("{n}", &self.number(*part, 1))
+        });
+        let whole = ["{0}", pair, three][2 - from];
+        said.enumerate().fold(whole.to_owned(), |text, (at, part)| {
+            text.replace(&format!("{{{at}}}"), &part)
+        })
+    }
+
+    pub fn zone(&self) -> &TimeZone {
+        &self.zone
     }
 
     /// The whole date and time.

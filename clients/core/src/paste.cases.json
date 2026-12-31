@@ -1,0 +1,126 @@
+[
+  [
+    "<p>hi <b>you</b></p>",
+    "hi **you**"
+  ],
+  [
+    "<b>bold </b>and<i> crooked</i> soup",
+    "**bold** and *crooked* soup"
+  ],
+  [
+    "<p>one</p><p>two<br>three</p>",
+    "one\n\ntwo  \nthree"
+  ],
+  [
+    "<h1>big</h1><h3>small <em>one</em></h3><p>text</p>",
+    "# big\n\n### small *one*\n\ntext"
+  ],
+  [
+    "<ul><li>one</li><li>two</li></ul><p>after</p>",
+    "- one\n- two\n\nafter"
+  ],
+  [
+    "<ol start=\"3\"><li>three</li><li>four</li></ol>",
+    "3. three\n4. four"
+  ],
+  [
+    "<ul><li>one<ul><li>in it</li><li>too</li></ul></li><li>two</li></ul>",
+    "- one\n  - in it\n  - too\n- two"
+  ],
+  [
+    "<ul>\n  <li>\n    <p>a paragraph</p>\n  </li>\n  <li><p>another</p><p>and more</p></li>\n</ul>",
+    "- a paragraph\n- another\n  \n  and more"
+  ],
+  [
+    "<ol><li>one<ol><li>in it</li></ol></li></ol>",
+    "1. one\n  1. in it"
+  ],
+  [
+    "<blockquote><p>said</p><p>twice</p></blockquote><p>me</p>",
+    "> said\n> \n> twice\n\nme"
+  ],
+  [
+    "<p>see <a href=\"https://moss.example/a (b)\">this page</a>.</p>",
+    "see [this page](https://moss.example/a%20%28b%29)."
+  ],
+  [
+    "<p><a href=\"javascript:alert(1)\">no</a> <a href=\"/posts/3\">yes</a> <a href=\"//x.example\">no</a> <a href=\"mailto:a@b.example\">mail</a></p>",
+    "no [yes](/posts/3) no [mail](mailto:a@b.example)"
+  ],
+  [
+    "<p><a href=\"https://moss.example\"><b>bold link</b></a></p>",
+    "[**bold link**](https://moss.example)"
+  ],
+  [
+    "<p><s>gone</s> <del>too</del> <strike>old</strike></p>",
+    "~~gone~~ ~~too~~ ~~old~~"
+  ],
+  [
+    "<pre><code class=\"language-js\">const a = 1;\n  const b = 2;\n</code></pre>",
+    "```js\nconst a = 1;\n  const b = 2;\n```"
+  ],
+  [
+    "<p>run <code>pnpm i</code> now</p>",
+    "run `pnpm i` now"
+  ],
+  [
+    "<p><code>a ` b</code></p>",
+    "``a ` b``"
+  ],
+  [
+    "<div>one</div><div>two</div>",
+    "one\n\ntwo"
+  ],
+  [
+    "<div><div>deep</div> <span>in</span></div>",
+    "deep\n\nin"
+  ],
+  [
+    "<p>before</p><hr><p>after</p>",
+    "before\n\n* * *\n\nafter"
+  ],
+  [
+    "<table><tr><th>a</th><th>b</th></tr><tr><td>1</td><td>2</td></tr></table>",
+    "a\n\nb\n\n1\n\n2"
+  ],
+  [
+    "<p>a picture <img src=\"/x.png\" alt=\"cat\"></p>",
+    "a picture"
+  ],
+  [
+    "<style>p { color: red }</style><script>no()</script><p>only this</p>",
+    "only this"
+  ],
+  [
+    "<p>  a   lot\n of    space  </p>\n\n<p>b</p>",
+    "a lot of space\n\nb"
+  ],
+  [
+    "<p><b></b>empty <i> </i>marks</p>",
+    "empty marks"
+  ],
+  [
+    "<p>*not* _this_ [too]</p>",
+    "*not* _this_ [too]"
+  ],
+  [
+    "<html><body><!--StartFragment--><p>from a <strong>browser</strong></p><!--EndFragment--></body></html>",
+    "from a **browser**"
+  ],
+  [
+    "<p>one &amp; two &lt;three&gt;&nbsp;four</p>",
+    "one & two <three> four"
+  ],
+  [
+    "<p><u>under</u> <sup>up</sup> <kbd>Ctrl</kbd></p>",
+    "under up Ctrl"
+  ],
+  [
+    "<p><em><strong>both</strong></em></p>",
+    "***both***"
+  ],
+  [
+    "<ul><li>a <b>bold</b> one<br>on two lines</li></ul>",
+    "- a **bold** one  \n  on two lines"
+  ]
+]
