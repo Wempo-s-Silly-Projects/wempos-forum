@@ -27,6 +27,8 @@ import { test } from "node:test";
 import { askLiveCommit, formatGate, isGreen } from "../../scripts/release/gate.js";
 import { createGit, readAt } from "../../scripts/release/gate/git.js";
 import { assertStops, run, setup, TABLE } from "./gate-setup.js";
+import { REST_PACK, START_PACK } from "../../scripts/app-pack.js";
+import { APPS } from "../../scripts/release/gate/apps.js";
 
 test("a clean fast-forward with additions only is green", async (t) => {
   const state = setup(t);
@@ -93,6 +95,17 @@ test("the vendor cache may be there, another commit may not", async (t) => {
   assert.ok(isGreen(await run(state, state.live)));
   state.repo.commit({ "b.txt": "x" });
   assertStops(await run(state, state.live), "checkout", /the checkout is at/);
+});
+
+test("files the build writes again itself may be left over, nothing beside them", async (t) => {
+  assert.deepEqual(APPS.forum.rebuiltAssets, [START_PACK, REST_PACK].map((path) => `public${path}`));
+  const state = setup(t);
+  mkdirSync(join(state.repo.root, "public/js"), { recursive: true });
+  writeFileSync(join(state.repo.root, ".git/info/exclude"), "/public/js/app-pack-*.bin\n");
+  for (const path of APPS.forum.rebuiltAssets) writeFileSync(join(state.repo.root, path), "");
+  assert.ok(isGreen(await run(state, state.live)));
+  writeFileSync(join(state.repo.root, "public/js/app-pack-more.bin"), "");
+  assertStops(await run(state, state.live), "checkout", /would ship with the assets: public\/js\/app-pack-more\.bin$/);
 });
 
 test("shipped migrations can't change, vanish or be renamed", async (t) => {
