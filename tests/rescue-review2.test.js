@@ -72,6 +72,25 @@ test("a topic that moved to a board no visitor was shown waits for the owner, ti
   assert.deepEqual((await rescue(pages, { openBoards: ["9"] })).ids, ["101", "102"]);
 });
 
+test("vBulletin: a print page that gives only the board's name doesn't move the topic", async () => {
+  const site = "http://rods.example/";
+  const head = (more) => `<html><head><meta name="generator" content="vBulletin 3.8.4">${more}</head><body>`;
+  const visited = {
+    url: `${site}tips/77-glue.html`, at: SAVED, from: "x",
+    html: `${head('<script>var SECURITYTOKEN = "guest"; var threadid = "77";</script><title>Glue - Rod Board</title>')}<table><tr><td><span class="navbar"><a href="index.php">Rod Board</a></span> <span class="navbar">&gt; <a href="forumdisplay.php?f=3">Tips</a></span></td></tr><tr><td class="navbar"><strong>Glue</strong></td></tr></table>
+      <div id="posts"><div id="edit345"><table id="post345"><tr><td class="thead"><a name="post345"></a> 01-02-2008, 03:04 PM</td><td class="thead">#<a href="showthread.php?p=345" id="postcount345" name="1"><strong>1</strong></a></td></tr>
+      <tr><td class="alt2"><div id="postmenu_345"><a class="bigusername" href="member.php?u=5">Kim</a></div></td></tr><tr><td class="alt1" id="td_post_345"><div id="post_message_345">words</div></td></tr></table></div><div id="lastpost"></div></div></body></html>`,
+  };
+  const print = {
+    url: `${site}printthread.php?t=77&pp=40`, at: SAVED + 9000, from: "x",
+    html: `${head("<title>Rod Board - Glue</title>")}<a href="index.php">Rod Board</a><a href="${site}tips/">Tips</a><a href="${site}tips/77-glue.html"><strong>Glue</strong></a><table><tr><td class="page"><table><tr><td style="font-size:14pt">Kim</td><td class="smallfont">01-02-2008 03:04 PM</td></tr></table><hr><div>words</div></td></tr></table></body></html>`,
+  };
+  for (const pages of [[visited, print], [print, visited]]) {
+    const { posts, places, sum } = await rescue(pages);
+    assert.deepEqual([posts.length, places.map(({ name }) => name), sum.waiting], [1, ["Tips"], 0]);
+  }
+});
+
 test("the names visitors saw win over the ones members did, and a category only members saw isn't named", async () => {
   const above = '<strong>&#8249;</strong> <a href="viewforum.php?f=8">Secret society</a>';
   const { posts, places } = await rescue([topic({}, post(101, ANN, "hello")), topic({ as: "member", at: 9000, title: "Kettles [reported: Bob]", board: "Tea (3 waiting)", above }, post(101, ANN, "hello"))]);

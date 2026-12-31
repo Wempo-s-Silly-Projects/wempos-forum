@@ -144,7 +144,10 @@ class Facts {
     // The title visitors saw beats the one members did, then the newest.
     if (title && (topic.titleShown === member ? topic.title === "" || !member : when >= topic.titleAt)) Object.assign(topic, { title, titleShown: !member, titleAt: when });
     // The topic's own page beats a list: announcements are listed in every board.
-    if (boardId && (isOwnPage || !topic.boardSure) && (when >= topic.boardAt || (isOwnPage && !topic.boardSure))) Object.assign(topic, { boardId, boardAt: when, boardSure: isOwnPage });
+    const isNewer = (isOwnPage || !topic.boardSure) && (when >= topic.boardAt || (isOwnPage && !topic.boardSure));
+    // A print page has only the board's name: the same board as the number another page gave.
+    const isSame = (named, id) => Boolean(id) && named === nameId(this.boards.get(id)?.name);
+    if (boardId && !isSame(boardId, topic.boardId) && (isNewer || isSame(topic.boardId, boardId))) Object.assign(topic, { boardId, boardAt: when, boardSure: isOwnPage });
     topic.poll ??= poll;
     topic.pages = Math.max(topic.pages, pages ?? 0);
     topic.postCount = Math.max(topic.postCount, postCount ?? 0);
@@ -178,7 +181,8 @@ const withId = (post, topicId) => (post.id || post.number === undefined ? post :
 const isHidden = ({ hidden, memberOnly, body }) => hidden === true || memberOnly === true || (Array.isArray(memberOnly) && memberOnly.includes(body));
 
 /** Boards without a number (renamed addresses, vBulletin 5) go by their name. */
-const boardWithId = (board) => (!board || board.id || !board.name ? board : { ...board, id: `n:${clean(board.name).toLowerCase()}` });
+const nameId = (name) => `n:${clean(name).toLowerCase()}`;
+const boardWithId = (board) => (!board || board.id || !board.name ? board : { ...board, id: nameId(board.name) });
 
 /** One topic page of the first round. */
 function takeTopicPage(all, facts, page, save, member) {
