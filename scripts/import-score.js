@@ -173,7 +173,7 @@ async function score(folder, keyFile) {
     // What's after # stays in the browser, so then the topic is as near as
     // anyone can get, unless the address names the post before it too.
     const [sent = "", fragment] = link.path.split("#");
-    const named = link.postId !== undefined && (fragment === undefined || new RegExp("(^|\\D)" + link.postId + "(\\D|$)").test(sent.replaceAll(/\.\d+|%[0-9a-f]{2}/gi, "")));
+    const named = link.postId !== undefined && (fragment === undefined || new RegExp("(^|\\D)" + link.postId + "(\\D|$)").test(sent.replace(/\/topic\/\d+/, "").replaceAll(/\.\d+|%[0-9a-f]{2}/gi, "")));
     const reply = named && link.postId ? known.get(link.postId)?.id : undefined;
     // An address the old forum kept in its own list only names the topic here.
     if (Number(to?.[1]) === root && !to?.[2] && reply !== undefined && reply !== root && /permalinks table/.test(link.note ?? "")) topicOnly.push(link.path);
