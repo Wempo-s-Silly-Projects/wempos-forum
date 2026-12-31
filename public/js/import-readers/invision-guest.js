@@ -47,7 +47,9 @@ const GUEST_GROUP = "2";
  *  and IPB4xExporter.class.php, https://github.com/WoltLab/com.woltlab.wcf.exporter;
  *  https://github.com/jahan-ggn/Invision-V4-Migration/blob/main/ipboard4.rb;
  *  read 2026-12-31). No public source says in which 2.x or 3.x they came, so a
- *  version without them is refused as well. */
+ *  version without them is refused as well. A group's g_other_topics is gone
+ *  from 4.x (all columns of a 4.7: https://ipbmafia.ru/topic/23277-videos/page/2/,
+ *  read 2026-12-31), where only the forum's can_view_others says it. */
 const FORUM = ["password", "min_posts_view", "can_view_others"];
 const [IN_BIN, POST_IN_BIN] = ["tdelete_time", "pdelete_time"];
 export function invisionColumns({ groups, forums, topics, posts }, era, hasDeleteTimes) {
@@ -59,7 +61,7 @@ export function invisionColumns({ groups, forums, topics, posts }, era, hasDelet
     first: {
       have: { [forums]: FORUM, [topics]: ["approved", ...(isTimed && era !== now ? [IN_BIN] : [])], [settings]: ["conf_value"] },
       filled: {
-        [groups]: ["g_id", "g_view_board", "g_other_topics", ...(era === now ? [] : ["g_perm_id"])], [forums]: ["id", "parent_id"], [topics]: ["tid", "forum_id"], [settings]: ["conf_key"],
+        [groups]: ["g_id", "g_view_board", ...(era === now ? [] : ["g_other_topics", "g_perm_id"])], [forums]: ["id", "parent_id"], [topics]: ["tid", "forum_id"], [settings]: ["conf_key"],
         ...(era === v2 ? {} : { [index]: ["app", "perm_type", "perm_type_id"], core_modules: ["sys_module_id", "sys_module_application", "sys_module_key"] }),
       },
     },
@@ -88,7 +90,7 @@ export class InvisionGuest {
   }
 
   addGroup(row) {
-    this.groups.set(str(row.g_id), { masks: items(row.g_perm_id), mayLook: num(row.g_view_board) !== 0, others: num(row.g_other_topics) !== 0 });
+    this.groups.set(str(row.g_id), { masks: items(row.g_perm_id), mayLook: num(row.g_view_board) !== 0, others: row.g_other_topics === undefined || num(row.g_other_topics) !== 0 });
   }
 
   addPermission(row) {

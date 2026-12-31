@@ -410,6 +410,7 @@ export async function* readInvision(reopen, options = {}) {
     const t = data.topics.get(topicId);
     return { title: line(t?.title ?? ""), extras: t ? topicExtras(t, ctx) : {} };
   }));
+  ctx.members.rest(out, options);
   const last = out.take(true);
   if (last) yield last;
 }

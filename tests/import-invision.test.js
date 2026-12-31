@@ -206,6 +206,13 @@ const IPS4 = {
   core_plugins: [{ plugin_id: 1, plugin_name: "Off", plugin_enabled: 0 }],
 };
 
+test("Invision Community 4: groups without g_other_topics, only the forum says who sees others' topics", async () => {
+  const more = { core_groups: IPS4.core_groups.map(({ g_id, g_view_board }) => ({ g_id, g_view_board })) };
+  assert.deepEqual((await read({ ...IPS4, ...more })).posts.map((p) => p.sourceId), ["1", "2", "3"]);
+  const shut = IPS4.forums_forums.map((row) => ({ ...row, can_view_others: 0 }));
+  assert.equal((await read({ ...IPS4, ...more, forums_forums: shut })).posts.length, 0);
+});
+
 test("Invision Community 4: posts, names, files, quotes", async () => {
   const r = await read(IPS4);
   assert.deepEqual(r.ids, ["1", "2", "3", "4", "5", "6", "7"]);

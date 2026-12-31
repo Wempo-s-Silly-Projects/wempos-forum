@@ -569,6 +569,7 @@ export async function* readDiscourse(reopen, options = {}) {
     const t = data.topics.get(topicId);
     return { title: t?.title ?? "", extras: t ? topicStartExtras(t, ctx.aliases) : {} };
   }));
+  members.rest(out, options);
   const last = out.take(true);
   if (last) yield last;
 }

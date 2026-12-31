@@ -312,6 +312,7 @@ export async function* readFlarum(reopen, options = {}) {
     const d = data.discussions.get(discussionId);
     return { title: d?.title ?? "", extras: d ? startExtras(d) : {} };
   }));
+  members.rest(out, options);
   const last = out.take(true);
   if (last) yield last;
 }

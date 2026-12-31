@@ -155,6 +155,12 @@ export class MemberBook {
     }
     return id;
   }
+  /** At the end: who never posted, but can sign in with an old password. Only
+   *  a packed forum has room for them, a row each would take days. */
+  rest(out, { everyMember = false }) {
+    if (!everyMember) return;
+    for (const [id, m] of this.known) if (m.passwordHash && !m.isBot && !this.sent.has(id)) this.use(id, "", out);
+  }
 }
 
 /** A guest (or deleted member) is known only by the name on the post. */

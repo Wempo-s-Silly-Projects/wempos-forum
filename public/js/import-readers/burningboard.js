@@ -709,6 +709,7 @@ export async function* readBurningboard(reopen, options = {}) {
     return { title: topic?.title ?? "", extras: topic ? topicExtras(topic, boards) : {} };
   });
   late.forEach((p) => out.post(p));
+  members.rest(out, options);
   const last = out.take(true);
   if (last) yield last;
 }

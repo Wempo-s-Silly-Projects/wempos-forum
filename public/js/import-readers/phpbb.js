@@ -282,6 +282,7 @@ export async function* readPhpbb(reopen, options = {}) {
     const t = data.topics.get(topicId);
     return { title: t?.title ?? "", extras: t ? topicStartExtras(t, data.forums) : {} };
   }));
+  members.rest(out, options);
   const last = out.take(true);
   if (last) yield last;
 }

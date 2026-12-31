@@ -397,6 +397,7 @@ export async function* readBbpress(reopen, options = {}) {
     const topic = site.topics.get(id);
     return { title: titleOf(topic, ctx), extras: startExtras(topic, ctx) };
   }).forEach((post) => out.post(post));
+  members.rest(out, options);
   const last = out.take(true);
   if (last) yield last;
 }

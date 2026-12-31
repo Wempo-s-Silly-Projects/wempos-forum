@@ -82,7 +82,7 @@ const bodies = (posts) => posts.map(({ body }) => body);
 test("a backup becomes packs, and no post costs a row", async () => {
   const { env, result } = await mybbWorld();
   assert.equal(row(env, "SELECT status FROM packed_forums").status, "open");
-  assert.deepEqual([result.summary.posts, result.summary.topics, result.summary.members], [5, 3, 4]);
+  assert.deepEqual([result.summary.posts, result.summary.topics, result.summary.members], [5, 3, 5], "and the member who never posted");
   assert.equal(count(env, "SELECT COUNT(*) AS n FROM packed_threads"), 1);
   // Only the thread that was pinned over there is awake.
   assert.equal(count(env, "SELECT COUNT(*) AS n FROM posts"), 3);
@@ -265,6 +265,15 @@ test("an old member signs in with the old password, by either name, and keeps th
   // From now on it's an ordinary account with our own kind of hash.
   assert.equal((await signIn(env, "ann", "hunter2")).status, 200);
   assert.notEqual(row(env, "SELECT password_hash FROM users WHERE username = 'ann'").password_hash, "!");
+});
+
+test("a member who never posted signs in with the old password too", async () => {
+  const backup = String(MYBB).replace(`'${"a".repeat(32)}', 'qqqq1111'`, `'${md5(md5("salty") + md5("hunter2"))}', 'salty'`);
+  const { env } = await world(({ io }) => runPackedUpload(fileOf(Buffer.from(backup)), REQUEST, io));
+  assert.equal((await signIn(env, "Lurker", "hunter3")).status, 401);
+  const { status, body } = await signIn(env, "Lurker", "hunter2");
+  assert.equal(status, 200, JSON.stringify(body));
+  assert.equal(body.user.username, "Lurker");
 });
 
 test("a forum with a piece the server turned down never opens", async () => {

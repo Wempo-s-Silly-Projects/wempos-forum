@@ -583,12 +583,13 @@ const filesOf = (list, urlOf) => ({
   hiddenFiles: list.filter((a) => !a.shown).map((a) => a.filename),
 });
 
-function* lastBatch({ orderer, out, places }, topicOf) {
+function* lastBatch({ orderer, out, places, members }, options, topicOf) {
   const late = orderer.finish((id) => {
     const topic = topicOf(id);
     return { title: topic?.title ?? "", extras: topic ? topicExtras(topic, places.boards) : {} };
   });
   late.forEach((p) => out.post(p));
+  members.rest(out, options);
   const last = out.take(true);
   if (last) yield last;
 }
@@ -654,7 +655,7 @@ async function* readThreads(reopen, options, { prefix, data, marked }) {
     const full = out.take();
     if (full) yield full;
   }
-  yield* lastBatch(ctx, (id) => data.threads.get(id));
+  yield* lastBatch(ctx, options, (id) => data.threads.get(id));
 }
 
 // ---------------------------------------------------------- versions 5 and 6
@@ -802,7 +803,7 @@ async function* readNodes(reopen, options, { prefix, data, marked }) {
     const full = out.take();
     if (full) yield full;
   }
-  yield* lastBatch(ctx, (id) => topics.of(num(id)));
+  yield* lastBatch(ctx, options, (id) => topics.of(num(id)));
 }
 
 /** Link and video posts keep their address in a table of its own. */

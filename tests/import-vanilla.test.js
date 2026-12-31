@@ -118,6 +118,11 @@ test("Vanilla: without rights there is no import, and unknown roles open nothing
   assertSound(nobody, ALL);
   const old = await read(forum({ GDN_Role: [{ RoleID: 2, Name: "Guest" }] }));
   assert.equal(old.posts.length, 6, "before 2.1 role 2 was the guests'");
+  const role = { RoleID: 2, Name: "Guest", PersonalInfo: 0, CanSession: 0 };
+  const posts = async (more) => (await read(forum(more))).posts.length;
+  assert.equal(await posts({ GDN_Role: [role] }), 6, "2.2 has no types either");
+  assert.equal(await posts({ GDN_Role: [{ ...role, CanSession: 1 }] }), 0, "a role that signs in is no visitor");
+  await assert.rejects(read(forum({ GDN_Role: [{ RoleID: 2, Name: "Guest", PersonalInfo: 0 }] })), /CanSession/);
 });
 
 test("Vanilla: small-letter tables, another prefix, a wrong prefix", async () => {

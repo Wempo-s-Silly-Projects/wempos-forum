@@ -83,9 +83,10 @@ const COLUMNS = {
 /** Before that (tag Vanilla_2.0.13) a category had only rights of its own: that same file turns
  *  the "CategoryID" its rows went by into "PermissionCategoryID". */
 const SHARED_RIGHTS = { filled: { category: ["PermissionCategoryID"] } };
-/** Tags Vanilla_2.3 to 2024.021 have both of a role's (applications/dashboard/
- *  settings/structure.php), Vanilla_2.2.3.4 and older neither. */
-const ROLE_TYPES = { have: { role: ["Type"] } };
+/** Without a type, a role that may sign in isn't the visitors' one. Tags Vanilla_2.3
+ *  to 2024.021 have a Type (applications/dashboard/settings/structure.php), 2.2
+ *  has PersonalInfo without one. */
+const OLD_ROLES = { filled: { role: ["CanSession"] } };
 /** Private groups were an add-on with a table of its own; no tag up to
  *  2022.001-oss gives a discussion a GroupID without it. */
 const GROUPS = { have: { discussion: ["GroupID"] } };
@@ -134,8 +135,10 @@ const isSet = (value) => value !== null && value !== undefined && str(value) !==
  *  one is asked, never the ones above it (CategoryModel, DiscussionModel). */
 export class VanillaGuest {
   roles = new Set();
-  /** From before roles had a type (2.1): role 2, and what user 0 was given. */
-  oldRoles = new Set(["2"]);
+  /** From before roles had a type (2.2): what user 0 was given, else role 2. */
+  oldRoles = new Set();
+  /** Roles for people with an account. */
+  signIn = new Set();
   typed = false;
   /** The column of Category that its rows go by. */
   goesBy = new Set();
@@ -146,6 +149,7 @@ export class VanillaGuest {
     if (suffix === "role") {
       if (row.Type !== undefined) this.typed = true;
       if (str(row.Type).toLowerCase() === "guest") this.roles.add(str(row.RoleID));
+      if (num(row.CanSession) !== 0) this.signIn.add(str(row.RoleID));
     } else if (suffix === "userrole") {
       if (str(row.UserID) === "0" && isSet(row.RoleID)) this.oldRoles.add(str(row.RoleID));
     } else if (suffix === "permission") {
@@ -160,7 +164,9 @@ export class VanillaGuest {
 
   opens(id) {
     const readers = this.readers.get(id);
-    return readers !== undefined && [...(this.typed ? this.roles : this.oldRoles)].some((role) => readers.has(role));
+    if (readers === undefined) return false;
+    if (this.typed) return [...this.roles].some((role) => readers.has(role));
+    return (this.oldRoles.size > 0 ? [...this.oldRoles] : ["2"]).some((role) => readers.has(role) && !this.signIn.has(role));
   }
 
   canRead(category) {
@@ -270,7 +276,7 @@ async function firstPass(reopen, options) {
   const data = buckets.get(prefix) ?? emptyCollected();
   needColumns(seen, prefix, COLUMNS, "Vanilla");
   if (![...data.guest.goesBy].every((name) => name === "CategoryID")) needColumns(seen, prefix, SHARED_RIGHTS, "Vanilla");
-  if (seen.has(`${prefix}role`, "PersonalInfo")) needColumns(seen, prefix, ROLE_TYPES, "Vanilla");
+  if (!data.guest.typed && seen.has(`${prefix}role`, "PersonalInfo")) needColumns(seen, prefix, OLD_ROLES, "Vanilla");
   if (tables.has(`${prefix}group`)) needColumns(seen, prefix, GROUPS, "Vanilla");
   hideMarked(data.discussions, marks.marked("topic", prefix));
   data.markedPosts = marks.marked("post", prefix);
@@ -361,6 +367,7 @@ export async function* readVanilla(reopen, options = {}) {
     const d = data.discussions.get(id);
     return { title: titleOf(d, ctx), extras: startExtras(d) };
   }).forEach((post) => out.post(post));
+  members.rest(out, options);
   const last = out.take(true);
   if (last) yield last;
 }

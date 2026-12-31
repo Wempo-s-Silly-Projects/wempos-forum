@@ -347,6 +347,7 @@ export async function* readNodebb(reopen, options = {}) {
     const full = out.take();
     if (full) yield full;
   }
+  members.rest(out, options);
   const last = out.take(true);
   if (last) yield last;
 }

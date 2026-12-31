@@ -109,6 +109,9 @@ pictures are in, because they come from the old address.
 Members sign in with their old name and their old password. The first time can
 take a moment longer.
 
+That goes for members who never posted anything too, if the backup has a
+password for them.
+
 Somebody the old forum had banned, or never let in, can't sign in with their old
 password here either. Their posts still come along.
 

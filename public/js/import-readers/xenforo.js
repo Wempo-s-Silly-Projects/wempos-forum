@@ -292,6 +292,7 @@ export async function* readXenforo(reopen, options = {}) {
     const t = data.threads.get(threadId);
     return { title: t?.title ?? "", extras: t ? threadStartExtras(t, data.stubs) : {} };
   }));
+  members.rest(out, options);
   const last = out.take(true);
   if (last) yield last;
 }

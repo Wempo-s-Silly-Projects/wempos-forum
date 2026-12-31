@@ -466,6 +466,7 @@ export async function* readSmf(reopen, options = {}) {
     const t = data.topics.get(topicId);
     return { title: ctx.titles.get(topicId) ?? "", extras: t ? topicExtras(t, data) : {} };
   }));
+  ctx.members.rest(out, options);
   const last = out.take(true);
   if (last) yield last;
 }
