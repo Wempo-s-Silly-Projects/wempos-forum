@@ -1,0 +1,83 @@
+# SPDX-FileCopyrightText: 2026 ItsWempo
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# The files Worker (ready/worker.js): ready-made public pages, in front of the
+# forum's own Worker for the addresses under `routes`, and nothing else.
+#
+# There is no [assets] here on purpose. The forum's publisher attaches the
+# files through the API (api/ready/cloudflare-target.js), so putting this up by
+# hand can never publish a file: it takes them all away, every request goes to
+# the forum as before, and the publisher has to publish again.
+# To try files on your own machine, beside the forum's Worker:
+#   pnpm exec wrangler dev --local -c ready/wrangler.toml -c wrangler.toml --assets <folder>
+#
+# The publisher sends the name of the forum's Worker, the date below and
+# "observability" too, because each upload replaces them. The addresses,
+# workers_dev and preview_urls are set only here.
+name = "wempos-forum-files"
+main = "worker.js"
+compatibility_date = "2026-12-08"
+# An older version may still hold a page that was hidden since: no version may
+# have an address of its own. Both lines, or an existing one stays on.
+# https://developers.cloudflare.com/workers/versions-and-deployments/version-urls/
+workers_dev = false
+preview_urls = false
+# A route wins over the forum's custom domain on the same host, the most exact
+# route wins, and one without * doesn't match an address with a ?query:
+# https://developers.cloudflare.com/workers/configuration/routing/routes/
+routes = [
+  { pattern = "wempos-forum.com/", zone_name = "wempos-forum.com" },
+  { pattern = "wempos-forum.com/c/*", zone_name = "wempos-forum.com" },
+  { pattern = "wempos-forum.com/posts/*", zone_name = "wempos-forum.com" },
+  { pattern = "wempos-forum.com/users/*", zone_name = "wempos-forum.com" },
+  { pattern = "wempos-forum.com/tags*", zone_name = "wempos-forum.com" },
+  { pattern = "wempos-forum.com/tag/*", zone_name = "wempos-forum.com" },
+  { pattern = "wempos-forum.com/rules*", zone_name = "wempos-forum.com" },
+  { pattern = "wempos-forum.com/about*", zone_name = "wempos-forum.com" },
+  { pattern = "wempos-forum.com/terms*", zone_name = "wempos-forum.com" },
+  { pattern = "wempos-forum.com/privacy*", zone_name = "wempos-forum.com" },
+  { pattern = "wempos-forum.com/copyright*", zone_name = "wempos-forum.com" },
+  { pattern = "wempos-forum.com/feed.xml*", zone_name = "wempos-forum.com" },
+  { pattern = "wempos-forum.com/sitemap.xml*", zone_name = "wempos-forum.com" },
+  { pattern = "wempos-forum.com/api/avatars/*", zone_name = "wempos-forum.com" },
+  { pattern = "wempos-forum.com/api/attachments/*", zone_name = "wempos-forum.com" },
+  { pattern = "wempos-forum.com/ready/*", zone_name = "wempos-forum.com" },
+]
+
+# The forum's Worker logs these requests already.
+[observability]
+enabled = false
+
+[[services]]
+binding = "FORUM"
+service = "wempos-forum"
+
+[env.beta]
+name = "wempos-forum-beta-files"
+workers_dev = false
+preview_urls = false
+routes = [
+  { pattern = "beta.wempos-forum.com/", zone_name = "wempos-forum.com" },
+  { pattern = "beta.wempos-forum.com/c/*", zone_name = "wempos-forum.com" },
+  { pattern = "beta.wempos-forum.com/posts/*", zone_name = "wempos-forum.com" },
+  { pattern = "beta.wempos-forum.com/users/*", zone_name = "wempos-forum.com" },
+  { pattern = "beta.wempos-forum.com/tags*", zone_name = "wempos-forum.com" },
+  { pattern = "beta.wempos-forum.com/tag/*", zone_name = "wempos-forum.com" },
+  { pattern = "beta.wempos-forum.com/rules*", zone_name = "wempos-forum.com" },
+  { pattern = "beta.wempos-forum.com/about*", zone_name = "wempos-forum.com" },
+  { pattern = "beta.wempos-forum.com/terms*", zone_name = "wempos-forum.com" },
+  { pattern = "beta.wempos-forum.com/privacy*", zone_name = "wempos-forum.com" },
+  { pattern = "beta.wempos-forum.com/copyright*", zone_name = "wempos-forum.com" },
+  { pattern = "beta.wempos-forum.com/feed.xml*", zone_name = "wempos-forum.com" },
+  { pattern = "beta.wempos-forum.com/sitemap.xml*", zone_name = "wempos-forum.com" },
+  { pattern = "beta.wempos-forum.com/api/avatars/*", zone_name = "wempos-forum.com" },
+  { pattern = "beta.wempos-forum.com/api/attachments/*", zone_name = "wempos-forum.com" },
+  { pattern = "beta.wempos-forum.com/ready/*", zone_name = "wempos-forum.com" },
+]
+
+[env.beta.observability]
+enabled = false
+
+[[env.beta.services]]
+binding = "FORUM"
+service = "wempos-forum-beta"
