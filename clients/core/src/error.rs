@@ -24,11 +24,14 @@
 
 use thiserror::Error;
 
-#[derive(Debug, Error)]
+#[derive(Clone, Debug, Error)]
 pub enum ForumError {
     /// The forum answered with a status and a message to show.
     #[error("{0}: {1}")]
     Http(u16, String),
+    /// The account is banned: the forum's whole answer, with why and until when.
+    #[error("{}", self.message())]
+    Banned(Box<serde_json::Value>),
     /// The network itself failed: DNS, TLS, timeouts, connection refused.
     #[error("the forum didn't answer: {0}")]
     Network(String),
@@ -50,7 +53,11 @@ impl ForumError {
     /// The message a UI shows. For `Http` this is the forum's own copy; for
     /// anything else it's this crate's honest description of the failure.
     pub fn message(&self) -> String {
-        self.to_string()
+        match self {
+            Self::Http(_, text) => text.clone(),
+            Self::Banned(answer) => answer["error"].as_str().unwrap_or_default().to_owned(),
+            other => other.to_string(),
+        }
     }
 }
 
@@ -59,12 +66,39 @@ impl From<reqwest::Error> for ForumError {
         if let Some(status) = error.status() {
             return ForumError::Http(status.as_u16(), error.to_string());
         }
-        ForumError::Network(error.to_string())
+        ForumError::Network(plain_reason(&error))
     }
+}
+
+/// What a person can do something with; reqwest's own words are for programmers.
+fn plain_reason(error: &reqwest::Error) -> String {
+    if error.is_timeout() {
+        return "it took too long. try again in a moment.".into();
+    }
+    if error.is_connect() {
+        return "couldn't connect. check your internet, then try again.".into();
+    }
+    "the connection broke off. try again.".into()
 }
 
 impl From<serde_json::Error> for ForumError {
     fn from(error: serde_json::Error) -> Self {
         ForumError::Json(error.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::session::ForumClient;
+
+    #[tokio::test]
+    async fn no_connection_is_said_in_plain_words() {
+        // Nobody listens on port 1.
+        let client = ForumClient::new("http://localhost:1").expect("an origin");
+        let error = client.look("/api/session").await.expect_err("no answer");
+        assert_eq!(
+            error.message(),
+            "the forum didn't answer: couldn't connect. check your internet, then try again."
+        );
     }
 }

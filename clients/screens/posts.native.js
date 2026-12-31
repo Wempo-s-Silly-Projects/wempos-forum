@@ -20,13 +20,13 @@
 
 // The post list has to come out the same in every app as it does in JavaScript.
 // Not part of `pnpm test`, because it compiles a program in each language:
-//   node --test clients/screens/*.native.js clients/translator/tests/*.native.js
+//   node --test clients/screens/*.native.js clients/wempiler/tests/*.native.js
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { COMPILERS, inJavaScript, inLanguage, isHere } from "../translator/tests/run-screen.js";
+import { COMPILERS, inJavaScript, inLanguage, isHere } from "../wempiler/tests/run-screen.js";
 import { STATES } from "./posts.states.js";
 
 const HERE = import.meta.dirname;
@@ -43,6 +43,6 @@ describe("the same post list in every language", { concurrency: true }, () => {
 });
 
 it("posts.example.json is what the app makes of posts.made-up.json", { skip: !isHere("cargo") && "cargo isn't installed" }, () => {
-  const made = execFileSync("cargo", ["run", "-q", "-p", "wempos-forum-core", "--example", "show_posts"], { cwd: join(HERE, ".."), input: readFileSync(join(HERE, "posts.made-up.json")) });
+  const made = execFileSync("cargo", ["run", "-q", "-p", "wempos-forum-core", "--example", "show_posts"], { cwd: join(HERE, ".."), input: readFileSync(join(HERE, "posts.made-up.json")), maxBuffer: 1 << 28 });
   assert.equal(readFileSync(join(HERE, "posts.example.json"), "utf8"), made.toString());
 });

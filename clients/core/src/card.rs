@@ -22,13 +22,18 @@
 //! and mark the website shows on a card, decided by the same rules as
 //! `public/js/read/post-card.js`, `people.js` and `poll-block.js` there.
 
+use std::collections::{HashMap, HashSet};
+
 use jiff::Timestamp;
 use reqwest::Url;
 use serde_json::{json, Value};
 
 use crate::drawing::drawing;
+use crate::markup::{checklist_marks, Markup};
+use crate::math::Paper;
+use crate::more::safe_link;
 use crate::site::Site;
-use crate::text::{is_long, mask_spoilers, one_line, read, Reading};
+use crate::text::{is_long, mask_spoilers, one_line, read_with_boxes, Reading};
 use crate::words::Words;
 
 /// Every board and the start of its texts, in the website's order.
@@ -49,21 +54,86 @@ const BOTS: [&str; 2] = ["WemposClaude", "WempoGPT"];
 const PREVIEW_REPLIES: usize = 3;
 /// More than two lines of the list ever show.
 const GIST: usize = 240;
-const LINK_MAX: usize = 500;
 
 /// Everything around a post that decides how it looks.
 pub struct Look<'a> {
+    /// What math is drawn on.
+    pub paper: Option<Paper>,
     pub words: &'a Words,
     pub site: &'a Site,
     pub now: Timestamp,
     pub unfolded: bool,
     pub opened: &'a [usize],
+    /// The boxes, footnotes and trees in it the reader opened or closed.
+    pub pressed: Option<&'a HashSet<String>>,
+    /// The code that was just copied.
+    pub copied: Option<&'a str>,
+    /// The reader wrote it, and may tick the boxes in it.
+    pub ticks: bool,
     /// Its place on the ideas board, from 1 on.
     pub rank: Option<usize>,
     /// Its earlier versions, once the reader asked for them.
     pub history: Option<&'a Value>,
     /// Whoever wrote the post this one is a reply to.
     pub starter: Option<i64>,
+    /// Somebody is signed in.
+    pub member: bool,
+    /// What the reader looked up behind links. None: links have no button for that.
+    pub previews: Option<&'a HashMap<String, Preview>>,
+    /// Where the forum is on the internet.
+    pub origin: &'a Url,
+    /// A poll can be closed and opened again.
+    pub runs_polls: bool,
+}
+
+/// What's behind a link, once the reader asked for it.
+pub enum Preview {
+    Asked,
+    Failed,
+    Ready(Value),
+}
+
+/// The outside https link a line of its own is made of.
+fn only_link<'a>(block: &'a Value, host: &str) -> Option<&'a str> {
+    let line = block["lines"][0]
+        .as_array()
+        .filter(|_| block["kind"] == "paragraph")?;
+    let said = |part: &&Value| !part["text"].as_str().unwrap_or_default().trim().is_empty();
+    let mut parts = line.iter().filter(said);
+    let link = parts.next().filter(|_| parts.next().is_none())?;
+    let href = link["href"].as_str()?;
+    let url = href.parse::<Url>().ok()?;
+    (url.scheme() == "https" && url.host_str() != Some(host)).then_some(href)
+}
+
+/// Links on a line of their own get a button that shows what's behind them,
+/// and then what the forum found there.
+fn add_previews(blocks: &mut Value, look: &Look) {
+    let Some(previews) = look.previews else {
+        return;
+    };
+    for block in blocks.as_array_mut().into_iter().flatten() {
+        let Some(href) =
+            only_link(block, look.origin.host_str().unwrap_or_default()).map(str::to_owned)
+        else {
+            continue;
+        };
+        let text = |found: &Value, name: &str| filled(&found[name]).map(str::to_owned);
+        let (status, found) = match previews.get(&href) {
+            None => ("new", Value::Null),
+            Some(Preview::Asked) => ("asked", Value::Null),
+            Some(Preview::Failed) => ("failed", Value::Null),
+            Some(Preview::Ready(found)) => (
+                "ready",
+                json!({
+                    "title": text(found, "title"),
+                    "about": text(found, "description"),
+                    "site": text(found, "siteName").or(text(found, "host")),
+                }),
+            ),
+        };
+        block["preview"] = json!({ "href": href, "status": status, "found": found });
+    }
 }
 
 fn time(value: &Value) -> Option<Timestamp> {
@@ -74,14 +144,14 @@ fn whole(value: &Value) -> u64 {
     value.as_u64().unwrap_or_default()
 }
 
-fn filled(value: &Value) -> Option<&str> {
+pub(crate) fn filled(value: &Value) -> Option<&str> {
     value.as_str().filter(|text| !text.is_empty())
 }
 
 /// `{ ago, full }`, or both empty for a date that isn't one.
-fn moment(value: &Value, look: &Look) -> (String, String) {
+pub fn moment(value: &Value, words: &Words, now: Timestamp) -> (String, String) {
     time(value).map_or_else(Default::default, |then| {
-        (look.words.ago(then, look.now), look.words.full(then))
+        (words.ago(then, now), words.full(then))
     })
 }
 
@@ -93,8 +163,8 @@ fn heat(value: f64, name: &str, site: &Site) -> Option<&'static str> {
     })
 }
 
-fn chips(author: &Value, look: &Look) -> Vec<Value> {
-    let words = look.words;
+/// What stands behind a name. `starter`: whoever wrote the post itself.
+pub fn chips(author: &Value, words: &Words, site: &Site, starter: Option<i64>) -> Vec<Value> {
     let chip = |kind: &str, text: String, title: String| json!({ "kind": kind, "text": text, "title": title });
     let named = |kind: &str, key: &str, title: &str| {
         let title = if title.is_empty() {
@@ -112,7 +182,7 @@ fn chips(author: &Value, look: &Look) -> Vec<Value> {
     let bot = author["username"]
         .as_str()
         .is_some_and(|name| BOTS.contains(&name));
-    let cake = author["cakeday"] == true && look.site.opted_in("discourse-cakeday");
+    let cake = author["cakeday"] == true && site.opted_in("discourse-cakeday");
     [
         role,
         bot.then(|| named("bot", "render.roleAi", "render.roleAiTitle")),
@@ -121,7 +191,7 @@ fn chips(author: &Value, look: &Look) -> Vec<Value> {
         cake.then(|| chip("cake", "\u{1f382}".into(), words.fill("cakeday.title", &[]))),
         (author["earlyV2"] == true).then(|| named("v2", "render.earlyV2", "render.earlyV2Title")),
         filled(&author["flair"]).map(|flair| chip("flair", flair.to_owned(), String::new())),
-        (look.starter.is_some() && author["id"].as_i64() == look.starter)
+        (starter.is_some() && author["id"].as_i64() == starter)
             .then(|| named("op", "render.threadAuthor", "render.threadAuthorTitle")),
     ]
     .into_iter()
@@ -130,6 +200,15 @@ fn chips(author: &Value, look: &Look) -> Vec<Value> {
 }
 
 fn byline(author: &Value, look: &Look) -> Value {
+    let mut member = member(author, look.words);
+    if member.is_object() {
+        member["chips"] = chips(author, look.words, look.site, look.starter).into();
+    }
+    member
+}
+
+/// A member's name, picture and page.
+pub fn member(author: &Value, words: &Words) -> Value {
     let Some(name) = author["username"].as_str() else {
         return Value::Null;
     };
@@ -138,35 +217,22 @@ fn byline(author: &Value, look: &Look) -> Value {
         "href": format!("/users/{name}"),
         "picture": filled(&author["avatarUrl"]),
         "drawing": drawing(name),
-        "about": look.words.fill("render.avatarOf", &[("name", name)]),
+        "about": words.fill("render.avatarOf", &[("name", name)]),
         "crowned": author["role"] == "owner",
-        "chips": chips(author, look),
     })
 }
 
 /// Whether this author's links stay words: a new account's do, staff's never.
-fn plain_links(author: &Value) -> bool {
+pub fn plain_links(author: &Value) -> bool {
     author["isNew"] == true && !matches!(author["role"].as_str(), Some("owner" | "admin"))
 }
 
 /// The outside link a post can carry, by the name of its site.
 fn featured(post: &Value, site: &Site) -> Value {
-    let link = post["featuredLink"].as_str().unwrap_or_default().trim();
-    let odd = |char: char| char <= ' ' || char == '\u{7f}' || char == '\\';
-    if !site.opted_in("featured-link")
-        || link.is_empty()
-        || link.len() > LINK_MAX
-        || link.contains(odd)
-    {
-        return Value::Null;
-    }
-    let Ok(url) = link.parse::<Url>() else {
-        return Value::Null;
-    };
-    let safe = matches!(url.scheme(), "http" | "https")
-        && url.username().is_empty()
-        && url.password().is_none();
-    let Some(host) = url.host_str().filter(|_| safe) else {
+    let link = post["featuredLink"].as_str().and_then(safe_link);
+    let url = link.and_then(|link| link.parse::<Url>().ok());
+    let url = url.filter(|_| site.opted_in("featured-link"));
+    let Some((url, host)) = url.as_ref().and_then(|url| Some((url, url.host_str()?))) else {
         return Value::Null;
     };
     let href = (!plain_links(&post["author"])).then(|| url.as_str());
@@ -213,7 +279,7 @@ fn latest_replies(post: &Value, look: &Look) -> Value {
         .flatten()
         .take(PREVIEW_REPLIES)
         .map(|reply| {
-            let (ago, full) = moment(&reply["createdAt"], look);
+            let (ago, full) = moment(&reply["createdAt"], look.words, look.now);
             json!({
                 "name": reply["authorUsername"].as_str().unwrap_or_default(),
                 "picture": filled(&reply["avatarUrl"]),
@@ -233,6 +299,7 @@ fn poll(poll: &Value, look: &Look) -> Value {
         return Value::Null;
     };
     let total = whole(&poll["totalVotes"]);
+    let chosen = &poll["viewerOption"];
     let rows: Vec<Value> = options
         .iter()
         .map(|option| {
@@ -242,7 +309,15 @@ fn poll(poll: &Value, look: &Look) -> Value {
             } else {
                 0.
             };
-            json!({ "label": option["label"], "count": count, "share": format!("{share}%") })
+            let mine = look.member && !chosen.is_null() && option["id"] == *chosen;
+            json!({
+                "id": option["id"],
+                "label": option["label"],
+                "count": count,
+                "share": format!("{share}%"),
+                "mine": mine,
+                "vote": look.words.fill("polls.voteFor", &[("label", option["label"].as_str().unwrap_or_default())]),
+            })
         })
         .collect();
     let closed = poll["closed"] == true;
@@ -257,6 +332,9 @@ fn poll(poll: &Value, look: &Look) -> Value {
         "options": rows,
         "total": look.words.count("polls.total", total),
         "note": note,
+        "open": !closed,
+        "runs": look.member && look.runs_polls && poll["canManage"] == true,
+        "voted": look.member && !closed && !chosen.is_null(),
     })
 }
 
@@ -267,7 +345,7 @@ fn history(look: &Look) -> Value {
     let versions = edits.as_array().into_iter().flatten();
     versions
         .map(|edit| {
-            let (ago, full) = moment(&edit["editedAt"], look);
+            let (ago, full) = moment(&edit["editedAt"], look.words, look.now);
             let body = mask_spoilers(edit["body"].as_str().unwrap_or_default());
             json!({ "ago": ago, "full": full, "text": body })
         })
@@ -275,7 +353,9 @@ fn history(look: &Look) -> Value {
 }
 
 fn in_reply_to(post: &Value, words: &Words) -> Value {
-    let Some(body) = post["parent"]["body"].as_str() else {
+    // A copy that's kept on the device has no words of another post.
+    let body = post["parent"]["body"].as_str();
+    let Some(body) = body.filter(|body| !body.is_empty()) else {
         return Value::Null;
     };
     json!({
@@ -285,7 +365,7 @@ fn in_reply_to(post: &Value, words: &Words) -> Value {
 }
 
 pub fn card(post: &Value, look: &Look) -> Value {
-    let (ago, full) = moment(&post["createdAt"], look);
+    let (ago, full) = moment(&post["createdAt"], look.words, look.now);
     let body = post["body"].as_str().unwrap_or_default();
     let board_name = |slug: &str| board_label(slug, look.words);
     let reading = Reading {
@@ -293,6 +373,12 @@ pub fn card(post: &Value, look: &Look) -> Value {
         hashtags: look.site.opted_in("hashtags"),
         board: Some(&board_name),
         opened: look.opened,
+        markup: Markup::of(look.site),
+        words: Some(look.words),
+        pressed: look.pressed,
+        copied: look.copied,
+        paper: look.paper,
+        players: look.site.is_on("embeds").then_some(look.origin),
     };
     let [likes, dislikes, views] =
         ["likeCount", "dislikeCount", "viewCount"].map(|name| post[name].as_u64());
@@ -301,7 +387,10 @@ pub fn card(post: &Value, look: &Look) -> Value {
     let decided = post["suggestionStatus"]
         .as_str()
         .filter(|_| post["board"] == "suggestions");
-    let blocks = read(body, reading);
+    let (mut blocks, boxes) = read_with_boxes(body, reading);
+    // Something odd in the text: better no ticking than the wrong box.
+    let ticks = look.ticks && boxes > 0 && checklist_marks(body).len() == boxes;
+    add_previews(&mut blocks, look);
     let said = gist(&blocks);
     let question = post["poll"]["question"].as_str().unwrap_or_default();
     json!({
@@ -317,9 +406,11 @@ pub fn card(post: &Value, look: &Look) -> Value {
         "locked": post["locked"] == true,
         "hidden": post["visibility"] == "hidden",
         "decided": decided,
+        "opinion": post["viewerReaction"].as_str().filter(|_| look.member),
         "featured": featured(post, look.site),
         "notice": notice(post, look.words),
         "blocks": blocks,
+        "ticks": ticks,
         // Only a list folds a long post, and only a list brings the newest replies.
         "long": post["latestReplies"].is_array() && is_long(body),
         "inReplyTo": in_reply_to(post, look.words),
@@ -333,7 +424,8 @@ pub fn card(post: &Value, look: &Look) -> Value {
         "dislikes": dislikes,
         "views": views,
         "viewHeat": heat(views.unwrap_or_default() as f64, "topic_views", look.site),
-        "replies": whole(&post["replyCount"]),
+        // Not every list counts them (/api/me/bookmarks).
+        "replies": post.get("replyCount").map(whole),
     })
 }
 
@@ -346,9 +438,12 @@ fn gist(blocks: &Value) -> String {
                 .as_array()
                 .into_iter()
                 .flatten()
+                .filter(|part| part["type"] != "note" && part["type"] != "aside")
                 .map(|part| &part["text"])
                 .chain([&Value::Null])
         });
+        // The footnotes are for whoever reads all of it.
+        let parts = parts.filter(|_| block["kind"] != "notes");
         std::iter::once(&block["text"]).chain(parts)
     });
     // An empty text stands between two lines.
@@ -368,14 +463,22 @@ mod tests {
 
     fn draw(post: Value, page: &str) -> Value {
         let look = Look {
+            paper: None,
             words: &Words::new(["en"]),
             site: &Site::read(page),
             now: "2026-12-30T12:00:00Z".parse().expect("a time"),
             unfolded: false,
             opened: &[],
+            pressed: None,
+            copied: None,
+            ticks: false,
             rank: None,
             history: None,
             starter: Some(3),
+            member: false,
+            previews: None,
+            origin: &"https://forum.example".parse().expect("an address"),
+            runs_polls: true,
         };
         card(&post, &look)
     }
