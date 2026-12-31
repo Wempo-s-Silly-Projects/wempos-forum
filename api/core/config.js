@@ -39,6 +39,7 @@ export const RATE_LIMIT_BINDINGS = Object.freeze({
   reaction: "REACTION_RATE_LIMITER",
   vitals: "READ_RATE_LIMITER",
   "link-preview": "WRITE_RATE_LIMITER",
+  "fediverse-lookup": "POST_WRITE_RATE_LIMITER",
   "full-search": "READ_RATE_LIMITER",
   wemposclaude: "WRITE_RATE_LIMITER",
 });

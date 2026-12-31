@@ -60,6 +60,7 @@ export async function startCostForum(root, sqliteFile, workDir, { bindings = {},
   };
   const env = testEnv({
     CRAWLER_BUDGET: "on",
+    SITE_ORIGIN: ORIGIN,
     // With one set, guests' sessions aren't stored, as on the real site.
     PASSWORD_PEPPER: randomUUID(),
     ASSETS: { fetch: assets },

@@ -30,6 +30,7 @@ import { pruneStaffActions } from "./core/staff-log.js";
 import { sealLegacyTotpSecrets } from "./core/totp-secret-box.js";
 import { runTursoUsageGuard } from "./core/turso-usage.js";
 import { flushCounts } from "./core/write-behind.js";
+import { FEDIVERSE_ON_SQL, pruneFediverse, sweepFediverse } from "./fediverse/outbox.js";
 import { pruneOrphanPrints } from "./image-copies.js";
 import { scanStoredPictures } from "./image-scan-job.js";
 import { RUNNABLE_JOBS_SQL } from "./import/jobs.js";
@@ -105,6 +106,7 @@ const JOBS = Object.freeze([
   { name: "picture fingerprints clean-up", when: daily, run: pruneOldPrints },
   { name: "sealing old 2FA secrets", when: daily, run: sealLegacyTotpSecrets },
   { name: "staff action log clean-up", when: daily, run: pruneStaffActions },
+  { name: "fediverse clean-up", when: daily, run: pruneFediverse },
   { name: "saving counts", when: always, run: (env) => flushCounts(env) },
   { name: "daily counts clean-up", when: daily, run: pruneDailyCounts },
   { name: "health check", when: always, run: checkHealth },
@@ -114,19 +116,21 @@ const JOBS = Object.freeze([
   { name: "lookout", when: everyMinute, run: (env) => runLookoutJob(env) },
   { name: "pictures in R2", when: everyMinute, run: (env, answerApi, cron, now) => runMediaTick(env, now) },
   { name: "community import", when: everyMinute, run: (env) => runImportTick(env) },
+  { name: "fediverse", when: everyMinute, run: (env) => sweepFediverse(env) },
   { name: "turso usage guard", when: everyQuarterHour, run: (env) => runTursoUsageGuard(env) },
   { name: "automod catch-up", when: nightly, run: (env) => reviewMissed(env) },
   // Last: the heaviest work, and it can always wait a minute.
   { name: "removal picture search", when: minuteOnly, run: drillOrPictureSearch },
 ]);
 
-// Most minutes these four have nothing to do. One question finds that out for
+// Most minutes these five have nothing to do. One question finds that out for
 // all of them: a free Worker gets 10 ms of CPU a run, and each question costs some.
 const WAITING = Object.freeze({
   "post timers": DUE_TIMERS_SQL,
   "bookmark reminders": DUE_REMINDERS_SQL,
   lookout: LOOKOUT_ON_SQL,
   "community import": RUNNABLE_JOBS_SQL,
+  fediverse: FEDIVERSE_ON_SQL,
 });
 const WAITING_SQL = "SELECT " + Object.entries(WAITING).map(([name, sql]) => `EXISTS (SELECT 1 ${sql}) AS "${name}"`).join(", ");
 
