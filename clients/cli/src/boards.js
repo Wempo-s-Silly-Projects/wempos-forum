@@ -30,11 +30,17 @@ export const BOARDS = Object.freeze({
   suggestions: board("suggestions", "ideas & suggestions", "got an idea for the forum? drop it here! sorted by likes, and admins mark them resolved or declined."),
   updates: board("updates", "forum news", "what's new on the forum, straight from the admins. everyone can reply, only admins can post."),
   polls: board("polls", "polls", "vote on stuff and help decide what changes on the forum!"),
+  // Vertexia's keep their own names in every language.
+  "vertexia-general": board(null, "Vertexia General", "anything about Vertexia, the building game. questions, news, ideas, all of it!"),
+  "vertexia-off-topic": board(null, "Vertexia: Off-Topic", "for Vertexia people, about anything that isn't Vertexia."),
+  "vertexia-showcases": board(null, "Vertexia: Showcases", "show off your Vertexia games, items, clans, themes and whatever else you made!"),
+  "vertexia-trading": board(null, "Vertexia: Trading talk", "trade requests and anything else about trading in Vertexia."),
 });
 
 /** [label, blurb] in the language of `words`. */
 export function aboutBoard(slug, words) {
   const { key, label, blurb } = BOARDS[slug];
+  if (!key) return [label, blurb];
   return [words.say(`boards.${key}Label`, label), words.say(`boards.${key}Blurb`, blurb)];
 }
 

@@ -2076,6 +2076,9 @@ dialog h2 {
   gap: 0.4rem;
   margin-bottom: 0.6rem;
 }
+.feed-subtabs {
+  display: flex;
+}
 .feed-tab {
   display: inline-flex;
   align-items: center;

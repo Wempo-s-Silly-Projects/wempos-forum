@@ -55,7 +55,7 @@ api <method> <path> [body:json] | SELF | ask the forum's API anything
 ## Reading
 feed --new:say(new)=sort --unanswered:say(1) --before | GET /api/posts md / | the newest posts
 boards | SELF | every board, and what goes there
-board <board> --new:say(new)=sort --unanswered:say(1) --before | GET /api/posts md /c/{board} | one board: general, suggestions, game-dev, showcase, help, updates or polls
+board <board> --new:say(new)=sort --unanswered:say(1) --before | GET /api/posts md /c/{board} | one board: general, suggestions, game-dev, showcase, help, updates, polls or one of Vertexia's (see: boards)
 mine --before | GET /api/posts {mine=1} | your own posts
 post <post:post> | GET /api/posts/{post} md /posts/{post} | a post and its replies
 replies <post:post> --before | GET /api/posts/{post}/replies | older replies

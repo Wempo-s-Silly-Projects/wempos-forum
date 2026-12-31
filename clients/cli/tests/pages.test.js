@@ -45,8 +45,8 @@ const english = JSON.parse(readFileSync(new URL("../../../public/locales/en.json
 test("boards, badges and socials are the website's", () => {
   assert.deepEqual(Object.keys(BOARDS).toSorted(), Object.keys(SITE_BOARDS).toSorted());
   for (const [slug, { key, label, blurb }] of Object.entries(BOARDS)) {
-    assert.equal(label, english[`boards.${key}Label`], slug);
-    assert.equal(blurb, english[`boards.${key}Blurb`], slug);
+    assert.equal(label, key ? english[`boards.${key}Label`] : SITE_BOARDS[slug].label, slug);
+    assert.equal(blurb, key ? english[`boards.${key}Blurb`] : SITE_BOARDS[slug].blurb, slug);
   }
   for (const text of ["short", "i have a suggestion for the forum", "how do i change my picture please", "working on my game with godot now", "look what i made this weekend, a drawing", "just a normal day here for me"]) {
     assert.deepEqual(betterBoard(text), siteBoard(text)?.[0] ?? null, text);

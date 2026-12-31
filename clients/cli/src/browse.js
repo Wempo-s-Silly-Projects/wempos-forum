@@ -33,7 +33,7 @@ import { inYourLanguage } from "./translate.js";
 import { playToy } from "./toy.js";
 
 const { stdin, stdout } = process;
-const BOARDS = ["", "general", "suggestions", "game-dev", "showcase", "help", "updates", "polls"];
+const BOARDS = ["", "general", "suggestions", "game-dev", "showcase", "help", "updates", "polls", "vertexia-general", "vertexia-off-topic", "vertexia-showcases", "vertexia-trading"];
 const FOOT = "? all keys · j/k move · enter open · b back · tab board · n new · r reply · q quit";
 const KEYS = `In a list
   j, k or the arrows   the next post, the one before

@@ -21,7 +21,7 @@
 // The menus: the header on a wide screen, the bar at the bottom of a phone.
 // Both are drawn from this one list, so they can't drift apart.
 import { api, setCsrfToken } from "./api.js";
-import { BOARD_SLUGS, boardBlurb, boardIcon, boardLabel } from "./boards.js";
+import { BOARD_CATEGORIES, MAIN_BOARDS, boardBlurb, boardIcon, boardName } from "./boards.js";
 import { emit } from "./bus.js";
 import { disclosure, el } from "./dom.js";
 import { LOCALES } from "../shared/locales.js";
@@ -109,8 +109,10 @@ const groupIn = (scope) => (name, heading, entries, extraClass = "") => {
     el("span", { id, class: "nav-group-label", text: heading }), entries);
 };
 
-const boardLinks = () => BOARD_SLUGS.map((slug) => el("a", { class: "button button-quiet nav-menu-item", href: `/c/${slug}`, title: boardBlurb(slug), "data-app-link": true },
-  icon(boardIcon(slug)), el("span", { text: boardLabel(slug) })));
+const boardLinks = (slugs) => slugs.map((slug) => el("a", { class: "button button-quiet nav-menu-item", href: `/c/${slug}`, title: boardBlurb(slug), "data-app-link": true },
+  icon(boardIcon(slug)), el("span", { text: boardName(slug) })));
+const boardGroups = (group) => [group("boards", t("nav.boards"), boardLinks(MAIN_BOARDS)),
+  ...BOARD_CATEGORIES.map(([name, slugs]) => group(name.toLowerCase(), name, boardLinks(slugs)))];
 
 function languagePicker() {
   const select = el("select", { name: "language", title: t("language.label"), on: { change: () => setLocale(select.value) } },
@@ -135,7 +137,7 @@ function drawHeader() {
   const inPlace = (place) => items.filter(({ header }) => header === place);
   const group = groupIn("header");
   const menus = [menu("browse", [icon("compass"), t("nav.browse")], "button button-secondary", null,
-    inPlace("browse").map(menuEntry), group("boards", t("nav.boards"), boardLinks()), menuLinkGroups(group))];
+    inPlace("browse").map(menuEntry), boardGroups(group), menuLinkGroups(group))];
   const account = inPlace("account").map(menuEntry);
   if (account.length) menus.push(menu("account", icon("person"), "button button-secondary icon-button", t("nav.account"), account));
   const [browse, own] = menus.map(({ wrap }) => wrap);
@@ -157,7 +159,7 @@ function drawPhoneBar() {
   const made = menu("mobile-more", [icon("dots"), el("span", { text: t("nav.more") })], "mobile-bar-item", null,
     group("browse", t("nav.browse"), browse.map(menuEntry)),
     account.length > 0 && group("account", t("nav.account"), account.map(menuEntry)),
-    group("boards", t("nav.boards"), boardLinks()), menuLinkGroups(group),
+    boardGroups(group), menuLinkGroups(group),
     group("language", t("language.label"), languagePicker()));
   document.querySelector(".mobile-bar").replaceChildren(...items.filter(({ phone }) => phone === "bar").map(barItem), made.wrap);
   return [made];

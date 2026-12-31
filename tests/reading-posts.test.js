@@ -20,6 +20,8 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { BOARD_CATEGORIES, MAIN_BOARDS, boardLabel, boardName } from "../public/js/core/boards.js";
+import { BOARDS } from "../public/js/shared/boards.js";
 import { noteNewOrReturning } from "../api/post-notices.js";
 import { flushCounts } from "../api/core/write-behind.js";
 import { ANN, BANNED, BLOCKED, BOB, NOW, forum } from "./helpers/forum.js";
@@ -302,4 +304,18 @@ test("the oldest pictures, stored without a hash, can be taken down too", async 
   run("INSERT INTO attachment_chunks VALUES (?, 'approved', 0, ?)", id, PNG);
   assert.equal((await admin(`admin/attachments/${id}/reject`, "POST", {})).status, 200);
   assert.equal((await guest(`attachments/${id}`)).status, 404);
+});
+
+test("Vertexia's subforums are boards like any other, under their own heading", async () => {
+  const { ann, guest } = await forum();
+  const [[category, slugs]] = BOARD_CATEGORIES;
+  assert.deepEqual([category, slugs.map(boardName)], ["Vertexia", ["Vertexia General", "Off-Topic", "Showcases", "Trading talk"]]);
+  assert.deepEqual([...MAIN_BOARDS, ...slugs].toSorted(), Object.keys(BOARDS).toSorted(), "every board is listed once");
+  assert.equal(boardLabel("vertexia-off-topic"), "Vertexia: Off-Topic", "on its own it says where it belongs");
+  for (const board of slugs) {
+    const { status, body } = await ann("posts", "POST", { body: `hello ${board}`, board });
+    assert.equal(status, 201, JSON.stringify(body));
+    assert.deepEqual((await guest(`posts?board=${board}`)).body.posts.map((post) => [post.body, post.board]), [[`hello ${board}`, board]]);
+  }
+  assert.equal((await ann("posts", "POST", { body: "hello", board: "vertexia" })).status, 400, "the heading itself isn't a board");
 });
