@@ -154,15 +154,23 @@ function headersEnd(b, from) {
   return -1;
 }
 
+/** No blank line in all that was read: nothing in it can be a record, so nobody
+ *  has to go back and read it again (once for every "WARC/1.0" in there). */
+async function noEnd(input, size) {
+  await input.skip(size);
+  throw Object.assign(new Damaged(), { isSpent: true });
+}
+
 /** Header lines up to the blank one, names in lower case. Null at the end. */
-async function readHeaders(input) {
+async function readHeaders(input, needsEnd = false) {
   let block = await input.atLeast(1);
   if (block.length === 0) return null;
   let end = headersEnd(block, 0);
   while (end < 0) {
     const had = block.length;
-    if (had > HEADERS_MAX_BYTES) throw new Damaged();
+    if (had > HEADERS_MAX_BYTES) await noEnd(input, had);
     block = await input.atLeast(had + 1);
+    if (block.length === had && needsEnd) await noEnd(input, had);
     if (block.length === had) end = had;
     else end = headersEnd(block, had);
   }
@@ -287,7 +295,7 @@ async function* warcItems(input, place, run) {
   let lost = false;
   const lose = async (error, url) => {
     if (error) run.skip(error, { ...place, url });
-    input.rewind();
+    if (!error?.isSpent) input.rewind();
     lost = true;
   };
   for (;;) {
@@ -304,7 +312,7 @@ async function* warcItems(input, place, run) {
       if (!line) return;
       input.mark();
       if (!startsWith(line, WARC)) throw new Damaged();
-      headers = await readHeaders(input);
+      headers = await readHeaders(input, true);
       const length = headers?.get("content-length") ?? "";
       if (!/^\d{1,15}$/.test(length)) throw new Damaged(headers ? "damaged" : "cut-short");
       body = part(input, Number(length), () => recordEnd(input));
@@ -655,12 +663,14 @@ function namesOf(item) {
   return [pictureKey(unwrapWayback(address)?.url ?? address), item.path === null ? null : besidePage(item.path)].filter(Boolean);
 }
 
-/** Every picture in `files`: { names, type, bytes }. What isn't one by its first bytes is passed over. */
+/** Every picture in `files`: { names, type, bytes }. What isn't one by its first
+ *  bytes is passed over. type null: a "no" or a page came in that picture's place. */
 async function* picturesIn(files, run, isWanted) {
   for await (const item of itemsOf(files, run)) {
-    if (item.status !== 200 || item.revisit) continue;
+    if (item.revisit) continue;
     const names = namesOf(item);
-    if (!isWanted(names)) continue;
+    if (item.url && ([401, 403].includes(item.status) || mimeOf(item.type).includes("html"))) { yield { names, type: null }; continue; }
+    if (item.status !== 200 || !isWanted(names)) continue;
     try {
       const bytes = await item.read(PICTURE_MAX_BYTES);
       const type = pictureType(bytes);
@@ -671,23 +681,47 @@ async function* picturesIn(files, run, isWanted) {
   }
 }
 
-/** Which pictures were saved along with the pages: a function that says so for an address. */
+const isBeside = (name) => !name.startsWith("//");
+/** Enough to tell two pictures apart (FNV-1a). */
+function printOf(bytes) {
+  let hash = 0x811c9dc5;
+  for (const byte of bytes) hash = Math.imul(hash ^ byte, 0x01000193);
+  return `${bytes.length} ${hash >>> 0}`;
+}
+
+/** files -> names that stand for two different pictures there: a visitor's and
+ *  a member's save of one page both have a "Topic_files/file.jpg". */
+const clashes = new WeakMap();
+
+/** Which pictures were saved along with the pages: a function that says so for
+ *  an address. Not those an archive also has a "no" for: visitors got that. */
 export async function savedMediaIn(files, { onBytes, onSkip } = {}) {
-  const have = new Set();
-  const isNew = (names) => names.some((name) => !have.has(name));
-  for await (const { names } of picturesIn(files, new Run({ onBytes, onSkip }), isNew)) for (const name of names) have.add(name);
-  return (url) => namesFor(url).some((name) => have.has(name));
+  const have = new Map();
+  const unclear = new Set();
+  const refused = new Set();
+  const isNew = (names) => names.some((name) => isBeside(name) || !have.has(name));
+  for await (const { names, type, bytes } of picturesIn(files, new Run({ onBytes, onSkip }), isNew)) {
+    if (type === null) { refused.add(names[0]); continue; }
+    const print = printOf(bytes);
+    for (const name of names) {
+      if (isBeside(name) && have.has(name) && have.get(name) !== print) unclear.add(name);
+      have.set(name, print);
+    }
+  }
+  clashes.set(files, unclear);
+  return (url) => !refused.has(pictureKey(url)) && namesFor(url).some((name) => have.has(name) && !unclear.has(name));
 }
 
 /** The pictures of `wanted` (addresses) that are in `files`, each once:
- *  { url, type, bytes }. */
+ *  { url, type, bytes }. After savedMediaIn() with the same `files`. */
 export async function* openSavedMedia(files, wanted, { onBytes, onSkip } = {}) {
   const left = new Map();
-  for (const url of wanted) for (const name of namesFor(url)) if (!left.has(name)) left.set(name, url);
+  for (const url of wanted) for (const name of namesFor(url)) if (!left.has(name) && !clashes.get(files)?.has(name)) left.set(name, url);
   const done = new Set();
   const wantedBy = (names) => left.get(names.find((name) => left.has(name)));
   const isWanted = (names) => { const url = wantedBy(names); return url !== undefined && !done.has(url); };
   for await (const { names, type, bytes } of picturesIn(files, new Run({ onBytes, onSkip }), isWanted)) {
+    if (type === null) continue;
     const url = wantedBy(names);
     done.add(url);
     yield { url, type, bytes };

@@ -33,6 +33,8 @@ export class Damaged extends Error {
 }
 
 const KEEP_MAX_BYTES = 4 * 1024 * 1024;
+/** Going back is for a few damaged records. A file with thousands that all claim to go on to the end would never be done. */
+const REREAD_MAX_BYTES = 512 * 1024 * 1024;
 
 function join(parts) {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
@@ -49,6 +51,7 @@ function join(parts) {
 export class Lookahead extends ByteReader {
   kept = null;
   keptBytes = 0;
+  reread = 0;
 
   async pull() {
     while (!this.done) {
@@ -95,8 +98,11 @@ export class Lookahead extends ByteReader {
 
   /** Back to the mark. Stays put when that is too long ago. */
   rewind() {
+    if (this.kept) this.reread += this.keptBytes - (this.chunk.length - this.pos);
+    if (this.reread > REREAD_MAX_BYTES) this.kept = null;
     if (!this.kept) return;
-    this.chunk = join(this.kept);
+    // One piece needs no copy: thousands of damaged records would each cost one.
+    this.chunk = this.kept.length === 1 ? this.kept[0] : join(this.kept);
     this.pos = 0;
     this.kept = null;
   }

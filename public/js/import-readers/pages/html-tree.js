@@ -29,6 +29,9 @@
 // A node is a string (text, entities decoded) or an El.
 
 const MAX_DEPTH = 400;
+/** No forum page comes near. A few packed KB can hold millions of tags, and
+ *  gigabytes of them in memory would take the browser down. */
+const MAX_TAGS = 500_000;
 const VOID = new Set(["area", "base", "basefont", "bgsound", "br", "col", "embed", "frame", "hr", "img", "input", "keygen", "link", "meta", "param", "source", "track", "wbr"]);
 /** Only their own end tag ends these. */
 const RAW = new Set(["script", "style", "textarea", "title", "xmp", "iframe", "noembed", "noframes", "noscript"]);
@@ -61,6 +64,7 @@ const LATIN = "nbsp iexcl cent pound curren yen brvbar sect uml copy ordf laquo 
 const NAMES = new Map([
   ...LATIN.split(" ").map((name, i) => [name, String.fromCodePoint(160 + i)]),
   ...Object.entries({
+    commat: "@", period: ".", lowbar: "_", plus: "+", num: "#", sol: "/", colon: ":", comma: ",", lpar: "(", rpar: ")", lsqb: "[", rsqb: "]",
     amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", hellip: "…", ndash: "–", mdash: "—", lsquo: "‘", rsquo: "’", sbquo: "‚",
     ldquo: "“", rdquo: "”", bdquo: "„", trade: "™", bull: "•", euro: "€", lsaquo: "‹", rsaquo: "›", larr: "←", uarr: "↑", rarr: "→",
     darr: "↓", harr: "↔", hearts: "♥", diams: "♦", clubs: "♣", spades: "♠", infin: "∞", ne: "≠", le: "≤", ge: "≥", asymp: "≈", minus: "−",
@@ -79,7 +83,7 @@ export function decodeHtml(s, inAttribute = false) {
   return s.replace(/&(?:#x([0-9a-f]{1,8})|#(\d{1,9})|([a-z][a-z0-9]{1,31}));?/gi, (whole, hex, dec, name) => {
     if (name !== undefined) {
       if (inAttribute && !whole.endsWith(";")) return whole;
-      if (NAMES.has(name)) return whole.endsWith(";") || NAMES.get(name).codePointAt(0) < 256 ? NAMES.get(name) : whole;
+      if (NAMES.has(name)) return whole.endsWith(";") || /[&<>"\u00a0-\u00ff]/.test(NAMES.get(name)) ? NAMES.get(name) : whole;
       return whole;
     }
     const code = hex === undefined ? Number(dec) : parseInt(hex, 16);
@@ -360,6 +364,7 @@ class Builder {
 export function parseHtml(s) {
   const b = new Builder();
   let i = 0;
+  let tags = 0;
   while (i < s.length) {
     const lt = s.indexOf("<", i);
     if (lt < 0) break;
@@ -378,6 +383,9 @@ export function parseHtml(s) {
       continue;
     }
     i = tag.end;
+    tags += 1;
+    // Nothing rather than a part: what says "signed in" may stand at the end.
+    if (tags > MAX_TAGS) return new Builder().root;
     if (tag.cut) return b.root;
     if (tag.closing) {
       b.end(tag.name);
