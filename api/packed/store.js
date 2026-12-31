@@ -49,6 +49,18 @@ export const hasPackedForums = async (env) => (await packedForums(env)).length >
 export const isPackedPostId = async (env, id) => (await packedForums(env)).some(({ firstPost, lastPost }) => firstPost <= id && id <= lastPost);
 export const isPackedMemberId = async (env, id) => (await packedForums(env)).some(({ firstMember, lastMember }) => firstMember <= id && id <= lastMember);
 
+/** What packed_clean_work (migration 0164) calls the tables. The triggers there use the same numbers. */
+export const CLEAN = Object.freeze({ members: 1, secrets: 2, names: 3, threads: 4, cards: 5, lists: 6 });
+
+/** Puts the rows of `table` that hold these ids on the work list of the job that rewrites packs (clean.js). */
+export function toCleanStatement(env, table, ids) {
+  if (!RANGE_TABLES.has(`packed_${table}`)) throw new Error("no such packed table");
+  return db(env).prepare(
+    `INSERT OR IGNORE INTO packed_clean_work (kind, id) SELECT ${CLEAN[table]}, t.first_id FROM json_each(?) ` +
+      `JOIN packed_${table} t ON t.first_id = (SELECT MAX(first_id) FROM packed_${table} WHERE first_id <= value) AND t.last_id >= value`,
+  ).bind(JSON.stringify(ids));
+}
+
 // D1 hands a blob over as a list of numbers, which takes the Worker three times
 // as long to read as this (measured in workerd, 2026-12-31).
 export function bytesFromHex(hex) {

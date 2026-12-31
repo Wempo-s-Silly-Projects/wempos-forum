@@ -41,7 +41,7 @@ import { BACKUPS } from "../../public/js/import-readers/sources.js";
 import { MAX_UPLOAD_PIECE_BYTES } from "../../public/js/import-readers/upload-format.js";
 import { assertNotBanned, requireAdmin } from "../core/auth.js";
 import { db, nowSeconds, parsedRow, rows, wroteRow } from "../core/db.js";
-import { dropGuestCopies } from "../core/edge-cache.js";
+import { dropGuestCopies, dropGuestCopiesStatement } from "../core/edge-cache.js";
 import { json, rateLimit, readJson, readLimitedBody } from "../core/http.js";
 import { routesFrom } from "../core/routes.js";
 import { isAiAgentLookalike } from "../core/username-rules.js";
@@ -51,6 +51,7 @@ import { refuse, refuseActive, refuseState, refuseSummary } from "../import/refu
 import { listOf } from "../import/source.js";
 import { hasImportKey, keyOpens, newImportKey, refuseKey } from "../import/upload-key.js";
 import { MAX_DATABASE_WHILE_UPLOADING, readStart } from "../import/uploads.js";
+import { changeStatements } from "./changes.js";
 import { namesInPacks } from "./members.js";
 import { bytesFromHex, forgetPackedForums } from "./store.js";
 import { sealSecrets } from "./secrets.js";
@@ -277,13 +278,20 @@ async function open(request, env) {
       "INSERT OR REPLACE INTO packed_picture_jobs (forum_id, total, day, used) SELECT ?1, ?2, ?3, ?4 + (SELECT COUNT(*) FROM packed_picture_files WHERE forum_id = ?1) + 1",
     ).bind(forum.id, pictures, new Date().toISOString().slice(0, 10), pieces).run();
   }
-  const opened = await database.prepare("UPDATE packed_forums SET status = 'open', opened_at = ?, summary_json = ?, key_json = '{}' WHERE id = ? AND status = 'filling'")
-    .bind(nowSeconds(), JSON.stringify(summary), forum.id).run();
-  if (!wroteRow(opened)) refuseState();
+  const first = Number(forum.first_post);
+  await database.batch([
+    // status is NOT NULL: opened twice at once, the second changes nothing at all.
+    database.prepare("UPDATE packed_forums SET status = CASE status WHEN 'filling' THEN 'open' END, opened_at = ?, summary_json = ?, key_json = '{}' WHERE id = ?")
+      .bind(nowSeconds(), JSON.stringify(summary), forum.id),
+    dropGuestCopiesStatement(database),
+    ...await changeStatements(env, [{ kind: "fresh", ref: first, root: first }], { bumps: true }),
+  ]).catch((error) => {
+    if (/NOT NULL constraint failed: packed_forums/i.test(String(error?.message))) refuseState();
+    throw error;
+  });
   forgetPackedForums(env);
   // The forum is open by now; a pin that didn't work is no reason to say it isn't.
   await wakePinned(env, pinned, user).catch((error) => console.error("pinning old topics failed:", error instanceof Error ? error.message : "unknown"));
-  await dropGuestCopies(database);
   return json({ ok: true });
 }
 

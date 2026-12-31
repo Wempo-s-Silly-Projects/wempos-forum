@@ -28,7 +28,8 @@ import { t } from "../core/i18n.js";
 import { claimSection } from "./import-claim.js";
 import { packedForum, reportParts, takeOut } from "./import-packed.js";
 import { importSetup, tokenField } from "./import-setup.js";
-import { FORUMS, uploadSetup } from "./import-upload.js";
+import { BACKUPS } from "../import-readers/sources.js";
+import { uploadSetup } from "./import-upload.js";
 import { button, count, errorText, labelled, muted, statusLine } from "./parts.js";
 
 const BASE = "/api/admin/import";
@@ -81,7 +82,7 @@ const STATES = {
   },
   paused: ({ source, lastError }, { act, cancel }) => {
     // An old forum has no bot, so there is nothing to paste.
-    if (source in FORUMS) return [lastError && lastError !== "forum_slow" && problem(lastError), act("import.resume", "resume"), cancel()];
+    if (source in BACKUPS) return [lastError && lastError !== "forum_slow" && problem(lastError), act("import.resume", "resume"), cancel()];
     const token = tokenField();
     return [problem(lastError), labelled("import-field", t("import.token.label"), token),
       act("import.resume", "resume", () => (token.value ? { token: token.value } : {})), cancel()];

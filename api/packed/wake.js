@@ -32,14 +32,16 @@ import { openLines, tallyOf } from "../../public/js/shared/thread-pack.js";
 import { idsForKey, packKey, readPackedRow } from "../../public/js/shared/packed-rows.js";
 import { requireUser } from "../core/auth.js";
 import { db, nowSeconds } from "../core/db.js";
+import { dropGuestCopiesStatement } from "../core/edge-cache.js";
 import { HttpError, rateLimit, readLimitedBody } from "../core/http.js";
 import { ROLE_OWNER_DB, isStaffViewer } from "../core/roles.js";
 import { NO_PASSWORD } from "../import/writer.js";
 import { indexInserts } from "../search-index.js";
 import { searchIndexOn } from "../import/budget.js";
+import { changeStatements } from "./changes.js";
 import { movePicturesStatements } from "./pictures.js";
 import { hasOpenParents, packedThread, unseenBy } from "./read.js";
-import { bytesFromHex, hasPackedForums, isPackedMemberId, isPackedPostId, packedForums, rowsWith } from "./store.js";
+import { bytesFromHex, hasPackedForums, isPackedMemberId, isPackedPostId, packedForums, rowsWith, toCleanStatement } from "./store.js";
 
 const WHOLE_UP_TO = 50;
 const REPLIES_ALONG = 50;
@@ -159,12 +161,13 @@ async function wakingWith(thread, post, canWakeWhole) {
   return { isWhole: false, posts: canCome([...line, ...own]) };
 }
 
-const minus = (tally, taken) => tally.flatMap(([level, a, b, n]) => {
+/** A tally without the replies in another one. */
+export const minus = (tally, taken) => tally.flatMap(([level, a, b, n]) => {
   const less = taken.find((row) => row[0] === level && row[1] === a && row[2] === b)?.[3] ?? 0;
   return n > less ? [[level, a, b, n - less]] : [];
 });
 
-/** The replies the pack still has once these are out, as left_json. */
+/** The replies the pack still has once these are out, as left_json. Null when somebody else woke some meanwhile and the card is gone. */
 async function leftOver(env, thread, { isWhole, posts }) {
   if (isWhole) return "[]";
   const parents = new Map();
@@ -172,7 +175,9 @@ async function leftOver(env, thread, { isWhole, posts }) {
   let before = thread.left;
   if (before === null) {
     const [bytes] = await rowsWith(env, "packed_cards", [thread.root]);
-    before = JSON.stringify((await openLines(bytes)).line(thread.root).value.tally);
+    const card = bytes && (await openLines(bytes)).line(thread.root);
+    if (!card) return null;
+    before = JSON.stringify(card.value.tally);
   }
   return JSON.stringify(minus(JSON.parse(before), tallyOf(posts.filter(({ parentId }) => parentId !== null), thread.root, (id) => parents.get(id))));
 }
@@ -205,6 +210,8 @@ async function wakeStatements(env, thread, waking, now) {
         "SELECT ?1, ?2, ?3, CASE WHEN (SELECT left_json FROM packed_awake WHERE root_id = ?1) IS ?4 THEN ?5 END, ?6, ?7 WHERE true " +
         "ON CONFLICT (root_id) DO UPDATE SET is_whole = excluded.is_whole, left_json = excluded.left_json, posts = posts + excluded.posts, woken_at = excluded.woken_at, is_clean = 0",
     ).bind(thread.root, thread.last, isWhole ? 1 : 0, thread.left, await leftOver(env, thread, waking), posts.length, now),
+    toCleanStatement(env, "threads", posts.map(({ id }) => id)),
+    ...await changeStatements(env, posts.map(({ id }) => ({ kind: "post", ref: id, root: thread.root, word: thread.board }))),
   ];
 }
 
@@ -301,6 +308,14 @@ export async function wakeForWrite(request, env, url) {
 
 /** Pins the topics that were pinned on the old forum, when the owner opens an import. */
 export async function wakePinned(env, ids, owner) {
+  if (!ids.length) return;
   for (const id of ids) await wakePost(env, id, owner);
-  await db(env).prepare("UPDATE posts SET pinned_at = created_at WHERE pinned_at IS NULL AND id IN (SELECT value FROM json_each(?))").bind(JSON.stringify(ids)).run();
+  const database = db(env);
+  const asked = JSON.stringify(ids);
+  const { results } = await database.prepare("SELECT id, board FROM posts WHERE pinned_at IS NULL AND id IN (SELECT value FROM json_each(?))").bind(asked).all();
+  await database.batch([
+    database.prepare("UPDATE posts SET pinned_at = created_at WHERE pinned_at IS NULL AND id IN (SELECT value FROM json_each(?))").bind(asked),
+    dropGuestCopiesStatement(database),
+    ...await changeStatements(env, results.map(({ id, board }) => ({ kind: "post", ref: Number(id), root: Number(id), word: board })), { bumps: true }),
+  ]);
 }
