@@ -12,6 +12,9 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Added
 
+- The maintenance page plays some calm music while you wait. Where the browser
+  blocks that, it starts at your first tap or key. There's a mute button, and it
+  remembers what you picked.
 - You can sign in to the forum's apps through the browser now. The app opens
   the forum, you say yes there, and the app never sees your password. Settings
   (security) lists the apps you signed in to, and you can sign each one out.
@@ -20,8 +23,17 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 - Saturday Fools is back: on Saturday, January 2 every profile picture stands on
   its head. Point at one and it gets back up. Gone at midnight.
 
+### Changed
+
+- When the owner closes the forum from the admin panel, visitors get the
+  maintenance page now, music included, instead of a forum where nothing loads.
+  Signing in as the owner and the legal pages still work.
+
 ### Fixed
 
+- With the forum closed from the admin panel, a signed-out owner couldn't get to
+  the sign-in form, and the legal pages and the takedown form didn't load. They
+  do now.
 - The search box in the header isn't squeezed to almost nothing anymore in
   windows between 900 and 1160 pixels wide. It gets a row of its own there.
 - With math switched on, a few odd spellings of a spoiler could show up without
