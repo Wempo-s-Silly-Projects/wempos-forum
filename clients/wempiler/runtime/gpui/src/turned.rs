@@ -502,7 +502,6 @@ impl Letters {
                     .map(|(_, face)| face);
                 let mut path = PathBuilder::fill().with_style(PathStyle::Fill(FillOptions {
                     fill_rule: FillRule::NonZero,
-                    ..Default::default()
                 }));
                 let mut color = around.color;
                 for (index, glyph) in shapes.glyphs.iter().enumerate() {
@@ -515,7 +514,6 @@ impl Letters {
                     if wanted != color {
                         let next = PathBuilder::fill().with_style(PathStyle::Fill(FillOptions {
                             fill_rule: FillRule::NonZero,
-                            ..Default::default()
                         }));
                         paint(std::mem::replace(&mut path, next), color, window);
                         color = wanted;

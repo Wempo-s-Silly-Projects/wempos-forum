@@ -681,7 +681,7 @@ impl Screen {
     /// Words and spans as one text, so a line breaks where any text would.
     fn words(&self, piece: &Value, place: &str, around: Around) -> AnyElement {
         let mut words = Words::default();
-        self.collect(piece, place, HighlightStyle::default(), None, &mut words);
+        self.collect(piece, HighlightStyle::default(), None, &mut words);
         self.text(words, place, around)
     }
 
@@ -812,7 +812,6 @@ impl Screen {
     fn collect(
         &self,
         piece: &Value,
-        place: &str,
         look: HighlightStyle,
         font: Option<SharedString>,
         words: &mut Words,
@@ -871,7 +870,6 @@ impl Screen {
             };
             self.collect(
                 child,
-                place,
                 inner,
                 style.font.map(|name| self.font(name)).or(font.clone()),
                 words,
