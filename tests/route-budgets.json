@@ -503,6 +503,158 @@
         }
       }
     },
+    "/api/admin/fediverse/blocks": {
+      "path": "/api/admin/fediverse/blocks",
+      "budget": {
+        "ci": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":23},
+          "blocker": {"statements":2,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":24},
+          "owner": {"statements":3,"rowsRead":24}
+        },
+        "prod": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":23},
+          "blocker": {"statements":2,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":24},
+          "owner": {"statements":3,"rowsRead":24}
+        }
+      }
+    },
+    "/api/admin/fediverse/blocks/1": {
+      "path": "/api/admin/fediverse/blocks/1",
+      "budget": {
+        "ci": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":1,"rowsRead":20},
+          "blocker": {"statements":1,"rowsRead":20},
+          "admin": {"statements":1,"rowsRead":20},
+          "owner": {"statements":1,"rowsRead":20}
+        },
+        "prod": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":1,"rowsRead":20},
+          "blocker": {"statements":1,"rowsRead":20},
+          "admin": {"statements":1,"rowsRead":20},
+          "owner": {"statements":1,"rowsRead":20}
+        }
+      }
+    },
+    "/api/admin/fediverse/followers": {
+      "path": "/api/admin/fediverse/followers",
+      "budget": {
+        "ci": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":23},
+          "blocker": {"statements":2,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":24},
+          "owner": {"statements":3,"rowsRead":24}
+        },
+        "prod": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":23},
+          "blocker": {"statements":2,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":24},
+          "owner": {"statements":3,"rowsRead":24}
+        }
+      }
+    },
+    "/api/admin/fediverse/followers/1": {
+      "path": "/api/admin/fediverse/followers/1",
+      "budget": {
+        "ci": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":1,"rowsRead":20},
+          "blocker": {"statements":1,"rowsRead":20},
+          "admin": {"statements":1,"rowsRead":20},
+          "owner": {"statements":1,"rowsRead":20}
+        },
+        "prod": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":1,"rowsRead":20},
+          "blocker": {"statements":1,"rowsRead":20},
+          "admin": {"statements":1,"rowsRead":20},
+          "owner": {"statements":1,"rowsRead":20}
+        }
+      }
+    },
+    "/api/admin/fediverse/remote-posts": {
+      "path": "/api/admin/fediverse/remote-posts",
+      "budget": {
+        "ci": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":23},
+          "blocker": {"statements":2,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":24},
+          "owner": {"statements":3,"rowsRead":24}
+        },
+        "prod": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":23},
+          "blocker": {"statements":2,"rowsRead":23},
+          "admin": {"statements":3,"rowsRead":24},
+          "owner": {"statements":3,"rowsRead":24}
+        }
+      }
+    },
+    "/api/admin/fediverse/remote-posts/1/approve": {
+      "path": "/api/admin/fediverse/remote-posts/1/approve",
+      "budget": {
+        "ci": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":1,"rowsRead":20},
+          "blocker": {"statements":1,"rowsRead":20},
+          "admin": {"statements":1,"rowsRead":20},
+          "owner": {"statements":1,"rowsRead":20}
+        },
+        "prod": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":1,"rowsRead":20},
+          "blocker": {"statements":1,"rowsRead":20},
+          "admin": {"statements":1,"rowsRead":20},
+          "owner": {"statements":1,"rowsRead":20}
+        }
+      }
+    },
+    "/api/admin/fediverse/status": {
+      "path": "/api/admin/fediverse/status",
+      "budget": {
+        "ci": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":23},
+          "blocker": {"statements":2,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":104},
+          "owner": {"statements":4,"rowsRead":104}
+        },
+        "prod": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":23},
+          "blocker": {"statements":2,"rowsRead":23},
+          "admin": {"statements":4,"rowsRead":104},
+          "owner": {"statements":4,"rowsRead":104}
+        }
+      }
+    },
+    "/api/admin/fediverse/sweep": {
+      "path": "/api/admin/fediverse/sweep",
+      "budget": {
+        "ci": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":1,"rowsRead":20},
+          "blocker": {"statements":1,"rowsRead":20},
+          "admin": {"statements":1,"rowsRead":20},
+          "owner": {"statements":1,"rowsRead":20}
+        },
+        "prod": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":1,"rowsRead":20},
+          "blocker": {"statements":1,"rowsRead":20},
+          "admin": {"statements":1,"rowsRead":20},
+          "owner": {"statements":1,"rowsRead":20}
+        }
+      }
+    },
     "/api/admin/filter": {
       "path": "/api/admin/filter",
       "budget": {
@@ -1586,6 +1738,44 @@
         }
       }
     },
+    "/api/fediverse/boards/general": {
+      "path": "/api/fediverse/boards/general",
+      "budget": {
+        "ci": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        },
+        "prod": {
+          "guest": {"statements":2,"rowsRead":20},
+          "member": {"statements":2,"rowsRead":20},
+          "blocker": {"statements":2,"rowsRead":20},
+          "admin": {"statements":2,"rowsRead":20},
+          "owner": {"statements":2,"rowsRead":20}
+        }
+      }
+    },
+    "/api/fediverse/remote-posts/1": {
+      "path": "/api/fediverse/remote-posts/1",
+      "budget": {
+        "ci": {
+          "guest": {"statements":3,"rowsRead":22},
+          "member": {"statements":3,"rowsRead":22},
+          "blocker": {"statements":3,"rowsRead":22},
+          "admin": {"statements":3,"rowsRead":22},
+          "owner": {"statements":3,"rowsRead":22}
+        },
+        "prod": {
+          "guest": {"statements":3,"rowsRead":22},
+          "member": {"statements":3,"rowsRead":22},
+          "blocker": {"statements":3,"rowsRead":22},
+          "admin": {"statements":3,"rowsRead":22},
+          "owner": {"statements":3,"rowsRead":22}
+        }
+      }
+    },
     "/api/gifs": {
       "path": "/api/gifs",
       "budget": {
@@ -1887,6 +2077,25 @@
           "blocker": {"statements":3,"rowsRead":28},
           "admin": {"statements":3,"rowsRead":28},
           "owner": {"statements":3,"rowsRead":28}
+        }
+      }
+    },
+    "/api/me/fediverse": {
+      "path": "/api/me/fediverse",
+      "budget": {
+        "ci": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":24},
+          "blocker": {"statements":3,"rowsRead":24},
+          "admin": {"statements":3,"rowsRead":24},
+          "owner": {"statements":3,"rowsRead":24}
+        },
+        "prod": {
+          "guest": {"statements":1,"rowsRead":20},
+          "member": {"statements":3,"rowsRead":24},
+          "blocker": {"statements":3,"rowsRead":24},
+          "admin": {"statements":3,"rowsRead":24},
+          "owner": {"statements":3,"rowsRead":24}
         }
       }
     },
@@ -2229,6 +2438,25 @@
           "blocker": {"statements":4,"rowsRead":30},
           "admin": {"statements":4,"rowsRead":29},
           "owner": {"statements":4,"rowsRead":29}
+        }
+      }
+    },
+    "/api/posts/{busy}/fediverse-replies": {
+      "path": "/api/posts/{busy}/fediverse-replies",
+      "budget": {
+        "ci": {
+          "guest": {"statements":4,"rowsRead":29},
+          "member": {"statements":5,"rowsRead":33},
+          "blocker": {"statements":5,"rowsRead":33},
+          "admin": {"statements":5,"rowsRead":31},
+          "owner": {"statements":5,"rowsRead":31}
+        },
+        "prod": {
+          "guest": {"statements":4,"rowsRead":27},
+          "member": {"statements":5,"rowsRead":30},
+          "blocker": {"statements":5,"rowsRead":30},
+          "admin": {"statements":5,"rowsRead":29},
+          "owner": {"statements":5,"rowsRead":29}
         }
       }
     },

@@ -30,6 +30,7 @@ import { pruneStaffActions } from "./core/staff-log.js";
 import { sealLegacyTotpSecrets } from "./core/totp-secret-box.js";
 import { runTursoUsageGuard } from "./core/turso-usage.js";
 import { flushCounts } from "./core/write-behind.js";
+import { pruneFediverse, sweepFediverse } from "./fediverse/outbox.js";
 import { scanStoredPictures } from "./image-scan-job.js";
 import { runImportTick } from "./import/tick.js";
 import { pruneKidRequests } from "./kids/index.js";
@@ -89,6 +90,7 @@ const JOBS = Object.freeze([
   { name: "take-it-down contacts clean-up", when: daily, run: clearOldTakeItDownContacts },
   { name: "sealing old 2FA secrets", when: daily, run: sealLegacyTotpSecrets },
   { name: "staff action log clean-up", when: daily, run: pruneStaffActions },
+  { name: "fediverse clean-up", when: daily, run: pruneFediverse },
   { name: "saving counts", when: always, run: (env) => flushCounts(env) },
   { name: "daily counts clean-up", when: daily, run: pruneDailyCounts },
   { name: "health check", when: always, run: checkHealth },
@@ -98,6 +100,7 @@ const JOBS = Object.freeze([
   { name: "lookout", when: everyMinute, run: (env) => runLookoutTick(env) },
   { name: "pictures in R2", when: everyMinute, run: (env, answerApi, cron, now) => runMediaTick(env, now) },
   { name: "community import", when: everyMinute, run: (env) => runImportTick(env) },
+  { name: "fediverse", when: everyMinute, run: (env) => sweepFediverse(env) },
   { name: "turso usage guard", when: everyQuarterHour, run: (env) => runTursoUsageGuard(env) },
   { name: "automod catch-up", when: nightly, run: (env) => reviewMissed(env) },
 ]);

@@ -145,6 +145,7 @@ import { adminHostRouting, envForHost, handleAdminHandoff, markAdminHost } from 
 import { countPageView, handleAnalyticsRoutes } from "./api/analytics.js";
 import { handleClientErrorRoutes } from "./api/client-errors.js";
 import { handleExperimentRoutes } from "./api/experiments.js";
+import { handleFediverse, handleFediverseApiRoutes } from "./api/fediverse/routes.js";
 import { handleLeaderboardRoutes } from "./api/leaderboard.js";
 import { handleClaimRoutes } from "./api/import/claim.js";
 import { handleImportRoutes } from "./api/import/routes.js";
@@ -185,7 +186,7 @@ const API_HANDLERS = [
   handleStaffPostRoutes, handleMemberAdminRoutes, handleMemberFactsRoutes, handleOwnershipRoutes, handleSilenceRoutes, handleBlockRoutes,
   handleLeaderboardRoutes, handleTraditionRoutes, handleTutorialRoutes, handleRewindRoutes, handleSidebarLinkRoutes, handleExperimentRoutes,
   handleAnalyticsRoutes, handleClientErrorRoutes, handleVitalsRoutes, handleSaturdayFoolsRoutes,
-  handleRelayRoutes,
+  handleRelayRoutes, handleFediverseApiRoutes,
   handleImportRoutes, handleImportUploadRoutes, handleClaimRoutes,
   handleKidRoutes, handleTakeItDownRoutes, handleLegalHoldRoutes, handleMemberApprovalRoutes, handleRulesRoutes, handleAboutRoutes, handleLegalRoutes,
 ];
@@ -244,6 +245,8 @@ async function answerAgents(request, env, ctx, url) {
   try {
     if (pathname === "/mcp") return await handleMcp(request, env, ctx);
     if (pathname === "/a2a") return await withoutFeedbackCounts(request, await handleA2a(request, env));
+    const federated = await handleFediverse(request, env, url);
+    if (federated) return federated;
     const document = await answerDocument(request, env, pathname);
     return document ? await privateWhenLoginRequired(document, request, env) : challengeMarkdownRedirect(request, url);
   } catch (error) {

@@ -1,0 +1,445 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Forum.
+//
+// Wempo's Forum is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 ItsWempo
+
+// The forum on the fediverse (api/fediverse/), through the whole Worker. The
+// outside is one made-up server with a real key: `fetch` answers for it and
+// keeps every message the forum sends out.
+import assert from "node:assert/strict";
+import { createHash, createSign, generateKeyPairSync, randomBytes } from "node:crypto";
+import { test } from "node:test";
+import worker from "../worker.js";
+import { runScheduledJobs } from "../api/scheduled.js";
+import { sweepFediverse } from "../api/fediverse/outbox.js";
+import { ADMIN, ANN, BANNED, BOB, NOW, forum } from "./helpers/forum.js";
+
+const ORIGIN = "https://forum.test";
+const REMOTE = "https://lemmy.example";
+const ACTOR = REMOTE + "/u/alice";
+const INBOX = REMOTE + "/inbox";
+const PUBLIC = "https://www.w3.org/ns/activitystreams#Public";
+const BOARD = ORIGIN + "/ap/c/general";
+const keys = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const publicKeyPem = keys.publicKey.export({ type: "spki", format: "pem" }).toString();
+const PASSWORD_PEPPER = randomBytes(32).toString("base64");
+const ctx = { waitUntil() {} };
+
+const alice = {
+  id: ACTOR, type: "Person", preferredUsername: "alice", name: "Alice", inbox: INBOX, endpoints: { sharedInbox: INBOX },
+  publicKey: { id: ACTOR + "#main-key", owner: ACTOR, publicKeyPem },
+};
+
+async function lab(t, { on = true } = {}) {
+  const l = await forum();
+  Object.assign(l.env, { SITE_ORIGIN: ORIGIN, PASSWORD_PEPPER });
+  l.sent = [];
+  l.asked = [];
+  l.answer = 202;
+  l.address = "93.184.216.34";
+  t.mock.method(globalThis, "fetch", async (address, init = {}) => {
+    const url = String(address);
+    if (url.startsWith("https://cloudflare-dns.com/")) return Response.json({ Status: 0, Answer: [{ type: 1, data: l.address }] });
+    assert.equal(init.redirect, "manual", "an outside redirect is never followed");
+    if (init.method === "POST") {
+      l.sent.push({ url, body: JSON.parse(init.body) });
+      return new Response(null, { status: l.answer });
+    }
+    l.asked.push(url);
+    return url === ACTOR ? Response.json(alice) : new Response("nope", { status: 404 });
+  });
+  l.row = (sql, ...binds) => l.run(sql, ...binds)[0];
+  if (on) l.switchOn("fediverse");
+  return l;
+}
+
+// A signed inbox message, the way Mastodon and Lemmy send one.
+function signedPost(path, activity, { host = new URL(ORIGIN).host, signer = ACTOR } = {}) {
+  const body = JSON.stringify(activity);
+  const date = new Date().toUTCString();
+  const digest = "SHA-256=" + createHash("sha256").update(body).digest("base64");
+  const type = "application/activity+json";
+  const lines = [`(request-target): post ${path}`, `host: ${host}`, `date: ${date}`, `digest: ${digest}`, `content-type: ${type}`];
+  const signature = createSign("RSA-SHA256").update(lines.join("\n")).sign(keys.privateKey, "base64");
+  return new Request(ORIGIN + path, {
+    method: "POST", body,
+    headers: {
+      Host: host, Date: date, Digest: digest, "Content-Type": type,
+      Signature: `keyId="${signer}#main-key",algorithm="rsa-sha256",headers="(request-target) host date digest content-type",signature="${signature}"`,
+    },
+  });
+}
+let serial = 0;
+const inbox = async (l, activity, path = "/ap/inbox", how = {}) =>
+  worker.fetch(signedPost(path, { id: `${REMOTE}/a/${serial += 1}`, actor: ACTOR, ...activity }, how), l.env, ctx);
+const ap = (l, path) => worker.fetch(new Request(ORIGIN + path, { headers: { Accept: "application/activity+json" } }), l.env, ctx);
+const follow = { type: "Follow", object: BOARD };
+const note = (postId, more = {}) => ({
+  id: REMOTE + "/comment/1", type: "Note", attributedTo: ACTOR, inReplyTo: `${ORIGIN}/ap/p/${postId}`, content: "<p>hi from <b>lemmy</b></p>", to: [PUBLIC], ...more,
+});
+const repliesUnder = async (l, id) => (await l.guest(`posts/${id}/fediverse-replies`)).body.items;
+const announced = (l, type) => l.sent.filter(({ body }) => body.type === "Announce" && body.object.type === type);
+
+test("while the module is off nothing answers, nothing goes out and the forum's own pages stay the same", async (t) => {
+  const l = await lab(t, { on: false });
+  l.post(100, ANN);
+  for (const path of ["/ap/c/general", "/ap/p/100", "/.well-known/webfinger?resource=acct:general@forum.test", "/.well-known/nodeinfo", "/nodeinfo/2.1"]) {
+    assert.equal((await ap(l, path)).status, 404, path);
+  }
+  assert.equal((await inbox(l, follow)).status, 404);
+  assert.equal((await l.guest("posts/100/fediverse-replies")).status, 404);
+  assert.equal((await l.owner("admin/fediverse/status")).status, 404);
+  assert.equal((await sweepFediverse(l.env)).live, false);
+  l.env.ASSETS = { fetch: async () => new Response("<html></html>", { headers: { "Content-Type": "text/html" } }) };
+  assert.match((await ap(l, "/posts/100")).headers.get("Content-Type"), /html/);
+  assert.deepEqual([l.sent, l.asked], [[], []]);
+});
+
+test("only the owner can switch it on", async (t) => {
+  const l = await lab(t, { on: false });
+  const change = { id: "fediverse", enabled: true };
+  assert.equal((await l.admin("admin/modules", "PUT", change)).status, 403);
+  assert.equal((await l.owner("admin/modules", "PUT", change)).status, 200);
+  assert.equal((await ap(l, "/ap/c/general")).status, 200);
+});
+
+test("boards, members and the forum itself can be found", async (t) => {
+  const l = await lab(t);
+  const jrd = await (await ap(l, "/.well-known/webfinger?resource=acct:general@forum.test")).json();
+  assert.equal(jrd.links.find(({ rel }) => rel === "self").href, BOARD);
+  const member = await (await ap(l, "/.well-known/webfinger?resource=acct:Ann@forum.test")).json();
+  assert.equal(member.links[0].href, `${ORIGIN}/ap/u/${ANN}`);
+  assert.equal((await ap(l, "/.well-known/webfinger?resource=acct:general@else.where")).status, 404);
+  const group = await (await ap(l, "/ap/c/general")).json();
+  assert.equal(group.type, "Group");
+  assert.match(group.publicKey.publicKeyPem, /BEGIN PUBLIC KEY/);
+  assert.equal((await (await ap(l, "/ap/actor")).json()).type, "Application");
+  assert.equal((await (await ap(l, "/nodeinfo/2.1")).json()).openRegistrations, true);
+  assert.equal((await ap(l, "/ap/c/constructor")).status, 404);
+  assert.equal((await ap(l, "/users/%E0%A4%A")).status, 404);
+});
+
+test("a sign-in-only forum never federates", async (t) => {
+  const l = await lab(t);
+  l.setting("setting.login_required", "true");
+  assert.equal((await ap(l, "/ap/c/general")).status, 404);
+  assert.equal((await sweepFediverse(l.env)).live, false);
+});
+
+test("only public posts by members who may federate are served", async (t) => {
+  const l = await lab(t);
+  const [kid, optedOut, waiting] = [20, 21, 22];
+  for (const id of [kid, optedOut, waiting]) {
+    l.run("INSERT INTO users (id, username, username_key, password_salt, password_hash, created_at) VALUES (?, ?, ?, 's', 'h', ?)", id, "m" + id, "m" + id, NOW);
+    l.post(200 + id, id);
+  }
+  l.run("INSERT INTO kid_accounts (user_id, parent_email, created_at, updated_at) VALUES (?, 'p@example.com', ?, ?)", kid, NOW, NOW);
+  l.run("INSERT INTO fedi_member_prefs (user_id, opt_out, updated_at) VALUES (?, 1, ?)", optedOut, NOW);
+  l.run("INSERT INTO user_approvals (user_id, status, created_at) VALUES (?, 'pending', ?)", waiting, NOW);
+  l.post(100, ANN);
+  l.post(101, ANN, { visibility: "hidden" });
+  l.post(102, ANN);
+  l.setting("unlisted.102", "1");
+  l.post(103, BOB, { parent: 101 });
+  l.post(104, BANNED);
+  l.post(105, BOB, { parent: 104 });
+  assert.equal((await (await ap(l, "/ap/p/100")).json()).type, "Page");
+  for (const id of [101, 102, 103, 104, 105, 220, 221, 222]) {
+    assert.equal((await ap(l, "/ap/p/" + id)).status, 404, `post ${id} must stay here`);
+    assert.equal((await ap(l, "/posts/" + id)).status, 404, `post ${id} must stay here`);
+  }
+  for (const id of [kid, optedOut, waiting, BANNED]) assert.equal((await ap(l, "/ap/u/" + id)).status, 404);
+  assert.equal((await ap(l, "/posts/100")).status, 200);
+});
+
+test("a new post goes to followers, an edit follows, and hiding it sends a Delete", async (t) => {
+  const l = await lab(t);
+  l.post(99, ANN);
+  assert.equal((await inbox(l, follow, "/ap/c/general/inbox")).status, 202);
+  assert.equal(l.sent.find(({ body }) => body.type === "Accept").url, INBOX);
+  await sweepFediverse(l.env);
+  l.post(100, ANN, { body: "Title line\nand the body", at: NOW - 60 });
+  l.post(101, ANN, { body: "too fresh", at: NOW + 60 });
+  l.sent.length = 0;
+  await sweepFediverse(l.env);
+  assert.deepEqual(announced(l, "Create").map(({ body }) => [body.object.object.id, body.object.object.name]), [[ORIGIN + "/ap/p/100", "Title line"]], "not the old post, not the fresh one");
+  await sweepFediverse(l.env);
+  assert.equal(l.sent.length, 1, "once is enough");
+  l.run("UPDATE posts SET body = 'Title line\nnew words', edited_at = ? WHERE id = 100", NOW);
+  await sweepFediverse(l.env);
+  assert.equal(announced(l, "Update").length, 1);
+  l.run("UPDATE posts SET visibility = 'hidden' WHERE id = 100");
+  await sweepFediverse(l.env);
+  assert.equal(announced(l, "Delete").length, 1);
+  assert.equal((await ap(l, "/ap/p/100")).status, 410);
+});
+
+test("a post hidden while a sweep is working on it is checked again at once", async (t) => {
+  const l = await lab(t);
+  await inbox(l, follow);
+  await sweepFediverse(l.env);
+  l.post(100, ANN, { at: NOW - 60 });
+  const batch = l.env.FORUM_DB.batch.bind(l.env.FORUM_DB);
+  l.env.FORUM_DB.batch = (statements) => {
+    if (statements.some(({ sql }) => sql.includes("UPDATE fedi_sent"))) l.run("UPDATE posts SET visibility = 'hidden' WHERE id = 100");
+    return batch(statements);
+  };
+  await sweepFediverse(l.env);
+  l.env.FORUM_DB.batch = batch;
+  await sweepFediverse(l.env);
+  assert.equal(announced(l, "Delete").length, 1);
+});
+
+test("after a deleted account its Delete goes out and its number is forgotten", async (t) => {
+  const l = await lab(t);
+  await inbox(l, follow);
+  await sweepFediverse(l.env);
+  l.post(100, BOB, { at: NOW - 60 });
+  await sweepFediverse(l.env);
+  l.run("DELETE FROM posts WHERE id = 100");
+  await sweepFediverse(l.env);
+  assert.equal(announced(l, "Delete")[0].body.object.actor, `${ORIGIN}/ap/u/${BOB}`);
+  assert.equal(l.row("SELECT author_id FROM fedi_sent WHERE post_id = 100").author_id, null);
+});
+
+test("posts from before the switch, imported ones included, are never pushed out", async (t) => {
+  const l = await lab(t);
+  await inbox(l, follow);
+  await sweepFediverse(l.env);
+  l.run("UPDATE instance_modules SET updated_at = ? WHERE id = 'fediverse'", NOW - 100);
+  l.post(100, ANN, { at: NOW - 5000 });
+  l.post(101, ANN, { at: NOW - 60 });
+  l.sent.length = 0;
+  await sweepFediverse(l.env);
+  assert.deepEqual(announced(l, "Create").map(({ body }) => body.object.object.id), [ORIGIN + "/ap/p/101"]);
+});
+
+test("a server that's down gets it later, and one blocked meanwhile doesn't", async (t) => {
+  const l = await lab(t);
+  await inbox(l, follow);
+  await sweepFediverse(l.env);
+  l.post(100, ANN, { at: NOW - 60 });
+  l.answer = 503;
+  assert.deepEqual((({ sent, failed }) => [sent, failed])(await sweepFediverse(l.env)), [0, 1]);
+  l.sent.length = 0;
+  await sweepFediverse(l.env);
+  assert.equal(l.sent.length, 0, "not again right away");
+  l.answer = 202;
+  l.run("UPDATE fedi_deliveries SET next_at = 0 WHERE status = 'queued'");
+  assert.equal((await sweepFediverse(l.env)).sent, 1);
+  l.run("UPDATE fedi_deliveries SET next_at = 0, status = 'queued'");
+  l.run("INSERT INTO fedi_blocks (kind, value, created_at) VALUES ('domain', 'lemmy.example', 1)");
+  assert.equal((await sweepFediverse(l.env)).sent, 0);
+});
+
+test("a sweep with a lot to do stays far under the free plan's 50 queries", async (t) => {
+  const l = await lab(t);
+  await inbox(l, follow);
+  for (let i = 0; i < 1000; i += 1) l.run("INSERT INTO fedi_followers (board, actor_id, inbox, created_at) VALUES ('general', ?, ?, 1)", `https://s${i}.example/u`, `https://s${i}.example/inbox`);
+  await sweepFediverse(l.env);
+  for (let id = 100; id < 130; id += 1) l.post(id, ANN, { at: NOW - 60 });
+  let queries = 0;
+  const database = l.env.FORUM_DB;
+  const prototype = Object.getPrototypeOf(database.prepare("SELECT 1"));
+  for (const name of ["first", "all", "run"]) {
+    const real = prototype[name];
+    t.mock.method(prototype, name, function counted(...args) { queries += 1; return real.apply(this, args); });
+  }
+  const batch = database.batch.bind(database);
+  database.batch = (statements) => { queries += 1; return batch(statements); };
+  const done = await sweepFediverse(l.env);
+  assert.equal(done.created, 15);
+  assert.equal(done.sent, 12, "two chunks of six servers");
+  assert.ok(queries <= 20, `${queries} queries`);
+});
+
+test("outside replies wait for an admin, then show, and can be edited, taken back and blocked", async (t) => {
+  const l = await lab(t);
+  l.post(100, ANN);
+  assert.equal((await inbox(l, { type: "Create", object: note(100) })).status, 202);
+  assert.equal((await repliesUnder(l, 100)).length, 0);
+  assert.equal((await l.ann("admin/fediverse/remote-posts")).status, 403);
+  const [waiting] = (await l.admin("admin/fediverse/remote-posts")).body.items;
+  assert.equal((await l.ann(`admin/fediverse/remote-posts/${waiting.id}/approve`, "POST")).status, 403);
+  assert.equal((await l.admin(`admin/fediverse/remote-posts/${waiting.id}/approve`, "POST")).status, 200);
+  const [shown] = await repliesUnder(l, 100);
+  assert.deepEqual([shown.text, shown.actor.handle], ["hi from lemmy", "alice@lemmy.example"]);
+  assert.equal(shown.status, undefined, "only staff see the status");
+  // Changed after it was approved: it waits again.
+  await inbox(l, { type: "Update", object: note(100, { content: "<p>something else</p>" }) });
+  assert.equal((await repliesUnder(l, 100)).length, 0);
+  l.setting("setting.fediverse_review_replies", "false");
+  await l.admin(`admin/fediverse/remote-posts/${waiting.id}/approve`, "POST");
+  await inbox(l, { type: "Update", object: note(100, { content: "<p>edited</p>" }) });
+  assert.equal((await repliesUnder(l, 100))[0].text, "edited");
+  await inbox(l, { type: "Delete", object: note(100).id });
+  assert.equal((await repliesUnder(l, 100)).length, 0);
+  assert.equal((await l.admin(`admin/fediverse/remote-posts/${waiting.id}/restore`, "POST")).status, 404);
+  await inbox(l, { type: "Create", object: note(100, { id: REMOTE + "/comment/2" }) });
+  assert.equal((await repliesUnder(l, 100)).length, 1);
+  assert.equal((await l.admin("admin/fediverse/blocks", "POST", { kind: "domain", value: "https://Lemmy.example/" })).status, 201);
+  assert.equal((await repliesUnder(l, 100)).length, 0, "a block hides what's there");
+  await inbox(l, { type: "Create", object: note(100, { id: REMOTE + "/comment/3" }) });
+  assert.equal((await repliesUnder(l, 100)).length, 0, "and stops what comes");
+});
+
+test("an outside reply goes away with the thread or the reply it answers", async (t) => {
+  const l = await lab(t);
+  l.setting("setting.fediverse_review_replies", "false");
+  l.post(100, ANN);
+  l.post(101, BOB, { parent: 100 });
+  await inbox(l, { type: "Create", object: note(101) });
+  assert.equal((await repliesUnder(l, 100)).length, 1);
+  assert.equal((await repliesUnder(l, 101)).length, 1, "asked from a reply, it's the same thread");
+  l.run("UPDATE posts SET visibility = 'hidden' WHERE id = 101");
+  assert.equal((await repliesUnder(l, 100)).length, 0);
+  l.run("UPDATE posts SET visibility = 'hidden' WHERE id = 100");
+  assert.equal((await l.guest("posts/100/fediverse-replies")).status, 404);
+  await inbox(l, { type: "Create", object: note(100, { id: REMOTE + "/comment/9" }) });
+  assert.equal(l.row("SELECT COUNT(*) AS n FROM fedi_remote_posts").n, 1, "nobody can answer a hidden post");
+});
+
+test("outside text goes through the forum's word filter", async (t) => {
+  const l = await lab(t);
+  l.setting("setting.fediverse_review_replies", "false");
+  l.post(100, ANN);
+  await inbox(l, { type: "Create", object: note(100, { content: "<p>well fuck this</p>" }) });
+  assert.doesNotMatch((await repliesUnder(l, 100))[0].text, /fuck/);
+});
+
+test("likes from outside are counted once each", async (t) => {
+  const l = await lab(t);
+  l.post(100, ANN);
+  const like = { type: "Like", object: ORIGIN + "/ap/p/100" };
+  await inbox(l, like);
+  await inbox(l, like);
+  assert.equal((await l.guest("posts/100/fediverse-replies")).body.likes, 1);
+  const australian = Object.assign(new Request(ORIGIN + "/api/posts/100/fediverse-replies"), { cf: { country: "AU" } });
+  assert.equal((await (await worker.fetch(australian, l.env, ctx)).json()).likes, undefined);
+  await inbox(l, { type: "Undo", object: like });
+  assert.equal((await l.guest("posts/100/fediverse-replies")).body.likes, 0);
+});
+
+test("outside threads wait for an admin, and staff boards take none", async (t) => {
+  const l = await lab(t);
+  const page = (board, id) => ({ id: REMOTE + "/post/" + id, type: "Page", attributedTo: ACTOR, name: "From lemmy", content: "<p>body</p>", audience: `${ORIGIN}/ap/c/${board}`, to: [PUBLIC] });
+  await inbox(l, { type: "Create", object: page("general", 1) });
+  await inbox(l, { type: "Create", object: page("updates", 2) });
+  const { items } = (await l.admin("admin/fediverse/remote-posts?status=pending")).body;
+  assert.deepEqual(items.map(({ title }) => title), ["From lemmy"]);
+  assert.equal((await l.guest(`fediverse/remote-posts/${items[0].id}`)).status, 404);
+  await inbox(l, follow);
+  await l.admin(`admin/fediverse/remote-posts/${items[0].id}/approve`, "POST");
+  await l.admin(`admin/fediverse/remote-posts/${items[0].id}/approve`, "POST");
+  assert.equal(l.row("SELECT COUNT(*) AS n FROM fedi_deliveries").n, 1, "shared with the followers once");
+  assert.equal((await l.guest("fediverse/boards/general")).body.items.length, 1);
+  assert.equal((await l.guest(`fediverse/remote-posts/${items[0].id}`)).body.post.title, "From lemmy");
+});
+
+test("messages that aren't signed, are changed, or were signed for another server are refused", async (t) => {
+  const l = await lab(t);
+  const send = (request) => worker.fetch(request, l.env, ctx);
+  assert.equal((await send(new Request(ORIGIN + "/ap/inbox", { method: "POST", body: "{}" }))).status, 401);
+  const real = signedPost("/ap/inbox", { id: REMOTE + "/a/x", ...follow, actor: ACTOR });
+  assert.equal((await send(new Request(real.url, { method: "POST", headers: real.headers, body: JSON.stringify({ ...follow, actor: ACTOR }) }))).status, 401);
+  assert.equal((await inbox(l, follow, "/ap/inbox", { host: "other.example" })).status, 401);
+  assert.equal((await inbox(l, { ...follow, actor: REMOTE + "/u/mallory" })).status, 401);
+  assert.equal(l.row("SELECT COUNT(*) AS n FROM fedi_followers").n, 0);
+});
+
+test("a self-hosted forum never calls an address on its own network", async (t) => {
+  const l = await lab(t);
+  l.env.SELF_HOSTED = "true";
+  l.address = "192.168.1.10";
+  assert.equal((await inbox(l, follow)).status, 401);
+  assert.deepEqual(l.asked, []);
+});
+
+// Remote servers send an activity again after a 500; the retry must count.
+test("an activity that failed halfway is handled when it's sent again", async (t) => {
+  const l = await lab(t);
+  t.mock.method(console, "error", () => {});
+  const again = { ...follow, id: REMOTE + "/a/retry" };
+  const followers = () => l.row("SELECT COUNT(*) AS n FROM fedi_followers").n;
+  l.run("CREATE TRIGGER broken BEFORE INSERT ON fedi_followers BEGIN SELECT RAISE(ABORT, 'database hiccup'); END");
+  assert.equal((await inbox(l, again)).status, 500);
+  assert.equal(followers(), 0);
+  l.run("DROP TRIGGER broken");
+  assert.equal((await inbox(l, again)).status, 202);
+  assert.equal(followers(), 1);
+  l.run("DELETE FROM fedi_followers");
+  assert.equal((await inbox(l, again)).status, 202);
+  assert.equal(followers(), 0, "handled: one more copy changes nothing");
+});
+
+test("a copy that comes while the first is still being handled is told to come back", async (t) => {
+  const l = await lab(t);
+  const again = { ...follow, id: REMOTE + "/a/busy" };
+  await inbox(l, again);
+  l.run("DELETE FROM fedi_followers");
+  l.run("UPDATE fedi_seen SET seen_at = ?", -NOW);
+  const busy = await inbox(l, again);
+  assert.deepEqual([busy.status, busy.headers.get("Retry-After")], [503, "60"]);
+  // The Worker that had it died: after a minute it's free again.
+  l.run("UPDATE fedi_seen SET seen_at = ?", -(NOW - 120));
+  assert.equal((await inbox(l, again)).status, 202);
+  assert.equal(l.row("SELECT COUNT(*) AS n FROM fedi_followers").n, 1);
+});
+
+test("a member can keep their posts here, and what already went out is taken back", async (t) => {
+  const l = await lab(t);
+  await inbox(l, follow);
+  await sweepFediverse(l.env);
+  l.post(100, ANN, { at: NOW - 60 });
+  await sweepFediverse(l.env);
+  assert.deepEqual((await l.ann("me/fediverse")).body, { optOut: false });
+  assert.equal((await l.guest("me/fediverse")).status, 401);
+  assert.equal((await l.ann("me/fediverse", "PUT", { optOut: "yes" })).status, 400);
+  assert.deepEqual((await l.ann("me/fediverse", "PUT", { optOut: true })).body, { optOut: true });
+  await sweepFediverse(l.env);
+  assert.equal(announced(l, "Delete").length, 1);
+  assert.equal((await ap(l, "/ap/u/" + ANN)).status, 404);
+});
+
+test("staff see followers and blocks, and can remove them", async (t) => {
+  const l = await lab(t);
+  await inbox(l, follow);
+  const [follower] = (await l.admin("admin/fediverse/followers?board=general")).body.items;
+  assert.equal(follower.actor, ACTOR);
+  assert.deepEqual((await l.admin("admin/fediverse/status")).body, { live: true, followers: 1, pending: 0, queued: 0 });
+  assert.equal((await l.admin(`admin/fediverse/followers/${follower.id}`, "DELETE")).status, 200);
+  assert.equal((await l.admin("admin/fediverse/blocks", "POST", { kind: "actor", value: "@alice@lemmy.example" })).status, 201);
+  for (const value of ["", "lemmy", "a b@c.d", "x@y@z.example", "http://lemmy.example/u/a"]) {
+    assert.equal((await l.admin("admin/fediverse/blocks", "POST", { kind: "actor", value })).status, 400, value);
+  }
+  const [block] = (await l.admin("admin/fediverse/blocks")).body.items;
+  assert.equal(l.row("SELECT created_by FROM fedi_blocks").created_by, ADMIN);
+  assert.equal((await l.admin(`admin/fediverse/blocks/${block.id}`, "DELETE")).status, 200);
+  assert.equal((await l.admin("admin/fediverse/sweep", "POST")).body.live, true);
+});
+
+test("the minute tick runs the sweep, also on a forum without the fediverse tables", async (t) => {
+  const l = await lab(t, { on: false });
+  for (const { name } of l.run("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'fedi_%'")) l.run(`DROP TRIGGER ${name}`);
+  const tables = l.run("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'fedi_%'");
+  l.run("PRAGMA foreign_keys = OFF");
+  for (const { name } of tables) l.run(`DROP TABLE ${name}`);
+  const errors = t.mock.method(console, "error", () => {});
+  for (const cron of ["* * * * *", "17 3 * * *"]) await runScheduledJobs(cron, l.env, async () => new Response("{}"));
+  assert.deepEqual(errors.mock.calls.map(({ arguments: [text] }) => text).filter((text) => text.includes("fediverse")), []);
+});

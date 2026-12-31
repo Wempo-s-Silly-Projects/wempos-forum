@@ -20,24 +20,28 @@
 
 // Incoming federation: every inbox (shared, site, board, member) lands here.
 //
-// Order of checks: switch on → size cap → Digest matches the body → the
+// Order of checks: switch on → not too fast → size cap → Digest matches the body → the
 // Signature verifies against the sender's published key (fetched once and
 // cached, refetched once on failure for key rotation) → the activity's actor
 // IS the signer → sender's server and account aren't blocked → not already
 // handled. Only then is the activity read. Anything we don't understand or that
 // isn't about us gets a quiet 202 and is dropped.
 //
-// Outside content is stored as plain text only (remote HTML is flattened),
-// capped in size, capped per server per day and in total, and pruned, so
+// Outside content is stored as plain text only (remote HTML is flattened) after
+// the forum's own word filter, capped in size, capped per server per day and in total, and pruned, so
 // spam can't fill the free 500 MB database.
 import { isStaffOnlyBoard } from "../core/boards.js";
 import { sha256Hex } from "../core/crypto.js";
 import { db, nowSeconds } from "../core/db.js";
+import { rateLimit } from "../core/http.js";
+import { getSetting } from "../core/settings.js";
 import { maskSpoilers } from "../core/spoilers.js";
+import { applyWordFilter } from "../filter.js";
+import { ensureFilterWords, filterWords } from "../filterstore.js";
 import {
   ACTOR_CACHE_SECONDS, MAX_INBOUND_BYTES, MAX_REMOTE_POSTS_PER_DOMAIN_DAY, MAX_REMOTE_POSTS_TOTAL, MAX_REMOTE_TEXT, MAX_REMOTE_TITLE,
   PUBLIC_AUDIENCE, dateFresh, domainOf, federationLive, fetchJson, idOf, idsOf, originOf, parseSignatureHeader, readCapped,
-  readFediSettings, safeRemoteUrl, sha256Base64, verifySignature,
+  safeRemoteUrl, sha256Base64, verifySignature,
 } from "./core.js";
 import { blockedDomains, boardAnnounce, boardFollowerInboxes, domainBlocked, enqueueDelivery, postSigned, retryable } from "./outbox.js";
 import {
@@ -49,7 +53,7 @@ const str = (value, cap) => (typeof value === "string" ? value.slice(0, cap) : "
 export async function rememberActor(env, doc) {
   const id = idOf(doc);
   const inbox = str(doc.inbox, 500);
-  if (!id || !safeRemoteUrl(id) || !safeRemoteUrl(inbox)) return null;
+  if (!id || id.length > 500 || !safeRemoteUrl(id) || !safeRemoteUrl(inbox)) return null;
   const endpoints = (doc.endpoints && typeof doc.endpoints === "object" ? doc.endpoints : {});
   const shared = safeRemoteUrl(endpoints.sharedInbox) ? str(endpoints.sharedInbox, 500) : null;
   const key = (Array.isArray(doc.publicKey) ? doc.publicKey[0] : doc.publicKey);
@@ -142,6 +146,8 @@ async function claimActivity(env, actorId, activityId) {
 
 export async function handleInbox(request, env) {
   if (!(await federationLive(env))) return refuse(404, "not found");
+  await rateLimit(request, env, "read");
+  await ensureFilterWords(env);
   const length = Number(request.headers.get("content-length") || "0");
   if (length > MAX_INBOUND_BYTES) return refuse(413, "too large");
   const body = await readCapped(request, MAX_INBOUND_BYTES);
@@ -168,10 +174,10 @@ export async function handleInbox(request, env) {
   // gone too); there is nothing of value in it, so drop it quietly.
   let actor = await remoteActor(env, signerId);
   if (!actor) return activity.type === "Delete" && actorId === idOf(activity.object) ? accepted() : refuse(401, "unknown signer");
-  let ok = actor.public_pem ? await verifySignature(request, parsed, actor.public_pem) : false;
+  let ok = actor.public_pem ? await verifySignature(env, request, parsed, actor.public_pem) : false;
   if (!ok) {
     actor = await remoteActor(env, signerId, true);
-    ok = actor ? await verifySignature(request, parsed, actor.public_pem) : false;
+    ok = actor ? await verifySignature(env, request, parsed, actor.public_pem) : false;
   }
   if (!ok || !actor) return refuse(401, "bad signature");
   if (actor.id !== actorId) return refuse(401, "actor is not the signer");
@@ -248,17 +254,17 @@ async function onUndo(env, origin, actor, object) {
 
 async function findRemote(env, apId) {
   return db(env).prepare(
-    "SELECT id, actor_id, board, status, root_post_id, root_remote_id FROM fedi_remote_posts WHERE ap_id = ? LIMIT 1",
+    "SELECT id, actor_id, board, status, root_post_id, parent_remote_id, root_remote_id FROM fedi_remote_posts WHERE ap_id = ? LIMIT 1",
   ).bind(apId).first();
 }
 
-function objectText(object) {
+function objectText(env, object) {
   const html = str(object.content, MAX_REMOTE_TEXT * 4);
   const source = object.source && typeof object.source === "object" ? object.source : null;
   let text = html ? htmlToText(html, MAX_REMOTE_TEXT) : "";
   if (!text && source && typeof source.content === "string") text = htmlToText(source.content, MAX_REMOTE_TEXT);
   const title = htmlToText(str(object.name, MAX_REMOTE_TITLE * 2), MAX_REMOTE_TITLE);
-  return { title, text };
+  return { title: applyWordFilter(title, filterWords(env)).slice(0, MAX_REMOTE_TITLE), text: applyWordFilter(text, filterWords(env)).slice(0, MAX_REMOTE_TEXT) };
 }
 
 const NOTE_TYPES = new Set(["Note", "Page", "Article", "Question"]);
@@ -274,8 +280,12 @@ function addressedBoard(origin, ...fields) {
 
 async function underCaps(env, domain) {
   const database = db(env);
-  const total = await database.prepare("SELECT COUNT(*) AS n FROM fedi_remote_posts").first();
-  if (Number(total?.n) >= MAX_REMOTE_POSTS_TOTAL) return false;
+  // Counting reads every row, so only once the numbers say it could be full.
+  const range = await database.prepare("SELECT (SELECT MAX(id) FROM fedi_remote_posts) - (SELECT MIN(id) FROM fedi_remote_posts) + 1 AS most").first();
+  if (Number(range?.most) >= MAX_REMOTE_POSTS_TOTAL) {
+    const total = await database.prepare("SELECT COUNT(*) AS n FROM fedi_remote_posts").first();
+    if (Number(total?.n) >= MAX_REMOTE_POSTS_TOTAL) return false;
+  }
   const today = await database.prepare("SELECT COUNT(*) AS n FROM fedi_remote_posts WHERE domain = ? AND created_at > ?").bind(domain, nowSeconds() - 86400).first();
   return Number(today?.n) < MAX_REMOTE_POSTS_PER_DOMAIN_DAY;
 }
@@ -289,11 +299,13 @@ async function announceToBoard(env, origin, board, inner, key) {
   await enqueueDelivery(env, boardAnnounce(origin, board, clean, key), boardActorId(origin, board), followers);
 }
 
+const needsReview = (env, isThread) => getSetting(env, isThread ? "fediverse_review_threads" : "fediverse_review_replies");
+
 async function onCreate(env, origin, actor, activity, object, raw) {
   if (!object || typeof object !== "object") return;
   const note = object;
   const apId = idOf(note);
-  if (!apId || !NOTE_TYPES.has(String(note.type)) || domainOf(apId) !== actor.domain) return;
+  if (!apId || apId.length > 600 || !NOTE_TYPES.has(String(note.type)) || domainOf(apId) !== actor.domain) return;
   if (idOf(note.attributedTo) && idOf(note.attributedTo) !== actor.id) return;
   if (await findRemote(env, apId)) return;
   const parentRef = idOf(note.inReplyTo);
@@ -326,17 +338,15 @@ async function onCreate(env, origin, actor, activity, object, raw) {
     if (isStaffOnlyBoard(board)) return;
   }
   if (!board || !(await underCaps(env, actor.domain))) return;
-  const { title, text } = objectText(note);
+  const { title, text } = objectText(env, note);
   if (!text && !title) return;
-  const settings = await readFediSettings(env);
   const isThread = !parentRef;
-  const policy = isThread ? settings.remoteThreads : settings.remoteReplies;
-  const status = policy === "open" ? "visible" : "pending";
+  const status = await needsReview(env, isThread) ? "pending" : "visible";
   const now = nowSeconds();
   const stored = await database.prepare(
     "INSERT OR IGNORE INTO fedi_remote_posts (ap_id, actor_id, domain, board, root_post_id, parent_post_id, parent_remote_id, root_remote_id, title, text, status, created_at) " +
     "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
-  ).bind(apId.slice(0, 600), actor.id, actor.domain, board, rootPostId, parentPostId, parentRemoteId, rootRemoteId,
+  ).bind(apId, actor.id, actor.domain, board, rootPostId, parentPostId, parentRemoteId, rootRemoteId,
     isThread ? (title || maskSpoilers(text).split("\n")[0] || "").slice(0, MAX_REMOTE_TITLE) : title, text || title, status, now).first();
   if (!stored || status !== "visible") return;
   try {
@@ -357,11 +367,14 @@ async function onUpdate(env, origin, actor, object, raw) {
   if (apId === actor.id) { await rememberActor(env, doc); return; }
   const row = await findRemote(env, apId);
   if (!row || row.actor_id !== actor.id || row.status === "deleted") return;
-  const { title, text } = objectText(doc);
+  const { title, text } = objectText(env, doc);
   if (!text && !title) return;
-  await db(env).prepare("UPDATE fedi_remote_posts SET title = CASE WHEN ? <> '' THEN ? ELSE title END, text = ?, edited_at = ? WHERE id = ?")
-    .bind(title, title, text || title, nowSeconds(), row.id).run();
-  if (row.status === "visible") await announceToBoard(env, origin, row.board, JSON.parse(raw), "u" + row.id + "-" + nowSeconds());
+  // An approved post that changes waits for a new look.
+  const isThread = row.root_post_id === null && row.parent_remote_id === null;
+  const status = row.status === "visible" && await needsReview(env, isThread) ? "pending" : row.status;
+  await db(env).prepare("UPDATE fedi_remote_posts SET title = CASE WHEN ?1 <> '' THEN ?1 ELSE title END, text = ?2, edited_at = ?3, status = ?4 WHERE id = ?5")
+    .bind(title, text || title, nowSeconds(), status, row.id).run();
+  if (status === "visible") await announceToBoard(env, origin, row.board, JSON.parse(raw), "u" + row.id + "-" + nowSeconds());
 }
 
 async function onDelete(env, origin, actor, object, raw) {
@@ -385,10 +398,10 @@ async function onDelete(env, origin, actor, object, raw) {
 async function onLike(env, origin, actor, activity) {
   const postId = localPostId(origin, idOf(activity.object));
   const likeId = idOf(activity);
-  if (!postId || !likeId) return;
+  if (!postId || !likeId || likeId.length > 600) return;
   if (!(await loadOneFederatable(env, postId))) return;
   await db(env).prepare("INSERT OR IGNORE INTO fedi_likes (ap_id, post_id, actor_id, created_at) VALUES (?, ?, ?, ?)")
-    .bind(likeId.slice(0, 600), postId, actor.id, nowSeconds()).run();
+    .bind(likeId, postId, actor.id, nowSeconds()).run();
 }
 
 async function onBlock(env, origin, actor, object) {

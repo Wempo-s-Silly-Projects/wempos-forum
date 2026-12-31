@@ -27,17 +27,19 @@
 // member would cost tens of ms of CPU each on the free plan's 10 ms budget.
 // The private half is sealed with an AES-GCM key derived from
 // PASSWORD_PEPPER, like 2FA seeds (core/totp-secret-box.js), so a database export can't sign as us.
-import { boundDb, db, nowSeconds, rows, saveSettingRow } from "../core/db.js";
+import { boundDb, db, nowSeconds } from "../core/db.js";
 import { LOGIN_REQUIRED_SETTING } from "../core/login-required.js";
+import { isModuleOn } from "../core/modules.js";
 import { isValidPasswordPepper } from "../core/passwords.js";
 import { readSettingRows, resolveSettings } from "../core/settings.js";
 import { configuredOrigin } from "../core/site.js";
+import { isPublicHost } from "../link-preview.js";
 
 export const AP_CONTENT_TYPE = "application/activity+json";
 export const AP_CONTEXT = "https://www.w3.org/ns/activitystreams";
 export const SECURITY_CONTEXT = "https://w3id.org/security/v1";
 export const PUBLIC_AUDIENCE = "https://www.w3.org/ns/activitystreams#Public";
-export const SETTING_PREFIX = "fediverse.";
+export const FEDIVERSE_MODULE = "fediverse";
 // Outside text is flattened to plain text and capped: the free database is
 // 500 MB and outside posts must never be the thing that fills it.
 export const MAX_REMOTE_TEXT = 5000;
@@ -55,34 +57,12 @@ export const INBOXES_PER_CHUNK = 6;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-export const DEFAULT_SETTINGS = Object.freeze({ enabled: false, remoteReplies: "open", remoteThreads: "review" });
-
-export async function readFediSettings(env) {
-  const stored = await rows(db(env).prepare(
-    "SELECT key, value FROM site_settings WHERE key IN ('fediverse.enabled', 'fediverse.remote_replies', 'fediverse.remote_threads')",
-  ));
-  const map = new Map(stored.map((row) => [row.key, row.value]));
-  const policy = (raw, fallback) =>
-    raw === "open" || raw === "review" ? raw : fallback;
-  return {
-    enabled: map.get("fediverse.enabled") === "true",
-    remoteReplies: policy(map.get("fediverse.remote_replies"), DEFAULT_SETTINGS.remoteReplies),
-    remoteThreads: policy(map.get("fediverse.remote_threads"), DEFAULT_SETTINGS.remoteThreads),
-  };
-}
-
-export async function writeFediSetting(env, key, value) {
-  await saveSettingRow(db(env), SETTING_PREFIX + key, value).run();
-}
-
-// Federation answers only while the owner's switch is on, guests can read the
+// Federation answers only while the owner's module is on, guests can read the
 // forum (a sign-in-only forum never federates; a failed read counts as closed)
 // and SITE_ORIGIN is set: every id sent out has to keep the same address.
 export async function federationLive(env) {
-  if (!boundDb(env) || !originOf(env)) return false;
+  if (!boundDb(env) || !originOf(env) || !(await isModuleOn(env, FEDIVERSE_MODULE))) return false;
   try {
-    const settings = await readFediSettings(env);
-    if (!settings.enabled) return false;
     // A fresh read, not the isolate's copy: going private stops federation at once.
     return resolveSettings(await readSettingRows(env)).get(LOGIN_REQUIRED_SETTING)?.value === false;
   } catch {
@@ -222,8 +202,9 @@ export function parseSignatureHeader(raw) {
 }
 
 // Verifies a request's signature with the given public key PEM. The caller
-// has already checked Digest against the body.
-export async function verifySignature(request, parsed, publicPem) {
+// has already checked Digest against the body. The host in the signature has to
+// be ours, so a request signed for another server can't be sent on to us.
+export async function verifySignature(env, request, parsed, publicPem) {
   if (parsed.algorithm !== "rsa-sha256" && parsed.algorithm !== "hs2019") return false;
   const required = request.method === "POST" ? ["(request-target)", "host", "date", "digest"] : ["(request-target)", "host", "date"];
   if (!required.every((name) => parsed.headers.includes(name))) return false;
@@ -234,7 +215,7 @@ export async function verifySignature(request, parsed, publicPem) {
       lines.push("(request-target): " + request.method.toLowerCase() + " " + url.pathname + url.search);
       continue;
     }
-    const value = name === "host" ? (request.headers.get("host") || url.host) : request.headers.get(name);
+    const value = name === "host" ? new URL(originOf(env)).host : request.headers.get(name);
     if (value === null) return false;
     lines.push(name + ": " + value);
   }
@@ -260,7 +241,7 @@ export function safeRemoteUrl(raw) {
   if (typeof raw !== "string" || raw.length > 600) return null;
   let url;
   try { url = new URL(raw); } catch { return null; }
-  if (url.protocol !== "https:" || url.username || url.password) return null;
+  if (url.protocol !== "https:" || url.username || url.password || url.port) return null;
   const host = url.hostname;
   // No IP literals or local names: a remote server is a DNS name.
   if (/^[0-9.]+$/.test(host) || host.includes(":") || host === "localhost" || host.endsWith(".localhost") || !host.includes(".")) return null;
@@ -271,8 +252,15 @@ export const domainOf = (raw) => {
   try { return new URL(raw).hostname.toLowerCase(); } catch { return ""; }
 };
 
-export function fediFetch(env) {
-  return env.FEDI_FETCH ?? fetch;
+// The one way out. Workers can't reach a private network; a self-hosted forum
+// can, so there every name is looked up first (like link previews do).
+// Redirects aren't followed: one could point somewhere safeRemoteUrl refuses.
+export async function outsideFetch(env, url, init) {
+  const signal = AbortSignal.timeout(FETCH_TIMEOUT_MS);
+  if (env.SELF_HOSTED === "true" && !(await isPublicHost(new URL(url).hostname, { fetcher: fetch, signal }))) {
+    throw new Error("that server isn't on the public internet");
+  }
+  return fetch(url, { ...init, redirect: "manual", signal });
 }
 
 // Reads a response body up to a cap (a remote server can't hand us a huge body).
@@ -297,8 +285,7 @@ export async function readCapped(message, cap) {
   return decoder.decode(all);
 }
 
-// Redirects aren't followed: the caller wants the object at exactly this id,
-// and a redirect could point somewhere safeRemoteUrl wouldn't allow.
+// The object at exactly this id, or null.
 export async function fetchJson(env, url, signAs) {
   const safe = safeRemoteUrl(url);
   if (!safe) return null;
@@ -306,7 +293,7 @@ export async function fetchJson(env, url, signAs) {
     ? await signedHeaders(env, signAs, "GET", safe.href, null)
     : new Headers({ Accept: AP_CONTENT_TYPE, "User-Agent": "WemposForum/1.0" });
   try {
-    const response = await fediFetch(env)(safe.href, { headers, redirect: "manual", signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+    const response = await outsideFetch(env, safe.href, { headers });
     if (!response.ok) { await response.body?.cancel(); return null; }
     const text = await readCapped(response, MAX_FETCH_BYTES);
     if (text === null) return null;

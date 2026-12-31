@@ -32,13 +32,14 @@
 // NEW_POST_GRACE seconds (a quick delete never leaves at all).
 //
 // Delivery: one activity to at most INBOXES_PER_CHUNK inboxes per chunk
-// row, so a queue message or a sweep step signs a handful of requests and
-// stays within the free plan's CPU and 50-call limits. Followers on the same
+// row, so a sweep signs a handful of requests and stays within the free
+// plan's CPU and 50-call limits. Followers on the same
 // server share one inbox (sharedInbox), so the cost is per server, not per
 // follower. Failed inboxes retry with backoff for about a day, then drop.
-import { db, nowSeconds, saveSettingRow } from "../core/db.js";
+import { db, nowSeconds, rows, saveSettingRow } from "../core/db.js";
+import { isModuleOn } from "../core/modules.js";
 import {
-  FETCH_TIMEOUT_MS, INBOXES_PER_CHUNK, domainOf, federationLive, fediFetch, idOf, originOf, readFediSettings, safeRemoteUrl, signedHeaders, siteKey,
+  FEDIVERSE_MODULE, INBOXES_PER_CHUNK, domainOf, federationLive, idOf, originOf, outsideFetch, safeRemoteUrl, signedHeaders, siteKey,
 } from "./core.js";
 import {
   boardActorId, contentHash, createActivity, deleteActivity, keyIdFor, loadFederatable, withContext, wrapForGroup,
@@ -47,13 +48,13 @@ import {
 const NEW_POST_GRACE = 30;
 const RECHECK_EVERY = 6 * 3600;
 const RECHECK_BATCH = 15;
-const NEW_POST_BATCH = 20;
+const NEW_POST_BATCH = 500;
 const MAX_ATTEMPTS = 8;
 const STUCK_SENDING = 600;
 // What a fedi_deliveries row holds at most (migration 0240).
 const MAX_ACTIVITY_CHARS = 60_000;
 
-export const CURSOR_KEY = "fediverse.cursor_id";
+const CURSOR_KEY = "fediverse.cursor_id";
 
 // --- delivery ---------------------------------------------------------------
 
@@ -68,37 +69,26 @@ export function domainBlocked(blocked, domain) {
   return false;
 }
 
-export async function enqueueDelivery(env, activity, signer, inboxes) {
-  const blocked = await blockedDomains(env);
+// One statement whatever the number of inboxes, or null when nobody is left.
+function deliveryStatement(env, blocked, activity, signer, inboxes) {
   const unique = [...new Set(inboxes.filter((inbox) => safeRemoteUrl(inbox) && !domainBlocked(blocked, domainOf(inbox))))];
-  if (unique.length === 0) return 0;
-  const text = JSON.stringify(activity);
-  const now = nowSeconds();
-  const database = db(env);
-  const ids = [];
-  for (let start = 0; start < unique.length; start += INBOXES_PER_CHUNK) {
-    const row = await database.prepare(
-      "INSERT INTO fedi_deliveries (activity, signer, inboxes, status, attempts, next_at, created_at) VALUES (?, ?, ?, 'queued', 0, ?, ?) RETURNING id",
-    ).bind(text, signer, JSON.stringify(unique.slice(start, start + INBOXES_PER_CHUNK)), now, now).first();
-    if (row) ids.push(Number(row.id));
-  }
-  if (env.FEDI_QUEUE && ids.length) {
-    try {
-      for (let start = 0; start < ids.length; start += 100) {
-        await env.FEDI_QUEUE.sendBatch(ids.slice(start, start + 100).map((id) => ({ body: { ids: [id] } })));
-      }
-    } catch (error) {
-      // The sweep picks queued rows up anyway; a queue hiccup only adds delay.
-      console.warn("fediverse queue send failed:", error instanceof Error ? error.message : "unknown");
-    }
-  }
-  return unique.length;
+  if (unique.length === 0) return null;
+  const chunks = [];
+  for (let start = 0; start < unique.length; start += INBOXES_PER_CHUNK) chunks.push(JSON.stringify(unique.slice(start, start + INBOXES_PER_CHUNK)));
+  return db(env).prepare(
+    "INSERT INTO fedi_deliveries (activity, signer, inboxes, status, attempts, next_at, created_at) SELECT ?1, ?2, value, 'queued', 0, ?3, ?3 FROM json_each(?4)",
+  ).bind(JSON.stringify(activity), signer, nowSeconds(), JSON.stringify(chunks));
+}
+
+export async function enqueueDelivery(env, activity, signer, inboxes) {
+  if (inboxes.length === 0) return;
+  await deliveryStatement(env, await blockedDomains(env), activity, signer, inboxes)?.run();
 }
 
 export async function postSigned(env, signer, inbox, body) {
   const headers = await signedHeaders(env, keyIdFor(signer), "POST", inbox, body);
   try {
-    const response = await fediFetch(env)(inbox, { method: "POST", headers, body, redirect: "manual", signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+    const response = await outsideFetch(env, inbox, { method: "POST", headers, body });
     await response.body?.cancel();
     return response.status;
   } catch {
@@ -108,42 +98,33 @@ export async function postSigned(env, signer, inbox, body) {
 
 export const retryable = (status) => status === 0 || status === 408 || status === 429 || status >= 500;
 
-// Claims and sends up to `max` chunks (the given ids, or the oldest due).
-export async function deliverChunks(env, ids, max) {
+// Claims and sends the `max` chunks that have waited longest.
+async function deliverChunks(env, blocked, max) {
   const database = db(env);
   const now = nowSeconds();
-  const claimed = ids && ids.length
-    ? await database.prepare(
-      "UPDATE fedi_deliveries SET status = 'sending', attempts = attempts + 1, next_at = ? WHERE id IN (SELECT value FROM json_each(?)) " +
-      "AND status = 'queued' AND next_at <= ? RETURNING id, activity, signer, inboxes, attempts",
-    ).bind(now, JSON.stringify(ids.slice(0, max)), now).all()
-    : await database.prepare(
-      "UPDATE fedi_deliveries SET status = 'sending', attempts = attempts + 1, next_at = ? WHERE id IN " +
-      "(SELECT id FROM fedi_deliveries WHERE status = 'queued' AND next_at <= ? ORDER BY next_at, id LIMIT ?) " +
-      "RETURNING id, activity, signer, inboxes, attempts",
-    ).bind(now, now, max).all();
-  let sent = 0;
-  let failed = 0;
-  for (const chunk of claimed.results || []) {
-    const inboxes = JSON.parse(chunk.inboxes);
-    const retry = [];
-    for (const inbox of inboxes) {
-      const status = await postSigned(env, chunk.signer, inbox, chunk.activity);
-      if (status >= 200 && status < 300) sent++;
-      else {
-        failed++;
-        if (retryable(status)) retry.push(inbox);
-      }
+  const claimed = await rows(database.prepare(
+    "UPDATE fedi_deliveries SET status = 'sending', attempts = attempts + 1, next_at = ?1 WHERE id IN " +
+    "(SELECT id FROM fedi_deliveries WHERE status = 'queued' AND next_at <= ?1 ORDER BY next_at, id LIMIT ?2) " +
+    "RETURNING id, activity, signer, inboxes, attempts",
+  ).bind(now, max));
+  const total = { sent: 0, failed: 0 };
+  for (const chunk of claimed) {
+    // Someone may have been blocked since this was queued.
+    const inboxes = JSON.parse(chunk.inboxes).filter((inbox) => !domainBlocked(blocked, domainOf(inbox)));
+    const statuses = await Promise.all(inboxes.map((inbox) => postSigned(env, chunk.signer, inbox, chunk.activity)));
+    const sent = statuses.filter((status) => status >= 200 && status < 300).length;
+    total.sent += sent;
+    total.failed += statuses.length - sent;
+    const again = inboxes.filter((inbox, index) => retryable(statuses[index]));
+    const attempts = Number(chunk.attempts);
+    if (again.length && attempts < MAX_ATTEMPTS) {
+      const nextAt = now + Math.min(6 * 3600, 60 * 2 ** attempts);
+      await database.prepare("UPDATE fedi_deliveries SET status = 'queued', inboxes = ?, next_at = ? WHERE id = ?").bind(JSON.stringify(again), nextAt, chunk.id).run();
+    } else {
+      await database.prepare("UPDATE fedi_deliveries SET status = ? WHERE id = ?").bind(again.length ? "dead" : "done", chunk.id).run();
     }
-    if (retry.length && Number(chunk.attempts) < MAX_ATTEMPTS) {
-      const backoff = Math.min(6 * 3600, 60 * 2 ** Number(chunk.attempts));
-      await database.prepare(
-        "INSERT INTO fedi_deliveries (activity, signer, inboxes, status, attempts, next_at, created_at) VALUES (?, ?, ?, 'queued', ?, ?, ?)",
-      ).bind(chunk.activity, chunk.signer, JSON.stringify(retry), Number(chunk.attempts), now + backoff, now).run();
-    }
-    await database.prepare("UPDATE fedi_deliveries SET status = ? WHERE id = ?").bind(retry.length && Number(chunk.attempts) >= MAX_ATTEMPTS ? "dead" : "done", chunk.id).run();
   }
-  return { sent, failed };
+  return total;
 }
 
 // --- who gets what -----------------------------------------------------------
@@ -155,13 +136,25 @@ export async function boardFollowerInboxes(env, board) {
   return results.map((row) => row.inbox);
 }
 
-// Remote people who wrote in this thread (they may not follow the board).
-async function threadParticipantInboxes(env, rootId) {
-  const { results = [] } = await db(env).prepare(
-    "SELECT DISTINCT COALESCE(a.shared_inbox, a.inbox) AS inbox FROM fedi_remote_posts r JOIN fedi_actors a ON a.id = r.actor_id " +
-    "WHERE r.root_post_id = ? AND r.status IN ('visible', 'pending') LIMIT 200",
-  ).bind(rootId).all();
-  return results.map((row) => row.inbox);
+const grouped = (list, key) => list.reduce((map, row) => map.set(row[key], [...(map.get(row[key]) ?? []), row.inbox]), new Map());
+
+// Who hears about these ledger rows: the followers of each board, and the
+// outside people who wrote in each thread (they may not follow the board).
+async function audiences(env, sending) {
+  const database = db(env);
+  const [followers, writers] = await database.batch([
+    database.prepare("SELECT DISTINCT board, inbox FROM fedi_followers WHERE board IN (SELECT value FROM json_each(?)) LIMIT 5000")
+      .bind(JSON.stringify([...new Set(sending.map(({ board }) => board))])),
+    database.prepare(
+      "SELECT DISTINCT r.root_post_id AS root, COALESCE(a.shared_inbox, a.inbox) AS inbox FROM fedi_remote_posts r JOIN fedi_actors a ON a.id = r.actor_id " +
+      "WHERE r.root_post_id IN (SELECT value FROM json_each(?)) AND r.status IN ('visible', 'pending') LIMIT 1000",
+    ).bind(JSON.stringify([...new Set(sending.map(({ rootId }) => rootId))])),
+  ]);
+  const [byBoard, byRoot] = [grouped(followers.results ?? [], "board"), grouped(writers.results ?? [], "root")];
+  return ({ board, rootId }) => {
+    const following = byBoard.get(board) ?? [];
+    return { following, others: (byRoot.get(rootId) ?? []).filter((inbox) => !following.includes(inbox)) };
+  };
 }
 
 const fits = (activity) => JSON.stringify(activity).length <= MAX_ACTIVITY_CHARS;
@@ -173,92 +166,96 @@ export function boardAnnounce(origin, board, inner, key) {
   return fits(whole) ? whole : wrapForGroup(origin, board, idOf(inner.object), key);
 }
 
-async function sendForPost(env, origin, inner, board, rootId, key) {
-  const announce = boardAnnounce(origin, board, inner, key);
-  const followers = await boardFollowerInboxes(env, board);
-  const participants = await threadParticipantInboxes(env, rootId);
-  await enqueueDelivery(env, announce, boardActorId(origin, board), followers);
-  const extra = participants.filter((inbox) => !followers.includes(inbox));
-  if (extra.length === 0) return;
-  const direct = withContext(inner);
-  await (fits(direct) ? enqueueDelivery(env, direct, String(inner.actor), extra) : enqueueDelivery(env, announce, boardActorId(origin, board), extra));
+function sendStatements(env, origin, blocked, { inner, board, key }, { following, others }) {
+  const [group, announce, direct] = [boardActorId(origin, board), boardAnnounce(origin, board, inner, key), withContext(inner)];
+  return [
+    deliveryStatement(env, blocked, announce, group, following),
+    fits(direct) ? deliveryStatement(env, blocked, direct, String(inner.actor), others) : deliveryStatement(env, blocked, announce, group, others),
+  ].filter(Boolean);
 }
 
 // --- the sweep -----------------------------------------------------------------
 
+// Only posts made since the owner switched federation on: nothing older is
+// pushed out, posts brought in by an import (they keep their dates) included.
 async function noteNewPosts(env) {
   const database = db(env);
-  const cursorRow = await database.prepare("SELECT value FROM site_settings WHERE key = ?").bind(CURSOR_KEY).first();
-  let cursor = Number(cursorRow?.value);
-  if (!Number.isFinite(cursor) || !cursorRow) {
-    // First pass after the switch: start from now, no backfill flood.
+  const stored = await database.prepare("SELECT value FROM site_settings WHERE key = ?").bind(CURSOR_KEY).first();
+  if (!stored) {
     const top = await database.prepare("SELECT COALESCE(MAX(id), 0) AS id FROM posts").first();
-    cursor = Number(top?.id) || 0;
-    await saveSettingRow(database, CURSOR_KEY, String(cursor)).run();
-    return 0;
+    await saveSettingRow(database, CURSOR_KEY, String(top.id)).run();
+    return;
   }
-  const { results = [] } = await database.prepare(
-    "SELECT p.id, p.author_id, p.board, COALESCE(pp.parent_id, p.parent_id, p.id) AS root_id FROM posts p LEFT JOIN posts pp ON pp.id = p.parent_id " +
-    "WHERE p.id > ? AND p.created_at <= ? ORDER BY p.id LIMIT ?",
-  ).bind(cursor, nowSeconds() - NEW_POST_GRACE, NEW_POST_BATCH).all();
-  if (results.length === 0) return 0;
-  const now = nowSeconds();
-  for (const row of results) {
-    await database.prepare(
-      "INSERT OR IGNORE INTO fedi_sent (post_id, state, board, author_id, root_id, first_seen_at, checked_at) VALUES (?, 'withheld', ?, ?, ?, ?, 0)",
-    ).bind(Number(row.id), String(row.board || "general"), Number(row.author_id), Number(row.root_id), now).run();
-  }
-  const last = Number(results[results.length - 1]?.id);
-  await database.prepare("UPDATE site_settings SET value = ? WHERE key = ?").bind(String(last), CURSOR_KEY).run();
-  return results.length;
+  const cursor = Number(stored.value) || 0;
+  const next = await rows(database.prepare("SELECT id, created_at FROM posts WHERE id > ? ORDER BY id LIMIT ?").bind(cursor, NEW_POST_BATCH));
+  const ripe = nowSeconds() - NEW_POST_GRACE;
+  const young = next.findIndex((post) => Number(post.created_at) > ripe);
+  const last = young < 0 ? next.at(-1) : next[young - 1];
+  if (!last) return;
+  await database.batch([
+    database.prepare(
+      "INSERT OR IGNORE INTO fedi_sent (post_id, state, board, author_id, root_id, first_seen_at, checked_at) " +
+      "SELECT p.id, 'withheld', p.board, p.author_id, COALESCE(pp.parent_id, p.parent_id, p.id), ?1, 0 FROM posts p LEFT JOIN posts pp ON pp.id = p.parent_id " +
+      "WHERE p.id > ?2 AND p.id <= ?3 AND p.created_at >= (SELECT updated_at FROM instance_modules WHERE id = ?4)",
+    ).bind(nowSeconds(), cursor, last.id, FEDIVERSE_MODULE),
+    saveSettingRow(database, CURSOR_KEY, String(last.id)),
+  ]);
 }
 
-async function reconcile(env, origin) {
+// What one ledger row needs: { state, version, hash, send? }. `post` is null
+// when the post may not federate (any more).
+async function decide(origin, row, post) {
+  const [id, version] = [Number(row.post_id), Number(row.version)];
+  if (post) {
+    const hash = await contentHash(post);
+    if (row.state === "live" && hash === row.content_hash) return { state: "live", version, hash };
+    // A post that was deleted out there comes back with a fresh version.
+    const [verb, next] = row.state === "live" ? ["Update", version + 1] : ["Create", version + (row.state === "deleted" ? 1 : 0)];
+    const inner = createActivity(origin, post, verb, next);
+    return { state: "live", version: next, hash, send: { did: verb === "Create" ? "created" : "updated", inner, board: post.board, rootId: post.root_id, key: `${id}-${verb[0].toLowerCase()}${next}` } };
+  }
+  if (row.state !== "live") return { state: row.state, version, hash: row.content_hash };
+  const inner = deleteActivity(origin, id, Number(row.author_id), row.board, version + 1);
+  return { state: "deleted", version: version + 1, hash: "", send: { did: "deleted", inner, board: row.board, rootId: Number(row.root_id), key: `${id}-d${version + 1}` } };
+}
+
+// What goes out and what the ledger says about it are saved together, so a
+// post is never sent twice or forgotten. Five queries, whatever the number of posts.
+async function reconcile(env, origin, blocked) {
   const database = db(env);
   const now = nowSeconds();
-  const { results: rows = [] } = await database.prepare(
-    "SELECT post_id, state, content_hash, board, author_id, root_id, version FROM fedi_sent WHERE checked_at <= ? ORDER BY checked_at, post_id LIMIT ?",
-  ).bind(now - RECHECK_EVERY, RECHECK_BATCH).all();
+  // Taken before anything is read: a post that gets hidden from here on has its
+  // checked_at put back to 0 by a trigger, and that has to survive the save
+  // below. If this Worker dies, they're due again in five minutes.
+  const taken = now - RECHECK_EVERY + 300;
+  const due = await rows(database.prepare(
+    "UPDATE fedi_sent SET checked_at = ?1 WHERE post_id IN (SELECT post_id FROM fedi_sent WHERE checked_at <= ?2 ORDER BY checked_at, post_id LIMIT ?3) " +
+    "RETURNING post_id, state, content_hash, board, author_id, root_id, version",
+  ).bind(taken, now - RECHECK_EVERY, RECHECK_BATCH));
   const stats = { created: 0, updated: 0, deleted: 0 };
-  if (rows.length === 0) return stats;
-  const live = await loadFederatable(env, rows.map((row) => Number(row.post_id)));
-  for (const row of rows) {
-    const postId = Number(row.post_id);
-    const post = live.get(postId);
-    let state = row.state;
-    let version = Number(row.version);
-    if (post) {
-      const nextHash = await contentHash(post);
-      if (row.state !== "live") {
-        // A post that was deleted out there comes back with a fresh version.
-        if (row.state === "deleted") version++;
-        await sendForPost(env, origin, createActivity(origin, post, "Create", version), post.board, post.root_id, postId + "-c" + version);
-        stats.created++;
-      } else if (nextHash !== row.content_hash) {
-        version++;
-        await sendForPost(env, origin, createActivity(origin, post, "Update", version), post.board, post.root_id, postId + "-u" + version);
-        stats.updated++;
-      }
-      state = "live";
-      const hash = nextHash;
-      await database.prepare("UPDATE fedi_sent SET state = ?, content_hash = ?, version = ?, board = ?, author_id = ?, root_id = ?, checked_at = ? WHERE post_id = ?")
-        .bind(state, hash, version, post.board, post.author_id, post.root_id, now, postId).run();
-      continue;
-    }
-    if (row.state === "live" && row.author_id !== null) {
-      version++;
-      await sendForPost(env, origin, deleteActivity(origin, postId, Number(row.author_id), row.board, version), row.board, Number(row.root_id ?? postId), postId + "-d" + version);
-      stats.deleted++;
-      state = "deleted";
-    }
-    await database.prepare("UPDATE fedi_sent SET state = ?, version = ?, checked_at = ? WHERE post_id = ?")
-      .bind(state === "live" ? "withheld" : state, version, now, postId).run();
-  }
+  if (due.length === 0) return stats;
+  const live = await loadFederatable(env, due.map((row) => Number(row.post_id)));
+  const decided = await Promise.all(due.map(async (row) => {
+    const post = live.get(Number(row.post_id)) ?? null;
+    return { row, post, ...await decide(origin, row, post) };
+  }));
+  const sending = decided.flatMap(({ send }) => send ?? []);
+  const audienceOf = sending.length ? await audiences(env, sending) : null;
+  for (const { did } of sending) stats[did] += 1;
+  await database.batch(decided.flatMap(({ row, post, state, version, hash, send }) => [
+    ...(send ? sendStatements(env, origin, blocked, send, audienceOf(send)) : []),
+    // Once a post is gone for good, so is the number of who wrote it.
+    database.prepare(
+      "UPDATE fedi_sent SET state = ?1, content_hash = ?2, version = ?3, board = ?4, root_id = ?5, " +
+      "checked_at = CASE WHEN checked_at = ?8 THEN ?6 ELSE checked_at END, " +
+      "author_id = (SELECT author_id FROM posts WHERE id = ?7) WHERE post_id = ?7",
+    ).bind(state, hash, version, post?.board ?? row.board, post?.root_id ?? row.root_id, now, row.post_id, taken),
+  ]));
   return stats;
 }
 
 export async function pruneFediverse(env) {
-  if (!(await readFediSettings(env)).enabled) return;
+  if (!(await isModuleOn(env, FEDIVERSE_MODULE))) return;
   const database = db(env);
   const now = nowSeconds();
   await database.prepare("DELETE FROM fedi_deliveries WHERE status IN ('done', 'dead') AND next_at < ?").bind(now - 86400).run();
@@ -269,15 +266,13 @@ export async function pruneFediverse(env) {
     .bind(now - 14 * 86400, now - 30 * 86400).run();
 }
 
-export async function sweepFediverse(env, chunks = 4) {
-  const idle = { live: false, noted: 0, created: 0, updated: 0, deleted: 0, sent: 0, failed: 0 };
-  if (!(await federationLive(env))) return idle;
+export async function sweepFediverse(env, chunks = 2) {
+  if (!(await federationLive(env))) return { live: false, created: 0, updated: 0, deleted: 0, sent: 0, failed: 0 };
   await siteKey(env);
-  const origin = originOf(env);
   // A chunk left "sending" by a Worker that died mid-send goes back in line.
   await db(env).prepare("UPDATE fedi_deliveries SET status = 'queued' WHERE status = 'sending' AND next_at < ?").bind(nowSeconds() - STUCK_SENDING).run();
-  const noted = await noteNewPosts(env);
-  const changes = await reconcile(env, origin);
-  const delivered = await deliverChunks(env, null, chunks);
-  return { live: true, noted, ...changes, ...delivered };
+  await noteNewPosts(env);
+  const blocked = await blockedDomains(env);
+  const changes = await reconcile(env, originOf(env), blocked);
+  return { live: true, ...changes, ...await deliverChunks(env, blocked, chunks) };
 }

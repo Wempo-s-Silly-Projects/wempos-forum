@@ -196,6 +196,9 @@ export const SETTINGS = Object.freeze([
   setting("welcome_banner_new_member_days", "basic", INT, 7, "welcomeBannerNewMemberDays", { min: 0, max: 365 }),
   setting("send_welcome_message", "users", BOOL, true, "sendWelcomeMessage"),
   setting("welcome_message_text", "users", STRING, "", "welcomeMessageText", { maxLength: 200 }),
+  // What other servers send waits for an admin (fediverse module).
+  setting("fediverse_review_replies", "spam", BOOL, true, "fediverseReviewReplies"),
+  setting("fediverse_review_threads", "spam", BOOL, true, "fediverseReviewThreads"),
   // Auto-translate with Gemma instead of m2m100 (the translate module must be on too).
   setting("translation_use_gemma", "localization", BOOL, false, "translationUseGemma"),
   // Readers' browsers translate by themselves (api/translate-models.js).
