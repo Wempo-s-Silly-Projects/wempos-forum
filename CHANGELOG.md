@@ -15,6 +15,8 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 - The maintenance page plays some calm music while you wait. Where the browser
   blocks that, it starts at your first tap or key. There's a mute button, and it
   remembers what you picked.
+- Saturday Fools is back: on Saturday, January 2 every profile picture stands on
+  its head. Point at one and it gets back up. Gone at midnight.
 
 ### Changed
 
