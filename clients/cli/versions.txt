@@ -467,6 +467,7 @@ PUT /api/shared-drafts/{draft}
 POST /api/shared-drafts/{draft}/claim
 GET /api/legal/copyright
 GET /api/legal/privacy
+GET /api/legal/take-it-down
 GET /api/legal/terms
 POST /api/take-it-down
 GET /api/top-lists
