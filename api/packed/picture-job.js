@@ -40,9 +40,10 @@ import { MAX_FAILURES, runnableJob } from "../import/jobs.js";
 import { MISSING_REASONS } from "../import/source.js";
 import { oldForumPictures } from "../import/staged.js";
 import { readPicture } from "../import/write-posts.js";
+import { changeStatements } from "./changes.js";
 import { movePicturesStatements } from "./pictures.js";
 import { packedPost } from "./read.js";
-import { bytesFromHex } from "./store.js";
+import { bytesFromHex, forgetPackedForums } from "./store.js";
 
 export const DAILY_PICTURE_ROWS = 20_000;
 /** Two a minute use up the day's rows, and leave the minute's 50 queries room for the other jobs. */
@@ -196,7 +197,9 @@ class PictureRun {
       ...job, next: n + 1, tries: 0, brought: job.brought + (picture.bytes ? 1 : 0),
       missing: reason ? { ...job.missing, [reason]: (job.missing[reason] ?? 0) + 1 } : job.missing,
     };
-    const results = await this.db.batch([...statements, this.saveStatement(n + 1, estimate)]);
+    // Whoever keeps the finished page makes it again, with the picture on it.
+    const fresh = statements.length ? await changeStatements(this.env, [{ kind: "fresh", ref: line.post, root: line.root }]) : [];
+    const results = await this.db.batch([...statements, ...fresh, this.saveStatement(n + 1, estimate)]);
     this.charge(results, estimate);
     this.dbBytes = sizeAfter(results) || this.dbBytes;
     return true;
@@ -222,6 +225,8 @@ export async function runPackedPictureTick(env, nowMs = Date.now(), deps = {}) {
   if (!job || job.leaseUntil >= now) return { ran: false };
   // Switched off, or an ordinary import needs this minute's requests.
   if (!(await isModuleOn(env, "community-import")) || await runnableJob(database)) return { ran: false };
+  // What this copy of the Worker remembers may be from before this forum opened.
+  forgetPackedForums(env);
   const run = new PictureRun(env, job, { nowMs, fetch: deps.fetch ?? ((url, init) => fetch(url, init)) });
   if (!run.hasRoom(MOST_ROWS)) return { ran: false };
   const lease = await database.prepare("UPDATE packed_picture_jobs SET lease_until = ?, tries = tries + 1 WHERE forum_id = ? AND lease_until < ?")

@@ -206,7 +206,9 @@ class Step {
     // Whose reply it was only its pack knows: to see if they were erased, and to count what goes with it.
     const unknown = above.filter((id) => !live.has(id) && (gone.has(id) ? id !== part.root : state.erased.size));
     if (!unknown.length) return;
-    const packs = await readable("packed_threads", unknown[0], async () => Promise.all((await rowsWith(this.#env, "packed_threads", unknown)).map(openPack)));
+    // Outside of readable(): a database that doesn't answer isn't a damaged pack, this step has to come again.
+    const found = await rowsWith(this.#env, "packed_threads", unknown);
+    const packs = await readable("packed_threads", unknown[0], () => Promise.all(found.map(openPack)));
     if (!packs) return;
     this.opened += packs.length;
     for (const id of unknown) {

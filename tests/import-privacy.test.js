@@ -70,7 +70,7 @@ function phpbb(boards, acl, more = {}) {
     phpbb_acl_options: { cols: "auth_option_id auth_option", rows: [[13, "f_list"], [20, "f_read"], [21, "f_reply"]] },
     phpbb_acl_roles_data: { cols: "role_id auth_option_id auth_setting", rows: [[17, 13, 1], [17, 20, 1], [16, 13, 0], [16, 20, 0], [15, 13, 1]] },
     phpbb_acl_users: { cols: "user_id forum_id auth_option_id auth_role_id auth_setting", rows: [] },
-    phpbb_user_group: { cols: "group_id user_id user_pending", rows: [[1, 1, 0], [2, 7, 0], [6, 1, 1]] },
+    phpbb_user_group: { cols: "group_id user_id group_leader user_pending", rows: [[1, 1, 0, 0], [2, 7, 0, 0], [6, 1, 0, 1]] },
     phpbb_forums: { cols: "forum_id parent_id forum_name forum_type forum_password", rows: boards.map(([id, parent, pass]) => [id, parent, `Board ${id}`, 1, pass ?? ""]) },
     phpbb_topics: { cols: "topic_id forum_id topic_title topic_first_post_id topic_visibility", rows: boards.map(([id]) => [id, id, `title secret${id}.`, id, 1]) },
     phpbb_users: { cols: "user_id username user_regdate user_type", rows: boards.map(([id]) => [`10${id}`, `user${id}`, 1, 0]) },
@@ -216,9 +216,9 @@ function flarum(tags, discussionTags, permissions, ids) {
     group_permission: { cols: "group_id permission", rows: permissions },
     tags: { cols: "id name parent_id position is_restricted", rows: tags },
     discussion_tag: { cols: "discussion_id tag_id", rows: discussionTags },
-    discussions: { cols: "id title slug first_post_id is_private is_approved", rows: ids.map((id) => [id, `title secret${id}.`, "", id, 0, 1]) },
+    discussions: { cols: "id title slug first_post_id is_private is_approved hidden_at", rows: ids.map((id) => [id, `title secret${id}.`, "", id, 0, 1, null]) },
     users: { cols: "id username joined_at", rows: ids.map((id) => [`10${id}`, `user${id}`, "2024-01-01 00:00:00"]) },
-    posts: { cols: "id discussion_id user_id number created_at type content is_private is_approved", rows: ids.map((id) => [id, id, `10${id}`, 1, "2024-01-01 00:00:00", "comment", `<t>secret${id}.</t>`, 0, 1]) },
+    posts: { cols: "id discussion_id user_id number created_at type content is_private is_approved hidden_at", rows: ids.map((id) => [id, id, `10${id}`, 1, "2024-01-01 00:00:00", "comment", `<t>secret${id}.</t>`, 0, 1, null]) },
   };
 }
 const TAGS = [[11, "Open", null, 0, 0], [12, "Staff", null, 1, 1], [13, "Staff child", 12, null, 0], [14, "Guests may", null, 2, 1]];

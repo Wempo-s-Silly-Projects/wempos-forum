@@ -32,7 +32,7 @@ import { readForum } from "../public/js/import-readers/pack-forum.js";
 import { sendForum } from "../public/js/import-readers/upload-run.js";
 import { openLines, openPack } from "../public/js/shared/thread-pack.js";
 import { readPackedRow } from "../public/js/shared/packed-rows.js";
-import { all, call, count, importWorld, row, seedUser, session } from "./helpers/import.js";
+import { all, call, count, importWorld, pageChanges, row, seedUser, session } from "./helpers/import.js";
 
 const PEOPLE = ["ann", "ben", "cat", "dan"];
 const START = 1_200_000_000;
@@ -40,8 +40,6 @@ const REQUEST = {
   source: "mybb", communityName: "old place", oldSiteUrl: "https://old.example.com", harmlessAddons: [], sampleMatches: true, fileBytes: 1,
   consent: { ownerOfForum: true, membersTold: true },
 };
-const CHANGES = "CREATE TABLE page_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, ref INTEGER, root INTEGER, word TEXT, bumps INTEGER DEFAULT 0, at INTEGER)";
-
 /** Topics as { by, pinned, replies: [[author, answers which reply (0 = the topic), text], ...] }. */
 async function* batchesOf(topics) {
   yield {
@@ -64,7 +62,7 @@ async function* batchesOf(topics) {
 async function packedWorld(topics, { withChanges = true } = {}) {
   const made = await importWorld();
   const { env, io } = made;
-  if (withChanges) row(env, CHANGES);
+  pageChanges(env, { isThere: withChanges });
   row(env, "INSERT INTO instance_modules (id, enabled, updated_at) VALUES ('bulk-actions', 1, 1)");
   forgetOwnerConfig();
   const as = await session(env, seedUser(env, { username: "newcomer" }));
@@ -364,7 +362,7 @@ test("opening and waking write down what changed", async () => {
 test("opening raises the guest copies' number once, together with its row", async () => {
   let gen;
   const made = await importWorld();
-  row(made.env, CHANGES);
+  pageChanges(made.env, { isThere: true });
   const io = { ...made.io, json: async (path, body) => {
     if (!path.endsWith("/open")) return made.io.json(path, body);
     gen = generation(made.env);

@@ -67,7 +67,7 @@ const POSITIONS = {
   // The post a discussion starts with is no comment there, so it isn't counted.
   vanilla: ({ path }) => ({ ...page(found(/\/p(\d+)\/?$/, path)), isWithoutFirst: true }),
   nodebb: ({ path, query }) => (query.has("page") ? page(numberIn(query.get("page"))) : { number: found(/\/topic\/\d+\/[^/]+\/(\d+)\/?$/, path) }),
-  discourse: ({ path, query }) => numbered(found(/\/(?:[tn]\/(?:[^/]*[^/\d][^/]*\/)?|raw\/)\d+\/(\d+)(?:\.\w+)?\/?$/, path), query),
+  discourse: ({ path, query }) => numbered(found(/\/(?:[tn]\/(?!0\/\d+$)(?:(?:0|[^/]*[^/\d][^/]*)\/)?|raw\/)\d+\/(\d+)(?:\.\w+)?\/?$/, path), query),
   flarum: ({ path, query }) => numbered(found(/\/(?:d|blog)\/\d+(?:-[^/]*)?\/(\d+)\/?$/, path) || numberIn(query.get("near")), query),
   invision({ path, query }) {
     const start = numberIn(query.get("st")) || found(/\/page__(?:[^/]*__)?st__(\d+)/, path) || found(/\/t\d+-(\d+)\.html$/, path);

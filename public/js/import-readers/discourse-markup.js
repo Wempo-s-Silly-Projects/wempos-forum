@@ -44,6 +44,7 @@ const SAFE_LINK = /^(https?:\/\/|mailto:)/i;
 const CODE_MARK = "\u0001";
 /** Nested blocks unwrap innermost first; this caps the passes. */
 const MAX_NESTING = 20;
+const STOPS = /[\]\n]/g;
 
 /** Discourse's upload:// short name -> sha1 hex (40 chars), or null. */
 export function sha1FromBase62(encoded) {
@@ -147,7 +148,13 @@ function image(ctx, alt, src, quoted) {
 
 const MD_IMAGE = /!\[([^[\]\n]*)\]\(\s*<?([^)\s>]{1,2000})>?(?:\s+"[^"\n]*")?\s*\)/g;
 const HTML_IMG = /<img\b[^>]*>/gi;
-const BB_IMG = /\[img\]([\s\S]*?)\[\/img\]/gi;
+
+/** replace() for a pattern that runs to the next `last`: what comes after the
+ *  final one can't match, and trying every start in it would take forever. */
+function replaceUpTo(s, last, pattern, render) {
+  const end = s.lastIndexOf(last) + 1;
+  return s.slice(0, end).replace(pattern, render) + s.slice(end);
+}
 
 function attr(tag, name) {
   const m = new RegExp(`\\b${name}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s>]+))`, "i").exec(tag);
@@ -155,10 +162,9 @@ function attr(tag, name) {
 }
 
 function images(s, ctx, quoted) {
-  return s
-    .replace(MD_IMAGE, (_m, alt, src) => image(ctx, alt, src, quoted))
-    .replace(HTML_IMG, (tag) => image(ctx, attr(tag, "alt"), attr(tag, "src"), quoted))
-    .replace(BB_IMG, (_m, src) => image(ctx, "", src, quoted));
+  const linked = s.replace(MD_IMAGE, (_m, alt, src) => image(ctx, alt, src, quoted));
+  const tagged = replaceUpTo(linked, ">", HTML_IMG, (tag) => image(ctx, attr(tag, "alt"), attr(tag, "src"), quoted));
+  return replaceTags(tagged, "img", "plain", (_v, src) => image(ctx, "", src, quoted));
 }
 
 /** [name.pdf|attachment](upload://...) and [text](/uploads/...) links. */
@@ -177,26 +183,75 @@ function quoteName(value) {
   return (v.split(",")[0] ?? "").trim();
 }
 
+/** Finds the next "]" or line end from a place on. Asked from left to right:
+ *  one answer serves every tag before it. */
+function nextStop(s) {
+  let stop = -1;
+  return (from) => {
+    if (stop < from) {
+      STOPS.lastIndex = from;
+      stop = STOPS.exec(s)?.index ?? s.length;
+    }
+    return stop;
+  };
+}
+
+/**
+ * Replaces [tag]...[/tag], each open tag with the first close tag after it.
+ * One walk over the text: a pattern would look for the end of every open tag
+ * again, and take seconds for a post full of tags that never end.
+ * `head` says which open tags count. "plain": [tag]. "value": [tag=value].
+ * "block": those and [tag words], with only the innermost pairs replaced.
+ */
+function replaceTags(s, tag, head, render) {
+  const tokens = new RegExp(`\\[${tag}(?=[=\\s\\]])|\\[/${tag}\\]`, "gi");
+  const lineStop = nextStop(s);
+  const secondStop = nextStop(s);
+  /** Where an open tag ends and its value, or null for one that doesn't count. */
+  const readHead = (after) => {
+    if (head === "plain") return s[after] === "]" ? { end: after + 1, value: "" } : null;
+    const hasValue = s[after] === "=";
+    if (head === "value" && !hasValue) return null;
+    let close = lineStop(after);
+    const value = hasValue ? s.slice(after + 1, close) : "";
+    if (head === "value" && value === "") return null;
+    // A block's tag may go on for one more line after its value.
+    if (head === "block" && s[close] === "\n" && (hasValue || close === after)) close = secondStop(close + 1);
+    return s[close] === "]" ? { end: close + 1, value } : null;
+  };
+  let out = "";
+  let done = 0;
+  let open = null;
+  for (let m = tokens.exec(s); m !== null; m = tokens.exec(s)) {
+    if (open !== null && m.index < open.end) continue;
+    if (m[0][1] !== "/") {
+      if (open !== null && head !== "block") continue;
+      const read = readHead(tokens.lastIndex);
+      open = read && { ...read, start: m.index };
+    } else if (open !== null) {
+      out += s.slice(done, open.start) + render(open.value, s.slice(open.end, m.index));
+      done = tokens.lastIndex;
+      open = null;
+    }
+  }
+  return out + s.slice(done);
+}
+
 /** Unwraps [tag ...]...[/tag] innermost first. */
 function unwrap(s, tag, render) {
-  const re = new RegExp(`\\[${tag}(?:=([^\\]\\n]*))?(?:\\s[^\\]\\n]*)?\\]((?:(?!\\[${tag}[=\\s\\]])[\\s\\S])*?)\\[\\/${tag}\\]`, "gi");
   let cur = s;
   for (let i = 0; i < MAX_NESTING; i++) {
-    const next = cur.replace(re, (_m, value, inner) => render(value ?? "", inner));
+    const next = replaceTags(cur, tag, "block", render);
     if (next === cur) return cur;
     cur = next;
   }
   return cur;
 }
 
-function trimBlock(s) {
-  return s.replace(/^\s*\n/, "").replace(/\n\s*$/, "").trim();
-}
-
 function blocks(s, ctx) {
   let out = unwrap(s, "quote", (value, inner) => {
     const name = quoteName(value);
-    const body = trimBlock(uploadLinks(images(inner, ctx, true), ctx, true)).replace(/\n{3,}/g, "\n\n");
+    const body = uploadLinks(images(inner, ctx, true), ctx, true).trim().replace(/\n{3,}/g, "\n\n");
     const lines = body === "" ? [] : body.split("\n");
     const [first = "", ...rest] = lines;
     const head = name === "" ? `> ${first}` : `> @${name}: ${first}`;
@@ -204,7 +259,7 @@ function blocks(s, ctx) {
   });
   out = unwrap(out, "details", (value, inner) => {
     const summary = value.trim().replace(/^"([^"]*)".*$/, "$1").replace(/^'([^']*)'.*$/, "$1").trim();
-    const body = trimBlock(inner);
+    const body = inner.trim();
     return `\n\n${summary === "" ? "" : `**${summary}**\n\n`}${body}\n\n`;
   });
   out = unwrap(out, "spoiler", (_v, inner) => {
@@ -213,20 +268,17 @@ function blocks(s, ctx) {
   });
   out = unwrap(out, "poll", (_v, inner) => {
     ctx.polls++;
-    return `\n\n${trimBlock(inner)}\n\n`;
+    return `\n\n${inner.trim()}\n\n`;
   });
   out = unwrap(out, "wrap", (_v, inner) => inner);
   return out;
 }
 
 function bbcodeInline(s) {
-  return s
-    .replace(/\[b\]([\s\S]*?)\[\/b\]/gi, "**$1**")
-    .replace(/\[i\]([\s\S]*?)\[\/i\]/gi, "*$1*")
-    .replace(/\[s\]([\s\S]*?)\[\/s\]/gi, "~~$1~~")
-    .replace(/\[u\]([\s\S]*?)\[\/u\]/gi, "$1")
-    .replace(/\[url=([^\]\n]+)\]([\s\S]*?)\[\/url\]/gi, (_m, href, text) => safeLink(text, href.replace(/^["']|["']$/g, "")))
-    .replace(/\[url\]([\s\S]*?)\[\/url\]/gi, (_m, href) => safeLink("", href));
+  let out = s;
+  for (const [tag, mark] of [["b", "**"], ["i", "*"], ["s", "~~"], ["u", ""]]) out = replaceTags(out, tag, "plain", (_v, text) => mark + text + mark);
+  out = replaceTags(out, "url", "value", (href, text) => safeLink(text, href.replace(/^["']|["']$/g, "")));
+  return replaceTags(out, "url", "plain", (_v, href) => safeLink("", href));
 }
 
 function finish(s, ctx) {
@@ -466,7 +518,7 @@ const DATE_PARTS = /\d{4}-\d{2}-\d{2}(?:T[\d:]+)?|\b\d{1,2}:\d{2}(?::\d{2})?\b|(
 /** The settings of a code never stood on the page as typed. A date keeps its
  *  day, time and place; the rest goes. */
 function withoutSettings(line, page) {
-  return line.replace(SETTINGS, (code) => {
+  return replaceUpTo(line, "]", SETTINGS, (code) => {
     if (wordsOf(code).every((word) => page.includes(word))) return code;
     return DATE_CODES.has((CODE_NAME.exec(code)?.[1] ?? "").toLowerCase()) ? (code.match(DATE_PARTS) ?? []).join(" ") : "";
   });
@@ -475,7 +527,7 @@ function withoutSettings(line, page) {
 /** true: every word is on the page; false: one isn't; null: no words to go by. */
 function isOnPage(line, page, source) {
   const inSource = FENCE_LINE.test(line) ? line : LONE_LINK.exec(line)?.[1];
-  const words = wordsOf(inSource ?? line.replace(QUOTED_NAME, "").replace(SETTINGS, " ").replace(/\(image(?=[:)])/g, "("));
+  const words = wordsOf(inSource ?? replaceUpTo(line.replace(QUOTED_NAME, ""), "]", SETTINGS, () => " ").replace(/\(image(?=[:)])/g, "("));
   if (words.length === 0) return null;
   return words.every((word) => (inSource === undefined ? page : source).includes(word));
 }

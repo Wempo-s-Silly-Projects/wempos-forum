@@ -55,7 +55,7 @@ import { flarumTime as utcTime } from "./flarum-markup.js";
 import { CustomCodes } from "./hidden-text.js";
 import { htmlText } from "./html-tree.js";
 import { vanillaPasswordHash } from "./old-passwords.js";
-import { closedBoardItem, closedPostItem, listPrivateMessages, needPermissionTables } from "./privacy.js";
+import { closedBoardItem, closedPostItem, columnsNeeded, listPrivateMessages, needColumns, needPermissionTables, SeenColumns } from "./privacy.js";
 import { rows } from "./sql-dump.js";
 import { convertVanillaText } from "./vanilla-markup.js";
 
@@ -67,6 +67,23 @@ const CORE = ["comment", "discussion", "user"];
 const OTHERS = /(?:user|tag|activity|group|default)(?:discussion|comment|category|media)$/;
 const KNOWN_TABLES = new Set([...PASS1, ...CORE, "userdiscussion", "usercomment", "tagdiscussion", "draft", "contentdraft"]);
 const ADDONS = { topic: ["discussion_id"], post: ["comment_id"], known: KNOWN_TABLES };
+/** Who may read what stands in these, in every version from 2.0.17 on
+ *  (applications/vanilla/settings/structure.php, tags Vanilla_2.0.17.7,
+ *  2.1.12p3, 2.8.3 and 2022.001-oss of https://github.com/prosembler/vanilla, read 2026-12-31). */
+const COLUMNS = {
+  have: { discussion: ["CategoryID"], permission: ["JunctionTable", "JunctionID"] },
+  filled: { category: ["CategoryID"], discussion: ["DiscussionID"], permission: ["RoleID"], role: ["RoleID"] },
+};
+/** Before that (tag Vanilla_2.0.13) a category had only rights of its own: that same file turns
+ *  the "CategoryID" its rows went by into "PermissionCategoryID". */
+const SHARED_RIGHTS = { filled: { category: ["PermissionCategoryID"] } };
+/** Tags Vanilla_2.3 to 2024.021 have both of a role's (applications/dashboard/
+ *  settings/structure.php), Vanilla_2.2.3.4 and older neither. */
+const ROLE_TYPES = { have: { role: ["Type"] } };
+/** Private groups were an add-on with a table of its own; no tag up to
+ *  2022.001-oss gives a discussion a GroupID without it. */
+const GROUPS = { have: { discussion: ["GroupID"] } };
+const COMMENT_COLUMNS = { have: { comment: ["DateDeleted"] } };
 const ROOT = "-1";
 const NEWS_NAME = /announce|news|updates/i;
 const LOG_ID = "log:*";
@@ -112,6 +129,8 @@ export class VanillaGuest {
   /** From before roles had a type (2.1): role 2, and what user 0 was given. */
   oldRoles = new Set(["2"]);
   typed = false;
+  /** The column of Category that its rows go by. */
+  goesBy = new Set();
   /** Category -> the roles that may read it. */
   readers = new Map();
 
@@ -124,6 +143,7 @@ export class VanillaGuest {
     } else if (suffix === "permission") {
       if (str(row.JunctionTable).toLowerCase() !== "category") return;
       const id = str(row.JunctionID);
+      this.goesBy.add(str(row.JunctionColumn));
       const list = this.readers.get(id) ?? new Set();
       this.readers.set(id, list);
       if (num(row[VIEW]) === 1) list.add(str(row.RoleID));
@@ -198,6 +218,7 @@ async function firstPass(reopen, options) {
   const tables = new Set();
   const names = new Map();
   const buckets = new Map();
+  const seen = new SeenColumns();
   const given = options.prefix?.toLowerCase();
   const marks = new AddonMarks(ADDONS);
   const whereIs = (table) => (OTHERS.test(table) ? null : splitTable(table, PASS1, given));
@@ -210,7 +231,8 @@ async function firstPass(reopen, options) {
     see(t);
     marks.create(t.toLowerCase(), columns.map(snake));
   };
-  for await (const { table: typed, row } of rows(reopen(), want, { onCreateTable })) {
+  const onColumns = (t, columns, nulls) => seen.hear(t.toLowerCase(), columns, nulls);
+  for await (const { table: typed, row } of rows(reopen(), want, { onCreateTable, onColumns })) {
     const table = typed.toLowerCase();
     if (!tables.has(table)) see(typed);
     if (marks.wants(table)) marks.add(table, snakeRow(row));
@@ -227,9 +249,13 @@ async function firstPass(reopen, options) {
   needPermissionTables(tables, prefix, ["permission", "role", "category"], "Vanilla");
   options.onAddons?.(null);
   const data = buckets.get(prefix) ?? emptyCollected();
+  needColumns(seen, prefix, COLUMNS, "Vanilla");
+  if (![...data.guest.goesBy].every((name) => name === "CategoryID")) needColumns(seen, prefix, SHARED_RIGHTS, "Vanilla");
+  if (seen.has(`${prefix}role`, "PersonalInfo")) needColumns(seen, prefix, ROLE_TYPES, "Vanilla");
+  if (tables.has(`${prefix}group`)) needColumns(seen, prefix, GROUPS, "Vanilla");
   hideMarked(data.discussions, marks.marked("topic", prefix));
   data.markedPosts = marks.marked("post", prefix);
-  return { data, tableOf: (suffix) => new Set([names.get(prefix + suffix)]) };
+  return { data, prefix, tableOf: (suffix) => new Set([names.get(prefix + suffix)]) };
 }
 
 class Places {
@@ -288,7 +314,9 @@ function emitPolls(ctx) {
 
 /** Stream a Vanilla export as bundle batches. */
 export async function* readVanilla(reopen, options = {}) {
-  const { data, tableOf } = await firstPass(reopen, options);
+  const { data, prefix, tableOf } = await firstPass(reopen, options);
+  const needed = columnsNeeded(prefix, COMMENT_COLUMNS, "Vanilla");
+  const onColumns = (t, columns, nulls) => needed(t.toLowerCase(), columns, nulls);
   const out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
   const members = new MemberBook();
   for (const { id, name, ...more } of data.users.values()) {
@@ -303,7 +331,7 @@ export async function* readVanilla(reopen, options = {}) {
   emitPolls(ctx);
 
   for (const [table, convert] of [["discussion", convertStart], ["comment", convertComment]]) {
-    for await (const { row } of rows(reopen(), tableOf(table))) {
+    for await (const { row } of rows(reopen(), tableOf(table), { onColumns })) {
       convert(row, ctx).forEach((post) => out.post(post));
       const full = out.take();
       if (full) yield full;

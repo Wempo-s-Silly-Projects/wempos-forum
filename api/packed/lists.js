@@ -32,6 +32,7 @@ const POSTS_PER_FILE = 2000;
 /** Rows of a list (1,000 threads each) one page may open while it skips what doesn't show. */
 const MAX_LIST_ROWS = 4;
 const MORE_THAN_NEEDED = 5;
+const WIDER = 4;
 
 /** A count of replies, minus the ones with somebody unseen on either end: [[level, a, b, n], ...]. */
 export const tallySum = (tally, unseen) => tally.reduce((sum, [, a, b, n]) => (unseen.has(a) || unseen.has(b) ? sum : sum + n), 0);
@@ -87,10 +88,15 @@ export async function packedPage(env, { scope, after, limit, hidden, since = nul
   if (!limit) return [];
   const unseen = await withErased(env, hidden);
   const page = [];
+  // Hardly ever more than one look. When most of them don't show, each look is
+  // wider: a few big questions, because a request may only ask 50.
+  let step = limit + MORE_THAN_NEEDED;
   for await (const found of entriesAfter(env, scope, after)) {
     const entries = since === null ? found : found.filter(({ at }) => at >= since);
-    for (let from = 0; from < entries.length && page.length < limit; from += limit + MORE_THAN_NEEDED) {
-      const part = entries.slice(from, from + limit + MORE_THAN_NEEDED);
+    for (let from = 0; from < entries.length && page.length < limit;) {
+      const part = entries.slice(from, from + step);
+      from += step;
+      step *= WIDER;
       const cards = await packedCardsOf(env, part.map(({ id }) => id));
       for (const card of cards.values()) {
         if (unseen.has(card.author) || (onlyUnanswered && tallySum(card.tally, unseen))) continue;

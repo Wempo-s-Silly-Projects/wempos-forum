@@ -86,6 +86,7 @@
   "dependencies": {
     "@libsql/client": "^0.18.0",
     "@modelcontextprotocol/server": "^2.6.0",
+    "@noble/hashes": "2.5.1",
     "@simplewebauthn/server": "^14.2.1",
     "acorn": "8.19.2",
     "age-encryption": "0.4.0",

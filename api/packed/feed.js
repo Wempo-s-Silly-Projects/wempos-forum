@@ -48,6 +48,7 @@ async function namesNow(env, ids) {
 async function readPack(env, { bytes, last }, { from, room, unseen }) {
   const pack = await openPack(bytes);
   const parts = pack.parts.map(([first]) => pack.part(first)).filter(({ posts }) => posts.at(-1).id >= from);
+  if (!parts.length) return { posts: [], last };
   const state = await packedState(env, parts[0].root, parts.at(-1).last);
   const found = [];
   let thread = null;
@@ -83,7 +84,11 @@ export async function packedPostsAfter(env, cursor, limit) {
     if (!forum) break;
     const from = Math.max(done + 1, forum.firstPost);
     const row = await rangeWith(env, "packed_threads", from);
-    if (!row) throw new Error(`no pack has post ${from}.`);
+    if (!row) { // that pack was cleaned away
+      const next = await db(env).prepare("SELECT MIN(first_id) AS id FROM packed_threads WHERE first_id BETWEEN ? AND ?").bind(from, forum.lastPost).first();
+      done = next.id === null ? forum.lastPost : Number(next.id) - 1;
+      continue;
+    }
     const read = await readPack(env, row, { from, room: limit - posts.length, unseen });
     posts.push(...read.posts);
     done = read.last;

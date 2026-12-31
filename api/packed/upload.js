@@ -194,7 +194,7 @@ async function reserve(request, env) {
 // twice (a retry), and the second changes nothing.
 const range = (table, kind) => ({
   sql: `INSERT OR REPLACE INTO ${table} (first_id, last_id, data) SELECT value ->> 0, value ->> 1, unhex(value ->> 2) FROM json_each(?1), packed_forums f ` +
-    `WHERE f.id = ?2 AND f.status = 'filling' AND value ->> 0 >= f.first_${kind} AND value ->> 1 <= f.last_${kind}`,
+    `WHERE f.id = ?2 AND f.status = 'filling' AND value ->> 0 >= f.first_${kind} AND value ->> 0 <= value ->> 1 AND value ->> 1 <= f.last_${kind}`,
 });
 const threads = range("packed_threads", "post");
 const keyed = (table, columns) => ({
@@ -207,7 +207,8 @@ const TABLES = Object.freeze({
   cards: range("packed_cards", "post"),
   members: range("packed_members", "member"),
   secrets: { ...range("packed_secrets", "member"), isSecret: true },
-  lists: keyed("packed_lists", ["scope", "low_at", "low_id"]),
+  // Its key has no forum in it, so an id of another forum could take that one's place.
+  lists: { sql: `${keyed("packed_lists", ["scope", "low_at", "low_id"]).sql} AND value ->> 2 BETWEEN f.first_post AND f.last_post` },
   links: keyed("packed_links", ["kind", "first_key"]),
   names: keyed("packed_names", ["first_key"]),
   missing: keyed("packed_missing", ["seq"]),

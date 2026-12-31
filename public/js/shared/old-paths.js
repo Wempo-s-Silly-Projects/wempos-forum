@@ -73,6 +73,7 @@ const RULES = {
   discourse: [
     { path: at("/t/external_id/", "") }, // another system's id
     { path: at(`/raw/${ID}(?:/\\d+)?`), topic: 1 }, // a post's plain text
+    { path: at(`/[tn]/0/${ID}(?:/\\d+)?`), topic: 1 }, // no topic is number 0, so that's the title
     { path: at(`/p/${ID}(?:/\\d+)?`), post: 1 },
     { path: at(`/[tn]/(?:[^/]*[^/\\d][^/]*/)?${ID}(?:/(?:\\d+|last|print|summary|unread))?(?:\\.(?:rss|json))?`), topic: 1 },
   ],
@@ -161,6 +162,7 @@ function applyRules(rules, path, query, search) {
 /** "/forum/t/12" -> itself, "/t/12", "/12". */
 export function withoutFolders(path) {
   const parts = path.split("/").filter(Boolean);
+  if (!parts.length) return ["/"];
   const end = path.endsWith("/") ? "/" : "";
   return Array.from({ length: Math.min(MAX_FOLDERS + 1, Math.max(1, parts.length)) }, (_, drop) => `/${parts.slice(drop).join("/")}${end}`);
 }
@@ -177,7 +179,7 @@ function decoded(path) {
 export function readAddress(pathname, search) {
   const plain = search.replaceAll("&amp;", "&"); // copied out of a page's source
   // XenForo, Invision and MyBB's archive can hold the path in the query: /index.php?threads/slug.12/, "index.php" or not. Vanilla too: ?p=/discussion/12
-  const [whole, inQuery] = (/(^|\/)(?:index\.php)?$/.test(pathname) && /^\?(?:p=(?:\/|%2F))?(\/?[a-z][a-z0-9_-]*(?:\/|%2F)[^&=?]*|thread-[\d-]+\.html)/i.exec(plain)) ||
+  const [whole, inQuery] = (/(^|\/)(?:index\.php)?$/.test(pathname) && /^\?(?:p=(?:\/|%2F))?(\/?[a-z][a-z0-9_-]*(?:\/|%2F)[^&=?]*|(?:t|f|thread|forum)-[\d-]+(?:p-\d+)?\.html)/i.exec(plain)) ||
     // vBulletin 4: /showthread.php?12-title/page2&p=99
     (/\/(?:showthread|printthread)\.php$/.test(pathname) && /^\?(\d{1,15}(?:-[^&=]*)?)(?=&|$)/.exec(plain)) || [""];
   const path = decoded(inQuery ? pathname.replace(/index\.php$/, "").replace(/\.php$/, "$&/") + inQuery : pathname);

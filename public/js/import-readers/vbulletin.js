@@ -39,8 +39,14 @@
 //   pass 1 (a few bytes each), the words (text) in pass 2.
 //   Only what sits under the forum root comes; blogs, groups, articles
 //   and profile messages are listed as left out.
-import { ClosedBoards, listPrivateMessages, needPermissionTables } from "./privacy.js";
+// All versions: "Users to be Globally Ignored" (Tachy Goes to Coventry), the
+//   setting "globalignore", is a list of member numbers with spaces between
+//   them. Only staff saw what those wrote, so it stays behind. (Name:
+//   https://vb5support.com/administration/AdminCP/settings/Options/user-banning-options,
+//   form: https://www.vbulletin.com/docs/html/main/vboptions_group_banning)
+import { ClosedBoards, columnsNeeded, isKept, isShown, listPrivateMessages, needColumns, needPermissionTables, SeenColumns } from "./privacy.js";
 import { AddonMarks, hideMarked, saysHidden } from "./addon-marks.js";
+import { UNLISTED_ADDONS } from "./addons.js";
 import { parseBbcode } from "./bbcode.js";
 import { Batcher, DEFAULT_BATCH_SIZE, guestId, MemberBook, num, pickPrefix, siteBase, splitTable, str, TopicOrderer } from "./common.js";
 import { CustomCodes, withoutHidden } from "./hidden-text.js";
@@ -60,6 +66,20 @@ const OWN_TABLES = new Set([...PASS1, ...CORE, ...CORE5, "moderation", "threadre
 /** Columns of the forum's own that the reader judges itself. */
 const OWN_COLUMNS = new Set(["visible", "approved"]);
 const VISIBLE = 1;
+const IGNORE_LIST = "globalignore";
+/** Who may read what stands in these. The converters above read "visible" in
+ *  every 3.x and 4.x. A file is "visible" in 3 and has a "state" in 4. */
+const RIGHTS = { usergroup: ["usergroupid", "forumpermissions"], setting: ["varname"], contenttype: ["contenttypeid", "class"] };
+const COLUMNS = {
+  have: { forum: ["password"], thread: ["visible", "postuserid"], attachment: [["visible", "state"], ["postid", "contenttypeid"]], setting: ["value"] },
+  filled: { ...RIGHTS, forum: ["forumid", "parentid"], forumpermission: ["forumid", "usergroupid", "forumpermissions"], thread: ["threadid", "forumid"], deletionlog: ["primaryid", "type"] },
+};
+const POST_COLUMNS = { have: { post: ["visible", "userid"] }, filled: { post: ["postid", "threadid"] } };
+/** In 5 and 6 NULL is a node's normal unpublishdate and deleteuserid. */
+const COLUMNS5 = {
+  have: { node: ["userid", "approved", "showapproved", "showpublished", "viewperms", "protected", "unpublishdate", "deleteuserid"], setting: ["value"] },
+  filled: { ...RIGHTS, node: ["nodeid", "parentid", "contenttypeid"], permission: ["nodeid", "groupid", "forumpermissions"], channel: ["nodeid"] },
+};
 const STUB = 10;
 const RAW_TAGS = new Set(["CODE", "PHP", "HTML", "NOPARSE", "IMG2"]);
 
@@ -310,12 +330,12 @@ export class NodeTable {
 
 const isSet = (v) => v !== null && v !== undefined && str(v) !== "" && str(v) !== "0";
 const says0 = (v) => v !== null && v !== undefined && num(v) === 0;
-const isHiddenRow = (row) => (row.visible !== undefined && row.visible !== null && num(row.visible) !== VISIBLE) || saysHidden(row, OWN_COLUMNS);
+const isHiddenRow = (row) => !isShown(row.visible) || saysHidden(row, OWN_COLUMNS);
 
 function nodeFlags(row) {
-  const hidden = says0(row.approved) || says0(row.showapproved) || says0(row.showpublished) || row.showpublished === null
-    || isSet(row.unpublishdate) || isSet(row.deleteuserid) || isSet(row.protected)
-    || (row.viewperms !== null && row.viewperms !== undefined && num(row.viewperms) < FOR_EVERYONE) || saysHidden(row, OWN_COLUMNS);
+  const hidden = !isShown(row.approved) || !isShown(row.showapproved) || !isShown(row.showpublished)
+    || isSet(row.unpublishdate) || isSet(row.deleteuserid) || isKept(row.protected)
+    || num(row.viewperms) < FOR_EVERYONE || row.userid === null || saysHidden(row, OWN_COLUMNS);
   return (hidden ? HIDDEN : 0) | (says0(row.open) || says0(row.showopen) ? CLOSED : 0) | (isSet(row.sticky) ? STICKY : 0);
 }
 
@@ -324,7 +344,7 @@ function nodeFlags(row) {
 function emptyCollected() {
   return {
     users: new Map(), polls: new Map(), codes: newCodes(), charset: new OldCharset(), languages: new Map(), defaultLanguage: "",
-    groups: [], boardRights: [], attachments: [], types: new Map(), edits: new Map(), products: [], plugins: [], stubs: [],
+    groups: [], boardRights: [], ignored: undefined, attachments: [], types: new Map(), edits: new Map(), products: [], plugins: [], stubs: [],
     // 3 and 4
     forums: new Map(), threads: new Map(), deleted: { thread: new Set(), post: new Set() }, privateMessages: 0,
     // 5 and 6, by node number
@@ -339,7 +359,7 @@ function push(map, key, value) {
 }
 
 const boardFrom = (id, name, parentId, row) => ({
-  id, name, parentId, isLink: str(row.link).trim() !== "", shut: str(row.password) !== "",
+  id, name, parentId, isLink: str(row.link).trim() !== "", shut: row.password === null || str(row.password) !== "",
   holdsTopics: (num(row.options) & BOARD_HOLDS_TOPICS) !== 0, takesNoPosts: (num(row.options) & BOARD_TAKES_POSTS) === 0, html: (num(row.options) & BOARD_ALLOWS_HTML) !== 0,
 });
 
@@ -354,7 +374,7 @@ function collectThread(c, row) {
   c.charset.hear(title);
   c.threads.set(id, {
     id, boardId: str(row.forumid), title, firstPostId: str(row.firstpostid), pinned: num(row.sticky) > 0, locked: open === 0,
-    hidden: isHiddenRow(row), pollId: str(row.pollid), oldPaths: [`/showthread.php?t=${id}`],
+    hidden: isHiddenRow(row), author: row.postuserid === null ? null : str(row.postuserid), pollId: str(row.pollid), oldPaths: [`/showthread.php?t=${id}`],
   });
 }
 
@@ -425,6 +445,7 @@ const COLLECT = {
   setting(c, row) {
     if (str(row.varname) === "languageid") c.defaultLanguage = str(row.value);
     if (str(row.varname) === "maxposts") c.perPage = str(row.value);
+    if (str(row.varname) === IGNORE_LIST) c.ignored = row.value === null ? null : new Set(str(row.value).match(/\d+/g));
   },
   product: (c, row) => { if (isSet(row.active)) c.products.push({ id: str(row.productid), name: str(row.title) || str(row.productid) }); },
   plugin: (c, row) => ownPlugin(c, row.active, row.product, row.title),
@@ -451,6 +472,7 @@ function findForum(tables, given) {
 async function firstPass(reopen, options) {
   const tables = new Set();
   const buckets = new Map();
+  const seen = new SeenColumns();
   // A row about "node 12" means a post in version 5, but an article in 4.
   const byPost = new AddonMarks({ topic: ["threadid", "thread_id"], post: ["postid", "post_id"], known: OWN_TABLES });
   const byNode = new AddonMarks({ topic: [], post: ["nodeid", "node_id"], known: OWN_TABLES });
@@ -460,7 +482,7 @@ async function firstPass(reopen, options) {
     byPost.create(t, columns);
     byNode.create(t, columns);
   };
-  for await (const { table, row } of rows(reopen(), want, { onCreateTable })) {
+  for await (const { table, row } of rows(reopen(), want, { onCreateTable, onColumns: seen.hear })) {
     tables.add(table);
     byPost.add(table, row);
     byNode.add(table, row);
@@ -472,14 +494,24 @@ async function firstPass(reopen, options) {
   }
   const { five, prefix } = findForum(tables, options.prefix);
   const data = buckets.get(prefix) ?? emptyCollected();
+  needColumns(seen, prefix, five ? COLUMNS5 : COLUMNS, "vBulletin");
+  if (data.ignored === null) needColumns(seen, prefix, { filled: { setting: ["value"] } }, "vBulletin");
+  // No board with rights of its own, or no ignore list: that may be how it was,
+  // or rows left out. The owner looks at a sample first.
+  const isUnsure = data.ignored === undefined || !data.boardRights.some(([, , , ofNode]) => ofNode === five);
+  data.ignored ??= new Set();
   // Before version 3.5 there were no products, only edited files nobody can list.
-  options.onAddons?.(tables.has(`${prefix}product`) ? [...data.products, ...data.plugins] : null);
+  const addons = tables.has(`${prefix}product`) ? [...data.products, ...data.plugins] : null;
+  options.onAddons?.(addons && isUnsure ? [...addons, { id: UNLISTED_ADDONS, name: "" }] : addons);
   data.charset.declare(data.languages.get(data.defaultLanguage) ?? [...data.languages.values()][0] ?? "");
   const marks = five ? byNode : byPost;
   return { five, prefix, data, marked: { topic: marks.marked("topic", prefix), post: marks.marked("post", prefix) } };
 }
 
 // ------------------------------------------------------ what both kinds need
+
+/** Written by somebody on the ignore list, or by nobody knows whom. */
+const isIgnored = ({ ignored }, author) => ignored.size > 0 && (author === null || ignored.has(str(author)));
 
 /** Names and titles are kept ready for a page: &amp; and all. */
 const nameOf = (data, s) => decodeEntities(data.charset.fix(s));
@@ -539,7 +571,7 @@ function threadForum(data, marked) {
   const boards = new Map([...data.forums].map(([id, b]) => [id, { ...b, name: nameOf(data, b.name) }]));
   for (const t of data.threads.values()) {
     t.title = nameOf(data, t.title);
-    if (data.deleted.thread.has(t.id)) t.hidden = true;
+    if (data.deleted.thread.has(t.id) || isIgnored(data, t.author)) t.hidden = true;
   }
   hideMarked(data.threads, marked.topic);
   addStubs(data, (id) => data.threads.get(id));
@@ -569,12 +601,12 @@ async function* readThreads(reopen, options, { prefix, data, marked }) {
   for (const a of data.attachments) if (a.type === null || data.types.get(a.type) === "Post") push(attachments, a.postId, a);
   data.attachments = [];
 
-  for await (const { row } of rows(reopen(), new Set([`${prefix}post`]))) {
+  for await (const { row } of rows(reopen(), new Set([`${prefix}post`]), { onColumns: columnsNeeded(prefix, POST_COLUMNS, "vBulletin") })) {
     const id = str(row.postid);
     const topic = data.threads.get(str(row.threadid));
     sendPost(ctx, topic, {
       id,
-      hidden: isHiddenRow(row) || data.deleted.post.has(id) || marked.post.has(id),
+      hidden: isHiddenRow(row) || data.deleted.post.has(id) || isIgnored(data, row.userid) || marked.post.has(id),
       createdAt: num(row.dateline),
       editedAt: data.edits.get(id) ?? 0,
       author() {
@@ -698,6 +730,7 @@ async function* readNodes(reopen, options, { prefix, data, marked }) {
   const { nodes } = data;
   const { cols } = nodes;
   nodes.finish();
+  for (let at = 0; at < nodes.length; at += 1) if (!data.channels.has(cols.id[at]) && isIgnored(data, cols.user[at])) cols.flags[at] |= HIDDEN;
   const { boards, isInForum } = channelBoards(data);
   const guest = guestOf(data, boards, true);
   const closed = new ClosedBoards(boards, (id, asParent) => boards.get(id)?.shut !== true && guest.canRead(id, asParent));

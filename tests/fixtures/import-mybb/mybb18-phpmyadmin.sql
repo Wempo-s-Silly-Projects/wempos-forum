@@ -64,14 +64,16 @@ CREATE TABLE `mybb_forums` (
   `linkto` varchar(180) NOT NULL DEFAULT '',
   `type` char(1) NOT NULL DEFAULT '',
   `pid` smallint(5) UNSIGNED NOT NULL DEFAULT 0,
-  `disporder` smallint(5) UNSIGNED NOT NULL DEFAULT 0
+  `disporder` smallint(5) UNSIGNED NOT NULL DEFAULT 0,
+  `active` tinyint(1) NOT NULL DEFAULT 0,
+  `password` varchar(50) NOT NULL DEFAULT ''
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-INSERT INTO `mybb_forums` (`fid`, `name`, `description`, `linkto`, `type`, `pid`, `disporder`) VALUES
-(1, 'General & Stuff', '', '', 'c', 0, 1),
-(2, 'Chit Chat', 'talk here', '', 'f', 1, 1),
-(3, 'News', '', '', 'f', 1, 2),
-(4, 'Our Shop', '', 'https://shop.example.org', 'f', 1, 3);
+INSERT INTO `mybb_forums` (`fid`, `name`, `description`, `linkto`, `type`, `pid`, `disporder`, `active`, `password`) VALUES
+(1, 'General & Stuff', '', '', 'c', 0, 1, 1, ''),
+(2, 'Chit Chat', 'talk here', '', 'f', 1, 1, 1, ''),
+(3, 'News', '', '', 'f', 1, 2, 1, ''),
+(4, 'Our Shop', '', 'https://shop.example.org', 'f', 1, 3, 1, '');
 
 -- --------------------------------------------------------
 

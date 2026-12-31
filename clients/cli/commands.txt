@@ -482,6 +482,7 @@ owner cancel | POST /api/ownership/cancel | never mind
 import | GET /api/admin/import/status | how bringing your old community in is going
 import members | GET /api/admin/import/members | members who came along
 import missing --out | SAVE /api/admin/import/missing.csv | what couldn't come along
+import old | GET /api/admin/import/packed/status | old forums that came out of a backup, and their pictures
 import discord check | POST /api/admin/import/discord/check {token:secret} | which servers your bot is in
 import discord <server:=guildId> --i-own-it:yes=consent.ownerOfServer --members-know:yes=consent.membersTold --nothing-private:yes=consent.noPrivate | POST /api/admin/import/discord/start {token:secret} | bring a Discord server in
 import nodebb <address> --i-own-it:yes=consent.ownerOfForum --members-know:yes=consent.membersTold | POST /api/admin/import/nodebb/start | bring a NodeBB forum in
@@ -521,6 +522,9 @@ import claim <job:int=jobId> <member:=sourceId> | POST /api/admin/import/claim-l
 ~ GET /api/owner/pepper-copy | a sealed backup key, which has its own guide (docs)
 ~ POST /api/admin/import/upload/* | the browser reads the old forum's files
 ~ PUT /api/admin/import/upload/chunk | the browser reads the old forum's files
+~ GET /api/admin/import/packed/missing | the admin page puts the pieces together
+~ POST /api/admin/import/packed/* | the browser or pnpm import:run packs the backup
+~ PUT /api/admin/import/packed/* | the browser or pnpm import:run packs the backup
 ~ POST /api/me/push/subscriptions | only a browser can get push messages
 ~ POST /api/me/push/unsubscribe | only a browser can get push messages
 ~ POST /api/me/push/opened | only a browser can get push messages

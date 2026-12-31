@@ -243,7 +243,8 @@ let running;
 // Durable Object gets 30 s of CPU per request on the free plan; a plain free
 // Worker gets 10 ms, not enough to start a Go program. That's also why the
 // owner's sealed pepper copy is made here, in an object of its own
-// (api/pepper-copy.js): a second class would make a release hard to undo.
+// (api/pepper-copy.js), and old argon2 passwords are checked in another
+// (api/import/argon2.js): a second class would make a release hard to undo.
 export class AnubisRuntime {
   constructor(_ctx, env) {
     this.env = env;
@@ -263,6 +264,10 @@ export class AnubisRuntime {
     if (new URL(request.url).pathname === "/internal/pepper-copy") {
       const { sealInObject } = await import("../pepper-copy.js");
       return sealInObject(request, this.env);
+    }
+    if (new URL(request.url).pathname === "/internal/argon2") {
+      const { argon2InObject } = await import("../import/argon2.js");
+      return argon2InObject(request);
     }
     running ??= this.boot().catch((error) => {
       running = undefined;

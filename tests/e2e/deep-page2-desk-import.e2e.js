@@ -235,7 +235,7 @@ function phpbb({ addons = true } = {}) {
     table("aaa_posts", POST, []), table("aaa_topics", TOPIC, []), table("aaa_users", ["user_id", "username"], []),
     table("phpbb_users", ["user_id", "username", "user_regdate", "user_type", "group_id"], [[1, "Anonymous", 0, 2, 1], [2, "Ann", first, 3, 2], [3, "Ben", first, 0, 2]]),
     table("phpbb_groups", ["group_id", "group_name"], [[1, "GUESTS"], [2, "REGISTERED"]]),
-    table("phpbb_user_group", ["group_id", "user_id", "user_pending"], [[1, 1, 0], [2, 2, 0], [2, 3, 0]]),
+    table("phpbb_user_group", ["group_id", "user_id", "group_leader", "user_pending"], [[1, 1, 0, 0], [2, 2, 0, 0], [2, 3, 0, 0]]),
     table("phpbb_acl_options", ["auth_option_id", "auth_option", "is_global", "is_local"], [[1, "f_list", 0, 1], [2, "f_read", 0, 1]]),
     table("phpbb_acl_roles", ["role_id", "role_type"], []), table("phpbb_acl_roles_data", ["role_id", "auth_option_id", "auth_setting"], []),
     table("phpbb_acl_users", ["user_id", "forum_id", "auth_option_id", "auth_role_id", "auth_setting"], []),
