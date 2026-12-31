@@ -1,0 +1,25 @@
+[package]
+name = "wempos-forum-phone"
+description = "The way from Kotlin and Swift into the forum's Rust core and moderation desk."
+license.workspace = true
+version = "0.1.0"
+edition.workspace = true
+
+[lib]
+crate-type = ["lib", "cdylib"]
+
+[[bin]]
+name = "bindings"
+required-features = ["bindings"]
+
+[features]
+# Only for writing the Kotlin and Swift side, never in an app.
+bindings = ["uniffi/cli"]
+
+[dependencies]
+wempos-forum-admin = { path = "../admin" }
+wempos-forum-core = { path = "../core" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { version = "1", features = ["rt-multi-thread"] }
+uniffi = "0.33"

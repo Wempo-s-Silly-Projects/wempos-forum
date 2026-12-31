@@ -105,7 +105,7 @@ impl ForumClient {
             Some(challenge) if answer["totpRequired"] == true => {
                 Ok(SignIn::Code(challenge.to_owned()))
             }
-            _ => self.signed_in(answer).map(SignIn::Done),
+            _ => self.signed_in(&answer).await.map(SignIn::Done),
         }
     }
 
@@ -115,7 +115,7 @@ impl ForumClient {
         let (status, answer) = self
             .call(&Method::POST, "/api/auth/totp", Some(&body))
             .await?;
-        self.signed_in(good(status, answer)?)
+        self.signed_in(&good(status, answer)?).await
     }
 
     /// Ends the session on the forum too, not only here.
@@ -145,12 +145,15 @@ impl ForumClient {
         self.forget_token();
     }
 
-    fn signed_in(&self, mut answer: Value) -> Result<Value, ForumError> {
-        if !answer["user"].is_object() {
-            return Err(ForumError::Json("a sign-in without a member".into()));
+    /// The sign-in's own answer leaves out a lot, like whether there's a second
+    /// step, so the session says who it is.
+    async fn signed_in(&self, answer: &Value) -> Result<Value, ForumError> {
+        self.remember_token(answer);
+        let user = self.who().await?;
+        if answer["user"].is_object() && user.is_object() {
+            return Ok(user);
         }
-        self.remember_token(&answer);
-        Ok(answer["user"].take())
+        Err(ForumError::Json("a sign-in without a member".into()))
     }
 
     async fn token(&self) -> Result<String, ForumError> {
@@ -252,12 +255,20 @@ mod tests {
                 COOKIE,
                 r#"{"user":{"username":"moss"},"csrfToken":"own"}"#,
             ),
+            (
+                200,
+                "",
+                r#"{"user":{"username":"moss","totpEnabled":true},"csrfToken":"own"}"#,
+            ),
             (200, "", r#"{"ok":true}"#),
         ]);
         let step = client.sign_in_as("moss", "pw").await.expect("answers");
         assert!(step == SignIn::Code("c1".into()));
         let user = client.send_code("c1", "123456").await.expect("answers");
-        assert_eq!(user["username"], "moss");
+        assert_eq!(
+            user["totpEnabled"], true,
+            "the whole member, not the short one"
+        );
         let kept = client.kept_session().expect("a cookie");
         assert_eq!(kept, "__Host-s=abc");
         client
@@ -270,9 +281,9 @@ mod tests {
             asked[2].contains(r#""challenge":"c1""#) && asked[2].contains(r#""code":"123456""#)
         );
         assert!(
-            asked[3].contains("x-csrf-token: own") && asked[3].contains("cookie: __Host-s=abc")
+            asked[4].contains("x-csrf-token: own") && asked[4].contains("cookie: __Host-s=abc")
         );
-        assert!(asked[3].contains("origin: http://localhost:"));
+        assert!(asked[4].contains("origin: http://localhost:"));
     }
 
     #[tokio::test]
