@@ -49,7 +49,7 @@ const LEVELS_SQL = `SELECT ${ACTIVE_BAN_SQL("?1")} AS banned0, ${blockPairSql("?
 /**
  * Can this viewer read this post? The post and every ancestor up to the root
  * (at most two) must each pass, so a hidden root never leaks through a
- * public reply.
+ * public reply. Anything nested deeper counts as not viewable.
  *
  * Always one query, whatever the answer and also when there is no row, so how
  * long it takes doesn't tell a hidden post from a missing one. That works only
@@ -64,7 +64,8 @@ export async function canViewPost(env, row, viewer) {
   if (!passes(row.visibility, 0)) return false;
   if ((row.parent_id ?? null) === null) return true;
   if (found.id1 === null || !passes(found.visibility1, 1)) return false;
-  return found.parent1 === null || (found.id2 !== null && passes(found.visibility2, 2));
+  if (found.parent1 === null) return true;
+  return found.id2 !== null && passes(found.visibility2, 2) && (staff || found.parent2 === null);
 }
 
 const idList = (values) => [...new Set([...values].filter((value) => value !== null && value !== undefined).map(Number))];
@@ -112,7 +113,7 @@ export async function canViewPosts(env, list, viewer) {
       if (!ancestor || (ancestor.visibility !== "public" && !staff) || !levelOk(ancestor)) return false;
       ancestorId = ancestor.parent_id;
     }
-    return true;
+    return staff || (ancestorId ?? null) === null;
   });
 }
 
@@ -121,13 +122,15 @@ const publicLevelSql = (alias) => `${alias}.visibility = 'public' AND NOT ${ACTI
 /**
  * canViewPost for a GUEST as one bind-free predicate on a posts alias: the
  * row, its parent and the root each public and by an author with no active
- * ban. Public numbers (leaderboards, profile counts) read through it.
+ * ban. Public numbers (leaderboards, profile counts) read through it. `also`
+ * adds a condition to each of those levels.
  */
-export function publicChainSql(alias) {
-  return `(${publicLevelSql(alias)} AND (${alias}.parent_id IS NULL OR EXISTS (SELECT 1 FROM posts pc1 ` +
-    `WHERE pc1.id = ${alias}.parent_id AND ${publicLevelSql("pc1")} ` +
+export function publicChainSql(alias, also = () => "") {
+  const level = (at) => publicLevelSql(at) + also(at);
+  return `(${level(alias)} AND (${alias}.parent_id IS NULL OR EXISTS (SELECT 1 FROM posts pc1 ` +
+    `WHERE pc1.id = ${alias}.parent_id AND ${level("pc1")} ` +
     "AND (pc1.parent_id IS NULL OR EXISTS (SELECT 1 FROM posts pc2 WHERE pc2.id = pc1.parent_id AND " +
-    `${publicLevelSql("pc2")})))))`;
+    `${level("pc2")} AND pc2.parent_id IS NULL)))))`;
 }
 
 const viewableLevelSql = (alias, viewer) =>
@@ -142,7 +145,7 @@ export function viewablePostSql(idExpr, viewer = "?") {
   return `EXISTS (SELECT 1 FROM posts vp0 WHERE vp0.id = ${idExpr} AND ${viewableLevelSql("vp0", viewer)} ` +
     "AND (vp0.parent_id IS NULL OR EXISTS (SELECT 1 FROM posts vp1 WHERE vp1.id = vp0.parent_id AND " +
     `${viewableLevelSql("vp1", viewer)} AND (vp1.parent_id IS NULL OR EXISTS (SELECT 1 FROM posts vp2 WHERE vp2.id = vp1.parent_id AND ` +
-    `${viewableLevelSql("vp2", viewer)})))))`;
+    `${viewableLevelSql("vp2", viewer)} AND vp2.parent_id IS NULL)))))`;
 }
 
 /** canViewPost for any viewer (null: a guest) on a posts alias, as { sql, binds }. */

@@ -39,7 +39,6 @@ path = [
   ".worktreeinclude",
   ".gitattributes",
   ".ignore",
-  ".licensee.json",
   ".devcontainer/**",
   ".vscode/**",
   ".zed/**",
@@ -60,6 +59,7 @@ path = [
   "docs/**",
   "handover/**/*.md",
   "handover/*.txt",
+  "clients/bot/README.md",
   "*.md",
 ]
 precedence = "aggregate"
@@ -453,3 +453,12 @@ path = "clients/fonts/text/wempos-forum-icons.ttf"
 precedence = "override"
 SPDX-FileCopyrightText = ["2026 ItsWempo", "2026 Lucide Icons and Contributors", "2013-present Cole Bemis"]
 SPDX-License-Identifier = "AGPL-3.0-or-later AND ISC AND MIT"
+
+# The FSF's official AGPLv3 logo, by José Obed, unchanged. "These images are in
+# the public domain": https://www.gnu.org/graphics/license-logos.html
+# (checked 2026-12-31).
+[[annotations]]
+path = "docs/images/agplv3-with-text-162x68.png"
+precedence = "override"
+SPDX-FileCopyrightText = "NONE"
+SPDX-License-Identifier = "LicenseRef-Public-Domain"

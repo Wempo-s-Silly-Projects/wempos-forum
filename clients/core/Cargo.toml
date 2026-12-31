@@ -6,14 +6,18 @@ version = "0.1.0"
 edition.workspace = true
 
 [dependencies]
-reqwest = { version = "0.12", default-features = false, features = ["json", "cookies", "rustls-tls"] }
+# Certificates come from the device: webpki-roots brings its own list, but its
+# licence (CDLA-Permissive-2.0) isn't OSI approved. Android isn't looked at by
+# itself: the app has to set SSL_CERT_DIR first (/apex/com.android.conscrypt/cacerts,
+# before Android 14 /system/etc/security/cacerts). iOS still needs its own way.
+reqwest = { version = "0.12", default-features = false, features = ["json", "cookies", "rustls-tls-native-roots"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = "0.10"
 base64 = "0.22"
 thiserror = "2"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
-tokio-tungstenite = { version = "0.26", default-features = false, features = ["rustls-tls-webpki-roots", "connect"] }
+tokio-tungstenite = { version = "0.26", default-features = false, features = ["rustls-tls-native-roots", "connect"] }
 tungstenite = { version = "0.26", default-features = false }
 futures-util = "0.3"
 jiff = { version = "0.2", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo", "tzdb-bundle-platform"] }

@@ -107,17 +107,19 @@ export function bootRequestsFor(address, html) {
 
 const isPage = (entry) => entry.headers?.Accept === "text/html";
 
-// Every address, for every viewer.
+// Every address, for every viewer: what it cost and what came back.
 async function measureRoutes(forum, routes, values) {
   const costs = {};
+  const answers = [];
   for (const viewer of VIEWERS) {
     for (const [name, entry] of Object.entries(routes).sort(([a], [b]) => a.localeCompare(b))) {
       const address = fillPath(entry.path, values);
-      const { status, body, cost } = await forum.ask(address, { viewer, headers: entry.headers });
+      const { status, type, body, cost } = await forum.ask(address, { viewer, headers: entry.headers });
       costs[name] = { ...costs[name], [viewer]: { status, ...cost, ...(isPage(entry) ? { bootRequests: bootRequestsFor(address, body) } : {}) } };
+      if (!isPage(entry)) answers.push({ viewer, path: address, status, type, body });
     }
   }
-  return costs;
+  return { costs, answers };
 }
 
 // The made-up posts are as old as their distance to Date.now(), and
@@ -169,8 +171,8 @@ export async function findGaps(forum, routes, values) {
   return { api, pages: pageNames().filter((name) => !pages.has(name)), documents: documentPaths().filter((path) => !paths.has(path)) };
 }
 
-/** Makes up a forum of this size and measures every route: { costs, cold, gaps, ms }. */
-export async function runBudget({ scale, routes }) {
+/** Makes up a forum of this size and measures every route: { costs, answers, cold, gaps, ms }. `also(forum, values)` gets the forum after that. */
+export async function runBudget({ scale, routes, also }) {
   if (!Object.hasOwn(SCALES, scale)) throw new Error("--scale must be one of: " + Object.keys(SCALES).join(", "));
   const started = performance.now();
   const dir = mkdtempSync(join(tmpdir(), "route-budget-"));
@@ -178,13 +180,16 @@ export async function runBudget({ scale, routes }) {
     const file = join(dir, "forum.sqlite");
     return await onBudgetDay(async (forgetCaches) => {
       await seedForum(file, SCALES[scale], await moduleIds());
-      const forum = await startCostForum(REPO_ROOT, file, join(dir, "work"));
+      const forum = await startCostForum(REPO_ROOT, file, join(dir, "work"), { reuseReplies: true });
       try {
+        // Both forums are big enough for stored member counts; minute 1 is when the job makes them.
+        await forum.tick("* * * * *", Date.UTC(2026, 0, 1, 0, 1));
         const values = placeholders(forum.meta);
-        const costs = await measureRoutes(forum, routes, values);
+        const { costs, answers } = await measureRoutes(forum, routes, values);
         const gaps = await findGaps(forum, routes, values);
         const cold = await measureColdPages(forum, routes, values, forgetCaches);
-        return { costs, cold, gaps, ms: Math.round(performance.now() - started) };
+        await also?.(forum, values);
+        return { costs, answers, cold, gaps, ms: Math.round(performance.now() - started) };
       } finally {
         await forum.dispose();
       }

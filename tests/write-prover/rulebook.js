@@ -95,7 +95,7 @@ export const RULES = Object.freeze({
   "POST /api/admin/kid-requests/:id/refuse": can(OWNER, UNLIMITED),
 
   // My account.
-  "PATCH /api/me": can(PUBLISHERS, "write"),
+  "PATCH /api/me": can(but(MEMBERS, "silenced", "warned"), "write"), // colours, so a paused kid may
   "PATCH /api/me | a bio": can(ADULT_PUBLISHERS, "write"),
   "POST /api/me/avatar": can(ADULT_PUBLISHERS, "avatar-upload"),
   // Someone banned sees their case, not a password form; staff turn 2FA on first.
@@ -117,6 +117,10 @@ export const RULES = Object.freeze({
   "DELETE /api/me/passkeys/:id": own(SIGNED_IN, UNLIMITED),
   "POST /api/api-keys": can(MEMBERS, "write"),
   "DELETE /api/api-keys/:anything": own(SIGNED_IN, "write"),
+  // Not for kid accounts, and an admin's could carry reports.
+  "POST /api/webhooks": can(but(MEMBERS, "kid", "paused-kid", "admin-no-2fa"), "write write"),
+  "DELETE /api/webhooks/:id": own(SIGNED_IN, "write"),
+  "POST /api/webhooks/:id/test": own(but(MEMBERS, "kid", "paused-kid"), "write write"),
   "PUT /api/me/auto-translate": can(SIGNED_IN, "write"),
   "PUT /api/me/hide-profile": can(SIGNED_IN, "write"),
   "PUT /api/me/notification-prefs": can(MEMBERS, "write"),
@@ -313,6 +317,16 @@ export const RULES = Object.freeze({
   "POST /api/admin/css/:userId/reject": can(DESK, UNLIMITED),
   "POST /api/admin/take-it-down/:id/remove": can(OWNER, UNLIMITED),
   "POST /api/admin/take-it-down/:id/decline": can(OWNER, UNLIMITED),
+  "POST /api/admin/take-it-down/:id/copies": can(OWNER, UNLIMITED),
+  "POST /api/admin/take-it-down/:id/ack": can(OWNER, UNLIMITED),
+  // An admin the owner named as a second responder.
+  "POST /api/admin/take-it-down/:id/ack | second responders": can(DESK, UNLIMITED),
+  "POST /api/admin/take-it-down/:id/decline | second responders": can(DESK, UNLIMITED),
+  "POST /api/admin/removal-responders": can(OWNER, UNLIMITED),
+  "DELETE /api/admin/removal-responders/:userId": can(OWNER, UNLIMITED),
+  "POST /api/admin/removal-responders/test": can(OWNER, UNLIMITED),
+  // Only where REMOVAL_DRILLS is on, which this forum isn't.
+  "POST /api/admin/removal-drills": nobody,
   "POST /api/admin/legal-holds": can(OWNER, UNLIMITED),
   "DELETE /api/admin/legal-holds/:id": can(OWNER, UNLIMITED),
 
@@ -426,7 +440,7 @@ export const RULES = Object.freeze({
   "PATCH /api/me/password | a wrong password": guess(but(SIGNED_IN, "banned", "admin-no-2fa"), "password-change"),
   "POST /api/me/delete | on legal hold": nobody,
   "POST /api/me/accounts-v2/upgrade | a wrong password": guess(but(SIGNED_IN, "banned", "admin-no-2fa"), "password-change"),
-  "POST /api/me/email | a wrong password": guess(SIGNED_IN, "password-change"),
+  "POST /api/me/email | a wrong password": guess(but(SIGNED_IN, "kid", "paused-kid"), "password-change"),
   "POST /api/me/totp/setup | a wrong password": guess(SIGNED_IN, "totp"),
   "POST /api/me/totp/disable | a wrong code": guess(SIGNED_IN, "totp"),
   "POST /api/me/totp/backups/generate | a wrong code": guess(SIGNED_IN, "totp"),
@@ -662,10 +676,8 @@ export const RULES = Object.freeze({
 
 /** Not judged: the forum's rules don't say yet, or the feature is on its way out. An answer moves the line into RULES. */
 export const UNSETTLED = Object.freeze({
-  "PATCH /api/me": ["paused-kid"],
   "PUT /api/me/user-fields": ["kid", "paused-kid"],
   "PUT /api/me/user-fields | emptied": ["kid", "paused-kid"],
-  "POST /api/me/email": ["kid", "paused-kid"],
 });
 
 /** These answer without changing anything, so a yes is judged by the answer alone. */

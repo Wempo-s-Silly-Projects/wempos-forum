@@ -26,8 +26,9 @@ import { blockPairExists } from "./core/blocks.js";
 import { db, wroteRow } from "./core/db.js";
 import { HttpError } from "./core/errors.js";
 import { json, parseContentType, parseJsonSafely, rateLimit, readLimitedBody } from "./core/http.js";
-import { assertNotKidAccount } from "./core/kid-limits.js";
-import { profileHiddenFrom } from "./core/post-flags.js";
+import { PRIVATE_PICTURE } from "./core/images.js";
+import { NOT_KID_SQL, assertNotKidAccount } from "./core/kid-limits.js";
+import { hiddenProfileSql, profileHiddenFrom } from "./core/post-flags.js";
 import { isAdminOrOwner, isStaffViewer } from "./core/roles.js";
 import { applyWordFilter } from "./filter.js";
 import { filterWords } from "./filterstore.js";
@@ -86,11 +87,14 @@ async function serveTheme(request, env, userId) {
   const other = viewer && Number(viewer.id) !== userId && !isStaffViewer(viewer);
   if (other && (await blockPairExists(env, viewer.id, userId))) throw new HttpError(404, NOT_FOUND);
   if (await profileHiddenFrom(env, viewer, userId)) throw new HttpError(404, NOT_FOUND);
-  const row = await db(env).prepare("SELECT approved_css FROM users WHERE id = ? LIMIT 1").bind(userId).first();
+  const row = await db(env).prepare(`SELECT approved_css, NOT ${NOT_KID_SQL("users")} AS is_kid, ${hiddenProfileSql("users.id")} AS is_hidden FROM users WHERE id = ? LIMIT 1`)
+    .bind(userId).first();
+  if (row && Number(row.is_kid) === 1 && !(viewer && (Number(viewer.id) === userId || isStaffViewer(viewer)))) throw new HttpError(404, NOT_FOUND);
+  const forFew = Number(row?.is_kid) === 1 || Number(row?.is_hidden) === 1;
   const css = scopeProfileCss(row?.approved_css || "");
   if (!css) throw new HttpError(404, NOT_FOUND);
   return new Response(css, {
-    headers: { "Content-Type": "text/css", "Cache-Control": "public, max-age=60", "X-Content-Type-Options": "nosniff" },
+    headers: { "Content-Type": "text/css", "Cache-Control": forFew ? PRIVATE_PICTURE : "public, max-age=60", "X-Content-Type-Options": "nosniff" },
   });
 }
 

@@ -59,6 +59,9 @@ pub struct Search {
     pub status: Status,
     pub found: Value,
     pub loading_more: bool,
+    /// An older forum doesn't look in replies, or has no dates and no order to choose.
+    pub in_replies: bool,
+    pub has_choices: bool,
     /// Tells this search from the ones before it, for an answer that's late.
     pub turn: u64,
 }
@@ -104,6 +107,8 @@ impl Search {
             status: Status::Loading,
             found: Value::Null,
             loading_more: false,
+            in_replies: true,
+            has_choices: true,
             turn,
         }
     }
@@ -135,7 +140,7 @@ impl Search {
             let since = unless_first(&SINCE, self.since);
             let asked = [
                 ("q", self.query.as_str()),
-                ("in", "replies"),
+                ("in", if self.in_replies { "replies" } else { "" }),
                 ("since", since),
                 ("sort", sort),
             ];
@@ -216,7 +221,7 @@ impl Search {
                     json!({ "text": say(key), "href": href, "picked": *value == now })
                 })
                 .collect();
-            json!({ "label": say(label), "all": all })
+            json!({ "kind": if since { "since" } else { "sort" }, "label": say(label), "all": all })
         };
         let by_date = choices("search.sinceLabel", &SINCE, self.since, true);
         let sorted = choices("search.sortLabel", &SORT, self.sort, false);
@@ -266,7 +271,7 @@ impl Search {
             "full": self.full,
             "asked": !self.query.is_empty(),
             "title": words.fill("feed.searchResultsFor", &[("query", &self.query)]),
-            "choices": if self.full { vec![sorted] } else { vec![by_date, sorted] },
+            "choices": if !self.has_choices { vec![] } else if self.full { vec![sorted] } else { vec![by_date, sorted] },
             "classic": self.page(false, SINCE[0].0, SORT[0].0),
             "replies": replies,
             "people": people,

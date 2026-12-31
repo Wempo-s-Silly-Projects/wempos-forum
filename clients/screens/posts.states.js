@@ -25,4 +25,4 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const { words, states } = JSON.parse(readFileSync(join(import.meta.dirname, "posts.example.json"), "utf8"));
-export const STATES = Object.fromEntries(Object.entries(states).map(([name, state]) => [name, { ...state, words: words[state.language] }]));
+export const STATES = Object.fromEntries(Object.entries(states).map(([name, state]) => [name, { ...state, words: { ...words[state.language], ...state.words } }]));

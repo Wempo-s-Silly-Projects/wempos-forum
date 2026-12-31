@@ -101,7 +101,7 @@ test("old topic and post links land on the imported topic", async (t) => {
   await until(w, "scanned");
   await post(w, "go");
   await until(w, "done");
-  const at = (path) => oldLinkLocation(new Request("https://new.example.com" + path), w.env, new URL("https://new.example.com" + path));
+  const at = (path) => oldLinkLocation(w.env, new URL("https://new.example.com" + path), null);
   const root = w.env.FORUM_DB.database.prepare("SELECT post_id FROM import_posts WHERE source_id = '110'").get().post_id;
   const reply = w.env.FORUM_DB.database.prepare("SELECT post_id FROM import_posts WHERE source_id = '111'").get().post_id;
   assert.equal(await at("/community/topic/11/best-syrup"), "/posts/" + root);

@@ -937,7 +937,8 @@ impl Screen {
             bottom => |look: Look, size| look.bottom(px(size)),
             left => |look: Look, size| look.left(px(size)),
             opacity => |look: Look, share| look.opacity(share),
-            grow => |look: Look, grow| look.flex_grow(grow).flex_shrink_1().flex_basis(px(0.)).min_w(px(0.)),
+            // Smaller than what's in it, or a scrolling part in a row pushes the row past the window.
+            grow => |look: Look, grow| look.flex_grow(grow).flex_shrink_1().flex_basis(px(0.)).min_w(px(0.)).min_h(px(style.min_height.unwrap_or(0.))),
             align => |look: Look, align| match align {
                 "start" => look.items_start(),
                 "center" => look.items_center(),

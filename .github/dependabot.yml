@@ -37,7 +37,3 @@ updates:
           - "eslint"
           - "@eslint/*"
           - "globals"
-      stylelint:
-        patterns:
-          - "stylelint"
-          - "stylelint-*"

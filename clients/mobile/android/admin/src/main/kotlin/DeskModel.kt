@@ -29,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import com.wemposforum.shell.Vault
+import com.wemposforum.shell.useThePhonesCertificates
 import java.util.concurrent.Executors
 import uniffi.wempos_forum_phone.Desk
 import uniffi.wempos_forum_phone.Phone
@@ -51,6 +52,7 @@ class DeskModel(app: Application) : AndroidViewModel(app) {
   private val desk: Desk
 
   init {
+    useThePhonesCertificates()
     val setup = app.resources.configuration
     val languages = List(setup.locales.size()) { setup.locales[it].toLanguageTag() }
     val dark = setup.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES

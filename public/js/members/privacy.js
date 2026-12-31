@@ -22,11 +22,12 @@
 import { api } from "../core/api.js";
 import { el, panel } from "../core/dom.js";
 import { t } from "../core/i18n.js";
-import { setting } from "../core/site.js";
+import { moduleOptedIn, setting } from "../core/site.js";
 import { actionButton } from "./bits.js";
 
 const COPIED_MS = 2000;
 const HIDE = "/api/me/hide-profile";
+const FEDIVERSE = "/api/me/fediverse";
 
 const markPresence = (invisible) => {
   for (const button of document.querySelectorAll(".presence-invisible-toggle")) {
@@ -73,6 +74,31 @@ export function hideProfilePanel() {
   api(HIDE).then(show, failed);
   const node = panel(t("hideProfile.title"), t("hideProfile.note"), el("label", {}, box, el("span", { text: t("hideProfile.toggle") })), status);
   node.classList.add("hide-profile-panel");
+  return node;
+}
+
+/** Whether your posts may go to other fediverse servers. Out until you say yes. */
+export async function fediversePanel() {
+  if (!moduleOptedIn("fediverse")) return null;
+  const answer = await api(FEDIVERSE).catch(() => null);
+  if (!answer?.allowed) return null;
+  const status = el("p", { class: "muted", role: "status" });
+  const box = el("input", { type: "checkbox", checked: !answer.optOut });
+  box.addEventListener("change", async () => {
+    const yes = box.checked;
+    box.disabled = true;
+    status.textContent = "";
+    try {
+      await api(FEDIVERSE, { method: "PUT", body: { optOut: !yes } });
+      status.textContent = t(yes ? "outside.me.in" : "outside.me.out");
+    } catch {
+      box.checked = !yes;
+      status.textContent = t("outside.me.failed");
+    }
+    box.disabled = false;
+  });
+  const node = panel(t("outside.me.title"), t("outside.me.note"), el("label", {}, box, " ", el("span", { text: t("outside.me.toggle") })), status);
+  node.classList.add("fediverse-panel");
   return node;
 }
 

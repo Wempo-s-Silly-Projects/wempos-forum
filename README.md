@@ -112,7 +112,7 @@ code. database migrations are a separate step. teh full steps are in
 - [admin and moderation guide](docs/admin-guide.md) and teh
   [moderation desk reference](docs/moderation.md)
 - [architecture overview](docs/architecture.md)
-- [public API](docs/api.md) — read endpoints
+- [public API](docs/api.md) — reading, API keys, webhooks and a bot to start from
 - [running your own instance](docs/self-hosting.md) — host your own instance
 - [translating the forum](docs/translating.md) — help translate it into your language
 - [release checklist](docs/release-checklist.md) and teh
@@ -131,6 +131,8 @@ or post on the forum's **help & bugs** or **ideas & suggestions**
 boards. security problems go privately instead as described at yeh [SECURITY.md](SECURITY.md).
 
 ## license
+
+<a href="https://www.gnu.org/licenses/agpl-3.0.html"><img alt="GNU AGPLv3, Free as in Freedom" src="docs/images/agplv3-with-text-162x68.png" width="162" height="68"></a>
 
 Copyright (C) 2026 ItsWempo
 

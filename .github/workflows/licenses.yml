@@ -2,7 +2,7 @@ name: Licenses
 
 # Adapted from Discourse's licenses workflow
 # (https://github.com/discourse/discourse, GPL-2.0-or-later): every npm
-# dependency must carry a licence .licensee.json allows (AGPLv3-compatible).
+# dependency must carry a licence scripts/check-licenses.js allows.
 # The forum has no Ruby gems, so Discourse's `licensed` step is gone; the
 # licences of the forum's own files are checked by reuse.yml.
 on:

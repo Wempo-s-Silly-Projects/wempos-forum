@@ -272,7 +272,7 @@ async function register(request, env) {
   await assertNewUsernameAllowed(env, request, credentials.username);
   await assertPasswordPolicy(env, request, credentials.password);
   const signupSlot = await takeSignupSlot(env, request);
-  if (signupSlot === false) throw new HttpError(429, "too many new accounts from your network today. try again tomorrow.");
+  if (signupSlot === false) throw new HttpError(429, "too many new accounts from your network today. try again tomorrow.", { headers: { "Retry-After": "86400" } });
   const holdForApproval = await isModuleOn(env, MEMBER_APPROVAL_MODULE, request);
   let inviteKey = null;
   let user;

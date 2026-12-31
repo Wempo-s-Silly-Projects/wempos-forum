@@ -23,7 +23,7 @@
 //! answers a `FeedRequest`, and the answer comes back to `receive`.
 
 use reqwest::Url;
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
 use crate::error::ForumError;
@@ -34,7 +34,17 @@ use crate::error::ForumError;
 #[serde(rename_all = "camelCase")]
 pub struct FeedPage {
     pub posts: Vec<Value>,
+    /// Older forums send a number.
+    #[serde(default, deserialize_with = "cursor")]
     pub next_before: Option<String>,
+}
+
+fn cursor<'de, D: Deserializer<'de>>(from: D) -> Result<Option<String>, D::Error> {
+    Ok(match Value::deserialize(from)? {
+        Value::Null => None,
+        Value::String(text) => Some(text),
+        other => Some(other.to_string()),
+    })
 }
 
 #[derive(Debug, Clone, PartialEq)]

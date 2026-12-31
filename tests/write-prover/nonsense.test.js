@@ -18,9 +18,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Nonsense, everywhere it can go in: every field of every action, every
-// address with an odd question behind it, and the small readers that take
-// text from strangers. Nothing may crash (a 500) and nothing may leak.
+// Nonsense, everywhere it can go in: every address with an odd question behind
+// it, and the small readers that take text from strangers. The fields of every
+// action are in areas.js. Nothing may crash (a 500) and nothing may leak.
 // The seed is fixed, so a failure comes back the same.
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -31,53 +31,14 @@ import { maskSpoilers, maskedExcerpt } from "../../api/core/spoilers.js";
 import { base32Encode, normalizeTotpAlgorithm, totpAt, verifyTotpCode } from "../../api/core/totp.js";
 import { scopeProfileCss } from "../../api/profile-css.js";
 import { pageAt } from "../../public/js/shared/routes.js";
+import { asked } from "./asked.js";
 import { addresses, queryNames } from "./inventory.js";
-import { attempt, somebodyAllowed } from "./prover.js";
-import { RECIPES } from "./recipes.js";
+import { ODD_TEXT, SEED, turns } from "./odd.js";
 import { VIEWERS, browserHeaders, trying } from "./world.js";
 
-const SEED = 522;
 const RUNS = Object.freeze({ seed: SEED, numRuns: 300 });
 
-const ODD_TEXT = ["", " ", "constructor", "__proto__", "null", "-1", "1e999", "9".repeat(30), "0x10", "\u0000", " \u0000b", "a\u0000b", "\uD800", "%", "%E0%A4%A", "../..", "' OR 1=1 --", "x".repeat(5000)];
-const ODD_VALUES = [...ODD_TEXT, null, true, false, 0, -1, 1.5, 1e308, 2 ** 53, [], [[]], [null], ["x", 1, {}], {}, { id: 1 }, { length: 5 }, { toString: 1 }];
-
-/** Takes turns through a list, so every value gets used and every run is the same. */
-function turns(list) {
-  let next = SEED;
-  return () => list[(next += 7) % list.length];
-}
-
-test("no field of any action crashes on nonsense", async (t) => {
-  const odd = turns(ODD_VALUES);
-  const crashed = [];
-  let tried = 0;
-  const ask = async (action, what, spoil) => {
-    const { status, text } = await attempt(action, ...somebodyAllowed(action), { spoil });
-    tried += 1;
-    if (status === 500) crashed.push(`${action} with ${what}: ${text.slice(0, 120)}`);
-  };
-  for (const action of Object.keys(RECIPES).filter(somebodyAllowed)) {
-    let fields = null;
-    await ask(action, "nothing changed", (body) => {
-      if (body && Object.getPrototypeOf(body) === Object.prototype) fields = Object.keys(body);
-      return body;
-    });
-    if (!fields) continue;
-    for (const field of fields) {
-      for (let n = 0; n < 4; n += 1) {
-        const value = odd();
-        await ask(action, `${field} = ${String(JSON.stringify(value)).slice(0, 40)}`, (body) => ({ ...body, [field]: value }));
-      }
-    }
-    await ask(action, "a list instead", () => [1]);
-    await ask(action, "nothing in it", () => ({}));
-  }
-  t.diagnostic(`${tried} requests`);
-  assert.equal(crashed.length, 0, `\n${crashed.join("\n")}`);
-});
-
-test("no address crashes on an odd question behind it", async (t) => {
+async function askOddQuestions() {
   const odd = turns(ODD_TEXT);
   const names = queryNames();
   assert.ok(names.length > 20, "the search for names found hardly any, so it's broken");
@@ -92,6 +53,12 @@ test("no address crashes on an odd question behind it", async (t) => {
       if (status === 500) crashed.push(`GET ${path} as ${by}: ${text.slice(0, 120)}`);
     }
   }
+  return { crashed, paths, names };
+}
+const oddQuestions = await asked(askOddQuestions);
+
+test("no address crashes on an odd question behind it", (t) => {
+  const { crashed, paths, names } = oddQuestions();
   t.diagnostic(`${paths.length} addresses, ${names.length} names`);
   assert.equal(crashed.length, 0, `\n${crashed.join("\n")}`);
 });

@@ -139,7 +139,7 @@ test("a published page's address", () => {
 });
 
 test("taking down: posts by address, by number, and from the link", () => {
-  assert.deepEqual(postsNamed("https://f.example/posts/12 and /posts/12#reply-3, /posts/9"), [12, 9]);
+  assert.deepEqual(postsNamed("https://f.example/posts/12 and /posts/12#reply-3, /posts/9"), [12, 3, 9]);
   assert.deepEqual(postNumbers("4, 4 x -1 0 1.5\n8"), [4, 8]);
   assert.equal(askedPost("?post=7", "https://f.example"), "https://f.example/posts/7");
   assert.equal(askedPost("?post=7%22x", "https://f.example"), "");

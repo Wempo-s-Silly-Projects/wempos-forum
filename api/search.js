@@ -36,7 +36,7 @@ import { blockBinds } from "./core/post-cards.js";
 import { hiddenProfileSql, profileHiddenFrom, unlistedFilterSql } from "./core/post-flags.js";
 import { isStaffViewer } from "./core/roles.js";
 import { publicPost, publicUser, userByUsernameKey } from "./core/shapers.js";
-import { ACTIVE_BAN_SQL, banFilterSql, canViewPosts } from "./core/visibility.js";
+import { ACTIVE_BAN_SQL, banFilterSql, viewableBySql } from "./core/visibility.js";
 import { listPosts } from "./posts-feed.js";
 
 const MAX_QUERY_CHARS = 100;
@@ -99,6 +99,7 @@ async function findReplies(env, viewer, { term, authorId, since, byDate }) {
     ...(authorId === null ? [] : [["r.author_id = ?", authorId]]),
     ...(since === null ? [] : [["r.created_at >= ?", since]]),
   ];
+  const readable = viewableBySql("r", viewer);
   const found = await rows(db(env).prepare(
     "SELECT r.id, r.author_id, r.parent_id, r.body, r.visibility, r.board, r.view_count, r.pinned_at, r.created_at, r.edited_at, r.last_activity_at, " +
       `${countOf("like")}, ${countOf("dislike")}, ` +
@@ -106,12 +107,13 @@ async function findReplies(env, viewer, { term, authorId, since, byDate }) {
       `(SELECT up.body FROM posts up WHERE up.id = r.parent_id) AS parent_body, ${ROOT_SQL} AS root_id, ` +
       "u.username AS author_username, u.avatar_mime AS author_avatar_mime, u.avatar_version AS author_avatar_version " +
       `FROM posts r JOIN users u ON u.id = r.author_id WHERE r.parent_id IS NOT NULL AND r.visibility = 'public' AND ${banFilterSql("r")} ` +
+      // The whole chain, before the LIMIT: a match this viewer can't read must
+      // not take one of the places.
+      `AND ${readable.sql} ` +
       `AND ${filters.map(([sql]) => sql).join(" AND ")}${unlistedFilterSql(ROOT_SQL, viewer)} ` +
       `ORDER BY ${byDate ? "r.created_at DESC, " : ""}r.id DESC LIMIT ${MAX_REPLIES}`,
-  ).bind(viewer?.id ?? NOBODY, ...filters.map(([, value]) => value)));
-  // The whole chain: a reply under a hidden post stays hidden here too.
-  const visible = await canViewPosts(env, found, viewer);
-  return found.filter((row, index) => visible[index]).map((row) => ({ ...publicPost(row, 1), threadId: Number(row.root_id) }));
+  ).bind(viewer?.id ?? NOBODY, ...readable.binds, ...filters.map(([, value]) => value)));
+  return found.map((row) => ({ ...publicPost(row, 1), threadId: Number(row.root_id) }));
 }
 
 async function search(request, env, url) {

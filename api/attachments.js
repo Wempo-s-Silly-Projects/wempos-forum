@@ -32,25 +32,33 @@
 // A hash can be shut out in two ways: revoked_attachment_hashes (staff took
 // it down; approving it again lifts that) and ncii_hashes (a TAKE IT DOWN
 // request; nothing lifts that).
+//
+// A row can also be a Polytoria world (core/poly-world.js): the same queue and
+// the same rules, but it goes out as a download.
 import { attachmentBytes } from "./attachment-media.js";
 import { assertNotBanned, readSession, requireStaff } from "./core/auth.js";
 import { db, nowSeconds, rows, wroteRow } from "./core/db.js";
 import { HttpError, fail, json } from "./core/http.js";
 import { CHUNK_BYTES, PRIVATE_PICTURE, cachedImageResponse, createAvatarVersion, imageResponse } from "./core/images.js";
 import { mediaBucket } from "./core/media-store.js";
+import { POLY_WORLD_MIME, mimeSql, polyWorldResponse } from "./core/poly-world.js";
 import { isStaffViewer } from "./core/roles.js";
 import { canViewPost, publicChainSql } from "./core/visibility.js";
 import { gifBytes } from "./gif-media.js";
+import { hasClockTables } from "./removal-clock.js";
 
 const QUEUE_LIMIT = 100;
 const FOREVER = "public, max-age=31536000, immutable";
 
 // ---- which picture ----------------------------------------------------------------
 
-/** Was this picture removed under a TAKE IT DOWN request? */
+/** Was this picture removed under a TAKE IT DOWN request, or hidden by one that waits for a decision? */
 export async function isTakenDownHash(env, hash) {
   if (typeof hash !== "string" || !hash) return false;
-  return Boolean(await db(env).prepare("SELECT 1 FROM ncii_hashes WHERE hash = ? LIMIT 1").bind(hash).first());
+  const hidden = await hasClockTables(env)
+    ? "UNION ALL SELECT 1 FROM removal_targets WHERE image_key = ?1 AND revoked = 1 UNION ALL SELECT 1 FROM removal_suspects WHERE image_key = ?1 AND revoked = 1 "
+    : "";
+  return Boolean(await db(env).prepare(`SELECT 1 FROM ncii_hashes WHERE hash = ?1 ${hidden}LIMIT 1`).bind(hash).first());
 }
 
 /** An approved picture with these exact bytes: { from: "attachments" | "gifs", id, mime }, or null. */
@@ -58,7 +66,7 @@ export async function approvedCopyOf(env, hash) {
   if (!hash) return null;
   if (await db(env).prepare("SELECT 1 FROM revoked_attachment_hashes WHERE hash = ? LIMIT 1").bind(hash).first()) return null;
   const attachment = await db(env).prepare(
-    "SELECT a.id, a.mime FROM attachments a WHERE a.hash = ? AND a.status = 'approved' AND EXISTS " +
+    `SELECT a.id, ${mimeSql("a")} AS mime FROM attachments a WHERE a.hash = ? AND a.status = 'approved' AND EXISTS ` +
       "(SELECT 1 FROM attachment_chunks c WHERE c.attachment_id = a.id AND c.kind = 'approved') ORDER BY a.created_at ASC LIMIT 1",
   ).bind(hash).first();
   if (attachment) return { from: "attachments", ...attachment };
@@ -66,13 +74,16 @@ export async function approvedCopyOf(env, hash) {
   return gif ? { from: "gifs", ...gif } : null;
 }
 
+const fileResponse = (bytes, mime, cacheControl) =>
+  (mime === POLY_WORLD_MIME ? polyWorldResponse(bytes, cacheControl) : imageResponse(bytes, mime, cacheControl));
+
 async function approvedPicture(env, row) {
   const own = await attachmentBytes(env, row.id, "approved");
-  if (own) return imageResponse(own, row.mime, FOREVER);
+  if (own) return fileResponse(own, row.mime, FOREVER);
   const copy = await approvedCopyOf(env, row.hash);
   if (!copy) return null;
   const bytes = copy.from === "gifs" ? await gifBytes(env, copy.id) : await attachmentBytes(env, copy.id, "approved");
-  return bytes && imageResponse(bytes, copy.mime, FOREVER);
+  return bytes && fileResponse(bytes, copy.mime, FOREVER);
 }
 
 // A waiting picture shows only to whoever uploaded it, and to staff.
@@ -81,7 +92,7 @@ const seesPending = (viewer, row) => Boolean(viewer) && (viewer.id === Number(ro
 async function pendingPicture(env, row, viewer) {
   if (!seesPending(viewer, row)) return null;
   const bytes = await attachmentBytes(env, row.id, "pending");
-  return bytes && imageResponse(bytes, row.mime, PRIVATE_PICTURE);
+  return bytes && fileResponse(bytes, row.mime, PRIVATE_PICTURE);
 }
 
 const NOT_TAKEN_DOWN_SQL = "NOT EXISTS (SELECT 1 FROM ncii_hashes n WHERE n.hash = attachments.hash)";
@@ -109,7 +120,7 @@ async function servePicture(request, env, id) {
   // Asked on every request, so a picture goes when its post does; only the
   // bytes come from the cache.
   const row = await db(env).prepare(
-    "SELECT attachments.id, attachments.status, attachments.created_by, attachments.mime, attachments.hash, p.author_id, p.visibility, p.parent_id, " +
+    `SELECT attachments.id, attachments.status, attachments.created_by, ${mimeSql("attachments")} AS mime, attachments.hash, p.author_id, p.visibility, p.parent_id, ` +
       `${publicChainSql("p")} AS is_open FROM attachments LEFT JOIN posts p ON p.id = attachments.post_id ` +
       `WHERE attachments.id = ? AND (attachments.status <> 'approved' OR ${NOT_REVOKED_SQL}) AND ${NOT_TAKEN_DOWN_SQL}`,
   ).bind(id).first();
@@ -151,7 +162,7 @@ const publicPicture = (row) => ({
 export async function visibleAttachments(env, viewer, postIds) {
   if (!postIds.length) return new Map();
   const found = await rows(db(env).prepare(
-    `SELECT id, post_id, status, created_by, version, mime, ${sizeSql("width")}, ${sizeSql("height")} FROM attachments ` +
+    `SELECT id, post_id, status, created_by, version, ${mimeSql("attachments")} AS mime, ${sizeSql("width")}, ${sizeSql("height")} FROM attachments ` +
       `WHERE post_id IN (SELECT value FROM json_each(?)) AND (status <> 'approved' OR ${NOT_REVOKED_SQL}) AND ${HAS_BYTES_SQL} ` +
       // Pictures of one post share a second, so the id keeps their order still.
       "ORDER BY created_at ASC, id ASC",
@@ -180,7 +191,7 @@ async function queue(request, env) {
   await requireStaff(request, env, false);
   // An inner join on the chunks: a row that lost its bytes can't be judged.
   const waiting = await rows(db(env).prepare(
-    `SELECT a.id, a.post_id, a.mime, a.created_at, u.username, SUM(length(c.data)) AS size_bytes, COUNT(c.seq) AS chunk_count${sizeInR2(env)} ` +
+    `SELECT a.id, a.post_id, ${mimeSql("a")} AS mime, a.created_at, u.username, SUM(length(c.data)) AS size_bytes, COUNT(c.seq) AS chunk_count${sizeInR2(env)} ` +
       "FROM attachments a JOIN users u ON u.id = a.created_by JOIN attachment_chunks c ON c.attachment_id = a.id AND c.kind = 'pending' " +
       `WHERE a.status = 'pending' GROUP BY a.id ORDER BY a.created_at ASC LIMIT ${QUEUE_LIMIT}`,
   ));

@@ -37,7 +37,7 @@ use crate::app::{Answer, Ask};
 use crate::error::ForumError;
 use crate::feed::{FeedPage, FeedRequest};
 use crate::models::{Notification, Session};
-use crate::server::wants_human;
+use crate::server::{wants_human, Server};
 use crate::site::Site;
 use crate::CLIENT_HEADER;
 
@@ -273,6 +273,7 @@ impl ForumClient {
                 Answer::Tags(body["tags"].take())
             }
             Ask::Search(asked) => Answer::Search(self.get(self.url(asked.address())?).await?),
+            Ask::Check(address) => Answer::Server(Server::check(address).await?),
             Ask::Suggested(id) => {
                 let mut body = self
                     .get(self.url(&format!("/api/posts/{id}/suggested"))?)
