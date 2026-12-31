@@ -92,7 +92,7 @@ class Facts {
   names = new Map(); // author id -> { name, at }
   zones = []; // what visitors' pages say; a member's page has that member's zone
   memberZones = [];
-  siteName = "";
+  siteNames = new Map();
   counts = { pages: 0, topicPages: 0, boardPages: 0, signedIn: 0, broken: 0, otherSite: 0, unread: 0 };
 
   board({ id, name, parentId, topicCount, postCount }, at) {
@@ -264,6 +264,15 @@ export function decide(all, answers) {
   return coverage(all);
 }
 
+/** Words a theme puts where the forum's name goes. */
+const NO_NAME = /^(?:home|index|index page|board index|forums?|forum index|main page|portal|community)\b[\s\p{P}\p{S}]*$|^powered by /iu;
+
+/** The name most pages give. A single page may have a theme's word there. */
+export function siteNameOf(names) {
+  const said = [...names].filter(([name]) => !NO_NAME.test(name));
+  return said.length === 0 ? "" : said.reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+}
+
 function takePage(all, read, page, save) {
   const facts = { ...read, board: boardWithId(read.board), parents: read.parents?.map(boardWithId), boards: read.boards?.map(boardWithId) };
   const { counts } = all;
@@ -272,7 +281,8 @@ function takePage(all, read, page, save) {
   counts.pages += 1;
   if (facts.broken) counts.broken += 1;
   if (member) counts.signedIn += 1;
-  all.siteName ||= facts.siteName ?? "";
+  const site = clean(facts.siteName);
+  if (site !== "") all.siteNames.set(site, (all.siteNames.get(site) ?? 0) + 1);
   if (facts.closed && !member) all.view.refused(facts.closed.what, facts.closed.id, page.at);
   if (facts.board) {
     const above = facts.parents?.at(-1);
@@ -544,5 +554,5 @@ export function coverage(all) {
       else if (why === null && at !== null && !zoneSure) sum.datesHourOff += 1; // in the other half of the year
     }
   }
-  return { ...sum, engine: all.engine, siteName: clean(all.siteName), ask: boardsToAsk(all), ...all.counts };
+  return { ...sum, engine: all.engine, siteName: siteNameOf(all.siteNames), ask: boardsToAsk(all), ...all.counts };
 }
