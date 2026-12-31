@@ -190,7 +190,9 @@ test("Discourse: a post that was only a picture says so, and its picture comes o
   await sample.getByLabel("yes. signed out").check();
   await press(START);
   await press("bring it in");
-  await panel().locator("h3", { hasText: "Tomato Club" }).waitFor();
+  const club = panel().locator(".import-packed", { hasText: "Tomato Club" });
+  await club.getByText("old pictures: 0 of 1").waitFor();
+  await tickUntil(panel().locator(".import-packed:has-text('Tomato Club'):not(:has-text('old pictures'))"));
   await page.goto(`${BASE_URL}/t/the-tomato-photo/100`);
   assert.match(page.url(), /\/posts\/\d+/, "the old link finds its topic");
   const reply = page.locator(".replies-list article.post-card", { hasText: "(picture)" });

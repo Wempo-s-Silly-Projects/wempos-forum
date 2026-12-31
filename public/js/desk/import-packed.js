@@ -77,6 +77,12 @@ export async function takeOut(id) {
   for (;;) if (!(await withRetry({}, () => api(`${BASE}/remove`, { method: "POST", body: { id } }))).left) return;
 }
 
+/** How far the pictures are, until they're done. */
+const pictureLines = (pictures) => (!pictures || pictures.done ? [] : [
+  muted(t("import.packed.pictures", { done: count(pictures.tried), total: count(pictures.total) })),
+  ...(pictures.waitingForScanner ? [muted(t("import.scannerDown"))] : []),
+]);
+
 /** One old forum that is open, or on its way out. changed() is called when it's gone. */
 export function packedForum(forum, changed) {
   const status = statusLine("import-status");
@@ -90,5 +96,5 @@ export function packedForum(forum, changed) {
   }, "button-link");
   const download = button(t("import.report.download"), "download", () => attempt(download, () => downloadMissing(forum)), "button-link");
   return el("section", { class: "import-packed" }, el("h3", { text: forum.name }),
-    ...(forum.status === "open" ? [packedReport("import.report.counts", forum.summary), download] : [muted(t("import.packed.removing"))]), remove, status);
+    ...(forum.status === "open" ? [packedReport("import.report.counts", forum.summary), ...pictureLines(forum.pictures), download] : [muted(t("import.packed.removing"))]), remove, status);
 }

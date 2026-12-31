@@ -2732,6 +2732,7 @@
   "import.packed.removeConfirm": "take {name} out again? its old posts and members go. topics somebody already replied to stay as normal posts. there's no undo.",
   "import.packed.removing": "taking it out…",
   "import.packed.keepRemoving": "carry on taking it out",
+  "import.packed.pictures": "old pictures: {done} of {total} looked at so far. it goes by itself, a bit every day, so you can close this page.",
   "import.addons.title": "da li je neki dodatak nešto skrivao?",
   "import.addons.help": "tvoj stari forum je imao dodatke koje ne poznajemo, a rezervna kopija ne kaže šta su skrivali od posetilaca. sve što su skrivali ovde bi bilo javno. označi samo one za koje si siguran. ako je neki nešto skrivao, ova rezervna kopija ne može da se prenese.",
   "import.addons.harmless": "{name} nikada nije skrivao objave, linkove ili slike od posetilaca.",

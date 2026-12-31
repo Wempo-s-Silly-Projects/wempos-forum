@@ -2704,6 +2704,7 @@
   "import.packed.removeConfirm": "take {name} out again? its old posts and members go. topics somebody already replied to stay as normal posts. there's no undo.",
   "import.packed.removing": "taking it out…",
   "import.packed.keepRemoving": "carry on taking it out",
+  "import.packed.pictures": "old pictures: {done} of {total} looked at so far. it goes by itself, a bit every day, so you can close this page.",
   "import.addons.title": "did any add-on hide things?",
   "import.addons.help": "your old forum had add-ons we don't know, and a backup doesn't say what they kept from visitors. anything one of them hid would be public here. tick only the ones you're sure about. if one did hide things, this backup can't come over.",
   "import.addons.harmless": "{name} never hid posts, links or pictures from visitors.",
