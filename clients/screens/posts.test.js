@@ -85,6 +85,15 @@ it("every device gets its own layout", () => {
   assert.equal(has(drawn.bigPost, "sheet"), false);
 });
 
+it("the list of forums, and one that is older", () => {
+  for (const text of ["Demo forum", "forum.example · 5.3XTENDED", "wempos-forum.com", "add a forum", "so your password would travel in the open"]) assert.ok(said.forums.includes(text), text);
+  const buttons = (tree) => find(tree, ({ tag }) => tag === "button").map(words).join("|");
+  assert.equal(buttons(drawn.forums).match(/remove/g).length, 1, "the first forum always stays");
+  assert.match(said.oldForum, /Moss Forum/);
+  assert.doesNotMatch(buttons(drawn.oldForum) + buttons(drawn.oldPhone), /general chatter|newest|leaderboard|rules|alerts/, "nothing it doesn't have");
+  assert.doesNotMatch(said.oldForum, /who's online/);
+});
+
 it("every button has an icon", () => {
   const styled = ["button", "view", "tab", "menu-item", "side-item", "bar-item", "post-tag", "footer-link"];
   for (const [name, tree] of Object.entries(drawn)) {

@@ -36,6 +36,7 @@ use crate::error::ForumError;
 use crate::feed::{Feed, FeedPage, FeedRequest, Status};
 use crate::keys::Keys;
 use crate::search::{Search, SearchRequest};
+use crate::server::{clean_origin, one_line, version_in_page, Server, HOME};
 use crate::site::Site;
 use crate::thread::{id_of, Thread, ENOUGH_TO_LIST, FEW};
 use crate::words::Words;
@@ -73,6 +74,9 @@ pub enum Ask {
     Tags(i64),
     Suggested(i64),
     Search(SearchRequest),
+    /// Is there a forum at this address, and which version? Any forum's
+    /// client can ask this.
+    Check(String),
 }
 
 pub enum Answer {
@@ -85,12 +89,16 @@ pub enum Answer {
     Tags(Value),
     Suggested(Value),
     Search(Value),
+    Server(Server),
 }
 
 /// Something only the window can do.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Step {
     Ask(Ask),
+    /// Another forum from here on: a new `ForumClient` for this address. Answers
+    /// and pictures of the one before don't count any more.
+    Connect(Url),
     /// In the reader's own browser.
     Browse(Url),
     Copy(String),
@@ -162,6 +170,16 @@ pub struct Frame {
     pub whole: bool,
 }
 
+/// A forum in the reader's list, and what they read there.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Place {
+    #[serde(flatten)]
+    pub server: Server,
+    /// Posts you opened and the newest reply there was, the last one opened last.
+    pub seen: Vec<(i64, i64)>,
+}
+
 /// What the app remembers between two starts.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -169,11 +187,41 @@ pub struct Kept {
     pub language: Option<String>,
     /// "light" or "dark"; None follows the computer.
     pub theme: Option<String>,
-    /// Posts you opened and the newest reply there was, the last one opened last.
-    pub seen: Vec<(i64, i64)>,
+    /// The address of the forum that was open the last time.
+    pub forum: Option<String>,
+    pub places: Vec<Place>,
     /// The shortcuts of one key are switched off.
     pub no_keys: bool,
     pub frame: Option<Frame>,
+}
+
+impl Kept {
+    /// The forum to start with.
+    pub fn origin(&self) -> Url {
+        let last = self.forum.as_deref().and_then(|forum| forum.parse().ok());
+        last.unwrap_or_else(|| HOME.parse().expect("our own address"))
+    }
+
+    fn place(&self, origin: &str) -> Option<&Place> {
+        self.places
+            .iter()
+            .find(|place| place.server.origin == origin)
+    }
+
+    /// Puts a forum in the list, or changes what the list knows about it.
+    fn add(&mut self, server: Server) {
+        let known = self
+            .places
+            .iter_mut()
+            .find(|place| place.server.origin == server.origin);
+        match known {
+            Some(place) => place.server = server,
+            None => self.places.push(Place {
+                server,
+                seen: vec![],
+            }),
+        }
+    }
 }
 
 /// What only the window knows.
@@ -189,6 +237,16 @@ pub struct Window {
 enum Page {
     Post(Box<Thread>),
     Search(Search),
+}
+
+/// The list of forums while it's open, and the one being added.
+#[derive(Default)]
+struct Forums {
+    /// What's in the text box.
+    address: String,
+    /// The address that is being looked at.
+    checking: Option<String>,
+    trouble: Option<String>,
 }
 
 pub struct App {
@@ -208,6 +266,7 @@ pub struct App {
     keys: Keys,
     /// The list of shortcuts is open.
     help: bool,
+    forums: Option<Forums>,
     /// The list of all replies to jump to is open.
     jumping: bool,
     online: Option<Vec<Value>>,
@@ -226,20 +285,31 @@ pub struct App {
 }
 
 impl App {
-    pub fn new(origin: Url, kept: Kept, languages: Vec<String>) -> Self {
-        let words = choose(&kept, &languages, &Site::default());
+    pub fn new(origin: Url, mut kept: Kept, languages: Vec<String>) -> Self {
+        for forum in [HOME, &origin.origin().ascii_serialization()] {
+            if kept.place(forum).is_none() {
+                kept.add(Server {
+                    origin: forum.to_owned(),
+                    ..Server::default()
+                });
+            }
+        }
+        kept.places.sort_by_key(|place| place.server.origin != HOME);
+        let site = Site::default();
+        let words = choose(&kept, &origin, &languages, &site);
         Self {
             origin,
             kept,
             languages,
             words,
-            site: Site::default(),
+            site,
             feed: Feed::default(),
             pages: Vec::new(),
             searches: 0,
             wanted: String::new(),
             keys: Keys::default(),
             help: false,
+            forums: None,
             jumping: false,
             online: None,
             unfolded: HashSet::new(),
@@ -254,16 +324,126 @@ impl App {
     }
 
     pub fn start(&mut self) -> Vec<Step> {
-        vec![
+        let mut steps = vec![
             Step::Ask(Ask::Site),
             Step::Ask(Ask::Posts(self.feed.reload())),
-            Step::Ask(Ask::Online),
-        ]
+        ];
+        steps.extend(self.minute());
+        steps
+    }
+
+    /// This forum: its name, and what it can do. A forum nobody asked yet counts
+    /// as the newest.
+    fn server(&self) -> &Server {
+        static UNKNOWN: Server = Server {
+            origin: String::new(),
+            name: String::new(),
+            version: String::new(),
+        };
+        let place = self.kept.place(&self.origin.origin().ascii_serialization());
+        place.map_or(&UNKNOWN, |place| &place.server)
+    }
+
+    /// Opens another forum, as if the app only just started.
+    fn switch(&mut self, origin: &str) -> Vec<Step> {
+        let Ok(url) = origin.parse::<Url>() else {
+            return vec![];
+        };
+        if url.origin() == self.origin.origin() {
+            self.forums = None;
+            return vec![];
+        }
+        let mut kept = std::mem::take(&mut self.kept);
+        kept.forum = Some(origin.to_owned());
+        *self = Self::new(url.clone(), kept, std::mem::take(&mut self.languages));
+        let mut steps = vec![Step::Connect(url), Step::Keep];
+        steps.extend(self.start());
+        steps
+    }
+
+    /// Goes to look if there's a forum at the address in the text box.
+    fn add_forum(&mut self) -> Vec<Step> {
+        let Some(forums) = self.forums.as_mut() else {
+            return vec![];
+        };
+        if forums.address.trim().is_empty() || forums.checking.is_some() {
+            return vec![];
+        }
+        match clean_origin(&forums.address) {
+            Ok(origin) if self.kept.place(&origin).is_some() => self.switch(&origin),
+            Ok(origin) => {
+                forums.trouble = None;
+                forums.checking = Some(origin.clone());
+                vec![Step::Ask(Ask::Check(origin))]
+            }
+            Err(error) => {
+                forums.trouble = Some(error.message());
+                vec![]
+            }
+        }
+    }
+
+    fn remove_forum(&mut self, origin: &str) -> Vec<Step> {
+        if origin == HOME {
+            return vec![];
+        }
+        let open = self.server().origin == origin;
+        self.kept
+            .places
+            .retain(|place| place.server.origin != origin);
+        if open {
+            return self.switch(HOME);
+        }
+        vec![Step::Keep]
+    }
+
+    fn receive_check(&mut self, origin: &str, answer: Result<Server, ForumError>) -> Vec<Step> {
+        let wanted = |forums: &&mut Forums| forums.checking.as_deref() == Some(origin);
+        if let Some(forums) = self.forums.as_mut().filter(wanted) {
+            forums.checking = None;
+            match answer {
+                Ok(server) => {
+                    self.kept.add(server);
+                    return self.switch(origin);
+                }
+                Err(error) => forums.trouble = Some(error.message()),
+            }
+        } else if let (Ok(server), Some(_)) = (answer, self.kept.place(origin)) {
+            self.kept.add(server);
+            self.words = choose(&self.kept, &self.origin, &self.languages, &self.site);
+            return vec![Step::Keep];
+        }
+        vec![]
+    }
+
+    /// The forum's front page says its name and, from 5.97 on, its version.
+    fn receive_site(&mut self, site: Site) -> Vec<Step> {
+        self.site = site;
+        let before = self.server().clone();
+        let mut server = before.clone();
+        let name = one_line(self.site.fact("site-name"), 60);
+        if !name.is_empty() {
+            server.name = name;
+        }
+        let version = version_in_page(self.site.fact("app-build"));
+        let is_silent = version.is_none();
+        server.version = version.unwrap_or(server.version);
+        let mut steps = vec![];
+        if server != before {
+            self.kept.add(server);
+            steps.push(Step::Keep);
+        }
+        self.words = choose(&self.kept, &self.origin, &self.languages, &self.site);
+        if is_silent {
+            steps.push(Step::Ask(Ask::Check(before.origin)));
+        }
+        steps
     }
 
     /// Once a minute while the window is in use: who's online now?
     pub fn minute(&self) -> Vec<Step> {
-        vec![Step::Ask(Ask::Online)]
+        let has = self.server().has("GET /api/presence");
+        has.then_some(Step::Ask(Ask::Online)).into_iter().collect()
     }
 
     pub fn kept(&self) -> &Kept {
@@ -344,6 +524,13 @@ impl App {
                 }
             }
             ("refresh", ..) => self.refresh(window.room),
+            ("showForums", ..) => {
+                self.forums = Some(Forums::default());
+                vec![]
+            }
+            ("openForum", Some(origin), _) => self.switch(origin),
+            ("addForum", ..) => self.add_forum(),
+            ("removeForum", Some(origin), _) => self.remove_forum(origin),
             ("goOn", ..) => self.leaving.take().into_iter().map(Step::Browse).collect(),
             ("back", ..) => {
                 self.pages.pop();
@@ -368,6 +555,7 @@ impl App {
             // The Escape key closes what's in front, one thing at a time.
             ("close", ..) => {
                 let open = self.leaving.take().is_some()
+                    || self.forums.take().is_some()
                     || self.picture.take().is_some()
                     || std::mem::take(&mut self.help)
                     || menu.is_some();
@@ -380,6 +568,7 @@ impl App {
                 self.leaving = None;
                 self.picture = None;
                 self.help = false;
+                self.forums = None;
                 vec![]
             }
             ("openPicture", Some(address), _) => {
@@ -416,7 +605,7 @@ impl App {
             }
             ("setLanguage", Some(code), _) => {
                 self.kept.language = Some(code.to_owned());
-                self.words = choose(&self.kept, &self.languages, &self.site);
+                self.words = choose(&self.kept, &self.origin, &self.languages, &self.site);
                 vec![Step::Keep]
             }
             ("switchTheme", ..) => {
@@ -555,13 +744,22 @@ impl App {
         match number.parse::<usize>() {
             Ok(1) => self.open(None, false),
             Ok(number) => {
-                let board = number.checked_sub(2).and_then(|at| BOARDS.get(at));
-                board.map_or_else(Vec::new, |(id, ..)| {
-                    self.open(Some((*id).to_owned()), false)
-                })
+                let board = number.checked_sub(2).and_then(|at| self.boards().nth(at));
+                let id = board.map(|(id, ..)| (*id).to_owned());
+                id.map_or_else(Vec::new, |id| self.open(Some(id), false))
             }
             Err(_) => vec![],
         }
+    }
+
+    /// The boards this forum has.
+    fn boards(
+        &self,
+    ) -> impl Iterator<Item = &'static (&'static str, &'static str, &'static str)> + '_ {
+        let has = |input: &str| self.server().takes("GET /api/posts", input);
+        BOARDS
+            .iter()
+            .filter(move |(id, ..)| has("board") && has(&format!("board={id}")))
     }
 
     fn reload_post(&mut self) -> Vec<Step> {
@@ -598,6 +796,11 @@ impl App {
         let text = text.unwrap_or_default().to_owned();
         match (name, self.pages.last_mut()) {
             (Some("search"), _) => self.wanted = text,
+            (Some("address"), _) => {
+                if let Some(forums) = &mut self.forums {
+                    forums.address = text;
+                }
+            }
             (Some("filter"), Some(Page::Post(page))) => page.filter = text,
             _ => {}
         }
@@ -679,7 +882,9 @@ impl App {
     }
 
     fn remember(&mut self, post: i64, newest: i64) -> Option<i64> {
-        let seen = &mut self.kept.seen;
+        let origin = self.origin.origin().ascii_serialization();
+        let mut places = self.kept.places.iter_mut();
+        let seen = &mut places.find(|place| place.server.origin == origin)?.seen;
         let before = seen
             .iter()
             .position(|(id, _)| *id == post)
@@ -705,7 +910,9 @@ impl App {
         }
         let mut steps = vec![Step::Keep];
         if !is_reply {
-            steps.push(Step::Ask(Ask::Tags(id)));
+            if self.server().has("GET /api/posts/{post}/tags") {
+                steps.push(Step::Ask(Ask::Tags(id)));
+            }
             if self.site.opted_in("suggested-topics") {
                 steps.push(Step::Ask(Ask::Suggested(id)));
             }
@@ -785,9 +992,17 @@ impl App {
                 });
                 self.trouble = self.feed.receive(request, page).or(self.trouble.take());
             }
-            (_, Ok(Answer::Site(site))) => {
-                self.site = site;
-                self.words = choose(&self.kept, &self.languages, &self.site);
+            (_, Ok(Answer::Site(site))) => return self.receive_site(site),
+            // Perhaps only its front page is closed.
+            (Ask::Site, Err(_)) if self.server().version.is_empty() => {
+                return vec![Step::Ask(Ask::Check(self.server().origin.clone()))];
+            }
+            (Ask::Check(origin), answer) => {
+                let server = answer.and_then(|answer| match answer {
+                    Answer::Server(server) => Ok(server),
+                    _ => Err(ForumError::Json("not a forum".into())),
+                });
+                return self.receive_check(origin, server);
             }
             (_, Ok(Answer::Online(online))) => self.online = Some(online),
             (Ask::Edits(id), Ok(Answer::Edits(edits))) => {
@@ -880,6 +1095,8 @@ impl App {
     fn look_for(&mut self, words: &str, full: bool, since: &str, sort: &str) -> Vec<Step> {
         self.searches += 1;
         let mut page = Search::new(words, full, since, sort, self.searches);
+        page.in_replies = self.server().takes("GET /api/search", "in");
+        page.has_choices = self.server().takes("GET /api/search", "sort");
         self.wanted.clone_from(&page.query);
         let asked = page.start().map(Ask::Search);
         self.pages.push(Page::Search(page));
@@ -1048,8 +1265,9 @@ impl App {
                 self.words.fill("feed.categoryEmpty", &[("board", &label)])
             }
         };
-        let boards: Vec<Value> = BOARDS
-            .iter()
+        let server = self.server();
+        let boards: Vec<Value> = self
+            .boards()
             .map(|(id, label, blurb)| {
                 json!({ "id": id, "label": self.words.fill(label, &[]), "blurb": self.words.fill(blurb, &[]) })
             })
@@ -1080,7 +1298,8 @@ impl App {
             "copied": self.copied,
             "online": self.online.as_ref().map(|online| self.roster(online)),
             "empty": empty,
-            "hasMore": self.feed.has_more(),
+            // Classic can't open the second page of ideas (classic-api.md).
+            "hasMore": self.feed.has_more() && !(ideas && server.is_classic()),
             "loadingMore": self.feed.loading_more,
             "ended": self.feed.ended,
             "posts": posts,
@@ -1090,7 +1309,45 @@ impl App {
             "foundPosts": found,
             "help": self.help.then(|| SHORTCUTS.map(|key| shortcut(&self.words.fill(key, &[])))),
             "keysOn": !self.kept.no_keys,
+            "can": self.can(),
+            "forums": self.forums.as_ref().map(|forums| self.list_forums(forums)),
         })
+    }
+
+    /// What an older forum may not have.
+    fn can(&self) -> Value {
+        let server = self.server();
+        json!({
+            "sort": server.takes("GET /api/posts", "sort"),
+            "mine": server.takes("GET /api/posts", "mine"),
+            "alerts": server.has("GET /api/me/notifications"),
+            "leaderboard": server.has("GET /api/leaderboard"),
+            "rules": server.has("GET /api/rules"),
+            "tags": server.has("GET /api/tags"),
+        })
+    }
+
+    fn list_forums(&self, forums: &Forums) -> Value {
+        let open = &self.server().origin;
+        let all: Vec<Value> = self
+            .kept
+            .places
+            .iter()
+            .map(|Place { server, .. }| {
+                let host = server.origin.split_once("://").map_or("", |(_, host)| host);
+                // Without a name its address is the name.
+                let mut about = vec![host, &server.version];
+                about.retain(|part| !part.is_empty() && !(server.name.is_empty() && *part == host));
+                json!({
+                    "origin": server.origin,
+                    "name": if server.name.is_empty() { host } else { &server.name },
+                    "about": about.join(" \u{b7} "),
+                    "open": server.origin == *open,
+                    "removable": server.origin != HOME,
+                })
+            })
+            .collect();
+        json!({ "all": all, "address": forums.address, "checking": forums.checking.is_some(), "trouble": forums.trouble })
     }
 
     /// The post whose menu is open, for the right mouse button or a long press.
@@ -1199,13 +1456,14 @@ fn usable(slug: &str) -> bool {
 }
 
 /// The reader's pick, else the owner's for the whole forum, else the computer's.
-fn choose(kept: &Kept, computer: &[String], site: &Site) -> Words {
+fn choose(kept: &Kept, origin: &Url, computer: &[String], site: &Site) -> Words {
     let owners = Some(site.text("default_locale")).filter(|code| !code.is_empty());
     let own = if owners.is_none() { computer } else { &[] };
     let wanted = kept.language.as_deref().into_iter().chain(owners);
     let mut words = Words::new(wanted.chain(own.iter().map(String::as_str)));
+    let place = kept.place(&origin.origin().ascii_serialization());
     words.set_site(
-        site.fact("site-name"),
+        place.map_or("", |place| &place.server.name),
         site.fact("site-tagline"),
         site.fact("site-footer"),
     );
@@ -1600,6 +1858,110 @@ mod tests {
         let thread = app.view(&WINDOW)["thread"].clone();
         assert_eq!(thread["news"], "jump to 1 new reply");
         assert_eq!(thread["replies"][1]["firstNew"], true);
-        assert_eq!(app.kept().seen, [(5, 9)]);
+        let places = &app.kept().places;
+        assert_eq!(places[1].seen, [(5, 9)]);
+        assert_eq!(places[0].seen, [], "another forum has a post 5 too");
+    }
+
+    fn checked(origin: &str, version: &str) -> Result<Answer, ForumError> {
+        Ok(Answer::Server(Server {
+            origin: origin.into(),
+            name: "Moss".into(),
+            version: version.into(),
+        }))
+    }
+
+    #[test]
+    fn another_forum_opens_with_nothing_of_the_one_before() {
+        let mut app = app();
+        open(&mut app, "/posts/5", json!({ "id": 5, "replies": [] }));
+        app.act("showForums", &[], &WINDOW);
+        app.act(
+            "typed",
+            &["address".into(), "moss.example/c/help".into()],
+            &WINDOW,
+        );
+        let check = Ask::Check("https://moss.example".into());
+        assert_eq!(
+            app.act("addForum", &[], &WINDOW),
+            [Step::Ask(check.clone())]
+        );
+        assert_eq!(
+            app.act("addForum", &[], &WINDOW),
+            [],
+            "asked once, not twice"
+        );
+        let steps = app.receive(&check, checked("https://moss.example", "1.0.0"));
+        let moss: Url = "https://moss.example".parse().expect("a url");
+        assert_eq!(steps[..2], [Step::Connect(moss), Step::Keep]);
+        assert!(
+            !steps.contains(&Step::Ask(Ask::Online)),
+            "1.0 doesn't know who's here"
+        );
+        let view = app.view(&WINDOW);
+        assert!(view["thread"].is_null() && view["forums"].is_null());
+        assert_eq!(view["boards"], json!([]), "boards came later");
+        assert_eq!(
+            app.act("held", &["2".into()], &WINDOW),
+            [],
+            "not with a key either"
+        );
+        assert_eq!(view["can"]["sort"], false);
+        assert_eq!(app.title(), "Moss");
+        assert_eq!(app.kept().origin().as_str(), "https://moss.example/");
+        app.act("removeForum", &["https://moss.example".into()], &WINDOW);
+        assert_eq!(app.kept().origin().as_str(), "https://wempos-forum.com/");
+        app.act("removeForum", &[HOME.into()], &WINDOW);
+        assert_eq!(app.kept().places.len(), 2, "the first one always stays");
+    }
+
+    #[test]
+    fn an_address_without_a_forum_says_so_and_stays() {
+        let mut app = app();
+        app.act("showForums", &[], &WINDOW);
+        app.act(
+            "typed",
+            &["address".into(), "http://moss.example".into()],
+            &WINDOW,
+        );
+        assert_eq!(app.act("addForum", &[], &WINDOW), []);
+        assert!(app.view(&WINDOW)["forums"]["trouble"].is_string());
+        app.act("typed", &["address".into(), "moss.example".into()], &WINDOW);
+        app.act("addForum", &[], &WINDOW);
+        let check = Ask::Check("https://moss.example".into());
+        app.receive(&check, Err(ForumError::Server("nope".into())));
+        assert_eq!(app.view(&WINDOW)["forums"]["trouble"], "nope");
+        app.act("addForum", &[], &WINDOW);
+        app.act("close", &[], &WINDOW);
+        assert_eq!(
+            app.receive(&check, checked("https://moss.example", "")),
+            [],
+            "closed means never mind"
+        );
+    }
+
+    #[test]
+    fn a_forum_that_does_not_say_its_version_gets_asked() {
+        let mut app = app();
+        let page = |build: &str| {
+            Ok(Answer::Site(Site::read(&format!(
+                "<meta name=\"app-build\" content=\"{build}\">"
+            ))))
+        };
+        let check = Ask::Check("https://forum.example".into());
+        assert_eq!(
+            app.receive(&Ask::Site, page("")),
+            [Step::Ask(check.clone())]
+        );
+        assert_eq!(
+            app.receive(&check, checked("https://forum.example", "4.0.0")),
+            [Step::Keep]
+        );
+        assert_eq!(app.view(&WINDOW)["can"]["sort"], false);
+        assert_eq!(
+            app.receive(&Ask::Site, page("5.3XTENDED@1a2b")),
+            [Step::Keep]
+        );
+        assert_eq!(app.view(&WINDOW)["can"]["sort"], true, "it got newer");
     }
 }

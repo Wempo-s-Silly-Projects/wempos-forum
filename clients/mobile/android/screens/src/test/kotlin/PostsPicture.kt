@@ -65,8 +65,9 @@ class PostsPicture {
     val icons = FontFamily(Font("wempos-forum-icons.ttf", assets))
     val crown = remember { BitmapFactory.decodeStream(assets.open("crown.png")).asImageBitmap() }
     val state = (example.field("states").field(name) as Value.Object).fields
-    val words = example.field("words").field(state.getValue("language").asText().orEmpty())
-    val screen = posts(Value.Object(state + ("words" to words) + ("dark" to Value.Bool(dark))))
+    val words = example.field("words").field(state.getValue("language").asText().orEmpty()) as Value.Object
+    val own = state.getValue("words") as Value.Object
+    val screen = posts(Value.Object(state + ("words" to Value.Object(words.fields + own.fields)) + ("dark" to Value.Bool(dark))))
     Screen(STYLES, dark, mapOf("Wempos Forum Icons" to icons), { if (it == "art:crown") crown else picture }, still, { _, _ -> }).Draw(screen, TextStyle(fontFamily = text))
   }
 
@@ -79,6 +80,9 @@ class PostsPicture {
   @Test fun hold() = phone.snapshot { Posts("hold", dark = false) }
   @Test fun reading() = phone.snapshot { Posts("thread", dark = true) }
   @Test fun search() = phone.snapshot { Posts("search", dark = false) }
+
+  @Test fun forums() = phone.snapshot { Posts("forums", dark = false) }
+  @Test fun older() = phone.snapshot { Posts("oldPhone", dark = true) }
 
   @Test fun gone() = phone.snapshot { Posts("gone", dark = false) }
   @Test fun failed() = phone.snapshot { Posts("failed", dark = false) }

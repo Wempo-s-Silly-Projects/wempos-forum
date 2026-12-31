@@ -176,6 +176,10 @@
 .found { display: flex; align-items: flex-start; gap: 0.6rem; color: var(--muted); }
 .found-text { display: flex; flex-direction: column; align-items: flex-start; }
 .found-title { color: var(--link); font-weight: 700; }
+.forums { display: flex; flex-direction: column; gap: 1rem; }
+.forums-wide { width: 30rem; }
+.forum-row { display: flex; align-items: center; gap: 0.5rem; }
+.forum-about { font-size: 0.85rem; font-weight: 400; }
 .key { padding: 0 0.5rem; background: var(--field); border: 2px solid var(--ink); border-radius: 0.35rem; box-shadow: 1px 2px 0 var(--shadow); font-size: 0.85rem; font-weight: 700; }
 .check { display: flex; align-items: center; gap: 0.6rem; }
 .check-box { display: flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; border: 2px solid var(--ink); border-radius: 0.3rem; background: var(--field); line-height: 1; }

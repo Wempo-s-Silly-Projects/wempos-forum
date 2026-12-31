@@ -22,7 +22,7 @@
 //! are written in clients/screens, and what the app knows and does is in
 //! clients/core.
 //!
-//! WEMPO_FORUM=http://localhost:8787 opens another forum, and
+//! WEMPO_FORUM=http://localhost:8787 opens that forum first, and
 //! WEMPO_THEME=dark or light doesn't ask the computer which one it uses.
 
 mod motion;
@@ -46,7 +46,6 @@ use web_to_native_gpui::{Entered, Face, Screen, Show, Spot, TextBoxes, Touched};
 use wempos_forum_core::session::ForumClient;
 use wempos_forum_core::{Ask, ForumError, Frame, Kept, Room, Step, Timestamp};
 
-const FORUM: &str = "https://wempos-forum.com";
 const APP_ID: &str = "com.wempos-forum.desktop";
 const FONT: &str = "Wempos Forum Text";
 const FONTS: [&[u8]; 5] = [
@@ -157,6 +156,13 @@ fn picture_kind(bytes: &[u8]) -> Option<ImageFormat> {
     }
 }
 
+/// Only the pictures that come with the app.
+fn gallery() -> Gallery {
+    let crown = Image::from_bytes(ImageFormat::Svg, CROWN_ART.to_vec());
+    let own = HashMap::from([(CROWN.to_owned(), Some(Arc::new(crown)))]);
+    Rc::new(RefCell::new(own))
+}
+
 impl Forum {
     fn new(
         client: ForumClient,
@@ -172,13 +178,7 @@ impl Forum {
             network: Arc::new(network),
             theme: std::env::var("WEMPO_THEME").ok(),
             drawn: None,
-            pictures: Rc::new(RefCell::new(HashMap::from([(
-                CROWN.to_owned(),
-                Some(Arc::new(Image::from_bytes(
-                    ImageFormat::Svg,
-                    CROWN_ART.to_vec(),
-                ))),
-            )]))),
+            pictures: gallery(),
             wanted: Rc::default(),
             scroll: Rc::default(),
             show: Rc::default(),
@@ -249,6 +249,15 @@ impl Forum {
         for step in steps {
             match step {
                 Step::Ask(ask) => self.ask(ask, window, cx),
+                Step::Connect(origin) => match ForumClient::new(origin.as_str()) {
+                    Ok(client) => {
+                        self.client = Arc::new(client);
+                        // Two forums can have a picture with the same address.
+                        self.pictures = gallery();
+                        self.scroll.borrow_mut().clear();
+                    }
+                    Err(error) => eprintln!("couldn't open {origin}: {error}"),
+                },
                 Step::Browse(url) => cx.open_url(url.as_str()),
                 Step::Copy(text) => cx.write_to_clipboard(ClipboardItem::new_string(text)),
                 Step::Top(place) => {
@@ -285,6 +294,7 @@ impl Forum {
 
     fn ask(&self, ask: Ask, window: &Window, cx: &mut Context<Self>) {
         let client = self.client.clone();
+        let from = client.clone();
         let asked = ask.clone();
         let answer = self.network.spawn(async move { client.ask(&asked).await });
         cx.spawn_in(window, async move |this, cx| {
@@ -293,6 +303,10 @@ impl Forum {
                 .unwrap_or_else(|error| Err(ForumError::Network(error.to_string())));
             // An error here only means the window is gone.
             let _ = this.update_in(cx, |this, window, cx| {
+                // It comes from the forum that was open before.
+                if !Arc::ptr_eq(&from, &this.client) {
+                    return;
+                }
                 let steps = this.app.receive(&ask, answer);
                 this.run(steps, window, cx);
                 this.changed(cx);
@@ -304,6 +318,7 @@ impl Forum {
     fn fetch_pictures(&mut self, cx: &mut Context<Self>) {
         for address in self.wanted.take() {
             let client = self.client.clone();
+            let from = client.clone();
             let asked = address.clone();
             let answer = self
                 .network
@@ -317,6 +332,9 @@ impl Forum {
                 };
                 // An error here only means the window is gone.
                 let _ = this.update(cx, |this, cx| {
+                    if !Arc::ptr_eq(&from, &this.client) {
+                        return;
+                    }
                     let picture = Arc::new(Image::from_bytes(kind, bytes));
                     this.pictures.borrow_mut().insert(address, Some(picture));
                     cx.notify();
@@ -507,7 +525,7 @@ fn first_place(frame: Option<Frame>, cx: &App) -> WindowBounds {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let forum = std::env::var("WEMPO_FORUM").unwrap_or_else(|_| FORUM.to_owned());
+    let forum = std::env::var("WEMPO_FORUM").unwrap_or_else(|_| read_kept().origin().into());
     let client = ForumClient::new(&forum)?;
     let network = Runtime::new()?;
     gpui_platform::application().run(move |cx: &mut App| {

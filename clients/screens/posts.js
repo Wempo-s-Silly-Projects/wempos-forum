@@ -50,9 +50,9 @@ const CROWN = "art:crown";
 const HOME = "/";
 const SIGN_IN = "/signin";
 const PLACES = [
-  { icon: ICONS.trophy, word: "nav.leaderboard", href: "/leaderboard" },
-  { icon: ICONS.scroll, word: "nav.rules", href: "/rules" },
-  { icon: ICONS.tag, word: "nav.tags", href: "/tags" },
+  { icon: ICONS.trophy, word: "nav.leaderboard", href: "/leaderboard", needs: "leaderboard" },
+  { icon: ICONS.scroll, word: "nav.rules", href: "/rules", needs: "rules" },
+  { icon: ICONS.tag, word: "nav.tags", href: "/tags", needs: "tags" },
 ];
 // Every board has an icon on a scrap of paper of its own color.
 const BOARD_ICONS = { general: ICONS.chat, "game-dev": ICONS.puzzle, showcase: ICONS.palette, help: ICONS.question, suggestions: ICONS.lightbulb, updates: ICONS.megaphone, polls: ICONS.poll };
@@ -67,6 +67,8 @@ const FOOTER = [
 ];
 
 const icon = (letter) => el("span", { class: "icon", text: letter });
+/** The pages this forum has: an older one may lack some. */
+const places = ({ can }) => PLACES.filter(({ needs }) => can[needs]);
 const countIcon = (letter) => el("span", { class: "icon in-button", text: letter });
 /** A title over a part of the page. */
 const heading = (letter, text, look) => el("div", { class: "heading-row" }, el("span", { class: "icon heading-icon", text: letter }), el("h2", { class: look, text }));
@@ -271,7 +273,7 @@ const door = ({ words }) => el("section", { class: "panel" },
   el("button", { class: "button primary panel-button", on: { click: () => act.openLink(SIGN_IN) } }, countIcon(ICONS.signIn), words["common.signIn"]));
 
 const view = (letter, label, picked, id, wide) => el("button", { class: `view ${picked ? "picked" : ""} ${wide ? "" : "view-narrow"}`, on: { click: () => act.openView(id) } }, countIcon(letter), label);
-const views = ({ words, newest, wide }) => el("nav", { class: "views", "aria-label": words["feed.viewLabel"] },
+const views = ({ words, newest, wide, can }) => can.sort && el("nav", { class: "views", "aria-label": words["feed.viewLabel"] },
   view(ICONS.activity, words["feed.viewActive"], !newest, "latest", wide), view(ICONS.clock, words["feed.viewNewest"], newest, "new", wide));
 
 function posts_(state) {
@@ -465,8 +467,9 @@ const scrap = (id, index) => el("div", { class: `scrap ${SCRAPS[index % SCRAPS.l
 const sideBoard = ({ id, label, blurb }, index, picked) => el("button", { class: picked ? "side-item side-picked" : "side-item", title: blurb, on: { click: () => act.openBoard(id) } },
   scrap(id, index), el("span", { class: "grow", text: label }));
 
-const brand = ({ words }) => el("button", { class: "brand", "aria-label": words["shell.brandHome"], on: { click: () => act.openLink(HOME) } },
-  el("div", { class: "brand-mark" }, el("span", { class: "brand-letter", text: ICONS.mark })), el("span", { class: "grow", text: words["shell.brand"] }));
+/** Which forum this is; a click shows the other ones. */
+const brand = ({ words }) => el("button", { class: "brand", "aria-label": `${words["shell.brand"]}, ${words["forums.title"]}`, title: words["forums.title"], on: { click: () => act.showForums() } },
+  el("div", { class: "brand-mark" }, el("span", { class: "brand-letter", text: ICONS.mark })), el("span", { class: "grow", text: words["shell.brand"] }), el("span", { class: "icon muted", text: ICONS.down }));
 
 function theme({ words, dark }) {
   const name = words[dark ? "theme.switchToLight" : "theme.switchToDark"];
@@ -474,18 +477,18 @@ function theme({ words, dark }) {
 }
 
 function sidebar(state) {
-  const { words, boards, board, search, thread, room } = state;
+  const { words, boards, board, search, thread, room, can } = state;
   const inFront = !search && (room === "three" || !thread);
   return el("div", { class: "side" },
     el("div", { class: "side-top" }, brand(state), findBox(state)),
     el("nav", { class: "side-list", "aria-label": words["nav.browse"] },
       sideItem(ICONS.home, words["feed.recentActivity"], inFront && board === null, HOME),
-      sideItem(ICONS.list, words["shell.myPosts"], false, "/mine"),
-      sideItem(ICONS.bell, words["shell.alertsShort"], false, "/notifications"),
-      el("p", { class: "side-title", text: words["nav.boards"] }),
+      can.mine && sideItem(ICONS.list, words["shell.myPosts"], false, "/mine"),
+      can.alerts && sideItem(ICONS.bell, words["shell.alertsShort"], false, "/notifications"),
+      boards.length > 0 && el("p", { class: "side-title", text: words["nav.boards"] }),
       boards.map((one, index) => sideBoard(one, index, inFront && board === one.id)),
-      el("p", { class: "side-title", text: words["nav.browse"] }),
-      PLACES.map(({ icon: letter, word, href }) => sideItem(letter, words[word], false, href)),
+      places(state).length > 0 && el("p", { class: "side-title", text: words["nav.browse"] }),
+      places(state).map(({ icon: letter, word, href }) => sideItem(letter, words[word], false, href)),
       state.online && el("div", { class: "side-online" }, online(state))),
     el("div", { class: "side-foot" },
       el("button", { class: "button primary grow", on: { click: () => act.openLink(SIGN_IN) } }, countIcon(ICONS.signIn), words["common.signIn"]),
@@ -533,16 +536,16 @@ const strip = ({ words, boards, board }) => el("nav", { class: "strip", "data-pl
 
 const barItem = (letter, label, picked, href) => el("button", { class: picked ? "bar-item bar-picked" : "bar-item", on: { click: () => act.openLink(href) } },
   el("div", { class: picked ? "bar-mark bar-mark-picked" : "bar-mark" }), el("span", { class: "icon bar-icon", text: letter }), label);
-const bar = ({ words, board, thread, search, menu }) => el("nav", { class: "bar", "aria-label": words["shell.mobileNav"] },
+const bar = ({ words, board, thread, search, menu, can }) => el("nav", { class: "bar", "aria-label": words["shell.mobileNav"] },
   barItem(ICONS.home, words["shell.home"], board === null && !thread && !search, HOME),
   el("button", { class: search ? "bar-item bar-picked" : "bar-item", on: { click: () => act.startSearch() } }, el("div", { class: search ? "bar-mark bar-mark-picked" : "bar-mark" }), el("span", { class: "icon bar-icon", text: ICONS.magnifier }), words["shell.search"]),
-  barItem(ICONS.bell, words["shell.alertsShort"], false, "/notifications"),
+  can.alerts && barItem(ICONS.bell, words["shell.alertsShort"], false, "/notifications"),
   barItem(ICONS.person, words["shell.signIn"], false, SIGN_IN),
   el("button", { class: "bar-item", on: { click: () => act.toggleMenu("more") } }, el("div", { class: menu === "more" ? "bar-mark bar-mark-picked" : "bar-mark" }), el("span", { class: "icon bar-icon", text: ICONS.dots }), words["nav.more"]));
 
 const phone = (state) => [
   phoneTop(state),
-  !state.thread && !state.search && strip(state),
+  !state.thread && !state.search && state.boards.length > 0 && strip(state),
   el("main", { class: "page page-narrow", "data-place": state.thread ? state.pagePlace : state.listPlace }, content(state)),
   bar(state),
 ];
@@ -559,10 +562,11 @@ const heldItems = ({ words, held, room }) => [
 ];
 const languages = ({ languages: all, language }) => all.map(({ code, name }) => el("button", { class: code === language ? "menu-item picked" : "menu-item", on: { click: () => act.setLanguage(code) } }, el("span", { class: "icon side-icon", text: code === language ? ICONS.check : "" }), name));
 const more = (state) => {
-  const { words, dark } = state;
+  const { words, dark, can } = state;
   return [
-    menuLink(ICONS.list, words["shell.myPosts"], "/mine"),
-    PLACES.map(({ icon: letter, word, href }) => menuLink(letter, words[word], href)),
+    el("button", { class: "menu-item", on: { click: () => act.showForums() } }, icon(ICONS.globe), words["forums.title"]),
+    can.mine && menuLink(ICONS.list, words["shell.myPosts"], "/mine"),
+    places(state).map(({ icon: letter, word, href }) => menuLink(letter, words[word], href)),
     el("button", { class: "menu-item", on: { click: () => act.switchTheme() } }, icon(dark ? ICONS.moon : ICONS.sun), words[dark ? "theme.switchToLight" : "theme.switchToDark"]),
     el("button", { class: "menu-item", on: { click: () => act.toggleMenu("language") } }, icon(ICONS.languages), words["language.label"]),
     state.online && online(state),
@@ -615,12 +619,33 @@ const shortcuts = ({ words, help, keysOn }) => el("div", { class: "cover" }, el(
   el("button", { class: "check", on: { click: () => act.switchKeys() } }, el("div", { class: keysOn ? "check-box check-on" : "check-box" }, keysOn && icon(ICONS.check)), words["ux.keysToggle"]),
   el("button", { class: "button secondary", on: { click: () => act.goBack() } }, countIcon(ICONS.cross), words["common.close"])));
 
+const forum = ({ origin, name, about, open, removable }, words) => el("div", { class: "forum-row" },
+  el("button", { class: open ? "menu-item picked grow" : "menu-item grow", on: { click: () => act.openForum(origin) } }, icon(open ? ICONS.check : ICONS.globe),
+    el("div", { class: "found-text" }, el("span", { class: "bold", text: name }), about && el("span", { class: "forum-about", text: about }))),
+  removable && el("button", { class: "button quiet small-button", on: { click: () => act.removeForum(origin) } }, countIcon(ICONS.cross), words["forums.remove"]));
+
+/** Every forum the reader uses, and a box to add one. */
+const forumList = ({ words, forums, wide }) => el("div", { class: wide ? "forums forums-wide" : "forums" },
+  forums.all.map((one) => forum(one, words)),
+  el("p", { class: "muted small", text: words["forums.about"] }),
+  el("div", { class: "search" }, el("input", { class: "box grow", name: "address", type: "text", "aria-label": words["forums.address"], placeholder: words["forums.address"], maxlength: 200, value: forums.address, on: { input: () => act.typed("address"), enter: () => act.addForum() } })),
+  forums.trouble && note(ICONS.warning, forums.trouble, "note-red"),
+  el("div", { class: "buttons" },
+    el("button", { class: "button primary", disabled: forums.checking, on: { click: () => act.addForum() } }, countIcon(forums.checking ? ICONS.loader : ICONS.globe), words[forums.checking ? "common.loading" : "forums.add"]),
+    el("button", { class: "button quiet", on: { click: () => act.goBack() } }, countIcon(ICONS.cross), words["common.close"])));
+const forumsOnTop = (state) => {
+  const title = state.words["forums.title"];
+  if (!state.wide) return sheet(title, forumList(state));
+  return el("div", { class: "cover" }, el("section", { class: "panel warning", "aria-label": title }, heading(ICONS.globe, title, "panel-title"), forumList(state)));
+};
+
 export function posts(state) {
   return el("div", { class: "screen", dir: state.rightToLeft ? "rtl" : "ltr" },
     state.announcement && el("p", { class: "announcement", text: state.announcement }),
     state.wide ? desk(state) : phone(state),
     menus(state),
     state.leaving && warning(state),
+    state.forums && forumsOnTop(state),
     state.help && shortcuts(state),
     state.picture && lightbox(state));
 }

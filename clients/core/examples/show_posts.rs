@@ -26,7 +26,9 @@ use std::error::Error;
 use std::io::{read_to_string, stdin};
 
 use serde_json::{json, Map, Value};
+use wempos_forum_core::app::Place;
 use wempos_forum_core::feed::FeedPage;
+use wempos_forum_core::server::Server;
 use wempos_forum_core::site::Site;
 use wempos_forum_core::{Answer, App, Ask, ForumError, Kept, Room, Step, Window};
 
@@ -78,6 +80,7 @@ impl Forum {
                     }
                     Answer::Search(found)
                 }
+                Ask::Check(address) => Answer::Server(server(address, "Moss Forum", "1.0.0")),
                 Ask::Suggested(_) => Answer::Suggested(list("suggested").into()),
             };
             let steps = app.receive(&ask, Ok(answer));
@@ -89,7 +92,10 @@ impl Forum {
         let kept = Kept {
             language: Some(language.to_owned()),
             // The last time, this reply was the newest one.
-            seen: vec![(2, 16)],
+            places: vec![Place {
+                server: server("https://forum.example", "Demo forum", "5.3XTENDED"),
+                seen: vec![(2, 16)],
+            }],
             ..Kept::default()
         };
         Ok(App::new("https://forum.example".parse()?, kept, Vec::new()))
@@ -106,6 +112,15 @@ impl Forum {
             self.answer(&mut app, steps);
         }
         Ok(app.view(window))
+    }
+}
+
+fn server(origin: &str, name: &str, version: &str) -> Server {
+    let [origin, name, version] = [origin, name, version].map(str::to_owned);
+    Server {
+        origin,
+        name,
+        version,
     }
 }
 
@@ -264,17 +279,57 @@ fn main() -> Outcome<()> {
             desk,
         )?,
     );
-    let mut gone = forum.app("en")?;
+    states.insert(
+        "forums".into(),
+        forum.after(
+            "en",
+            &[
+                ("showForums", json!([])),
+                ("typed", json!(["address", "http://moss.example"])),
+                ("addForum", json!([])),
+            ],
+            phone,
+        )?,
+    );
+    // Its front page says nothing, as before 5.97, and it has no boards yet.
+    let first = Forum {
+        page: String::new(),
+        made_up: forum.made_up.clone(),
+        window: forum.window,
+    };
+    let other = |window| {
+        first.after(
+            "en",
+            &[
+                ("showForums", json!([])),
+                ("typed", json!(["address", "moss.example"])),
+                ("addForum", json!([])),
+            ],
+            window,
+        )
+    };
+    states.insert("oldForum".into(), other(big)?);
+    states.insert("oldPhone".into(), other(phone)?);
+
+    let mut gone = first.app("en")?;
     gone.act("openLink", &[json!("/posts/9")], phone);
     let nothing = ForumError::Http(404, "couldn't find that.".into());
     gone.receive(&Ask::Thread(9), Err(nothing));
     states.insert("gone".into(), gone.view(phone));
 
-    // Every state repeats the texts, so they're kept once for each language.
+    // Every state repeats the texts, so they're kept once for each language, and a
+    // state only has the ones that are different there.
     let mut words = Map::new();
     for state in states.values_mut() {
         let language = state["language"].as_str().unwrap_or_default().to_owned();
-        words.insert(language, state["words"].take());
+        let own = state["words"].take();
+        let all = words.entry(language).or_insert_with(|| own.clone());
+        let different = own.as_object().into_iter().flatten();
+        let different = different.filter(|(key, text)| all[key.as_str()] != **text);
+        state["words"] = different
+            .map(|(key, text)| (key.clone(), text.clone()))
+            .collect::<Map<_, _>>()
+            .into();
     }
     println!(
         "{}",

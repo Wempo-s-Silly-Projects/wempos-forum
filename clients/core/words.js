@@ -19,8 +19,9 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // node clients/core/words.js: what the apps say, in every language the forum
-// has, into src/words.json. The texts are the website's own (public/locales);
-// only the ones a screen or the core asks for come along. Rust has no Intl, so
+// has, into src/words.json. The texts are the website's own (public/locales),
+// and app-words.json has what only the apps say; without a translation there
+// it's in English. Only what a screen or the core asks for comes along. Rust has no Intl, so
 // "5 minutes ago", dates and plural forms come along as small tables too. The
 // result is committed, so building an app needs no Node.
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -40,7 +41,8 @@ const [LATE, EARLY] = [28, 5];
 // SLOW_MODE_SECONDS in api/thread-gates.js.
 const PAUSES = [30, 60, 300, 900];
 const count = (length) => Array.from({ length }, (_, index) => index);
-const readTexts = (code) => JSON.parse(readFileSync(join(LOCALE_FILES, `${code}.json`), "utf8"));
+const APP_WORDS = JSON.parse(readFileSync(join(HERE, "app-words.json"), "utf8"));
+const readTexts = (code) => ({ ...JSON.parse(readFileSync(join(LOCALE_FILES, `${code}.json`), "utf8")), ...APP_WORDS[code] });
 
 /** Every text the screens and the core name, found as "group.name" in their code. */
 function usedKeys(english) {
