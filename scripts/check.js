@@ -120,7 +120,7 @@ async function main(argv) {
   }
   const results = await Promise.all([
     { name: "lint", command: process.execPath, args: ["node_modules/eslint/bin/eslint.js", "."] },
-    script("licences", "run-licensee.js"),
+    script("licences", "check-licenses.js"),
     script("tests", "affected-tests.js", ...(full ? ["--all"] : [])),
   ].map(run));
   for (const { name, ok, ms, output } of results) {

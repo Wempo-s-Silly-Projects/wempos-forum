@@ -39,7 +39,6 @@ path = [
   ".worktreeinclude",
   ".gitattributes",
   ".ignore",
-  ".licensee.json",
   ".devcontainer/**",
   ".vscode/**",
   ".zed/**",
@@ -432,3 +431,12 @@ path = ["clients/**/Cargo.toml", "clients/Cargo.toml", "clients/Cargo.lock", "aw
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 ItsWempo"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# The FSF's official AGPLv3 logo, by José Obed, unchanged. "These images are in
+# the public domain": https://www.gnu.org/graphics/license-logos.html
+# (checked 2026-12-31).
+[[annotations]]
+path = "docs/images/agplv3-with-text-162x68.png"
+precedence = "override"
+SPDX-FileCopyrightText = "NONE"
+SPDX-License-Identifier = "LicenseRef-Public-Domain"
