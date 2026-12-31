@@ -28,12 +28,12 @@ import { deskPart, pickView, viewSwitch } from "./views.js";
 
 // Whoever claims a report handles it; any other staff member can let it go.
 function claim({ id, claiming, claim: held }) {
-  const press = (action, key) => actionButton(action, t(key), { reportId: id }, "button button-quiet");
+  const press = (action, key, picture) => actionButton(action, t(key), { icon: picture, reportId: id }, "button button-quiet");
   if (held) {
-    return [el("p", { class: "report-claimed-by", text: t("desk.claim.claimedBy", { username: held.username ?? "" }) }), press("report-release", "desk.claim.release")];
+    return [el("p", { class: "report-claimed-by", text: t("desk.claim.claimedBy", { username: held.username ?? "" }) }), press("report-release", "desk.claim.release", "undo-2")];
   }
   if (claiming === "disabled") return [];
-  return [claiming === "required" && el("p", { class: "report-claim-hint", text: t("desk.claim.required") }), press("report-claim", "desk.claim.claim")];
+  return [claiming === "required" && el("p", { class: "report-claim-hint", text: t("desk.claim.required") }), press("report-claim", "desk.claim.claim", "user-check")];
 }
 
 const roleForms = ({ id, username }) => ["promote", "demote"].map((change) =>
@@ -41,17 +41,17 @@ const roleForms = ({ id, username }) => ["promote", "demote"].map((change) =>
 
 function postReport(report, samePost, viewer) {
   const { id, reporter, reason, post } = report;
-  const decide = (action, key, look) => oneButtonForm("admin-resolve", t(key), { reportId: id, action }, look);
+  const decide = (action, key, look, picture) => oneButtonForm("admin-resolve", t(key), { reportId: id, action }, look, picture);
   return el("article", { class: "report-card", data: { reportId: id } },
-    el("h2", { text: t("desk.reports.title", { id }) }),
+    el("h2", { icon: "flag", text: t("desk.reports.title", { id }) }),
     el("p", { text: t("desk.reports.reportedBy", { username: reporter.username, reason }) }),
     el("div", { class: "report-claim" }, claim(report)),
     samePost > 1 && el("p", { class: "report-repeat", data: { count: samePost }, text: t("desk.reports.repeat", { count: samePost }) }),
     el("a", { href: `/posts/${post.id}`, text: t("desk.reports.postBy", { username: post.author.username, body: post.body }) }),
     peekToggle(post.author.id),
     actions(
-      decide("dismiss", "desk.reports.dismiss", "button button-secondary"),
-      decide("hide_post", "desk.reports.hidePost", "button button-danger"),
+      decide("dismiss", "desk.reports.dismiss", "button button-secondary", "check"),
+      decide("hide_post", "desk.reports.hidePost", "button button-danger", "eye-off"),
       banForm(post.author, viewer), hideRecentForm(post.author),
       // The list doesn't say what role they have; the server refuses the wrong one.
       viewer.role === "owner" && roleForms(post.author)));
@@ -69,8 +69,8 @@ const queueItem = (head, reason, ...rest) => el("div", { class: "report-queue-it
 const profileReports = (all, viewer) => el("div", { class: "profile-report-queue" },
   all.length ? all.map(({ id, profileUsername, profileUserId, reporter, reason }) => queueItem(
     t("admin.profileReportHead", { profile: profileUsername, reporter }), reason,
-    actionButton("resolve-profile-report", t("admin.resolve"), { reportId: id }),
-    el("a", { class: "button button-quiet", href: `/users/${encodeURIComponent(profileUsername)}`, text: t("admin.viewProfile") }),
+    actionButton("resolve-profile-report", t("admin.resolve"), { icon: "check", reportId: id }),
+    el("a", { class: "button button-quiet", icon: "person", href: `/users/${encodeURIComponent(profileUsername)}`, text: t("admin.viewProfile") }),
     banForm({ id: profileUserId, username: profileUsername }, viewer))) : empty("admin.noProfileReports"));
 
 const PARTS = Object.freeze({
@@ -105,7 +105,7 @@ const autoModEntry = (entry) => el("div", { class: "report-queue-item automod-en
   el("p", { class: "report-queue-head" }, autoModHead(entry), byAiHelper(entry.reason) && [" ", botChip()]),
   el("p", { class: "report-queue-reason", text: entry.reason }),
   el("p", { class: "hidden-post-when", text: dateTime(entry.createdAt) }),
-  entry.action === "hide" && entry.stillHidden && actionButton("post-restore", t("admin.restore"), { postId: entry.targetId }));
+  entry.action === "hide" && entry.stillHidden && actionButton("post-restore", t("admin.restore"), { icon: "undo-2", postId: entry.targetId }));
 
 export const automod = {
   load: (ask) => ask("/api/admin/automod"),

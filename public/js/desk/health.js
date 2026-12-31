@@ -82,7 +82,7 @@ const visitsPath = (days) => `/api/admin/analytics?days=${days}`;
 function visits(first) {
   const body = el("div", { class: "visits-body" }, visitTables(first));
   const buttons = WINDOWS.map((days) => el("button", {
-    type: "button", class: "button", text: t("desk.visits.lastDays", { days }), "aria-pressed": String(days === first.days),
+    type: "button", class: "button button-quiet", icon: "calendar", text: t("desk.visits.lastDays", { days }), "aria-pressed": String(days === first.days),
     on: { click: async ({ currentTarget }) => {
       try {
         body.replaceChildren(...visitTables(await api(visitsPath(days))));

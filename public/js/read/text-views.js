@@ -31,7 +31,7 @@ import { profileHref } from "../core/people.js";
 const note = (text) => el("p", { class: "muted", text });
 
 export const RULES_PATH = "/api/rules";
-export const rulesPage = ({ rules, updatedAt }, draw) => [heading(t("pages.rulesTitle"), 2),
+export const rulesPage = ({ rules, updatedAt }, draw) => [heading({ icon: "scroll", text: t("pages.rulesTitle") }, 2),
   ...(rules ? draw(rules) : [el("p", { class: "empty-state", text: t("pages.rulesEmpty") })]),
   ...(rules && updatedAt ? [note(t("pages.rulesUpdated", { date: new Date(updatedAt).toLocaleString(currentLocale(), { timeZone: currentZone() }) }))] : [])];
 
@@ -56,11 +56,11 @@ const staffRow = ({ username, role }) => el("li", { class: "about-staff-row" },
 export const ABOUT_PATH = "/api/about";
 export function aboutPage({ name, description, staff, stats }) {
   return [el("section", { class: "about-page" },
-    heading(t("about.title", { name }), 2),
+    heading({ icon: "info", text: t("about.title", { name }) }, 2),
     description?.trim() && el("p", { class: "about-description", text: description.trim() }),
-    heading(t("about.staffTitle"), 3),
+    heading({ icon: "users", text: t("about.staffTitle") }, 3),
     staff.length ? el("ul", { class: "about-staff" }, staff.map(staffRow)) : el("p", { class: "empty-state", text: t("about.staffNone") }),
-    heading(t("about.statsTitle"), 3),
+    heading({ icon: "chart-column", text: t("about.statsTitle") }, 3),
     el("ul", { class: "about-stats" },
       el("li", { text: t("about.statPosts", { total: stats.topics, week: stats.topicsWeek }) }),
       el("li", { text: t("about.statReplies", { total: stats.replies, week: stats.repliesWeek }) }),
@@ -95,19 +95,19 @@ const configCode = (value) => code(JSON.stringify(value, null, 2));
 export function mcpSetupPage(origin) {
   const url = `${origin}/mcp`;
   return [el("section", { class: "panel mcp-setup-page" },
-    el("h2", { class: "page-heading", text: t("mcpSetup.title") }), el("p", { class: "page-lede", text: t("mcpSetup.intro") }), text("mcpSetup.whatIsMcp"),
-    heading(t("mcpSetup.addressTitle"), 3), text("mcpSetup.addressHelp"), code(url),
-    heading(t("mcpSetup.setupTitle"), 3),
+    el("h2", { class: "page-heading", icon: "plug", text: t("mcpSetup.title") }), el("p", { class: "page-lede", text: t("mcpSetup.intro") }), text("mcpSetup.whatIsMcp"),
+    heading({ icon: "link", text: t("mcpSetup.addressTitle") }, 3), text("mcpSetup.addressHelp"), code(url),
+    heading({ icon: "wrench", text: t("mcpSetup.setupTitle") }, 3),
     text("mcpSetup.claudeCode"), code(`claude mcp add --transport http ${SERVER_NAME} ${url}`), text("mcpSetup.claudeApp"),
     text("mcpSetup.configFile", { app: "Cursor", file: ".cursor/mcp.json" }), configCode({ mcpServers: { [SERVER_NAME]: { url } } }),
     text("mcpSetup.configFile", { app: "VS Code", file: ".vscode/mcp.json" }), configCode({ servers: { [SERVER_NAME]: { type: "http", url } } }),
     text("mcpSetup.appsDiffer"), text("mcpSetup.remove"),
-    heading(t("mcpSetup.toolsTitle"), 3),
+    heading({ icon: "wrench", text: t("mcpSetup.toolsTitle") }, 3),
     el("ul", { class: "mcp-setup-tools" }, TOOLS.map(([name, key]) => el("li", {}, el("code", { text: name }), " ", el("span", { text: t(key) })))),
     note(t("mcpSetup.publicOnly")), note(t("mcpSetup.agentTokens")),
-    heading(t("mcpSetup.examplesTitle"), 3), el("ul", { class: "mcp-setup-examples" }, EXAMPLES.map((key) => el("li", { text: t(key) }))),
-    heading(t("mcpSetup.privacyTitle"), 3), text("mcpSetup.privacy"),
-    heading(t("mcpSetup.troubleTitle"), 3), el("ul", { class: "mcp-setup-trouble" }, TROUBLE.map((key) => el("li", { text: t(key) }))),
-    heading(t("mcpSetup.robotsTitle"), 3), text("mcpSetup.robotsHelp"),
+    heading({ icon: "chat", text: t("mcpSetup.examplesTitle") }, 3), el("ul", { class: "mcp-setup-examples" }, EXAMPLES.map((key) => el("li", { text: t(key) }))),
+    heading({ icon: "shield", text: t("mcpSetup.privacyTitle") }, 3), text("mcpSetup.privacy"),
+    heading({ icon: "circle-help", text: t("mcpSetup.troubleTitle") }, 3), el("ul", { class: "mcp-setup-trouble" }, TROUBLE.map((key) => el("li", { text: t(key) }))),
+    heading({ icon: "terminal", text: t("mcpSetup.robotsTitle") }, 3), text("mcpSetup.robotsHelp"),
     el("ul", { class: "mcp-setup-links" }, LINKS.map(([path, key]) => el("li", {}, el("a", { href: origin + path, text: t(key) }), " ", el("code", { text: path })))))];
 }

@@ -71,9 +71,9 @@ export function jsonForTree(info, text) {
 }
 
 /** A quiet button that stays pressed. onToggle may answer false: it didn't work. */
-export function toggleButton(className, label, onToggle) {
+export function toggleButton(className, picture, label, onToggle) {
   const button = el("button", {
-    type: "button", class: `button button-quiet ${className}`, "aria-pressed": "false",
+    type: "button", class: `button button-quiet ${className}`, icon: picture, "aria-pressed": "false",
     on: {
       async click() {
         const pressed = button.getAttribute("aria-pressed") !== "true";
@@ -86,7 +86,7 @@ export function toggleButton(className, label, onToggle) {
 
 function treeButton(pre, code, value) {
   let tree = null;
-  return toggleButton("json-tree-toggle", t("render.jsonTree"), async (wanted) => {
+  return toggleButton("json-tree-toggle", "list", t("render.jsonTree"), async (wanted) => {
     try {
       tree ??= await (await import("./rich.js")).jsonTree(value);
     } catch (error) {

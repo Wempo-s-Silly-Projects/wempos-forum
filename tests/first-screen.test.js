@@ -125,7 +125,7 @@ test("a profile: the name, the picture's place and the bio", async () => {
 
 test("an invite: a guest gets the way in, a member goes home", async () => {
   const { open } = await pages();
-  assert.match(await open("/join?ref=Ann"), /^<div class="first-screen"[^>]*><section class="panel join-panel"><h1>[^<]+<\/h1><p>[^<]+<\/p><a class="button" href="\/signin">/);
+  assert.match(await open("/join?ref=Ann"), /^<div class="first-screen"[^>]*><section class="panel join-panel"><h1 data-icon="person">[^<]+<\/h1><p>[^<]+<\/p><a class="button button-primary" href="\/signin" data-icon="user-plus">/);
   assert.equal(await open("/join?ref=Ann", BOB), "");
 });
 
@@ -230,7 +230,7 @@ test("every other page people land on shows what it's about", async () => {
     ["/search", null, [/full-search-form/]],
     ["/users/Ann", BOB, [/<h1 class="page-heading profile-name">Ann<\/h1>/, /i like &lt;i&gt;cats&lt;\/i&gt;/, /profile-post-counts/]],
     ["/users/Ann", ANN, [/profile-next-badge/]],
-    ["/?settings=fun", ANN, [/id="settings-filter-input"/, /id="settings-tab-fun"[^>]*aria-selected="true"/, /<h2 class="settings-group-title" id="settings-group-fun">/]],
+    ["/?settings=fun", ANN, [/id="settings-filter-input"/, /id="settings-tab-fun"[^>]*aria-selected="true"/, /<h2 class="settings-group-title" id="settings-group-fun" data-icon="sparkles">/]],
     ["/?settings", null, [/class="settings-sign-in"/, /href="\/signin"/]],
     ["/notifications", ANN, [/notifications-panel/]],
     ["/notifications", null, [/href="\/signin"/]],
@@ -241,7 +241,7 @@ test("every other page people land on shows what it's about", async () => {
     ["/filter?q=board:help", null, [/<input id="list-filter-words"/, /list-filter-syntax/, /href="\/posts\/1"/]],
     ["/top", null, [/top-lists/, /href="\/posts\/1"/]],
     ["/tags", null, [/tag-index/]],
-    ["/rules", null, [/<h2>/]],
+    ["/rules", null, [/<h2[ >]/]],
     ["/about", null, [/about-stats/, /href="\/users\/Olu"/]],
     ["/terms", null, [/legal-draft/, /post-body/]],
     ["/privacy", null, [/legal-draft/, /post-body/]],

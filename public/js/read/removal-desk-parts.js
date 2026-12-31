@@ -87,8 +87,9 @@ export function createClock(desk, dueAt) {
 // ---- buttons ---------------------------------------------------------------
 
 // Runs `work` once at a time; a refusal is said in the status line.
-export function actionButton(desk, label, focusKey, style, work) {
+export function actionButton(desk, picture, label, focusKey, style, work) {
   const button = node(desk.doc, "button", label, "button button-" + style);
+  button.dataset.icon = picture;
   button.type = "button";
   button.setAttribute(FOCUS_KEY, focusKey);
   button.addEventListener("click", () => runOnce(desk, button, work));
@@ -110,8 +111,8 @@ async function runOnce(desk, button, work) {
 }
 
 // A button that asks once more before it acts (removal deletes uploads).
-export function confirmButton(desk, label, focusKey, style, onConfirm) {
-  const button = actionButton(desk, label, focusKey, style, async () => {
+export function confirmButton(desk, picture, label, focusKey, style, onConfirm) {
+  const button = actionButton(desk, picture, label, focusKey, style, async () => {
     if (button.dataset.armed !== "1") {
       button.dataset.armed = "1";
       button.textContent = t("takeItDown.confirm");

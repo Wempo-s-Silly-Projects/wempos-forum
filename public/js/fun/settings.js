@@ -27,7 +27,7 @@ import { readSwitches, SWITCHES, flip } from "./switches.js";
 
 export function switchPanel() {
   const now = readSwitches();
-  return el("section", { class: "panel fun-extras-panel" }, heading(t("fun.title"), 2),
+  return el("section", { class: "panel fun-extras-panel" }, heading({ icon: "sparkles", text: t("fun.title") }, 2),
     SWITCHES.map((key) => el("label", { class: "fun-extras-toggle" }, el("input", {
       type: "checkbox", class: "fun-extras-switch", data: { funKey: key }, checked: now[key], on: { change: ({ target }) => flip(key, target.checked) },
     }), ` ${t(`fun.${key}`)}`)),
@@ -54,7 +54,7 @@ export function tutorialList(answer) {
 
 /** Shows once its list is there; goes away again when that can't be had. */
 export async function addTutorial(box) {
-  const section = panel(t("tutorial.title"), t("tutorial.intro"));
+  const section = panel({ icon: "compass", text: t("tutorial.title") }, t("tutorial.intro"));
   section.classList.add("tutorial-panel");
   section.hidden = true;
   box.append(section);

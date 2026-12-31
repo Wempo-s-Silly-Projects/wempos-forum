@@ -60,7 +60,7 @@ export const isLong = (text) => text.length > LONG_CHARACTERS || text.split("\n"
 
 function folded(id, elements) {
   const content = el("div", { class: "post-body-fold-content", id: `post-body-fold-${id}` }, elements);
-  const toggle = el("button", { type: "button", class: "button button-quiet post-fold-toggle", "aria-controls": content.id });
+  const toggle = el("button", { type: "button", class: "button button-quiet post-fold-toggle", icon: "chevron-down", "aria-controls": content.id });
   const box = el("div", { class: "post-body-fold" }, content, toggle);
   const setFolded = (closed) => {
     box.dataset.folded = String(closed);

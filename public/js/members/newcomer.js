@@ -146,7 +146,7 @@ function drawCard(id, user, away, hide) {
     el("h2", { class: "newcomer-title", id: `newcomer-title-${id}`, tabindex: -1, text: t(title) }),
     body,
     first && el("p", { class: "newcomer-off-hint muted", text: t("newcomer.onboardOffHint", { settings: t("common.settings"), notifications: t("settingsGroups.notifications") }) }),
-    el("button", { type: "button", class: "button button-secondary newcomer-dismiss", "aria-label": t(hideLabel), text: t("newcomer.gotIt"), on: { click: () => hide(id) } }));
+    el("button", { type: "button", class: "button button-secondary newcomer-dismiss", icon: "check", "aria-label": t(hideLabel), text: t("newcomer.gotIt"), on: { click: () => hide(id) } }));
 }
 
 /** Puts today's card in its place, and the next one when that's put away. */

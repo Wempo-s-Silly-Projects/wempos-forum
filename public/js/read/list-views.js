@@ -73,13 +73,13 @@ function usersTable(asked, members) {
 const usersSearch = ({ order, period, name }) => el("form", { class: "user-directory-search", role: "search", data: { form: "user-directory-search" } },
   el("input", { type: "hidden", name: "order", value: order }), el("input", { type: "hidden", name: "period", value: period }),
   el("input", { id: "user-directory-name", type: "search", name: "name", maxlength: 32, "aria-label": t("userDirectory.searchLabel"), placeholder: t("userDirectory.searchLabel"), value: name }),
-  el("button", { type: "submit", text: t("userDirectory.searchButton") }));
+  el("button", { type: "submit", class: "button button-secondary", icon: "magnifier", text: t("userDirectory.searchButton") }));
 
 export const usersPath = ({ order, period, page, query: name }) => address("/api/user-directory", usersQuery({ order, period, page, name }));
 export function usersPage({ order, period, page, query: name }, { members, more }) {
   const asked = { order, period, page, name };
   const step = (by, what) => el("a", { class: `user-directory-${what}`, href: usersAddress({ ...asked, page: page + by }), text: t(`userDirectory.${what}`) });
-  return [heading(t("app.pageUsers"), 2), el("section", { class: "user-directory" },
+  return [heading({ icon: "users", text: t("app.pageUsers") }, 2), el("section", { class: "user-directory" },
     usersSearch(asked),
     el("nav", { class: "user-directory-periods", "aria-label": t("userDirectory.periodsLabel") }, DIRECTORY_PERIODS.map((choice) => el("a", {
       class: "user-directory-period", href: usersAddress({ ...asked, period: choice, page: 0 }), "aria-current": choice === period ? "true" : null,
@@ -104,10 +104,10 @@ const nextPage = (href) => el("a", { class: "user-directory-next", href, text: t
 const FILTER_WORDS = "board:<slug> by:<name> solved:yes|no replies:none|some after:yyyy-mm-dd before:yyyy-mm-dd order:new|active";
 const filterForm = (query) => el("form", { class: "user-directory-search", role: "search", data: { form: "list-filter" } },
   el("input", { id: "list-filter-words", type: "search", name: "q", maxlength: FILTER_CHARS, "aria-label": t("filter.inputLabel"), value: query }),
-  el("button", { type: "submit", class: "button", text: t("common.search") }));
+  el("button", { type: "submit", class: "button button-secondary", icon: "magnifier", text: t("common.search") }));
 
 export const filterPath = ({ query: q, page }) => address("/api/list-filter", { q, page });
-export const filterPage = ({ query: q, page }, { rows, hasMore, ignored }) => [heading(t("app.pageFilter"), 2), el("section", { class: "list-filter" },
+export const filterPage = ({ query: q, page }, { rows, hasMore, ignored }) => [heading({ icon: "list-filter", text: t("app.pageFilter") }, 2), el("section", { class: "list-filter" },
   filterForm(q), el("p", { class: "muted", text: t("filter.help") }), el("code", { class: "list-filter-syntax", text: FILTER_WORDS }),
   ignored?.length > 0 && el("p", { class: "muted", text: t("filter.ignored", { terms: ignored.join(" ") }) }),
   postRows(rows), hasMore && nextPage(address("/filter", { q, page: page + 1 })))];
@@ -118,7 +118,7 @@ const DEFAULT_TOP = "month";
 const topAddress = (period, page = 0) => address("/top", { period: period === DEFAULT_TOP ? null : period, page });
 
 export const topPath = ({ period, page }) => address("/api/top-lists", { period, page });
-export const topPage = ({ period, page }, { rows, hasMore }) => [heading(t("app.pageTop"), 2), el("section", { class: "top-lists" },
+export const topPage = ({ period, page }, { rows, hasMore }) => [heading({ icon: "trending-up", text: t("app.pageTop") }, 2), el("section", { class: "top-lists" },
   el("nav", { class: "leaderboard-periods", "aria-label": t("userDirectory.periodsLabel") }, TOP_PERIODS.map((choice) => el("a", {
     class: "leaderboard-period", href: topAddress(choice), "aria-current": choice === period ? "page" : null,
     text: t(choice === "day" ? "topLists.period.day" : `userDirectory.period.${choice}`),
@@ -158,7 +158,7 @@ export const leaderboardPath = () => (hasPeriods() ? "/api/leaderboard?period=al
 export function leaderboardPage(reply, onPeriod) {
   const parts = leaderboardParts(reply);
   return [
-    heading(t("pages.leaderboardTitle"), 2),
+    heading({ icon: "trophy", text: t("pages.leaderboardTitle") }, 2),
     ...(hasPeriods() ? [
       el("div", { class: "leaderboard-periods", role: "group", "aria-label": t("gamification.periodsLabel") }, LEADER_PERIODS.map(([period, key]) => el("button", {
         type: "button", class: "button button-quiet leaderboard-period", "aria-pressed": String(period === "all"), data: { period }, text: t(key),
@@ -174,16 +174,16 @@ export function leaderboardPage(reply, onPeriod) {
 // ---- Tags
 
 export const TAGS_PATH = "/api/tags";
-export const tagsPage = ({ tags }) => [heading(t("nav.tags"), 2), el("div", { class: "tag-index" }, tagChips(tags) ?? empty(t("tags.none")))];
+export const tagsPage = ({ tags }) => [heading({ icon: "tag", text: t("nav.tags") }, 2), el("div", { class: "tag-index" }, tagChips(tags) ?? empty(t("tags.none")))];
 
 export const tagPath = (slug, before) => address(`/api/tags/${encodeURIComponent(slug)}/posts`, { before });
 export const taggedPosts = (posts) => el("ol", { class: "tag-threads" }, posts.map(({ id, excerpt: text, board, replyCount, authorName }) => el("li", { class: "tag-thread" },
   el("a", { class: "tag-thread-link", href: `/posts/${Number(id)}`, text: excerpt(text) }),
   el("span", { class: "tag-thread-meta muted", text: [authorName, boardLabel(board), tn("counts.replies", Number(replyCount) || 0)].filter(Boolean).join(t("counts.separator")) }))));
 export const moreTagged = (slug, before) => el("button", {
-  type: "button", class: "button button-secondary", data: { action: "load-more-tag", slug, before }, text: t("feed.loadOlderPosts"),
+  type: "button", class: "button button-secondary", icon: "history", data: { action: "load-more-tag", slug, before }, text: t("feed.loadOlderPosts"),
 });
 
-export const tagPage = ({ slug }, { tag, threads, nextBefore }) => [heading(t("tags.pageTitle", { label: tag?.label ?? "" }), 2), el("div", { class: "tag-page" },
+export const tagPage = ({ slug }, { tag, threads, nextBefore }) => [heading({ icon: "tag", text: t("tags.pageTitle", { label: tag?.label ?? "" }) }, 2), el("div", { class: "tag-page" },
   threads.length ? taggedPosts(threads) : empty(t("tags.empty")),
   nextBefore && moreTagged(slug, nextBefore))];

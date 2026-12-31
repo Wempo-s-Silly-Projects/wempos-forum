@@ -31,7 +31,7 @@ const ERROR = "import.error.generic";
 function memberRow({ jobId, sourceId, username }) {
   // Shown as well as copied: a browser may refuse, and it never comes back.
   const link = el("input", { readOnly: true, hidden: true, "aria-label": t("render.copyLink") });
-  const make = button(t("render.copyLink"), () => whileBusy(make, async () => {
+  const make = button(t("render.copyLink"), "link", () => whileBusy(make, async () => {
     try {
       link.value = (await api(`${BASE}/claim-link`, { method: "POST", body: { jobId, sourceId } })).link;
       link.hidden = false;
@@ -47,7 +47,7 @@ export function claimSection() {
   const name = el("input", { type: "search", maxLength: 24 });
   const found = el("ul", { class: "import-claim-list", "aria-live": "polite" });
   const say = (key) => found.replaceChildren(el("li", { text: t(key) }));
-  const find = el("button", { type: "submit", class: "button", text: t("common.search") });
+  const find = el("button", { type: "submit", class: "button button-secondary", icon: "magnifier", text: t("common.search") });
   const form = el("form", {}, labelled("import-field", t("auth.username"), name), find);
   onSubmit(form, () => whileBusy(find, async () => {
     try {

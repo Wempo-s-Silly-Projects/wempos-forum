@@ -49,7 +49,7 @@ const step = (title, ...body) => el("section", { class: "import-step" }, el("h3"
 
 function sourceStep(choose) {
   const buttons = Object.entries({ discord: t("import.source.discord"), ...FORUMS }).map(([source, name]) => {
-    const one = button(name, () => {
+    const one = button(name, "database", () => {
       for (const other of buttons) other.setAttribute("aria-pressed", String(other === one));
       choose(source);
     });
@@ -73,9 +73,9 @@ function botStep() {
 
 function memberNotice() {
   const words = t("import.notice.text", { url: location.origin, date: new Date(Date.now() + NOTICE_DAYS * DAY_MS).toLocaleDateString() });
-  return el("div", { class: "import-notice-box" }, el("h3", { text: t("import.notice.title") }), muted(t("import.notice.help")),
+  return el("div", { class: "import-notice-box" }, el("h3", { icon: "megaphone", text: t("import.notice.title") }), muted(t("import.notice.help")),
     el("textarea", { class: "import-notice", readOnly: true, rows: 8, "aria-label": t("import.notice.title"), value: words }),
-    button(t("import.notice.copy"), async ({ currentTarget }) => {
+    button(t("import.notice.copy"), "copy", async ({ currentTarget }) => {
       currentTarget.textContent = t(await copyText(words) ? "import.notice.copied" : ERROR);
     }, "button-link"));
 }
@@ -86,7 +86,7 @@ function agreement(server, started) {
   const gapHours = el("input", { type: "number", min: 1, max: 72, step: 1, value: "6" });
   const ticks = ["ownerOfServer", "membersTold", "noPrivate"].map((name) => ({ name, ...tick("import-consent", t(`import.consent.${name}`), { name }) }));
   const status = statusLine("import-status");
-  const start = button(t("import.start"), () => whileBusy(start, async () => {
+  const start = button(t("import.start"), "play", () => whileBusy(start, async () => {
     try {
       const consent = Object.fromEntries(ticks.map(({ name, box }) => [name, box.checked]));
       await api("/api/admin/import/discord/start", { method: "POST", body: {
@@ -113,7 +113,7 @@ function connectStep(started) {
   const status = statusLine("import-status");
   const rest = el("div", { class: "import-rest", hidden: true }, labelled("import-field", t("import.server.label"), server),
     agreement(() => ({ token: token.value, guildId: server.value }), started));
-  const check = button(t("import.token.check"), () => whileBusy(check, async () => {
+  const check = button(t("import.token.check"), "check", () => whileBusy(check, async () => {
     status.textContent = "";
     rest.hidden = true;
     try {

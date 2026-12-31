@@ -39,7 +39,7 @@ const anyCode = (id, description) => inputField({
 });
 
 export function twoStepPanel(on) {
-  const box = panel(t("twofa.title"), t(on ? "twofa.introOn" : "twofa.introOff"), on
+  const box = panel({ icon: "shield-check", text: t("twofa.title") }, t(on ? "twofa.introOn" : "twofa.introOff"), on
     ? form("totp-disable", [anyCode("totp-disable-code", t("twofa.disableCodeHelp"))], t("twofa.disable"))
     // The password again: an open tab somebody left behind can't lock the member out.
     : form("totp-setup", [
@@ -52,8 +52,8 @@ export function twoStepPanel(on) {
 
 /** Only while two-step sign-in is on; the codes go when it does. */
 export function backupPanel() {
-  const box = panel(t("twofa.backupTitle"), t("twofa.backupIntro"),
-    el("button", { type: "button", class: "button button-primary", data: { action: "backup-generate-ask" }, text: t("twofa.generateAsk") }));
+  const box = panel({ icon: "refresh-cw", text: t("twofa.backupTitle") }, t("twofa.backupIntro"),
+    el("button", { type: "button", class: "button button-primary", icon: "refresh-cw", data: { action: "backup-generate-ask" }, text: t("twofa.generateAsk") }));
   box.dataset.backupPanel = "ready";
   return box;
 }
@@ -135,7 +135,7 @@ async function makeCodes(sent, text) {
     el("p", { class: "form-note", text: t("twofa.backupShownOnce") }),
     el("pre", { class: "backup-codes", text: codes.join("\n") }),
     el("div", { class: "backup-codes-actions" },
-      el("button", { type: "button", class: "button button-quiet", text: t("common.done"), on: { click: rerender } })));
+      el("button", { type: "button", class: "button button-quiet", icon: "check", text: t("common.done"), on: { click: rerender } })));
 }
 
 export const ACTIONS = { "backup-generate-ask": askForNewCodes };

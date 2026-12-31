@@ -148,11 +148,11 @@ async function addZoom(figure, canvas, svg) {
     zoomEnabled: true, controlIconsEnabled: false, mouseWheelZoomEnabled: false, dblClickZoomEnabled: true,
     fit: true, center: true, minZoom: 0.5, maxZoom: 10,
   });
-  const button = (label, click) => el("button", { type: "button", class: "button button-quiet", on: { click } }, label);
+  const button = (picture, label, click) => el("button", { type: "button", class: "button button-quiet", icon: picture, on: { click } }, label);
   figure.append(el("div", { class: "post-mermaid-zoom" },
-    button(t("render.zoomIn"), () => view.zoomIn()),
-    button(t("render.zoomOut"), () => view.zoomOut()),
-    button(t("render.zoomReset"), () => view.reset())));
+    button("plus", t("render.zoomIn"), () => view.zoomIn()),
+    button("minus", t("render.zoomOut"), () => view.zoomOut()),
+    button("undo-2", t("render.zoomReset"), () => view.reset())));
 }
 
 async function drawDiagram({ pre, source }, library, purify) {
@@ -171,7 +171,7 @@ async function drawDiagram({ pre, source }, library, purify) {
   inside.adoptedStyleSheets = [sheet];
   inside.append(svg);
   const figure = el("figure", { class: "post-mermaid", role: "group", "aria-label": t("render.diagram") }, canvas,
-    toggleButton("mermaid-source-toggle", t("render.diagramSource"), (shown) => { pre.hidden = !shown; }));
+    toggleButton("mermaid-source-toggle", "code", t("render.diagramSource"), (shown) => { pre.hidden = !shown; }));
   pre.before(figure);
   pre.hidden = true;
   await addZoom(figure, canvas, svg);

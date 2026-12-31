@@ -78,7 +78,7 @@ export function popupButton({ name, sign, label, tooltip = label, title, buttonC
   function showFailure(error) {
     mount(`${name} ${name}-failed`, `.${name}-retry`,
       el("p", { class: `${name}-empty`, role: "alert", text: failed(error) }),
-      el("button", { type: "button", class: `button button-secondary ${name}-retry`, text: t("common.retry"), on: { click: () => { close(); show(); } } }));
+      el("button", { type: "button", class: `button button-secondary ${name}-retry`, icon: "refresh-cw", text: t("common.retry"), on: { click: () => { close(); show(); } } }));
   }
 
   async function show() {

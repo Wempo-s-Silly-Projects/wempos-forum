@@ -43,5 +43,5 @@ async function startTour() {
 
 // Without the library there's no tour; the card says enough by itself.
 export const tourButton = () => el("button", {
-  type: "button", class: "button button-secondary newcomer-tour", text: t("newcomer.tourStart"), on: { click: () => startTour().catch(() => {}) },
+  type: "button", class: "button button-secondary newcomer-tour", icon: "compass", text: t("newcomer.tourStart"), on: { click: () => startTour().catch(() => {}) },
 });

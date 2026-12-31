@@ -28,8 +28,8 @@ import { NOTIFICATIONS_PATH, notificationsPanel } from "./notification-rows.js";
 
 async function notificationsPage({ main, user, signal }) {
   if (!user) {
-    main.append(heading(t("notificationsPage.title")), el("p", { class: "muted", text: t("notificationsPage.signInPrompt") }),
-      el("a", { class: "button button-secondary", href: SIGN_IN_PATH, text: t("common.signIn") }));
+    main.append(heading({ icon: "bell", text: t("notificationsPage.title") }), el("p", { class: "muted", text: t("notificationsPage.signInPrompt") }),
+      el("a", { class: "button button-secondary", icon: "log-in", href: SIGN_IN_PATH, text: t("common.signIn") }));
     return;
   }
   main.append(notificationsPanel(await api(NOTIFICATIONS_PATH, { signal })));

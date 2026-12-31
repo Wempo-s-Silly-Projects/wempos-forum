@@ -38,7 +38,7 @@ export function aboutMe(username) {
   api(`/api/user-fields/u/${encodeURIComponent(username)}`).then(({ available, fields }) => {
     const answers = available === true ? fields.filter(({ label, value }) => label && value) : [];
     if (!answers.length) return slot.remove();
-    return slot.replaceWith(el("section", { class: "about-me" }, el("h3", { text: t("userFields.profileTitle") }), el("dl", {},
+    return slot.replaceWith(el("section", { class: "about-me" }, el("h3", { icon: "user-round", text: t("userFields.profileTitle") }), el("dl", {},
       answers.map(({ label, kind, value }) => [el("dt", { text: label }), el("dd", { text: kind === "checkbox" ? t("userFields.yes") : value })]))));
   }).catch(() => slot.remove());
   return slot;
@@ -70,7 +70,7 @@ function question({ id, label, kind, options = [], showOnProfile, editable }, va
 function fill(box, { fields = [], values = {} }, said = "") {
   const questions = fields.filter(({ kind, label }) => Object.hasOwn(INPUTS, kind) && label).map((field) => question(field, String(values[field.id] ?? "")));
   const status = el("p", { class: "muted", role: "status", text: said });
-  const save = el("button", { type: "button", class: "button", text: t("userFields.save") });
+  const save = el("button", { type: "button", class: "button button-primary", icon: "save", text: t("userFields.save") });
   save.addEventListener("click", async () => {
     save.disabled = true;
     status.textContent = "";
@@ -91,7 +91,7 @@ function fill(box, { fields = [], values = {} }, said = "") {
 /** Null when the module is off, there are no questions, or they can't be read. */
 export async function aboutMePanel() {
   if (!on()) return null;
-  const box = panel(t("userFields.title"));
+  const box = panel({ icon: "user-round", text: t("userFields.title") });
   box.classList.add("about-me-panel");
   try {
     return fill(box, await api(MINE)) ? box : null;

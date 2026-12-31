@@ -35,11 +35,11 @@ const markPresence = (invisible) => {
 };
 
 export function presencePanel() {
-  const choice = (invisible, text) => actionButton("presence-invisible", t(text), "button button-secondary presence-invisible-toggle", { invisible });
+  const choice = (invisible, text) => actionButton("presence-invisible", t(text), "button button-secondary presence-invisible-toggle", { invisible, icon: invisible ? "eye-off" : "eye" });
   // A heartbeat that asks for nothing answers what's stored. If it fails the
   // buttons just stay unmarked.
   api("/api/presence", { method: "POST", body: {} }).then((answer) => markPresence(Boolean(answer?.invisible)), () => {});
-  return panel(t("feed.presenceTitle"), t("feed.presenceNote"),
+  return panel({ icon: "eye", text: t("feed.presenceTitle") }, t("feed.presenceNote"),
     el("div", { class: "presence-toggle" }, choice(0, "feed.presenceVisible"), choice(1, "feed.presenceInvisible")));
 }
 
@@ -71,7 +71,7 @@ export function hideProfilePanel() {
     }
   });
   api(HIDE).then(show, failed);
-  const node = panel(t("hideProfile.title"), t("hideProfile.note"), el("label", {}, box, el("span", { text: t("hideProfile.toggle") })), status);
+  const node = panel({ icon: "eye-off", text: t("hideProfile.title") }, t("hideProfile.note"), el("label", {}, box, el("span", { text: t("hideProfile.toggle") })), status);
   node.classList.add("hide-profile-panel");
   return node;
 }
@@ -88,10 +88,10 @@ export function invitePanel(username) {
     }
     setTimeout(() => { status.textContent = ""; }, COPIED_MS);
   };
-  const node = panel(t("invite.title"), t("invite.body"),
+  const node = panel({ icon: "user-plus", text: t("invite.title") }, t("invite.body"),
     el("label", { class: "invite-label", for: "invite-link", text: t("invite.linkLabel") }),
     el("input", { type: "text", id: "invite-link", class: "invite-link", readOnly: true, value: link }),
-    el("button", { type: "button", class: "button button-secondary invite-copy", on: { click: copy }, text: t("invite.copy") }), status);
+    el("button", { type: "button", class: "button button-secondary invite-copy", icon: "copy", on: { click: copy }, text: t("invite.copy") }), status);
   node.classList.add("invite-panel");
   return node;
 }
