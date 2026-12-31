@@ -136,7 +136,7 @@ test("bbPress: files only when the old forum showed them to visitors", async () 
 test("bbPress: text as WordPress showed it", async () => {
   const content = [
     '<!-- wp:paragraph --><p>one\ntwo &eacute;</p><!-- /wp:paragraph -->\n\n<blockquote><strong>Bo</strong> wrote:\n<em>q</em></blockquote>', "a <code>b</code>\n<pre><code>x &lt; y\n  z</code></pre>\n<ul>\n<li>1</li>\n<li>2</li>\n</ul>",
-    `see <img src="${BASE}/wp-content/uploads/a.jpg" alt="a"> <img src="https://else.example/b.jpg"><!-- secret --><a href="/about">us</a> <img class="wp-smiley" alt=":)" src="/s.png">`,
+    `see <a href="${BASE}/wp-content/uploads/a.jpg"><img src="${BASE}/wp-content/uploads/a-300x200.jpg" alt="a"></a> <img src="https://else.example/b.jpg"><!-- secret --><a href="/about">us</a> <img class="wp-smiley" alt=":)" src="/s.png">`,
     "[b]typed[/b] [hide]secret[/hide]",
   ];
   const tables = (options) => forum({ wp_options: options, wp_posts: [...POSTS.filter((p) => p.ID < 21), ...content.map((post_content, i) => wp(50 + i, "reply", 20, { post_content }))] });

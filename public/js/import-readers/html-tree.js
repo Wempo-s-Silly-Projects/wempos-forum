@@ -39,6 +39,7 @@ const GAPS = {
 };
 const EMOJI_CLASS = /(?:^|\s)(?:emoji|emoticon|smiley|smilie|wp-smiley)(?:\s|$)/i;
 const SPOILER_CLASS = /(?:^|\s)(?:spoiler|js-spoiler|bbcode-spoiler|userspoiler)(?:\s|$)/i;
+const PICTURE = /^[^?#]*\.(?:jpe?g|png|gif|webp)(?:[?#]|$)/i;
 const QUOTE_AUTHOR = /(?:^|\s)(?:quoteauthor|blockquote-author)(?:\s|$)/i;
 /** HTML's own names for U+00A0 to U+00FF, in order, and the common rest. */
 const LATIN = ("nbsp iexcl cent pound curren yen brvbar sect uml copy ordf laquo not shy reg macr deg plusmn sup2 sup3 acute micro para middot cedil sup1 ordm raquo frac14 frac12 frac34 iquest " +
@@ -274,10 +275,12 @@ export function withAddresses(nodes, base, take, quoted = false) {
       if (quoted) return [src.startsWith("data:") ? "(image)" : src];
       return take(src, el) ? [] : [{ ...el, attrs: { ...el.attrs, src } }];
     }
+    const url = el.tag === "URL" ? fullAddress(el.attrs.url ?? "", base) : "";
+    // A small picture that opens the big one: the big one comes.
+    if (!quoted && PICTURE.test(url) && el.children.some((child) => child.tag === "IMG") && textOf(el.children).trim() === "" && take(url, el)) return [];
     const children = withAddresses(el.children, base, take, quoted || el.tag === "QUOTE");
     if (el.tag !== "URL") return [{ ...el, children }];
-    const url = fullAddress(el.attrs.url ?? "", base);
-    // A picture that links to its own big copy: the picture is enough.
+    // Its picture is attached, so the link around it has nothing to show.
     if (children.length === 0 && el.children.length > 0) return [];
     return [{ ...el, attrs: { ...el.attrs, url }, children }];
   });
