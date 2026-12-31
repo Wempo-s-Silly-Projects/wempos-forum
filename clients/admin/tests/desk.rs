@@ -309,6 +309,21 @@ fn an_answer_from_the_last_session_does_not_end_the_new_one() {
 }
 
 #[test]
+fn a_code_that_worked_is_a_second_step() {
+    let mut phone = Phone::new();
+    let ask = Ask::Code {
+        challenge: "c1".into(),
+        code: "123456".into(),
+    };
+    // The short member of the sign-in's own answer, when nothing came after it.
+    let short = json!({ "id": 1, "username": "wempo", "role": "owner" });
+    phone
+        .app
+        .receive(&ask, Ok(Answer::Who(short)), phone.window.now);
+    assert!(phone.view()["desk"].is_object());
+}
+
+#[test]
 fn a_late_answer_does_not_land_on_another_page() {
     let mut phone = Phone::signed_in("owner");
     let old = phone.press(json!({ "do": "root", "slug": "cases" }));

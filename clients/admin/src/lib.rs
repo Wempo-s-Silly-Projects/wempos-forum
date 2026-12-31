@@ -506,6 +506,12 @@ impl App {
                 }
                 vec![]
             }
+            // The forum's short answer doesn't say there's a second step, but
+            // this was it.
+            (Ask::Code { .. }, Ok(Answer::Who(mut user))) if user.is_object() => {
+                user["totpEnabled"] = true.into();
+                self.welcome(&user, now)
+            }
             (_, Ok(Answer::Who(user))) => self.welcome(&user, now),
             (_, Ok(Answer::SignedOut)) => {
                 self.leave(now);
