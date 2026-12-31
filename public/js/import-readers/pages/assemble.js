@@ -213,12 +213,14 @@ function takeTopicPage(all, facts, page, save, member) {
 }
 
 /** Posts an earlier save had and a later one of the same stretch doesn't: taken down. */
-function takenDown(topic, posts) {
+export function takenDown(topic, posts) {
   const gone = new Set();
   const views = (topic.views ?? []).filter(({ at, ids }) => at > 0 && ids.length > 1);
   for (const late of views) {
-    const numbers = late.ids.map(Number);
-    const [low, high] = [Math.min(...numbers), Math.max(...numbers)];
+    // A topic's opening post can have an id of its own kind ("d-12"), and then the page starts at the start.
+    const isStart = late.ids.some((id) => id.startsWith("d-"));
+    const numbers = late.ids.map(Number).filter(Number.isFinite);
+    const [low, high] = [isStart ? 0 : Math.min(...numbers), Math.max(...numbers)];
     const there = new Set(late.ids);
     for (const early of views) {
       if (early.at >= late.at) continue;

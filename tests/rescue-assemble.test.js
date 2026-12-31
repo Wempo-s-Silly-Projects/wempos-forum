@@ -20,7 +20,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { coverage, dropDoubles, siteNameOf, rescuedBatches, surveyPages } from "../public/js/import-readers/pages/assemble.js";
+import { coverage, dropDoubles, siteNameOf, rescuedBatches, surveyPages, takenDown } from "../public/js/import-readers/pages/assemble.js";
 import { openSaved } from "../public/js/import-readers/pages/sources.js";
 import { demoFiles } from "./helpers/teapot-talk.js";
 
@@ -98,4 +98,18 @@ test("a print page's posts, which have no ids and may be numbered otherwise, don
 test("the forum's name is what most pages say, not a theme's word for its front page", () => {
   assert.equal(siteNameOf(new Map([["Home", 9], ["Home .:.", 4], ["Lab Two ~ Index", 1], ["Lab Two", 3]])), "Lab Two");
   assert.equal(siteNameOf(new Map([["Powered by SMF 1.1.10", 5]])), "");
+});
+
+test("a taken-down post is noticed on a page whose first post has no plain number for an id", () => {
+  const goneFrom = (early, late) => {
+    const posts = new Map([...early.map((id) => [id, { pageAt: 10 }]), ...late.map((id) => [id, { pageAt: 20 }])]);
+    return [...takenDown({ views: [{ at: 10, ids: early }, { at: 20, ids: late }] }, posts)];
+  };
+  assert.deepEqual(goneFrom(["101", "102", "103"], ["101", "103"]), ["102"]);
+  assert.deepEqual(goneFrom(["d-12", "34", "35", "36"], ["d-12", "34", "36"]), ["35"]);
+  // The opening post shows that the page starts at the start, so the first reply counts too.
+  assert.deepEqual(goneFrom(["d-12", "34", "35", "36"], ["d-12", "35", "36"]), ["34"]);
+  // A shorter save says nothing about what comes after it.
+  assert.deepEqual(goneFrom(["d-12", "34", "35", "36"], ["d-12", "34"]), []);
+  assert.deepEqual(goneFrom(["9n1", "9n2", "9n3"], ["9n1", "9n3"]), []);
 });
