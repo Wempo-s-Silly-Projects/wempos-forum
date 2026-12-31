@@ -105,8 +105,9 @@ test("recipient files keep only public keys", () => {
   const dir = mkdtempSync(join(tmpdir(), "wf-kit-"));
   const file = join(dir, "r.txt");
   const key = "age1" + "q".repeat(58);
-  writeFileSync(file, "# comment\n" + key + "\nAGE-SECRET-KEY-1NOPE\n");
-  assert.deepEqual(readRecipients(file), [key]);
+  const longKey = "age1pq1" + "q".repeat(1952);
+  writeFileSync(file, "# comment\n" + key + "\n" + longKey + "\nage1pq1tooshort\nAGE-SECRET-KEY-1NOPE\nAGE-SECRET-KEY-PQ-1NOPE\n");
+  assert.deepEqual(readRecipients(file), [key, longKey]);
   assert.deepEqual(parseArgs(["a", "--x", "1", "--y", "--z=2"]).rest, ["a"]);
 });
 

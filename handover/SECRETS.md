@@ -45,10 +45,14 @@ Terminal:
 ```bash
 brew install age                     # Fedora: sudo dnf install age
 mkdir -p ~/.wempos-forum && chmod 700 ~/.wempos-forum
-age-keygen -o ~/.wempos-forum/trustee.key
+age-keygen -pq -o ~/.wempos-forum/trustee.key
 ```
 
-That prints a **public key** starting `age1...`. The public key isn't secret:
+`-pq` makes the long, post-quantum kind of key, the same kind as Wempo's. It
+needs age 1.3 or newer (`age --version`). `age` refuses to seal one file for a
+long key and a short one together, so everybody uses the long kind.
+
+That prints a **public key** starting `age1pq1...`. The public key isn't secret:
 add it as a line to `handover/envelope-recipients.txt` and
 `handover/recipients.txt` (a normal PR is fine). Wempo adds his own public key
 too, so he can open his own envelope and backups.
@@ -78,8 +82,53 @@ again after it's set, so each value has to come from wherever Wempo saved it
 when he made it (password manager, notes). If one is lost for good, see
 "If it's lost" above. For the pepper that's a big deal: the live site still
 has it, so **don't overwrite or delete it there**, and see WHAT-BREAKS-IF.md,
-"Every password is suddenly wrong". Getting it out of the live Worker safely
-needs a small code change that isn't built yet.
+"Every password is suddenly wrong". To save it, see the next part.
+
+### Nobody saved the pepper?
+
+The live site can hand Wempo a sealed copy of its own pepper. It's locked with
+Wempo's public key before it leaves the site, so nobody else can read it, not
+even someone who gets into Wempo's account.
+
+Wempo's key is in the code since December 30, 2026. It works on the live site
+once a release carries it there. **LIVE**: that's a normal release and needs
+Wempo's OK. Without a key in the code it's off.
+
+1. Wempo's key is `wempo.key` on his own computer. The secret key stays there
+   and gets printed. (Lost it? Make a new one as in Step 1, and put its public
+   key in `PEPPER_COPY_KEYS` in `api/pepper-copy.js` instead of the old one.)
+2. Before the release, he checks that the key in the code is really his: whoever
+   owns that key can read the pepper. In his own Terminal:
+
+   ```bash
+   age-keygen -y ~/.wempos-forum/wempo.key | shasum -a 256
+   ```
+
+   It must print exactly this:
+   `5819c5bcea53fdbf674e4188d126017dc4c6603d29eb41d503d2faa70902eb10`.
+   Anything else: stop, and take the key out of the code.
+3. Once that's live, Wempo signs in as the owner (with 2FA on) and opens
+   `https://wempos-forum.com/api/owner/pepper-copy`. A file called
+   `pepper-wempos-forum.com-....age` downloads. It doesn't work while the
+   maintenance page is up.
+4. He tests it in his own Terminal, against a local copy with real data
+   (RUNBOOK steps 4 to 6). If his forum password works there, the copy is good:
+
+   ```bash
+   pnpm handover:unseal ~/Downloads/pepper-wempos-forum.com-....age --identity ~/.wempos-forum/wempo.key --dev-vars
+   ```
+
+5. **Right after the test**, he stops the local forum (Ctrl+C) and deletes the
+   readable pepper and the members' data from that folder:
+
+   ```bash
+   rm -r .wrangler/state .dev.vars
+   ```
+
+6. He keeps the `.age` file in two places, and the printed key somewhere else.
+7. The key comes out of `PEPPER_COPY_KEYS` again, which turns the download off.
+
+Beta has its own pepper, so a copy from beta doesn't work for the live site.
 
 ## Step 3: put the envelope in two places
 
@@ -111,8 +160,9 @@ Some access is better *shared* than sealed. Wempo does these once:
 ## When the trustee opens it
 
 Only when Wempo says so, or when he's been unreachable long enough that the
-forum needs a hand (the trustee and Wempo agree the number of days ahead of
-time and write it on the label).
+forum needs a hand: 8 days without word (Wempo, 2026-12-30). Write that number
+and the trustee's name on the label. Until Wempo says more, the trustee only
+keeps the lights on: restore, roll back, renew.
 
 ```bash
 cd ~/wempos-forum
