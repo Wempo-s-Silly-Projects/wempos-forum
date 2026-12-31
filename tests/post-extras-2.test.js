@@ -260,7 +260,8 @@ function countingWork(env, ask) {
   };
 }
 
-test("old addresses: a 301 to where things live now, in one hop", async () => {
+test("old addresses: a 301 to where things live now, in one hop", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
   const { env, post, switchOn, owner, ann, guest } = await forum();
   env.ASSETS = { fetch: async () => new Response("no such page", { status: 404 }) };
   const visit = async (path) => {

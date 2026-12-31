@@ -263,7 +263,8 @@ test("editing or deleting a post you can't read answers, and works, like one tha
   }
 });
 
-test("a published page nobody may see right now takes no more work than one that never was", async () => {
+test("a published page nobody may see right now takes no more work than one that never was", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
   const f = await forum();
   f.switchOn("page-publishing");
   f.post(1, BOB);
@@ -286,7 +287,8 @@ test("a published page nobody may see right now takes no more work than one that
   assert.equal((await ask("rules")).status, 404, "a damaged row is no page");
 });
 
-test("the appeal door takes the same work for a right password, a wrong one and a name nobody has", async () => {
+test("the appeal door takes the same work for a right password, a wrong one and a name nobody has", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
   const f = await forum();
   const password = "correct horse battery";
   f.env.PASSWORD_PEPPER = "a pepper only this test uses, long enough";

@@ -24,6 +24,8 @@ The 0.3 is the socket being renewed every 3 to 4 hours. On top of that come one 
 | 13,000 GB-s of Durable Object time | 0 | at most 11,060, and that's if it never slept |
 | 5,000,000 D1 rows read, for the hub | | about 7,000 for heartbeats, at most 1,450,000 for the roster |
 
+With the `lookout` module on, the hub's class gets one more object that is asked once a minute: 1,440 Durable Object requests a day, whether anybody is online or not.
+
 The roster figure is with 500 different members online all day. It's read about every 5 minutes at that size, and more often when fewer are online.
 
 Measured on 2026-12-27 with `scripts/live-soak.js` (local Workers engine, real D1 meter): 500 members connected in 3 s and none dropped. With 249 of them reading one post, each reply had reached every one of them by the time its author heard it was saved. A heartbeat read 4 rows and a new reply 12. In a real browser, on the TypeScript version, the reply was on the other screen 98 to 209 ms after it was saved. Those are local times; the internet adds its own.
@@ -101,7 +103,7 @@ The free plan allows 100,000 rows written a day, so a guest who only reads write
 
 - **Guest sessions aren't stored.** With `PASSWORD_PEPPER` set, a guest cookie carries its own issue time, and its CSRF token is an HMAC of the cookie (`api/core/auth.js`). Signing in stores a used-up marker, so a guest cookie can start one member session only. Without the pepper, guests get a stored session as before.
 - **Counts go out in batches.** Views, page views, referrers and web vitals are held in memory and written about once a minute (`api/core/write-behind.js`). A view count can be up to a minute behind on other servers, and counts still in memory are lost when Cloudflare shuts that copy of the Worker down.
-- **The minute cron writes only when something changed.** A healthy check on a calm forum only updates its time, every five minutes, and due timers and reminders are found through an index.
+- **The minute cron writes only when something changed.** A healthy check on a calm forum only updates its time, every five minutes, and due timers and reminders are found through an index. One question asks for all of them at once whether post timers, reminders, Lookout or an import have work (`WAITING` in `api/scheduled.js`), so a quiet minute runs none of the four.
 
 ## What each route may cost
 

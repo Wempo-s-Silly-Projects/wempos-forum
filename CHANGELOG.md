@@ -20,6 +20,9 @@ The live version is shown at <https://wempos-forum.com/api/version>.
   anybody sees it, and the old one comes back by itself if the site breaks.
   `GET /api/version/schema` says which migrations the database has. How it
   works is in `docs/release-train.md`.
+- The owner can save a locked copy of the site's password pepper, which
+  Cloudflare never shows again. Only the owner's own key opens it
+  ([handover/SECRETS.md](handover/SECRETS.md)).
 - `node scripts/check.js` checks a change by running only the tests it can
   break. It remembers what every test read when it last passed, and runs
   everything it isn't sure about.
@@ -29,6 +32,8 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 - The whole forum got rebuilt in plain JavaScript. There's no TypeScript and no
   build step for our own code anymore: what's in the repo is what runs. It
   should look and act the same, so if something doesn't, tell me.
+- [GOVERNANCE.md](GOVERNANCE.md) says I've picked who holds the sealed envelope,
+  and the hand-over kit says when it may be opened: after 8 days without word.
 
 ### Removed
 

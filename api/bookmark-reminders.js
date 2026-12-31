@@ -45,6 +45,9 @@ const MOST_PENDING = 100;
 const MOST_POSTS_ASKED = 50;
 const SENT_PER_RUN = 25;
 
+/** The reminders that are due. ?1 is now, in seconds. */
+export const DUE_REMINDERS_SQL = "FROM bookmark_reminders WHERE remind_at <= ?1";
+
 const SAVED_SQL = "EXISTS (SELECT 1 FROM bookmarks b WHERE b.user_id = r.user_id AND b.post_id = r.post_id)";
 
 async function read(request, env, url) {
@@ -116,7 +119,7 @@ const SEND_SQL =
 
 /** Sends what's due in one batch. A reminder moved to another time meanwhile stays. */
 export async function sendDueReminders(env, now = nowSeconds()) {
-  const due = await rows(db(env).prepare("SELECT user_id, post_id, remind_at FROM bookmark_reminders WHERE remind_at <= ? ORDER BY remind_at LIMIT ?")
+  const due = await rows(db(env).prepare(`SELECT user_id, post_id, remind_at ${DUE_REMINDERS_SQL} ORDER BY remind_at LIMIT ?2`)
     .bind(now, SENT_PER_RUN));
   if (!due.length || !(await isModuleOn(env, MODULE))) return;
   const sent = JSON.stringify(due.map((row) => [row.user_id, row.post_id, row.remind_at]));

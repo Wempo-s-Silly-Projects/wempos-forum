@@ -590,7 +590,9 @@ with the `LIVE_HUB` binding from `wrangler.example.toml`, new replies and the
 notification bell show up in open tabs right away over one WebSocket per tab.
 it's optional: delete the binding (and its `v2` migration block, if you never
 deployed it) and tabs check every minute instead. `LIVE_HUB` runs on the free
-plan; [request-budget.md](request-budget.md) has the numbers.
+plan; [request-budget.md](request-budget.md) has the numbers. the `lookout`
+module uses the same binding to do its reading outside the scheduled run, which
+gets only 10 ms of CPU on the free plan.
 
 adding it to a copy you already deployed needs one normal `pnpm run deploy`,
 because `wrangler versions upload` can't create a new Durable Object.
