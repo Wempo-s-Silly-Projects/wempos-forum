@@ -97,7 +97,8 @@ async function postAnswer(env, request, ctx, account, post, body) {
  */
 async function ownAnswerBefore(env, account, post) {
   if (!isReply(post)) return "";
-  const id = await scalar(db(env).prepare("SELECT MAX(id) FROM posts WHERE author_id = ?1 AND id < ?2 AND (id = ?3 OR parent_id = ?3)")
+  const id = await scalar(db(env).prepare("SELECT MAX(COALESCE((SELECT MAX(id) FROM posts WHERE author_id = ?1 AND parent_id = ?3 AND id < ?2), 0), " +
+    "COALESCE((SELECT id FROM posts WHERE id = ?3 AND author_id = ?1), 0))")
     .bind(account.id, post.id, post.parent_id));
   const before = id ? await viewablePost(env, Number(id), account) : null;
   return before ? `What you said before in this conversation:\n<your_answer>\n${quoted(before.body, MAX_ANSWER_CHARS)}\n</your_answer>\n\n` : "";

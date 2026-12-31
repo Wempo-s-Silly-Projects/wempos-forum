@@ -94,9 +94,9 @@ export async function unqueue(database, ids, at) {
 const stillReadableSql = (id) => `EXISTS (SELECT 1 FROM posts p JOIN users u ON u.id = p.author_id WHERE p.id = ${id} AND ${READABLE_SQL})`;
 const STILL_READABLE_SQL = stillReadableSql("?");
 // Only the words the AI read, and not when an admin let those same words
-// stand: by letting go of this hold before, or by approving the post.
+// stand: by letting go of a hold on it before, or by approving the post.
 const HIDE_SQL = `UPDATE posts SET visibility = 'hidden' WHERE id = ? AND body = ? AND staged_at IS NULL AND ${stillReadableSql("posts.id")} ` +
-  "AND NOT EXISTS (SELECT 1 FROM mod_holds h WHERE h.target_kind IN ('post', 'reply') AND h.target_id = posts.id AND h.holder_kind = 'wemposclaude' " +
+  "AND NOT EXISTS (SELECT 1 FROM mod_holds h WHERE h.target_kind IN ('post', 'reply') AND h.target_id = posts.id AND h.released_by IS NOT NULL " +
   "AND h.released_at >= COALESCE(posts.edited_at, 0)) " +
   "AND NOT EXISTS (SELECT 1 FROM post_approvals pa WHERE pa.post_id = posts.id AND pa.status = 'approved' AND pa.decided_at >= COALESCE(posts.edited_at, 0))";
 const HOLD_SQL = "INSERT OR IGNORE INTO mod_holds (target_kind, target_id, holder_kind, created_at) " +
@@ -157,22 +157,22 @@ const verdictStatement = (database, { verdict, decision }, at) => database.prepa
 );
 
 /**
- * One batch, so all of it or nothing. Hiding goes first: a post that got hidden
- * can't be read any more, so it gets no report on top. A post's report goes
- * before its verdict: it looks at what was flagged last time.
+ * One batch, so all of it or nothing. Newest post first: a reply is always
+ * newer than what it's under, and once that is hidden nothing is done about the
+ * reply. For each post hiding goes first, so a hidden one gets no report on
+ * top, and the report goes before the verdict: it looks at what was flagged
+ * last time.
  */
 async function saveTogether(database, items, at, mayHide) {
-  const flagged = items.filter(({ decision }) => decision);
-  const sure = mayHide ? flagged.filter(({ verdict }) => isSureEnoughToHide(verdict)) : [];
-  const hides = sure.map((item) => hideStatements(database, item, at));
-  const filed = flagged.map((item) => reportStatement(database, item, at, mayHide));
-  const kept = items.map((item) => verdictStatement(database, item, at));
-  const results = await database.batch([...hides.flat(), ...filed, ...kept]);
-  const filedFrom = hides.flat().length;
-  return {
-    hidden: sure.filter((item, index) => wroteRow(results[index * (filedFrom / hides.length)])).map(({ verdict }) => verdict.postId),
-    reported: results.slice(filedFrom, filedFrom + filed.length).filter(wroteRow).length,
-  };
+  const hides = ({ verdict, decision }) => Boolean(mayHide && decision && isSureEnoughToHide(verdict));
+  const steps = [...items].sort((one, other) => other.verdict.postId - one.verdict.postId).flatMap((item) => [
+    ...(hides(item) ? hideStatements(database, item, at).map((statement, index) => ({ statement, hid: index === 0 && item.verdict.postId })) : []),
+    ...(item.decision ? [{ statement: reportStatement(database, item, at, mayHide), reports: true }] : []),
+    { statement: verdictStatement(database, item, at) },
+  ]);
+  const results = await database.batch(steps.map(({ statement }) => statement));
+  const done = steps.filter((step, index) => wroteRow(results[index]));
+  return { hidden: done.filter(({ hid }) => hid).map(({ hid }) => hid), reported: done.filter(({ reports }) => reports).length };
 }
 
 /**

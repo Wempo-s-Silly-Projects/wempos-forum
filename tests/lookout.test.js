@@ -24,7 +24,7 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { reviewNew } from "../api/ai/post-review.js";
 import { JUDGE_MODEL, SCREEN_MODEL, clipForAi } from "../api/lookout/ai.js";
-import { LINES, decide, needsJudge } from "../api/lookout/decide.js";
+import { LINES, decide, isSureEnoughToHide, needsJudge } from "../api/lookout/decide.js";
 import { CATCH_UP_MAX_POSTS, FAILED_RETRY_SECONDS, TICK_MAX_POSTS, lookAgain, runLookoutTick } from "../api/lookout/lookout.js";
 import { runLookoutJob } from "../api/lookout/own-run.js";
 import { PENDING_SQL, QUEUED_SQL, RETRY_SQL } from "../api/lookout/store.js";
@@ -657,6 +657,29 @@ test("a hidden reply no longer keeps its thread at the top", async () => {
   f.run("UPDATE posts SET last_activity_at = ? WHERE id = ?", NOW - 50, root);
   await runLookoutTick(f.env);
   assert.equal(f.run("SELECT last_activity_at AS at FROM posts WHERE id = ?", root)[0].at, NOW - 500);
+});
+
+test("bad replies under a post it hides in the same go are dealt with too", async () => {
+  asAutomod();
+  const top = write(SCAM);
+  const [rude, scam] = [write(RUDE, { parent: top }), write(`${SCAM} two`, { parent: top })];
+  await runLookoutTick(f.env);
+  assert.deepEqual([top, rude, scam].map(actions), [["hide"], ["report"], ["hide"]]);
+  assert.ok([top, rude, scam].every(verdict));
+});
+
+test("words an admin brought back aren't hidden, whoever hid them before", async () => {
+  asAutomod();
+  const id = write(SCAM);
+  f.run("INSERT INTO mod_holds (target_kind, target_id, holder_kind, holder_id, created_at, released_at, released_by, release_reason) VALUES ('post', ?, 'staff', ?, 1, ?, ?, 'restore')", id, ADMIN, NOW, ADMIN);
+  await runLookoutTick(f.env);
+  assert.deepEqual(actions(id), ["report"]);
+});
+
+test("a number the judge calls fine is only reported", () => {
+  const rules = [{ kind: "personal_info", rule: "payment-card", score: 0.95 }];
+  assert.equal(isSureEnoughToHide({ judge: null, rules }), true);
+  assert.equal(isSureEnoughToHide({ judge: { top: "ok", probabilities: { ok: 0.95 } }, rules }), false);
 });
 
 test("WemposClaude's older, weaker check rests while it's the automod", async () => {

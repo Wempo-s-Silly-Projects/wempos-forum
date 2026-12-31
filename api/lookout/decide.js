@@ -48,10 +48,15 @@ export function decide({ judge, rules }) {
   return [...byJudge, ...byRule].reduce((best, next) => (best && best.score >= next.score ? best : next), null);
 }
 
-/** Sure enough to hide the post until an admin looks? Of the rules only the hard numbers may, because the others can't tell a joke. */
-export const isSureEnoughToHide = ({ judge, rules }) =>
-  Boolean(judge) && judge.top !== "ok" && judge.probabilities[judge.top] >= LINES.judgeHide ||
-  rules.some(({ rule, score }) => HARD_NUMBERS.includes(rule) && score >= LINES.ruleReport);
+/**
+ * Sure enough to hide the post until an admin looks? Of the rules only the hard
+ * numbers may, because the others can't tell a joke, and not when the judge
+ * calls the post fine: an order number can look like a card.
+ */
+export const isSureEnoughToHide = ({ judge, rules }) => judge?.top !== "ok" && (
+  Boolean(judge) && judge.probabilities[judge.top] >= LINES.judgeHide ||
+  rules.some(({ rule, score }) => HARD_NUMBERS.includes(rule) && score >= LINES.ruleReport)
+);
 
 /** Worth the dearer model: the screen or a rule finds it risky. */
 export const needsJudge = ({ rules, screen }) =>
