@@ -44,6 +44,7 @@ import { DUE_TIMERS_SQL, runDueTimers } from "./post-timers.js";
 import { pruneEmailTokens } from "./recovery-email.js";
 import { isClockReady, runPictureSearch, runRemovalClock } from "./removal-clock.js";
 import { runRemovalDrills } from "./removal-drill.js";
+import { PACKS_TO_CLEAN_SQL, cleanPacks } from "./packed/clean.js";
 import { clearOldTakeItDownContacts } from "./take-it-down.js";
 import { LOOKOUT_ON_SQL } from "./lookout/lookout.js";
 import { WEBHOOKS_ON_SQL, retryWebhooks } from "./webhook-calls.js";
@@ -127,6 +128,7 @@ const JOBS = Object.freeze([
   // A minute later than the round ones, which have enough to do.
   { name: "member counts", when: every(MEMBER_COUNTS_MINUTES, 1), run: (env) => refreshMemberCounts(env) },
   { name: "automod catch-up", when: nightly, run: (env) => reviewMissed(env) },
+  { name: "packed forum clean-up", when: everyMinute, run: cleanPacks },
   // Last: the heaviest work, and it can always wait a minute.
   { name: "removal picture search", when: minuteOnly, run: drillOrPictureSearch },
 ]);
@@ -140,6 +142,7 @@ const WAITING = Object.freeze({
   "community import": RUNNABLE_JOBS_SQL,
   fediverse: FEDIVERSE_ON_SQL,
   webhooks: WEBHOOKS_ON_SQL,
+  "packed forum clean-up": PACKS_TO_CLEAN_SQL,
 });
 const WAITING_SQL = "SELECT " + Object.entries(WAITING).map(([name, sql]) => `EXISTS (SELECT 1 ${sql}) AS "${name}"`).join(", ");
 

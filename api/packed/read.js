@@ -98,6 +98,13 @@ class PackedThread {
     return "former_member";
   }
 
+  /** What a post says, for the replies under it. One that is awake may have left the pack. */
+  async bodyOf(id) {
+    const post = await this.post(id);
+    if (post?.body !== null) return post?.body;
+    return (await db(this.#env).prepare("SELECT body FROM posts WHERE id = ?").bind(id).first())?.body;
+  }
+
   /** What the database says about it: is it all awake, which posts are, which are gone, and whose must not show. */
   async loadState() {
     const database = db(this.#env);
@@ -117,7 +124,7 @@ class PackedThread {
 
   /** Is it still the pack that has this post? */
   isPacked(post) {
-    return !this.live.has(post.id) && !this.gone.has(post.id) && !this.erased.has(post.authorId);
+    return post.body !== null && !this.live.has(post.id) && !this.gone.has(post.id) && !this.erased.has(post.authorId);
   }
 
   /** Rows for these posts, as POST_SELECT would give them. */
@@ -166,8 +173,7 @@ export async function packedPost(env, id, viewer) {
   if (!post || !thread.isPacked(post)) return null;
   const unseen = await unseenBy(env, viewer);
   if (unseen.has(post.authorId) || !(await hasOpenParents(thread, post, unseen, isStaffViewer(viewer)))) return null;
-  const parent = post.parentId ? await thread.post(post.parentId) : null;
-  const [row] = await thread.rows([post], parent?.body);
+  const [row] = await thread.rows([post], post.parentId ? await thread.bodyOf(post.parentId) : undefined);
   return row;
 }
 
@@ -197,8 +203,7 @@ export async function packedReplies(env, viewer, parentId, { before = null, limi
     }
     end = part.posts[0].id - 1;
   }
-  const parent = await thread.post(parentId);
-  return { rows: await thread.rows(found, parent?.body), counts, next };
+  return { rows: await thread.rows(found, found.length ? await thread.bodyOf(parentId) : undefined), counts, next };
 }
 
 /** The last id that can hang under this reply: they all come right after it. */

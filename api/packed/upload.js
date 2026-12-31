@@ -33,7 +33,7 @@
 import { tagLabel, tagSlug } from "../../public/js/import-readers/names.js";
 import { requireAdmin } from "../core/auth.js";
 import { db, nowSeconds, parsedRow, rows, wroteRow } from "../core/db.js";
-import { dropGuestCopies } from "../core/edge-cache.js";
+import { dropGuestCopies, dropGuestCopiesStatement } from "../core/edge-cache.js";
 import { json, readJson, readLimitedBody } from "../core/http.js";
 import { routesFrom } from "../core/routes.js";
 import { isAiAgentLookalike } from "../core/username-rules.js";
@@ -42,6 +42,7 @@ import { startOwnerWrite } from "../import/owner.js";
 import { refuse, refuseActive, refuseState, refuseSummary } from "../import/refusals.js";
 import { listOf } from "../import/source.js";
 import { readStart } from "../import/uploads.js";
+import { changeStatements } from "./changes.js";
 import { bytesFromHex, forgetPackedForums } from "./store.js";
 import { sealSecrets } from "./secrets.js";
 import { wakePinned } from "./wake.js";
@@ -201,13 +202,20 @@ async function open(request, env) {
   const here = await database.prepare("SELECT COALESCE(SUM(last_id - first_id + 1), 0) AS posts FROM packed_threads WHERE first_id BETWEEN ? AND ?")
     .bind(forum.first_post, forum.last_post).first();
   if (Number(here.posts) !== summary.posts) refuse(409, "import_pieces_missing", "some pieces didn't arrive. keep this page open and try again.");
-  const opened = await database.prepare("UPDATE packed_forums SET status = 'open', opened_at = ?, summary_json = ? WHERE id = ? AND status = 'filling'")
-    .bind(nowSeconds(), JSON.stringify(summary), forum.id).run();
-  if (!wroteRow(opened)) refuseState();
+  const first = Number(forum.first_post);
+  await database.batch([
+    // status is NOT NULL: opened twice at once, the second changes nothing at all.
+    database.prepare("UPDATE packed_forums SET status = CASE status WHEN 'filling' THEN 'open' END, opened_at = ?, summary_json = ? WHERE id = ?")
+      .bind(nowSeconds(), JSON.stringify(summary), forum.id),
+    dropGuestCopiesStatement(database),
+    ...await changeStatements(env, [{ kind: "fresh", ref: first, root: first }], { bumps: true }),
+  ]).catch((error) => {
+    if (/NOT NULL constraint failed: packed_forums/i.test(String(error?.message))) refuseState();
+    throw error;
+  });
   forgetPackedForums(env);
   // The forum is open by now; a pin that didn't work is no reason to say it isn't.
   await wakePinned(env, pinned, user).catch((error) => console.error("pinning old topics failed:", error instanceof Error ? error.message : "unknown"));
-  await dropGuestCopies(database);
   return json({ ok: true });
 }
 

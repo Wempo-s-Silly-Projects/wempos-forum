@@ -37,7 +37,8 @@ const IS_NUMBER = /^(?:0|[1-9]\d{0,14})$/;
 export const packKey = (text) =>
   (IS_NUMBER.test(text) ? text.padStart(NUMBER_DIGITS, "0") : "~" + encodeURIComponent(text.toWellFormed()));
 
-const toRow = async (value) => gzipBytes(new TextEncoder().encode(JSON.stringify(value)));
+/** Any value as one packed row. */
+export const packRow = async (value) => gzipBytes(new TextEncoder().encode(JSON.stringify(value)));
 
 export async function readPackedRow(bytes) {
   const text = await gunzipCapped(bytes, MAX_ROW_TEXT_BYTES);
@@ -101,11 +102,11 @@ export class KeyMap {
     for (let at = 0; at < this.#count; at += KEYS_PER_ROW) {
       const keys = this.#numbers.subarray(at, Math.min(at + KEYS_PER_ROW, this.#count));
       const value = { k: Array.from(keys, (key, index) => (index ? key - keys[index - 1] : key)), v: Array.from(this.#ids.subarray(at, at + keys.length)) };
-      yield { firstKey: packKey(String(keys[0])), bytes: await toRow(value) };
+      yield { firstKey: packKey(String(keys[0])), bytes: await packRow(value) };
     }
     for (let at = 0; at < this.#names.length; at += KEYS_PER_ROW) {
       const part = this.#names.slice(at, at + KEYS_PER_ROW);
-      yield { firstKey: part[0][0], bytes: await toRow({ k: part.map(([key]) => key), v: part.map(([, id]) => id) }) };
+      yield { firstKey: part[0][0], bytes: await packRow({ k: part.map(([key]) => key), v: part.map(([, id]) => id) }) };
     }
   }
 }
@@ -124,6 +125,6 @@ export async function* listRows(entries) {
   for (let from = 0; from < sorted.length; from += THREADS_PER_LIST_ROW) {
     const part = sorted.slice(from, from + THREADS_PER_LIST_ROW);
     const { id: lowId, at: lowAt } = part.at(-1);
-    yield { lowAt, lowId, bytes: await toRow({ ids: part.map(({ id }) => id), at: part.map(({ at }) => at) }) };
+    yield { lowAt, lowId, bytes: await packRow({ ids: part.map(({ id }) => id), at: part.map(({ at }) => at) }) };
   }
 }
