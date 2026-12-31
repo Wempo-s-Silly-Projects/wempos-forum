@@ -25,8 +25,9 @@
 
 export const SEARCH_DIR = "ready/search/";
 export const GROUPS = 1024; // the most files one tier can have
-export const CARDS_PER_FILE = 16;
+export const CARDS_PER_FILE = 8;
 export const DATES_PER_FILE = 1024;
+export const ABOUT_PER_FILE = 4096;
 
 const MAX_WORD = 32;
 const encoder = new TextEncoder();
@@ -80,14 +81,30 @@ function hash32(text) {
   return (hash ^ (hash >>> 12)) >>> 0;
 }
 
-/** Words with the same three first letters share a file, so forms of a word and half-typed ones are in it too. */
-export const groupOf = (term) => hash32(term.charCodeAt(0) === 1 ? term : term.slice(0, 3)) % GROUPS;
+const HIDDEN = 1; // the character code in front of boards and authors
+const group = (text) => hash32(text) % GROUPS;
+
+/** Words that start alike share a file: up to four letters by the first three, longer ones by the first four. */
+export const groupOf = (term) => group(term.charCodeAt(0) === HIDDEN ? term : term.slice(0, term.length > 4 ? 4 : 3));
+
+/** Where to look for a word and its other forms ("map" and "maps", "game" and "games"). */
+export function groupsNear(term) {
+  if (term.length < 4 || term.length > 5 || !isPlainWord(term)) return [groupOf(term)];
+  return [...new Set([group(term.slice(0, 3)), group(term.slice(0, 4))])];
+}
 
 // ---- numbers ---------------------------------------------------------------------
 
-// A weight is kept in 32 steps, each 19% above the last.
-export const packWeight = (weight) => Math.max(0, Math.min(31, Math.round(4 * Math.log2(weight / 0.05))));
-export const WEIGHTS = Float32Array.from({ length: 32 }, (_, step) => 0.05 * 2 ** (step / 4));
+// What is kept of a word in a part: a weight in 16 steps, each 41% above the last,
+// and 16 more when the word is in the title.
+export const IN_TITLE = 16;
+export const packWeight = (weight) => Math.max(0, Math.min(15, Math.round(2 * Math.log2(weight / 0.07))));
+export const WEIGHTS = Float32Array.from({ length: 32 }, (_, step) => 0.07 * 2 ** ((step % 16) / 2));
+
+// What is kept of every part: how many posts (each step twice as many) and how many words its title has.
+export const packAbout = (posts, titleWords) => (Math.min(7, Math.floor(Math.log2(posts))) << 5) | Math.min(31, titleWords);
+export const postsIn = (about) => (about ? 2 ** (about >> 5) : 0);
+export const titleWordsIn = (about) => about & 31;
 
 class Bytes {
   constructor() {
@@ -173,7 +190,7 @@ function readTerms(input, width) {
 
 // ---- files -------------------------------------------------------------------------
 
-/** `terms`: Map(term -> [part, weight step, part, weight step, ...]) in part order. */
+/** `terms`: Map(term -> [part, weight, part, weight, ...]) in part order, weights packed to 5 bits. */
 export function writeShard(terms) {
   const entries = [...terms].filter(([, list]) => list.length).sort(byTerm);
   const lists = new Bytes();
