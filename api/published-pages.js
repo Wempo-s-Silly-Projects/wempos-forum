@@ -49,7 +49,8 @@ const isSlug = (text) => typeof text === "string" && pageAt("/pub/" + text).name
 const pageMissing = () => new HttpError(404, "couldn't find that page.");
 const startWrite = startWith((request, env) => requireStaff(request, env, true, "only admins can publish pages."));
 
-const slugInSql = (alias) => `CASE WHEN json_valid(${alias}.value) THEN json_extract(${alias}.value, '$.slug') END`;
+const partSql = (alias, part) => `CASE WHEN json_valid(${alias}.value) THEN json_extract(${alias}.value, '$.${part}') END`;
+const slugInSql = (alias) => partSql(alias, "slug");
 
 /** A post's page as { slug, at }, or null. */
 async function pageOf(env, postId) {
@@ -71,6 +72,17 @@ function readPost(env, postId, viewer) {
 
 const isOpen = (post) => Number(post?.open) === 1;
 
+/** The open post published under this slug, or null: one question, so a page nobody may see right now takes no longer than one that never was. */
+function readPublished(env, slug, viewer) {
+  const viewable = viewableBySql("p", viewer);
+  return db(env).prepare(
+    `SELECT p.id, p.body, p.created_at, u.username, ${partSql("pg", "at")} AS published_at ` +
+      `FROM site_settings sl JOIN site_settings pg ON pg.key = '${PAGE_PREFIX}' || sl.value JOIN posts p ON p.id = CAST(sl.value AS INTEGER) ` +
+      `LEFT JOIN users u ON u.id = p.author_id WHERE sl.key = ? AND ${slugInSql("pg")} = ? AND ${partSql("pg", "at")} > 0 ` +
+      `AND p.parent_id IS NULL AND ${publicChainSql("p")} AND ${viewable.sql}`,
+  ).bind(SLUG_PREFIX + slug, slug, ...viewable.binds).first();
+}
+
 async function readPage(request, env, encodedSlug) {
   let slug = "";
   try {
@@ -79,16 +91,12 @@ async function readPage(request, env, encodedSlug) {
     // Not a slug either way.
   }
   if (!isSlug(slug)) throw pageMissing();
-  const holder = await db(env).prepare("SELECT value FROM site_settings WHERE key = ?").bind(SLUG_PREFIX + slug).first();
-  const postId = Number(holder?.value);
-  const page = Number.isSafeInteger(postId) && postId > 0 ? await pageOf(env, postId) : null;
-  if (page?.slug !== slug) throw pageMissing();
-  const post = await readPost(env, postId, await viewerOrGuest(request, env));
-  if (!isOpen(post)) throw pageMissing();
+  const post = await readPublished(env, slug, await viewerOrGuest(request, env));
+  if (!post) throw pageMissing();
   return json({
     page: {
-      slug, postId, title: postTitle(post), body: post.body, author: { username: post.username || null },
-      createdAt: isoTime(post.created_at), publishedAt: isoTime(page.at),
+      slug, postId: Number(post.id), title: postTitle(post), body: post.body, author: { username: post.username || null },
+      createdAt: isoTime(post.created_at), publishedAt: isoTime(Number(post.published_at)),
     },
   });
 }

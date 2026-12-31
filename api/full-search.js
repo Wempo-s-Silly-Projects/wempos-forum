@@ -24,8 +24,10 @@
 // While the module is off, both are 404s before they get here.
 //
 // SEARCH_DB ranks up to CANDIDATES ids; the forum database then says which of
-// them this viewer may read. So a page can come out short and still have a
-// nextCursor.
+// them this viewer may read. More batches are read until a page is full, and
+// the cursor is the last post shown, only when another readable one follows.
+// So matches the viewer can't read never shorten a page, add a cursor or put
+// their id in one.
 import { readSession, requireAdmin } from "./core/auth.js";
 import { db, rows } from "./core/db.js";
 import { HttpError, fail, json, rateLimit, readJson } from "./core/http.js";
@@ -37,6 +39,9 @@ import { FEED_PAGE_SIZE } from "./posts-feed.js";
 import { rebuildIndexStep } from "./search-index.js";
 
 const CANDIDATES = 60;
+// A longer run of matches nobody may read ends the results, so one search
+// can't read without end.
+const MAX_BATCHES = 5;
 const MAX_QUERY_CHARS = 100;
 const MAX_WORDS = 8;
 const MAX_WORD_CHARS = 40;
@@ -129,6 +134,21 @@ const publicHit = (row, words) => ({
   excerpt: searchExcerpt(row.body, words),
 });
 
+/** The readable matches after the cursor in rank order, one more than a page when there are that many. */
+async function readableMatches(env, viewer, terms, sort, cursor) {
+  const found = [];
+  let from = cursor;
+  for (let batch = 0; batch < MAX_BATCHES && found.length <= FEED_PAGE_SIZE; batch += 1) {
+    const ranked = await rankedIds(env, terms, sort, from);
+    if (!ranked.length) break;
+    const readable = await readableRows(env, viewer, ranked.map(({ id }) => Number(id)));
+    found.push(...ranked.filter(({ id }) => readable.has(Number(id))).map(({ id, score }) => ({ id: Number(id), score, row: readable.get(Number(id)) })));
+    if (ranked.length < CANDIDATES) break;
+    from = { id: Number(ranked.at(-1).id), score: Number(ranked.at(-1).score) };
+  }
+  return found;
+}
+
 async function fullSearch(request, env, url) {
   await rateLimit(request, env, "full-search");
   const text = (url.searchParams.get("q") || "").trim();
@@ -140,17 +160,12 @@ async function fullSearch(request, env, url) {
   if (terms.length > MAX_WORDS) throw new HttpError(400, `search with ${MAX_WORDS} words or fewer.`);
   if (!terms.length) return json({ terms, posts: [], nextCursor: null });
   const viewer = (await readSession(request, env))?.user ?? null;
-  const ranked = await rankedIds(env, terms, sort, cursor);
-  const readable = ranked.length ? await readableRows(env, viewer, ranked.map(({ id }) => Number(id))) : new Map();
-  const shown = ranked.filter(({ id }) => readable.has(Number(id))).slice(0, FEED_PAGE_SIZE);
-  // Go on after the last one looked at: the page's last when it is full, or
-  // else the last of the batch.
-  const last = shown.length === FEED_PAGE_SIZE ? shown.at(-1) : ranked.at(-1);
-  const more = ranked.length === CANDIDATES || last !== ranked.at(-1);
+  const found = await readableMatches(env, viewer, terms, sort, cursor);
+  const shown = found.slice(0, FEED_PAGE_SIZE);
   return json({
     terms,
-    posts: shown.map(({ id }) => publicHit(readable.get(Number(id)), terms)),
-    nextCursor: more ? cursorFor(last, sort) : null,
+    posts: shown.map(({ row }) => publicHit(row, terms)),
+    nextCursor: found.length > FEED_PAGE_SIZE ? cursorFor(shown.at(-1), sort) : null,
   });
 }
 

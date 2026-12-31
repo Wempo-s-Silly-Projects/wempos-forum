@@ -27,6 +27,7 @@ import { hashPassword, verifyPassword } from "../api/core/passwords.js";
 import { EXPORT_SECTIONS, handleExportRoutes } from "../api/export.js";
 import { handleRecoveryEmailRoutes, normalizeEmail, pruneEmailTokens } from "../api/recovery-email.js";
 import { testEnv } from "./helpers/d1.js";
+import { justBefore } from "./helpers/forum.js";
 
 const NOW = Math.floor(Date.now() / 1000);
 const ORIGIN = "https://forum.test";
@@ -90,6 +91,15 @@ test("a new address counts only once its link is opened, and the old one hears a
   const after = await (await ann("GET", "/api/me/email")).json();
   assert.deepEqual([after.email, after.pending], ["new@mail.co", null]);
   assert.deepEqual(mails.at(-1).to, ["old@mail.co"]);
+});
+
+test("an address can't be added by a session that ended while its password was being checked", async () => {
+  const { as, env, run, one, mails } = await forum();
+  const ann = await as(ANN);
+  justBefore(env, "INSERT INTO email_tokens", () => run("DELETE FROM sessions WHERE user_id = ?", ANN));
+  await refuses(ann("POST", "/api/me/email", { email: "new@mail.co", consent: true, currentPassword: PASSWORD }), 401);
+  assert.equal(mails.length, 0);
+  assert.equal((await one("SELECT (SELECT COUNT(*) FROM email_tokens) + (SELECT COUNT(*) FROM email_sends) AS n")).n, 0, "and it cost none of today's mails");
 });
 
 test("forgot answers the same for a match, a stranger and a capped account", async () => {
