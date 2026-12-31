@@ -263,8 +263,25 @@ export async function makeFiles(file, folder) {
   }
   const seconds = (performance.now() - began) / 1000;
   await forum.finish();
-  database.close();
-  return { up: target.up, files, wanted, problems, seconds, looks, publishes: target.publishes, asked, tooLong, objectRows: storage.rows };
+  /** Hides a post the way the database hears of it. Answers how long until the publisher had every file with it taken away. */
+  const hide = async (id, words) => {
+    const hasIt = () => [...target.up].filter(([, { body }]) => Buffer.from(body).includes(words)).map(([path]) => path);
+    const before = hasIt();
+    const at = performance.now();
+    database.sqlite.prepare("UPDATE posts SET visibility = 'hidden' WHERE id = ?").run(id);
+    let ms = null;
+    const { publish } = target;
+    target.publish = async (...set) => {
+      const answer = await publish.apply(target, set);
+      ms ??= performance.now() - at;
+      return answer;
+    };
+    counter.queries = 0;
+    await publisher.look();
+    target.publish = publish;
+    return { copies: before.length, ms, left: hasIt() };
+  };
+  return { hide, close: () => database.close(), up: target.up, files, wanted, problems, seconds, looks, publishes: target.publishes, asked, tooLong, objectRows: storage.rows };
 }
 
 // ---- what it costs ------------------------------------------------------------------

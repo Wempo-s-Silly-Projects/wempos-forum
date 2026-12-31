@@ -296,6 +296,8 @@ export function* crowd({ requests, missing, everyLink, addresses, etags, rules, 
 
 const add = (counts, key, amount = 1) => { counts[key] = (counts[key] ?? 0) + amount; };
 
+const MOST_KEPT = 2_000;
+
 async function replay(site, requests, rules, seconds) {
   const began = performance.now();
   const before = Object.values(await site.calls()).reduce((sum, one) => sum + one, 0);
@@ -303,19 +305,23 @@ async function replay(site, requests, rules, seconds) {
   const statuses = {};
   const reasons = {};
   const surprises = [];
+  const reached = []; // some of the requests that came through, to see what they cost
+  const through = (one) => { if (reached.length < MOST_KEPT) reached.push(one); };
   function* untilLate() {
     for (const one of requests) {
       if (performance.now() - began > seconds * 1000) return;
       yield one;
     }
   }
-  await sideBySide(untilLate(), async ({ path, method, headers, why, isRobot }) => {
+  await sideBySide(untilLate(), async (one) => {
+    const { path, method, headers, why, isRobot } = one;
     total.requests += 1;
     if (isRobot) total.byRobots += 1;
     const where = reaches(path, rules);
     if (where === "free") { total.freeFileOfTheApp += 1; return; }
     if (where === "forum") {
       total.forumDirectly += 1;
+      through(one);
       add(reasons, why);
       if (why === HAS_FILE) surprises.push(path);
       return;
@@ -325,6 +331,7 @@ async function replay(site, requests, rules, seconds) {
     add(statuses, reply.status);
     if (!reply.reached) { total.answeredFromAFile += 1; return; }
     total.forumByServiceBinding += 1;
+    through(one);
     add(reasons, why);
     if (why === HAS_FILE) surprises.push(path);
   });
@@ -332,7 +339,7 @@ async function replay(site, requests, rules, seconds) {
   const forum = total.forumByServiceBinding + total.forumDirectly;
   const per1000 = (number) => round(number * 1000 / total.requests, 2);
   const took = (performance.now() - began) / 1000;
-  return {
+  const result = {
     ...total, seconds: round(took), requestsASecond: Math.round(total.sentToTheFilesWorker / took), statuses,
     countedByTheRefusingWorker: after - before,
     forumCallsPer1000: per1000(forum),
@@ -341,25 +348,53 @@ async function replay(site, requests, rules, seconds) {
     requestsADayTheFreePlanTakes: forum ? Math.floor(FREE.requestsADay * total.requests / forum) : null,
     surprises: [...new Set(surprises)].slice(0, 20),
   };
+  return { result, reached };
 }
 
 // ---- today's way, to compare -------------------------------------------------------------------------------------
 
 const asRequest = ({ path, method, headers, isRobot }) => new Request(ORIGIN + path, { method, headers: { ...headers, "User-Agent": isRobot ? ROBOT : BROWSER, Accept: "text/html,*/*" }, redirect: "manual" });
 
-async function todaysWay(file, workDir, requests, rules) {
+/** After a post is hidden: how long until no address answers with a file that has it. */
+async function hideOne(site, made, openings) {
+  // One on the front page has the most copies. Its first words are only its own.
+  const front = Buffer.from(made.up.get("/index.html").body);
+  const { id, words } = openings.find((one) => front.includes(one.words) && made.up.has(`/posts/${one.id}.html`));
+  const shows = [...made.up].filter(([, { body }]) => Buffer.from(body).includes(words)).map(([path]) => addressOf(path));
+  const began = performance.now();
+  const hiding = made.hide(id, words);
+  // `wrangler dev` notices a changed folder by itself, which takes a moment.
+  let left = shows;
+  while (left.length && performance.now() - began < 60_000) {
+    const still = await Promise.all(left.map(async (address) => {
+      const reply = await site.ask(address, { wantsBody: true });
+      return !reply.reached && reply.status === 200 && reply.body.includes(words);
+    }));
+    left = left.filter((_, index) => still[index]);
+    if (left.length) await wait(50);
+  }
+  const servedMs = left.length ? null : Math.round(performance.now() - began);
+  const { copies, ms, left: inTheSet } = await hiding;
+  return { copies, publishedMs: Math.round(ms), servedMs, leftAfterwards: [...inTheSet, ...left], note: "on this computer. On Cloudflare the upload and its spreading come on top; past 40 s the minute cron takes every file away" };
+}
+
+/** Rows the forum's database reads for some requests, on workerd's own D1. */
+async function rowsOf(file, workDir, requests) {
+  if (!requests.length) return { requests: 0, rowsRead: 0 };
   installCaches();
-  const asked = [...requests].filter(({ path }) => !rules.free.some((pattern) => matches(pattern, path.split("?")[0])));
   const forum = await countedForum(file, workDir);
-  let spent;
   try {
-    // One at a time takes long: only the total counts here.
-    await sideBySide(asked, async (one) => { await (await forum.answer(asRequest(one))).arrayBuffer(); }, 8);
+    await sideBySide(requests, async (one) => { await (await forum.answer(asRequest(one))).arrayBuffer(); }, 8);
     await forum.finish();
-    spent = forum.spent();
+    return { requests: requests.length, ...forum.spent() };
   } finally {
     await forum.dispose();
   }
+}
+
+async function todaysWay(file, workDir, requests, rules) {
+  const asked = [...requests].filter(({ path }) => !rules.free.some((pattern) => matches(pattern, path.split("?")[0])));
+  const spent = await rowsOf(file, workDir, asked);
   // Again without a database behind HTTP, for the CPU time.
   installCaches();
   const database = new SqliteD1(file);
@@ -447,10 +482,11 @@ function whatThereIs(file) {
   const quiet = ids("SELECT username FROM users WHERE id NOT IN (SELECT author_id FROM posts) OR id IN (SELECT user_id FROM bans WHERE revoked_at IS NULL)");
   const bare = ids("SELECT id FROM users WHERE avatar_version IS NULL");
   const threads = ids("SELECT id FROM posts WHERE parent_id IS NULL AND visibility = 'public'");
+  const openings = sqlite.prepare("SELECT id, substr(body, 1, 40) AS words FROM posts WHERE parent_id IS NULL AND visibility = 'public' ORDER BY id DESC").all();
   const members = sqlite.prepare("SELECT id, username_key AS name FROM users").all();
   const repliesOf = new Map(sqlite.prepare("SELECT COALESCE(above.parent_id, p.parent_id) AS root, COUNT(*) AS n FROM posts p JOIN posts above ON above.id = p.parent_id WHERE p.visibility = 'public' GROUP BY root").all().map(({ root, n }) => [root, n]));
   sqlite.close();
-  return { repliesOf, replies, closed, quiet, bare, threads, members, replySet: new Set(replies.map((id) => `/posts/${id}`)), quietSet: new Set(quiet.map((name) => `/users/${name}`)) };
+  return { openings, repliesOf, replies, closed, quiet, bare, threads, members, replySet: new Set(replies.map((id) => `/posts/${id}`)), quietSet: new Set(quiet.map((name) => `/users/${name}`)) };
 }
 
 const TRIES = 5;
@@ -595,11 +631,12 @@ export async function runCrowd({ threads, requests, seconds, missing, sample, la
     const addresses = [...made.tooLong, ...etags.keys()].sort((a, b) => replies(b) - replies(a));
     const plan = (amount) => crowd({ requests: amount, missing, everyLink, addresses, etags, rules });
     say(`${everyLink.length} addresses to follow, ${attack.landingOnTheForum} of them without a file. ${requests} requests ...`);
-    const withFiles = await replay(site, plan(requests), rules, seconds);
-    site.stop();
+    const { result: withFiles, reached } = await replay(site, plan(requests), rules, seconds);
     say(`${withFiles.requests} requests: ${withFiles.forumCallsPer1000} forum calls per 1,000. the same crowd without files (${sample} requests) ...`);
     const today = await todaysWay(file, join(work, "d1-today"), plan(sample), rules);
     say("what making the pages costs ...");
+    // What the forum would read for the requests that did come through, on a day it answers.
+    const cost = await rowsOf(file, join(work, "d1-through"), reached);
     const measured = await costOfMaking(file, join(work, "d1-maker"), 60);
     let grown = null;
     if (larger) {
@@ -607,7 +644,19 @@ export async function runCrowd({ threads, requests, seconds, missing, sample, la
       await makeForum(big, larger);
       grown = await costOfMaking(big, join(work, "d1-larger"), 60);
     }
+    say("hiding a post ...");
+    const hidden = await hideOne(site, made, known.openings);
+    made.close();
+    const forumCalls = withFiles.forumByServiceBinding + withFiles.forumDirectly;
     return {
+      short: {
+        requests: withFiles.requests, reachedTheForumWorker: forumCalls,
+        d1RowsRead: cost.requests ? Math.round(cost.rowsRead / cost.requests * forumCalls) : 0, d1RowsReadFrom: `${cost.requests} of those requests`,
+        rowsReadToday: Math.round(today.rowsReadPer1000 / 1000 * withFiles.requests), rowsReadTodayFrom: `${today.requests} of the same requests`,
+        addressesThatOpenWithTheWorkerRefusingEverything: everyAddress.answeredWithTheSameBytes, addressesWithAFile: everyAddress.files, publicAddressesWithoutAFile: everyAddress.publicAddressesWithoutAFile,
+        msFromHidingToEveryCopyGone: hidden.servedMs, hiding: hidden,
+        stillReachTheWorker: { byFollowingLinks: attack.byFollowingLinks, onlyByGuessing: attack.onlyByGuessing },
+      },
       when: new Date().toISOString(), asked: { threads, requests, seconds, missing, sample, larger }, meaning: MEANING,
       forum: { threads: known.threads.length, replies: known.replies.length, members: known.members.length, files: made.up.size, averageKB: round([...made.up.values()].reduce((sum, { body }) => sum + body.length, 0) / made.up.size / 1024) },
       everyAddress, crowd: { withReadyFiles: withFiles, today }, attack,
