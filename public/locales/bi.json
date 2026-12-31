@@ -2686,7 +2686,7 @@
   "ownership.recovered": "{name} i wona blong forum ya bakegen.",
   "ownership.recoverNext": "Nekis: saen in wetem niu paswod, tanem on tu-step saen in bakegen, mo karemaot ki blong kasem bak we yu yusum finis long seva.",
   "import.upload.title": "2. jusum bakap fael blong yu",
-  "import.upload.help": "this is the database backup (.sql or .sql.gz) your old forum or its host lets you download. for Discourse it's the .tar.gz from the backups page. the file gets read right here on your computer. what goes up is the public posts and names, never the whole backup.",
+  "import.upload.help": "this is the database backup (.sql or .sql.gz) your old forum or its host lets you download. for Discourse it's the .tar.gz from the backups page. the file gets read right here on your computer. what goes up is the public posts and names, and the scrambled old passwords so your members can sign in like before (they get locked away). never the whole backup.",
   "import.upload.file": "bakap fael",
   "import.upload.name": "nem blong komuniti blong yu",
   "import.upload.oldSite": "adres blong olfala forem blong yu, blong save kopi ol pija long hem",

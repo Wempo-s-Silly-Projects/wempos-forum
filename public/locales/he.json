@@ -2686,7 +2686,7 @@
   "ownership.recovered": "הפורום שוב בבעלות {name}.",
   "ownership.recoverNext": "השלב הבא: התחברו עם הסיסמה החדשה, הפעילו שוב אימות דו־שלבי והסירו מהשרת את מפתח השחזור שבו השתמשתם.",
   "import.upload.title": "2. pick your backup file",
-  "import.upload.help": "this is the database backup (.sql or .sql.gz) your old forum or its host lets you download. for Discourse it's the .tar.gz from the backups page. the file gets read right here on your computer. what goes up is the public posts and names, never the whole backup.",
+  "import.upload.help": "this is the database backup (.sql or .sql.gz) your old forum or its host lets you download. for Discourse it's the .tar.gz from the backups page. the file gets read right here on your computer. what goes up is the public posts and names, and the scrambled old passwords so your members can sign in like before (they get locked away). never the whole backup.",
   "import.upload.file": "backup file",
   "import.upload.name": "your community's name",
   "import.upload.oldSite": "your old forum's address, so pictures can be copied from it",

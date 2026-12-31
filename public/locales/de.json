@@ -2686,7 +2686,7 @@
   "ownership.recovered": "Das Forum gehört wieder {name}.",
   "ownership.recoverNext": "Als Nächstes: Melde dich mit dem neuen Passwort an, schalte die Zwei-Faktor-Anmeldung wieder ein und entferne den benutzten Wiederherstellungsschlüssel vom Server.",
   "import.upload.title": "2. such deine Sicherungsdatei aus",
-  "import.upload.help": "this is the database backup (.sql or .sql.gz) your old forum or its host lets you download. for Discourse it's the .tar.gz from the backups page. the file gets read right here on your computer. what goes up is the public posts and names, never the whole backup.",
+  "import.upload.help": "this is the database backup (.sql or .sql.gz) your old forum or its host lets you download. for Discourse it's the .tar.gz from the backups page. the file gets read right here on your computer. what goes up is the public posts and names, and the scrambled old passwords so your members can sign in like before (they get locked away). never the whole backup.",
   "import.upload.file": "Sicherungsdatei",
   "import.upload.name": "der Name deiner Community",
   "import.upload.oldSite": "die Adresse deines alten Forums, damit die Bilder von dort kopiert werden können",

@@ -2686,7 +2686,7 @@
   "ownership.recovered": "El foro vuelve a ser de {name}.",
   "ownership.recoverNext": "A continuación: inicia sesión con la contraseña nueva, vuelve a activar la verificación en dos pasos y quita del servidor la clave de recuperación usada.",
   "import.upload.title": "2. elige tu archivo de copia de seguridad",
-  "import.upload.help": "this is the database backup (.sql or .sql.gz) your old forum or its host lets you download. for Discourse it's the .tar.gz from the backups page. the file gets read right here on your computer. what goes up is the public posts and names, never the whole backup.",
+  "import.upload.help": "this is the database backup (.sql or .sql.gz) your old forum or its host lets you download. for Discourse it's the .tar.gz from the backups page. the file gets read right here on your computer. what goes up is the public posts and names, and the scrambled old passwords so your members can sign in like before (they get locked away). never the whole backup.",
   "import.upload.file": "archivo de copia de seguridad",
   "import.upload.name": "el nombre de tu comunidad",
   "import.upload.oldSite": "la dirección de tu foro antiguo, para copiar las imágenes desde ahí",

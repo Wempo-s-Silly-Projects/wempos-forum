@@ -2686,7 +2686,7 @@
   "ownership.recovered": "Die forum is weer {name} s'n.",
   "ownership.recoverNext": "Volgende: meld aan met die nuwe wagwoord, skakel tweefaktor-aanmelding weer aan en haal die gebruikte herstelsleutel van die bediener af.",
   "import.upload.title": "2. kies jou rugsteunlêer",
-  "import.upload.help": "this is the database backup (.sql or .sql.gz) your old forum or its host lets you download. for Discourse it's the .tar.gz from the backups page. the file gets read right here on your computer. what goes up is the public posts and names, never the whole backup.",
+  "import.upload.help": "this is the database backup (.sql or .sql.gz) your old forum or its host lets you download. for Discourse it's the .tar.gz from the backups page. the file gets read right here on your computer. what goes up is the public posts and names, and the scrambled old passwords so your members can sign in like before (they get locked away). never the whole backup.",
   "import.upload.file": "rugsteunlêer",
   "import.upload.name": "jou gemeenskap se naam",
   "import.upload.oldSite": "jou ou forum se adres, sodat prente daarvandaan gekopieer kan word",

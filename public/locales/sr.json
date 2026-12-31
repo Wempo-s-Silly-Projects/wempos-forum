@@ -2714,7 +2714,7 @@
   "ownership.recovered": "Форум поново припада кориснику {name}.",
   "ownership.recoverNext": "Следеће: пријави се новом лозинком, поново укључи пријаву у два корака и уклони искоришћени кључ за опоравак са сервера.",
   "import.upload.title": "2. изабери резервну копију",
-  "import.upload.help": "то је резервна копија базе података коју ти стари форум или његов хостинг даје да преузмеш. за Дискорс је то архива са странице за резервне копије. фајл се чита овде, на твом рачунару. шаљу се само јавне објаве и имена, никад цела копија.",
+  "import.upload.help": "this is the database backup (.sql or .sql.gz) your old forum or its host lets you download. for Discourse it's the .tar.gz from the backups page. the file gets read right here on your computer. what goes up is the public posts and names, and the scrambled old passwords so your members can sign in like before (they get locked away). never the whole backup.",
   "import.upload.file": "фајл резервне копије",
   "import.upload.name": "име твоје заједнице",
   "import.upload.oldSite": "адреса твог старог форума, да би се одатле копирале слике",
