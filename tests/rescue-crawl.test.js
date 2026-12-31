@@ -476,7 +476,10 @@ test("a break the forum asks for is kept, also by the next call", async (t) => {
   await w.prove();
   w.forum.special[T(11)] = () => new Response("slow down", { status: 429, headers: { "Retry-After": "120" } });
   const heads = await w.pages([T(11), T(12), T(13), T(21)]);
-  assert.deepEqual([heads.find(({ asked }) => asked === T(11)).wait, heads.filter(({ error }) => error === "later").length], [120, 2]);
+  assert.equal(heads.find(({ asked }) => asked === T(11)).wait, 120);
+  // T(12) may already be on its way when the answer comes. Nothing starts after it.
+  for (const url of [T(13), T(21)]) assert.equal(heads.find(({ asked }) => asked === url).error, "later");
+  assert.ok(!w.forum.asked.some((url) => [T(13), T(21)].includes(url)));
   w.forum.asked.length = 0;
   const refused = await w.ask("pages", { urls: [T(12)], engine: "phpbb" });
   assert.equal(refused.status, 429);

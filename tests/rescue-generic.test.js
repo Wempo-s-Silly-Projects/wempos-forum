@@ -87,6 +87,15 @@ test("posts in nested boxes: number, name, date, text, topic and board", () => {
   assert.equal(index.siteName, "Tin Club");
 });
 
+test("a sentence with GMT in it is no time zone, the page's own line is", () => {
+  const zoneWith = (line) => {
+    const pages = forum({ post: nested }).map((page) => ({ ...page, html: page.html.replace("</div>", `</div><p>${line}</p>`) }));
+    return read(pages[1], learned(pages)).zone;
+  };
+  assert.equal(zoneWith("we close at noon GMT, 5 people stay"), undefined);
+  for (const line of ["All times are GMT -5", "All times are GMT +2", "All times are UTC \u2212 3"]) assert.ok(zoneWith(line)?.includes(line), line);
+});
+
 test("posts that are two rows of one table, their number in a link", () => {
   checkTopics(forum({
     wrap: (posts) => `<table>${posts.join("")}</table>`,

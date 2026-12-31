@@ -64,6 +64,8 @@ after(() => cleanUp().finally(closeBrowser));
 
 const panel = () => owner.page.locator(".community-import");
 const setup = () => panel().locator(".import-upload");
+/** This file's forum in the list: files before it in the same walk leave theirs. */
+const takeOutOurs = () => panel().locator(".import-packed", { hasText: "Teapot Talk" }).getByRole("button", { name: "take this old forum out again" });
 const press = (name) => panel().getByRole("button", { name, exact: true }).click();
 const tickAgreements = async () => {
   await setup().locator(".import-consents").first().waitFor();
@@ -167,7 +169,7 @@ test("the owner is asked first, a board without a tick stays out, and a cut-off 
   await setup().getByText("nobody can see it yet").waitFor();
   assert.deepEqual(sent.filter((url) => /start|remove/.test(url)).map((url) => url.split("/").at(-1)), ["remove", "start"]);
   await press("bring it in");
-  await panel().getByRole("button", { name: "take this old forum out again" }).waitFor();
+  await takeOutOurs().waitFor();
   await looks("rescue-open");
 });
 
@@ -240,8 +242,8 @@ test("a forum that is still open: proof first, pause, carry on after a reload, a
   await owner.page.bringToFront();
   await owner.page.goto(`${BASE_URL}/admin/import`);
   owner.page.on("dialog", (dialog) => dialog.accept());
-  await press("take this old forum out again");
-  await panel().getByRole("button", { name: "take this old forum out again" }).waitFor({ state: "detached" });
+  await takeOutOurs().click();
+  await takeOutOurs().waitFor({ state: "detached" });
   const played = await playCrawl();
   await openPages();
   await setup().getByLabel("your community's name").fill("Teapot Talk");
@@ -279,6 +281,6 @@ test("a forum that is still open: proof first, pause, carry on after a reload, a
   await setup().getByText("16 posts in 4 topics").waitFor();
   await press("next");
   await press("bring it in");
-  await panel().getByRole("button", { name: "take this old forum out again" }).waitFor();
+  await takeOutOurs().waitFor();
   assert.equal(await keptPages(), 0, "nothing of the copy stays in this browser");
 });

@@ -1210,7 +1210,7 @@ function signIn(sheet) {
 function zoneOf(sheet) {
   for (const [el, info] of sheet.info) {
     if (info.len > 200 || !/\b(?:UTC|GMT)\b/.test(info.text) || UNREAD.has(el.name)) continue;
-    if (/\b(?:UTC|GMT)\b\s*(?:[+-−]\s*\d|[.)\]]|$)/.test(info.text)) return tidy(info.text);
+    if (/\b(?:UTC|GMT)\b\s*(?:[-+−]\s*\d|[.)\]]|$)/.test(info.text)) return tidy(info.text);
   }
   return "";
 }
