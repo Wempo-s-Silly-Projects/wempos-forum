@@ -1,8 +1,8 @@
 # Runbook: from a clean computer to a working forum
 
-For whoever is looking after Wempo's Forum while Wempo is away. Follow it top
-to bottom. Every command is copy-paste into a **Terminal** window. Plan an hour
-the first time.
+For whoever is looking after Wempo's Forum while Wempo is away (an adult,
+SECRETS.md step 1). Follow it top to bottom. Every command is copy-paste into a
+**Terminal** window. Plan an hour the first time.
 
 **Something is on fire right now?** Go to [WHAT-BREAKS-IF.md](WHAT-BREAKS-IF.md)
 instead.
@@ -325,8 +325,9 @@ To undo a deploy, see WHAT-BREAKS-IF.md, "The site broke after a deploy".
 
 ## If it's longer than a week
 
-- **What you may do stays the same:** keep it running, restore, renew. New
-  features, rules, and anything about money or the law wait, or go to Wempo's
+- **What you may do stays the same:** everything Wempo can do (SECRETS.md,
+  "When the trustee opens it"). Still, choose what's easy to undo: big changes
+  can usually wait for him. Anything about money or the law goes to Wempo's
   parent or guardian.
 - **Nobody gets the passwords,** family included. If they want someone else to
   help, that person gets their own login (SECRETS.md step 4).

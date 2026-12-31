@@ -29,9 +29,11 @@ up. Ticked lines are done.
       can pretend to be them.
 - [x] After how many days without word the trustee may open the envelope: 8
       (Wempo, 2026-12-30).
-- [ ] What the trustee may do with it: only keep the lights on (restore,
-      rollback, renew), or also ship fixes. Until Wempo says more: only keep
-      the lights on.
+- [x] What the trustee may do with it: everything Wempo can do (Wempo,
+      2026-12-31). So the trustee has to be an adult, because that includes
+      reports and waiting pictures (SECRETS.md, step 1).
+- [ ] Someone checked that the trustee is an adult, before they get a key, the
+      envelope or a login.
 - [ ] Who decides after a month without word.
 - [ ] A code word, so the trustee can tell a real message from a scam. Say it in
       person, don't write it here.

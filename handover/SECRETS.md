@@ -39,8 +39,12 @@ stale.
 
 ## Step 1: the trustee makes a key (once, on their own computer)
 
-The trustee is the person who'd take over for a week. They run, in their own
-Terminal:
+The trustee is the person who takes over while Wempo is away. **It has to be an
+adult:** they can do everything Wempo can, and that includes opening members'
+reports and the pictures waiting for a check. Those are an adult's job. Anyone
+younger can't be the trustee, and gets no key, envelope or login from this kit.
+
+They run, in their own Terminal:
 
 ```bash
 brew install age                     # Fedora: sudo dnf install age
@@ -142,7 +146,8 @@ trustee which envelope is newest.
 
 ## Step 4: the parts that aren't a secret value
 
-Some access is better *shared* than sealed. Wempo does these once:
+Some access is better *shared* than sealed. Wempo does these once, for a trustee
+who is an adult (step 1):
 
 - **Cloudflare:** add the trustee as a member of the Cloudflare account
   (Manage Account, Members, Invite) with the Administrator role. Free plans
@@ -161,8 +166,13 @@ Some access is better *shared* than sealed. Wempo does these once:
 
 Only when Wempo says so, or when he's been unreachable long enough that the
 forum needs a hand: 8 days without word (Wempo, 2026-12-30). Write that number
-and the trustee's name on the label. Until Wempo says more, the trustee only
-keeps the lights on: restore, roll back, renew.
+and the trustee's name on the label.
+
+From then on the trustee may do everything Wempo can do (Wempo, 2026-12-31):
+restore, roll back, renew, ship fixes and changes, and run the forum with the
+admins. The house rules hold for them as they do for Wempo: free plan only,
+members' data and passwords go to nobody, and anything about the law or money
+goes to Wempo's parent or guardian.
 
 ```bash
 cd ~/wempos-forum
