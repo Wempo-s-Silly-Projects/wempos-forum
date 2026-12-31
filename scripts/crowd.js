@@ -658,7 +658,7 @@ export async function runCrowd({ threads, requests, seconds, missing, sample, la
         stillReachTheWorker: { byFollowingLinks: attack.byFollowingLinks, onlyByGuessing: attack.onlyByGuessing },
       },
       when: new Date().toISOString(), asked: { threads, requests, seconds, missing, sample, larger }, meaning: MEANING,
-      forum: { threads: known.threads.length, replies: known.replies.length, members: known.members.length, files: made.up.size, averageKB: round([...made.up.values()].reduce((sum, { body }) => sum + body.length, 0) / made.up.size / 1024) },
+      forum: { threads: known.threads.length, replies: known.replies.length, members: known.members.length, files: everyAddress.files, averageKB: round([...made.up.values()].reduce((sum, { body }) => sum + body.length, 0) / made.up.size / 1024) },
       everyAddress, crowd: { withReadyFiles: withFiles, today }, attack,
       filesNoRouteLeadsTo: [...etags.keys()].filter((address) => reaches(address, rules) !== "files"),
       maker: makerReport(made, known, measured, grown), dropped: dropsOf(made.files, known), freePlan: FREE,
