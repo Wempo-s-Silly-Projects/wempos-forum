@@ -342,6 +342,18 @@ async function goLive(run, versions, baseline) {
   await watch(run, { stage: "watch", versions, smokeVersion, baseline, forMs: watchMs });
 }
 
+// The test copy has maintenance off. The release is healthy by now, so failing to
+// put the copy away undoes nothing.
+async function putProbeAway(run, versions) {
+  if (versions.probe === versions.candidate) return;
+  try {
+    await shift(run, [{ versionId: versions.candidate, percentage: 100 }], `release ${run.options.stamp}: test copy put away`);
+    say(run, "live", "the test copy is out of the deployment");
+  } catch (error) {
+    warnOnce(run, "live", `the test copy, with maintenance off, is still in the deployment at 0%: ${reasonOf(error)}`);
+  }
+}
+
 // A site that is already broken can fail the very release that repairs it.
 // Pages carry the stamp of their own build, so the live ones are held to theirs.
 async function blameTheLiveSite(run, stable) {
@@ -375,6 +387,7 @@ async function ride(run) {
   const baseline = await readErrors(run, stable.versionId, run.deps.now() - BASELINE_WINDOW_MS);
   await climb(run, versions, baseline);
   await goLive(run, versions, baseline);
+  await putProbeAway(run, versions);
 }
 
 function onlyStable(run, shares) {

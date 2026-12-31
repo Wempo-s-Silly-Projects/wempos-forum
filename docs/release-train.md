@@ -165,6 +165,9 @@ itself after a direct release.
   and the site is tested right after, but nothing rolls back by itself.
   When the live site is in maintenance it stays that way, and the train runs the
   same build once more to test it behind the maintenance page.
+- **Test copy in maintenance.** That copy has maintenance off. When the release
+  is healthy, the train takes it out of the deployment again; if that fails, it
+  only warns.
   The free plan has room for 100 classes in the whole account. The train counts
   them first and stops when the new one doesn't fit. Branch previews go up
   without Durable Objects (`scripts/preview-beta.js`), so they don't take any.

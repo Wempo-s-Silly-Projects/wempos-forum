@@ -28,24 +28,22 @@
 // The reporter hears that it arrived, and what was decided once somebody
 // decides on the report itself (not when the post is hidden some other way,
 // which closes its reports too). The author hears
-// only when their post is hidden for it, with the law that was named, and
-// never who reported it. The details are a site_settings row per report,
+// only when their post is hidden for it: which post, and nothing the reporter
+// wrote. That stays with staff. The details are a site_settings row per report,
 // "dsa_report.<report id>" = { law, goodFaith, at, postId, decision?, decidedAt?, decidedBy? }.
 import { requireStaff } from "./core/auth.js";
 import { db, isoTime, parsedRow, rows } from "./core/db.js";
 import { HttpError, json } from "./core/http.js";
 import { isModuleOn } from "./core/modules.js";
 import { routesFrom } from "./core/routes.js";
-import { notifyStatement } from "./notifications.js";
+import { DSA_HIDDEN_LABEL, notifyStatement } from "./notifications.js";
 
 const MODULE = "dsa-reporting";
 const PREFIX = "dsa_report.";
 const MAX_LAW_CHARS = 200;
-const MAX_LABEL_CHARS = 200;
 const LIST_LIMIT = 100;
 // The browser turns these into a sentence in the reader's language.
 const RECEIVED_LABEL = "dsa:received";
-const HIDDEN_LABEL = "dsa:hidden:";
 const DECISIONS = Object.freeze({
   hide_post: { decision: "action_taken", label: "dsa:actioned" },
   dismiss: { decision: "no_action", label: "dsa:dismissed" },
@@ -90,7 +88,7 @@ export async function tellAboutDecision(database, report, action, staffId, now) 
   const details = detailsIn(report.illegal);
   if (!details) return;
   const { decision, label } = DECISIONS[action];
-  const hiddenLabel = `${HIDDEN_LABEL}${Number(report.post_id)}:${details.law}`.slice(0, MAX_LABEL_CHARS);
+  const hiddenLabel = `${DSA_HIDDEN_LABEL}${Number(report.post_id)}:`;
   await database.batch([
     database.prepare("UPDATE site_settings SET value = ?, updated_at = ? WHERE key = ?")
       .bind(JSON.stringify({ ...details, decision, decidedAt: now, decidedBy: staffId }), now, PREFIX + Number(report.id)),

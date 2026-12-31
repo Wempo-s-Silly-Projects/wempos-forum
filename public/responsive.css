@@ -27,13 +27,13 @@
    guards below (no sideways page scroll, internal-scroll wide content, the
    hidden mobile bar), which apply at every width by design. The identity
    (tokens, radii, the paper-strip surfaces) comes from styles.css; this
-   sheet only rebuilds the narrow chrome: a compressed header, a two-rung
+   sheet only rebuilds the narrow chrome: a compressed header, a three-rung
    breakpoint ladder whose phone rung drives a rebuilt bottom app bar, and
    touch ergonomics.
 
    Rungs:
-   * ≤899px  — narrow desktop: the column and header compress fluidly, the
-     four-column header keeps one row.
+   * ≤1159px — the header only: the search moves to a row of its own.
+   * ≤899px  — narrow desktop: the column compresses fluidly.
    * ≤640px  — phone: single full-width column; the bottom app bar owns
      navigation (the icon nav leaves the header; the theme toggle stays);
      44px+ touch targets; the bar steps aside while the keyboard is up.
@@ -70,11 +70,11 @@ table,
   display: none;
 }
 
-/* ---- rung 1: narrow desktop (≤ 899px) ---- */
-@media (width <= 899px) {
+/* ---- the header's own rung (≤ 1159px) ---- */
+@media (width <= 1159px) {
   /* The four-column header can't hold both the search and the whole icon
-     row once it is this narrow: the search steps down to its own row and
-     the icon nav keeps row one beside the brand. */
+     row below this: the search was squeezed to 30px at 900. So it steps down
+     to its own row and the icon nav keeps row one beside the brand. */
   .header-inner {
     width: min(100% - 1.5rem, 1120px);
     grid-template-columns: 1fr auto auto;
@@ -102,7 +102,10 @@ table,
   .account-nav .button {
     padding-inline: 0.55rem;
   }
+}
 
+/* ---- rung 1: narrow desktop (≤ 899px) ---- */
+@media (width <= 899px) {
   .main-content {
     margin-top: 1.25rem;
   }
