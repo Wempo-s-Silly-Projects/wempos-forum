@@ -75,7 +75,7 @@ const SAYS = Object.freeze({
   none: "start over with your forum's address first.",
   unproven: "we haven't seen your code on the old forum yet.",
   gone: "your code isn't on the old forum anymore, so the crawl stopped. put it back and check again to go on.",
-  notFound: "couldn't find your code there. put it up, open the forum in a private window to see that guests can see it, then check again.",
+  notFound: "couldn't find your code there. put the file or the tag up (a post with the code doesn't count), open the forum in a private window to see that guests can see it, then check again.",
   moved: "that address sends people somewhere else. open it, then copy the address you end up on.",
   down: "couldn't reach that forum right now. check the address, or try again in a bit.",
   robots: "that forum's robots.txt asks programs to stay away from its front page. change it, then check again.",
@@ -198,25 +198,19 @@ async function hasProofFile(env, { base, code }) {
 }
 
 /**
- * Is the code on the page where only its owner can write? Topic titles and
- * member names show on front pages too, and anybody can pick those: they are
- * links, so a code inside a link, or inside any tag but <meta>, doesn't count.
+ * Is the code in the tag only the forum's owner can add? Titles, names and
+ * shoutboxes put anybody's words on a front page, so words don't count, and
+ * neither does another <meta>: some themes repeat a topic's title there.
  */
 export function showsCode(html, code) {
   const page = html.toLowerCase();
-  for (let at = page.indexOf(code); at >= 0; at = page.indexOf(code, at + code.length)) {
-    const tag = page.lastIndexOf("<", at);
-    const isInTag = tag > page.lastIndexOf(">", at);
-    if (isInTag ? page.startsWith("<meta", tag) || page.startsWith("<!--", tag) : lastLink(page, at) <= page.lastIndexOf("</a", at)) return true;
+  const body = page.indexOf("<body");
+  const head = body < 0 ? page : page.slice(0, body);
+  for (let at = head.indexOf(code); at >= 0; at = head.indexOf(code, at + code.length)) {
+    const tag = head.lastIndexOf("<", at);
+    if (tag > head.lastIndexOf(">", at) && /^<meta\s/.test(head.slice(tag, tag + 6)) && new RegExp(`\\sname=["']?${CRAWLER_NAME.toLowerCase()}["'\\s]`).test(head.slice(tag, at))) return true;
   }
   return false;
-}
-
-/** Where the last <a before `at` starts: not <article> or <abbr>. */
-function lastLink(page, at) {
-  let link = page.lastIndexOf("<a", at);
-  while (link > 0 && !/\s/.test(page[link + 2])) link = page.lastIndexOf("<a", link - 1);
-  return link >= 0 && /\s/.test(page[link + 2]) ? link : -1;
 }
 
 /** The front page as a guest sees it: { url, html } */

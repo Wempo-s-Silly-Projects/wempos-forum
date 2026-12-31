@@ -32,8 +32,9 @@ import { all, call, count, importWorld, makeEnv, row, seedUser, session, switchI
 const HOST = "https://old.example";
 const BASE = `${HOST}/forum/`;
 const CONSENT = { ownerOfForum: true, membersTold: true };
+const SIGN = (code) => `<meta name="WemposForumRescue" content="${code}">`;
 const HTML = { "Content-Type": "text/html; charset=utf-8" };
-const html = (body, init = {}) => new Response(`<!doctype html><html><head><title>Teapots</title></head><body>${body}</body></html>`, { ...init, headers: { ...HTML, ...init.headers } });
+const html = (body, { head = "", ...init } = {}) => new Response(`<!doctype html><html><head><title>Teapots</title>${head}</head><body>${body}</body></html>`, { ...init, headers: { ...HTML, ...init.headers } });
 
 // ---- a made-up phpBB ----
 
@@ -42,10 +43,10 @@ const TOPICS_PER_PAGE = 5;
 
 /** Boards: { id: { name, topics: { id: posts }, private? } }. `special[path]` answers before the forum does. */
 function fakeForum(boards, { robots = null, special = {} } = {}) {
-  const forum = { asked: [], headers: [], sign: "", file: null, robots, special, down: false, running: 0, most: 0 };
+  const forum = { asked: [], headers: [], sign: "", shout: "", file: null, robots, special, down: false, running: 0, most: 0 };
   const paging = (address, total, per) => Array.from({ length: Math.ceil(total / per) }, (_, i) => `<a href="${address}${i ? `&amp;start=${i * per}` : ""}&amp;sid=abc123">${i + 1}</a>`).join("");
-  const front = () => html(`<p>${forum.sign}</p><a href="./ucp.php?mode=login">Log in</a><a href="./search.php">Search</a><a href="./index.php?mark=forums">Mark read</a>${
-    Object.entries(boards).map(([id, { name, topics }]) => `<div class="board" data-id="${id}" data-topics="${Object.keys(topics).length}"><a href="./viewforum.php?f=${id}&amp;sid=abc123">${name}</a></div>`).join("")}`);
+  const front = () => html(`<p>${forum.shout}</p><a href="./ucp.php?mode=login">Log in</a><a href="./search.php">Search</a><a href="./index.php?mark=forums">Mark read</a>${
+    Object.entries(boards).map(([id, { name, topics }]) => `<div class="board" data-id="${id}" data-topics="${Object.keys(topics).length}"><a href="./viewforum.php?f=${id}&amp;sid=abc123">${name}</a></div>`).join("")}`, { head: forum.sign });
   const board = (id, start) => {
     const { topics, isPrivate } = boards[id] ?? {};
     if (!topics) return html("no such board", { status: 404 });
@@ -132,7 +133,7 @@ async function world(t, forum = fakeForum(BOARDS), more = {}) {
   const start = async (address = BASE) => (await ask("start", { address, consent: CONSENT })).json();
   const prove = async () => {
     const begun = await start();
-    forum.sign = `We are ${begun.code}!`;
+    forum.sign = SIGN(begun.code);
     const answer = await ask("verify");
     assert.equal(answer.status, 200, await answer.clone().text());
     forum.asked.length = 0;
@@ -278,8 +279,12 @@ test("the forum's address is tidied, and only a public web address will do", () 
 
 test("a code in a link, a title or a name isn't the owner's word", () => {
   const code = "wempos-rescue-abc";
-  for (const page of [`<p>${code}</p>`, `<meta name="description" content="x ${code}">`, `<!-- ${code} -->`, `<a href="/">home</a> <b>WEMPOS-rescue-ABC</b>`, `<article>${code}`, `<a>x</a><abbr>${code}</abbr>`]) assert.equal(showsCode(page, code), true, page);
-  for (const page of ["", "<p>wempos-rescue-ab</p>", `<a href="x">${code}</a>`, `<a href="x"><b>Re: ${code}</b></a>`, `<a title="${code}" href="x">y</a>`, `<img alt="${code}">`, `<input value="${code}">`]) assert.equal(showsCode(page, code), false, page);
+  const own = `<meta name="WemposForumRescue" content="${code}">`;
+  for (const page of [own, `<head>${own}</head><body>`, `<META content-type NAME='wemposforumrescue' CONTENT='${code}'>`]) assert.equal(showsCode(page, code), true, page);
+  for (const page of [
+    "", `<body>${own}`, `<p>${code}</p>`, `<!-- ${code} -->`, `<title>${code}</title>`, `<meta property="og:title" content="${code}">`, `<a href="x">${code}</a>`, `<img alt="${code}">`,
+    own.replace("abc", "ab"),
+  ]) assert.equal(showsCode(page, code), false, page);
 });
 
 test("the code on the front page, in a file or in a meta tag opens the crawl; nothing else does", async (t) => {
@@ -290,9 +295,9 @@ test("the code on the front page, in a file or in a meta tag opens the crawl; no
   assert.equal((await w.start()).code, begun.code, "asking again keeps the code");
   assert.equal(await w.code(await w.ask("pages", { urls: [T(11)], engine: "phpbb" })), "import_crawl_unproven");
   assert.equal(await w.code(await w.ask("verify")), "import_crawl_no_code", "an error page that repeats the file's address is no proof");
-  w.forum.sign = `<a href="./viewtopic.php?t=5">${begun.code}</a>`;
-  assert.equal(await w.code(await w.ask("verify")), "import_crawl_no_code", "a topic anybody can start is no proof");
-  w.forum.sign = `<meta name="WemposForumRescue" content="${begun.code}">`;
+  w.forum.shout = `${begun.code} <a href="./viewtopic.php?t=5">${begun.code}</a>`;
+  assert.equal(await w.code(await w.ask("verify")), "import_crawl_no_code", "a topic or a shout anybody can write is no proof");
+  w.forum.sign = SIGN(begun.code);
   assert.equal((await (await w.ask("verify")).json()).how, "page");
   w.forum.sign = "";
   w.forum.file = { path: `/forum/${begun.code}.txt`, text: `${begun.code}\n` };
@@ -308,7 +313,7 @@ test("start wants a yes and a real address; verify says what is wrong with the f
   assert.equal(await w.code(await w.ask("start", { address: BASE })), "consent_required");
   assert.equal(await w.code(await w.ask("start", { address: "https://169.254.169.254/", consent: CONSENT })), "import_crawl_address");
   const { code } = await w.start();
-  w.forum.sign = code;
+  w.forum.sign = SIGN(code);
   const says = async () => w.code(await w.ask("verify"));
   w.forum.robots = "User-agent: *\nDisallow: /";
   assert.equal(await says(), "import_crawl_robots");
@@ -330,7 +335,7 @@ test("http that moves to https: the crawl starts at https", async (t) => {
   const w = await world(t);
   const { code } = await w.start("http://old.example/forum/");
   w.forum.special["http://old.example/forum/"] = () => new Response(null, { status: 301, headers: { Location: BASE } });
-  w.forum.sign = code;
+  w.forum.sign = SIGN(code);
   assert.equal((await (await w.ask("verify")).json()).base, BASE);
 });
 
