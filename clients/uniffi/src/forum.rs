@@ -165,12 +165,20 @@ impl Forum {
         });
     }
 
+    /// The app goes out of sight, and the phone may end it any time: this puts
+    /// away what was typed and not sent yet.
+    pub fn leave(&self) {
+        let inside = lock(&self.inside);
+        self.phone.keep(inside.saved());
+    }
+
     /// The phone couldn't put away what `MemberPhone::keep` got.
     pub fn not_kept(&self) {
-        self.change(|app, _| {
-            app.not_kept();
-            vec![]
-        });
+        let mut inside = lock(&self.inside);
+        if !inside.sessions.is_empty() {
+            inside.app.not_kept();
+            self.phone.draw(inside.view());
+        }
     }
 
     /// Whether the screen is dark: the reader's own pick comes before the phone's.
@@ -210,7 +218,10 @@ impl Inside {
     }
 
     fn view(&self) -> String {
-        self.app.view(&self.window()).to_string()
+        let mut view = self.app.view(&self.window());
+        // Fingers, not keys: no tips about a keyboard, however big the screen is.
+        view["touch"] = true.into();
+        view.to_string()
     }
 
     fn saved(&self) -> String {
@@ -403,6 +414,16 @@ mod tests {
         assert!(client(&forum).kept_session().unwrap().contains("two"));
         let saved: Value = serde_json::from_str(&paper.last("keep").unwrap()).unwrap();
         assert_eq!(saved["sessions"], kept["sessions"]);
+    }
+
+    #[test]
+    fn what_you_typed_is_there_the_next_time() {
+        let (forum, paper) = open(&json!({ "app": { "forum": NOWHERE } }));
+        forum.act("typed".into(), r#"["new", "soup"]"#.into());
+        forum.leave();
+        let kept: Value = serde_json::from_str(&paper.last("keep").unwrap()).unwrap();
+        let places = kept["app"]["places"].as_array().unwrap();
+        assert!(places.iter().any(|place| place["drafts"]["new"] == "soup"));
     }
 
     fn client(forum: &Forum) -> Arc<ForumClient> {

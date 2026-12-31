@@ -122,6 +122,7 @@
 .danger:hover:not(:disabled) { background: var(--coral-dark); }
 .quiet:hover:not(:disabled) { background: var(--quiet-hover); }
 .chosen { background: var(--soft-green); color: var(--green-title); border: 2px solid var(--green); }
+.count-button { padding: 0.4rem 0.7rem; }
 .icon-button { width: 2.5rem; min-height: 2.5rem; padding: 0; }
 .button-open { border: 2px solid var(--ink); }
 .small-button { font-size: 0.9rem; }
@@ -368,5 +369,5 @@
 .strip { display: flex; gap: 0.45rem; overflow-x: auto; padding: 0.6rem 0.625rem 0.5rem 0.625rem; }
 .dim { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: #0c1219a6; }
 .sheet { position: absolute; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; max-height: 34rem; padding: 1.5rem 0.8rem 1.2rem 0.8rem; background: var(--paper); border-top: 2px solid var(--ink); border-radius: 1.6rem 1.2rem 0 0; }
-.sheet-title { padding: 0 0.75rem 0.5rem 0.75rem; font-size: 1.2rem; font-weight: 700; }
+.sheet-title { padding: 0 0 0.5rem 0; font-size: 1.2rem; font-weight: 700; }
 .sheet-list { display: flex; flex-direction: column; overflow-y: auto; }

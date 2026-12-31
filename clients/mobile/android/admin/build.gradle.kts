@@ -35,8 +35,12 @@ android {
     targetSdk = 37
     versionCode = 1
     versionName = "0.1.0"
+    // What the Rust side is built for. JNA brings more, and an app without our part can't start.
+    ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
   }
   buildFeatures { compose = true }
+  // Pretends to be Android's own key store.
+  sourceSets["test"].kotlin.directories += "../shell/src/pretend/kotlin"
   testOptions { unitTests.isIncludeAndroidResources = true }
 }
 

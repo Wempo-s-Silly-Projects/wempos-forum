@@ -24,11 +24,13 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -48,7 +50,6 @@ import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
@@ -59,7 +60,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -70,6 +70,8 @@ import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
@@ -90,6 +92,8 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -123,10 +127,45 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import kotlin.coroutines.coroutineContext
 
+/** Where everything that scrolls is, and what the app wants to have in the window. */
+class Places {
+  enum class Spot { TOP, MIDDLE, /** It only moves as far as it takes to see all of it. */ NEAR }
+  internal class Wanted(val id: String, val spot: Spot)
+
+  /** Something that scrolls: how far, and the window it scrolls in. */
+  internal class Part {
+    val scroll = ScrollState(0)
+    var window: LayoutCoordinates? = null
+  }
+
+  private val parts = mutableMapOf<String, Part>()
+  internal var wanted by mutableStateOf<Wanted?>(null)
+  internal var box by mutableStateOf<String?>(null)
+
+  internal fun part(place: String) = parts.getOrPut(place) { Part() }
+
+  /** What scrolls in this place starts at its top again. */
+  fun top(place: String) { parts[place]?.scroll?.let { it.dispatchRawDelta(-it.value.toFloat()) } }
+
+  /** Brings the piece with this `id` into its window, as soon as it's there. */
+  fun show(id: String, spot: Spot) { wanted = Wanted(id, spot) }
+
+  /** Puts the cursor in the text box with this name, as soon as it's there. */
+  fun focus(name: String) { box = name }
+
+  /** Something else is in here now, with the same names for its places. */
+  fun clear() {
+    parts.keys.forEach(::top)
+    wanted = null
+    box = null
+  }
+}
+
 /**
  * Draws a translated screen with Jetpack Compose. Every piece becomes a real Compose element; there is no web page anywhere.
  *
  * `fonts` are the ones the screen's CSS names, `picture` is what's behind an address or null while it isn't here (yet).
+ * Keep `places` as long as the app.
  */
 class Screen(
   private val styles: List<Rule>,
@@ -135,6 +174,7 @@ class Screen(
   private val picture: (String) -> ImageBitmap?,
   /** For a picture of the screen: nothing moves, everything is where it ends up. */
   private val still: Boolean = false,
+  private val places: Places = Places(),
   private val onAct: (String, List<Value>) -> Unit,
 ) {
   private companion object {
@@ -144,8 +184,8 @@ class Screen(
     const val RISE_MS = 280
   }
 
-  /** What text takes over from the pieces around it. */
-  private data class Words(val style: TextStyle, val lines: Int)
+  /** What a piece takes over from the ones around it: how text looks, and the part it scrolls in. */
+  private data class Words(val style: TextStyle, val lines: Int, val part: Places.Part? = null)
 
   @Composable
   fun Draw(tree: Value, text: TextStyle) {
@@ -191,6 +231,7 @@ class Screen(
       textAlign = when (own.textAlign) { "center" -> TextAlign.Center; "end" -> TextAlign.End; "start" -> TextAlign.Start; else -> TextAlign.Unspecified },
     )),
     own.clamp?.toInt() ?: lines,
+    part,
   )
 
   private fun run(calls: List<Value>, vararg typed: Value) {
@@ -237,8 +278,9 @@ class Screen(
     val pressed by touch.collectIsPressedAsState()
     // There's no mouse, so what happens under one happens under a finger.
     val style = styleOf(piece, if (pressed) setOf("hover", "active") else emptySet())
-    val words = around.with(style)
-    val look = given.then(looks(piece, style, touch))
+    val scrolls = if (style.scroll == true || style.swipe == true) partOf(piece) else null
+    val words = around.with(style).let { if (style.scroll == true) it.copy(part = scrolls) else it }
+    val look = given.then(shown(piece, around.part)).then(looks(piece, style, touch, scrolls))
     if (piece.field("tag").asText() == "img") return Picture(piece, look, style)
     if (piece.field("tag").asText() in setOf("input", "textarea")) return TextBox(piece, look, style, words)
     val inside = Modifier.padding((style.paddingLeft ?: 0f).dp, (style.paddingTop ?: 0f).dp, (style.paddingRight ?: 0f).dp, (style.paddingBottom ?: 0f).dp)
@@ -323,6 +365,13 @@ class Screen(
       if (answers >= 0) repeat(answers + 1) { underway.removeFirst() }
       else if (value != typed.text) typed = TextFieldValue(value, TextRange(value.length))
     }
+    val cursor = remember { FocusRequester() }
+    val called = places.box != null && places.box == props.field("name").asText()
+    LaunchedEffect(called) {
+      if (!called) return@LaunchedEffect
+      cursor.requestFocus()
+      places.box = null
+    }
     val say = { name: String -> run(piece.field("on").field(name).items(), Value.Text(typed.text)) }
     val most = props.field("maxlength").asText()?.toIntOrNull() ?: (props.field("maxlength") as? Value.Number)?.number?.toInt() ?: Int.MAX_VALUE
     val one = piece.field("tag").asText() == "input"
@@ -340,7 +389,7 @@ class Screen(
           }
         }
       },
-      look, enabled = !props.field("disabled").truthy(), textStyle = words.style, singleLine = one,
+      look.focusRequester(cursor), enabled = !props.field("disabled").truthy(), textStyle = words.style, singleLine = one,
       keyboardOptions = KeyboardOptions(
         keyboardType = when (type) { "password" -> KeyboardType.Password; "email" -> KeyboardType.Email; "number" -> KeyboardType.Number; else -> KeyboardType.Text },
         imeAction = if (!one) ImeAction.Default else if (type == "search") ImeAction.Search else ImeAction.Done,
@@ -440,9 +489,38 @@ class Screen(
     }
   }
 
+  /** A part that scrolls can say what's in it with `data-place`. Something else in it starts at the top, and it's still where it was when it comes back. */
+  @Composable
+  private fun partOf(piece: Value): Places.Part {
+    val place = piece.field("props").field("data-place").asText()
+    return remember(place) { if (place == null) Places.Part() else places.part(place) }
+  }
+
+  /** Brings a piece with an `id` into the window when the app wants to see it. */
+  @Composable
+  private fun shown(piece: Value, part: Places.Part?): Modifier {
+    val id = piece.field("props").field("id").asText()
+    if (id == null || part == null) return Modifier
+    val here = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val wanted = places.wanted?.takeIf { it.id == id }
+    LaunchedEffect(wanted) {
+      if (wanted == null) return@LaunchedEffect
+      // What came along with it is laid out first.
+      repeat(2) { withFrameMillis {} }
+      val window = part.window?.takeIf { it.isAttached } ?: return@LaunchedEffect
+      val own = here[0]?.takeIf { it.isAttached } ?: return@LaunchedEffect
+      val top = window.localPositionOf(own, Offset.Zero).y
+      val space = (window.size.height - own.size.height).coerceAtLeast(0).toFloat()
+      val at = when (wanted.spot) { Places.Spot.TOP -> 0f; Places.Spot.MIDDLE -> space / 2; Places.Spot.NEAR -> top.coerceIn(0f, space) }
+      places.wanted = null
+      part.scroll.scrollBy(top - at)
+    }
+    return Modifier.onGloballyPositioned { here[0] = it }
+  }
+
   /** Everything about a piece except its children and the room around them. The order counts: what comes first is drawn around the rest. */
   @Composable
-  private fun looks(piece: Value, style: Style, touch: MutableInteractionSource): Modifier {
+  private fun looks(piece: Value, style: Style, touch: MutableInteractionSource, part: Places.Part?): Modifier {
     val shape = RoundedCornerShape((style.radiusTopLeft ?: 0f).dp, (style.radiusTopRight ?: 0f).dp, (style.radiusBottomRight ?: 0f).dp, (style.radiusBottomLeft ?: 0f).dp)
     val props = piece.field("props")
     var look: Modifier = Modifier
@@ -491,10 +569,9 @@ class Screen(
         end = if (style.edge == "right") edge else line.dp, bottom = if (style.edge == "bottom") edge else line.dp,
       )
     }
-    if (style.scroll == true || style.swipe == true) {
-      // A part that scrolls can say what's in it. Something else in it starts at the top.
-      val state = key(props.field("data-place").asText()) { rememberScrollState() }
-      look = if (style.swipe == true) look.horizontalScroll(state) else look.verticalScroll(state)
+    if (part != null) {
+      look = look.onGloballyPositioned { part.window = it }
+      look = if (style.swipe == true) look.horizontalScroll(part.scroll) else look.verticalScroll(part.scroll)
     }
     return look
   }

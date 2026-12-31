@@ -83,17 +83,23 @@ clients/screens/posts.js + posts.css
 - `node --test clients/core/*.native.js clients/screens/*.native.js clients/wempiler/tests/*.native.js`
   (not part of `pnpm test`) builds real Rust, Kotlin and Swift programs and compares their answers with
   JavaScript's. A language whose compiler isn't installed is skipped.
-- What works in the desktop app: reading, searching, signing in with the second
+- What works in the apps: reading, searching, signing in with the second
   step, liking, voting, and writing posts and replies. A profile, the alerts, the
   settings and making an account open in the browser.
 - Who's signed in: `src/session/account.rs` has the requests, `src/member.rs` what
   a member can change. The session goes where the computer keeps passwords (the
   macOS keychain, Windows Credential Manager, or the Secret Service on Linux) and
-  never in a file; without one of those you sign in again each time, and the app
+  never in a plain file; without one of those you sign in again each time, and the app
   says so. Texts you didn't send yet are in `settings.json` until you send them or
   sign out.
 - The questions about age and country before a first post are only asked on the
   website. The app sends people there.
+- `clients/mobile/android/forum/` is the member app for Android phones and tablets:
+  `gradle :forum:assembleDebug`. It's a window around `Forum` in `clients/uniffi`, which
+  is `core/src/app.rs` with a session for every forum, encrypted by `Vault`. It does what
+  the desktop app does. `TEST_FORUM=http://localhost:8787 gradle :forum:testDebugUnitTest`
+  signs in on a local forum as `TEST_MEMBER`, replies, and leaves pictures in `/tmp/forum`.
+  It has not been on a real phone yet.
 - iOS: the translated Swift is compiled and tested on Linux, but SwiftUI needs
   a Mac, so `runtime/swiftui` has never been built or seen on a screen.
 
@@ -113,7 +119,7 @@ The desk (`/admin`) is an app of its own for phones, built from the same parts:
 - `clients/admin/desk.js` + `desk.css` is the screen. The CSS starts with the
   member apps' own (`@import`), so both look the same.
 - `clients/uniffi/` is the way from Kotlin and Swift into Rust. One `Desk` takes
-  taps and hands back whole screens as JSON.
+  taps and hands back whole screens as JSON; `Forum` does that for the member app.
 - `clients/mobile/android/shell/` is what every Android app of ours needs around
   its screens: it builds the Rust side, has the fonts, and `Vault` keeps the
   session encrypted with a key from the Android Keystore, out of every backup.

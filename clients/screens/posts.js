@@ -201,7 +201,7 @@ const openButton = (post, words) => el("button", { class: "button quiet", title:
 function reaction(post, value, label, count, heat) {
   const name = count === null ? label : `${label} (${count})`;
   const chosen = post.opinion === value;
-  return el("button", { class: chosen ? "button quiet chosen" : "button quiet", "aria-pressed": chosen, "aria-label": name, title: name, on: { click: () => act.react(post.id, value) } },
+  return el("button", { class: chosen ? "button quiet count-button chosen" : "button quiet count-button", "aria-pressed": chosen, "aria-label": name, title: name, on: { click: () => act.react(post.id, value) } },
     countIcon(value === "like" ? ICONS.thumbUp : ICONS.thumbDown), count !== null && el("span", { class: heat ? `heat-${heat}` : "", text: count }));
 }
 
@@ -213,9 +213,9 @@ function buttons(post, { toggle, opened, answers }, { words, room, copied, threa
   return el("div", { class: "buttons" },
     reaction(post, "like", words["render.like"], post.likes, post.likeHeat),
     reaction(post, "dislike", words["render.dislike"], post.dislikes, null),
-    post.views !== null && el("div", { class: "button quiet", "aria-label": `${words["render.views"]} (${post.views})`, title: words["render.views"] },
+    post.views !== null && el("div", { class: "button quiet count-button", "aria-label": `${words["render.views"]} (${post.views})`, title: words["render.views"] },
       countIcon(ICONS.eye), el("span", { class: post.viewHeat ? `heat-${post.viewHeat}` : "", text: post.views })),
-    post.replies > 0 && el("button", { class: "button quiet", "aria-label": `${words["render.replies"]} (${post.replies})`, title: words["render.replies"], on: { click: () => act.openLink(post.href) } }, countIcon(ICONS.chat), post.replies),
+    post.replies > 0 && el("button", { class: "button quiet count-button", "aria-label": `${words["render.replies"]} (${post.replies})`, title: words["render.replies"], on: { click: () => act.openLink(post.href) } }, countIcon(ICONS.chat), post.replies),
     starts && el("button", { class: "button secondary", on: { click: () => act.copyLink(post.id) } }, countIcon(ICONS.share), words["share.button"]),
     opens && openButton(post, words),
     answers && el("button", { class: "button quiet", on: { click: () => act.answer(post.id) } }, countIcon(ICONS.reply), words["common.reply"]),
@@ -356,7 +356,7 @@ function conversation(state) {
     slow && note(ICONS.hourglass, slow, ""),
     locked && note(ICONS.lock, words["threadLock.note"], ""),
     heading(ICONS.chats, words["post.repliesTitle"], "heading"),
-    wide && note(ICONS.lightbulb, words["post.keysHint"], ""),
+    wide && !state.touch && note(ICONS.lightbulb, words["post.keysHint"], ""),
     ways(state),
     filter && filterBox(state),
     news && el("div", { class: "views" }, el("button", { class: "button secondary", on: { click: () => act.jumpToNew() } }, countIcon(ICONS.arrowDown), news)),
@@ -366,10 +366,10 @@ function conversation(state) {
 }
 
 /** The text, how long it is, and what went wrong with it. `label` says what belongs in it. */
-const writeBox = ({ name, text, count, full, trouble: why }, label, { words, wide }) => [
+const writeBox = ({ name, text, count, full, trouble: why }, label, { words, wide, touch }) => [
   el("textarea", { class: "box write-box", name, "aria-label": label, placeholder: label, value: text, on: { input: () => act.typed(name), enter: () => act.send(name) } }),
   el("p", { class: full ? "small too-long" : "muted small", text: count }),
-  wide && el("p", { class: "muted small", text: words["composer.sendShortcut"] }),
+  wide && !touch && el("p", { class: "muted small", text: words["composer.sendShortcut"] }),
   why && note(ICONS.warning, why, "note-red"),
 ];
 const sendButton = ({ name, empty, full, busy }, letter, label, words) => el("button", { class: "button primary", disabled: empty || full || busy, on: { click: () => act.send(name) } }, countIcon(busy ? ICONS.loader : letter), busy ? words["common.loading"] : label);
@@ -646,9 +646,9 @@ const own = ({ words, me, can, wide, dark }) => [
   el("button", { class: "menu-item", on: { click: () => act.signOut() } }, icon(ICONS.logout), words["common.signOut"]),
 ];
 
-const sheet = (title, items) => [
+const sheet = (letter, title, items) => [
   el("div", { class: "dim", on: { click: () => act.close() } }),
-  el("section", { class: "sheet", "aria-label": title, "data-enter": "rise" }, tape(), el("p", { class: "sheet-title", text: title }), el("div", { class: "sheet-list" }, items)),
+  el("section", { class: "sheet", "aria-label": title, "data-enter": "rise" }, tape(), heading(letter, title, "sheet-title"), el("div", { class: "sheet-list" }, items)),
 ];
 
 const sideMenu = (title, items) => [
@@ -659,10 +659,10 @@ const sideMenu = (title, items) => [
 function menus(state) {
   const { words, menu, held, wide, me } = state;
   if (!wide) {
-    if (held) return sheet(held.name ?? words["threadActions.more"], heldItems(state));
-    if (menu === "me" && me) return sheet(me.name, own(state));
-    if (menu === "more") return sheet(words["nav.more"], more(state));
-    return menu === "language" && sheet(words["language.label"], languages(state));
+    if (held) return sheet(ICONS.dots, held.name ?? words["threadActions.more"], heldItems(state));
+    if (menu === "me" && me) return sheet(ICONS.person, me.name, own(state));
+    if (menu === "more") return sheet(ICONS.dots, words["nav.more"], more(state));
+    return menu === "language" && sheet(ICONS.languages, words["language.label"], languages(state));
   }
   if (held) return [el("div", { class: "veil", on: { click: () => act.close(), contextmenu: () => act.close() } }), el("div", { class: "menu", "data-at": "mouse" }, heldItems(state))];
   if (menu === "me" && me) return sideMenu(me.name, own(state));
@@ -718,7 +718,7 @@ const forumList = ({ words, forums, wide }) => el("div", { class: wide ? "forums
 /** In the middle of a window, and a sheet from below on a phone. */
 const onTop = (letter, title, inside, { wide }) => (wide
   ? el("div", { class: "cover" }, el("section", { class: "panel warning", "aria-label": title }, heading(letter, title, "panel-title"), inside))
-  : sheet(title, inside));
+  : sheet(letter, title, inside));
 const closeButton = (label) => el("button", { class: "button quiet", on: { click: () => act.goBack() } }, countIcon(ICONS.cross), label);
 
 /** One line to fill in, with its name above it. */
