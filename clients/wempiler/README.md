@@ -1,4 +1,4 @@
-# web-to-native
+# Wempiler
 
 Turns a screen written in JavaScript and CSS into source code for a native app:
 Rust ([GPUI](https://gpui.rs)), Kotlin (Jetpack Compose) or Swift (SwiftUI).
@@ -9,7 +9,7 @@ It's young. One real screen went through it so far, with everything on it.
 
 ```js
 // hello.js, with hello.css next to it
-import { act, el } from "web-to-native";
+import { act, el } from "wempiler";
 
 export function hello({ name, waves }) {
   return el("div", { class: "card" },

@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-package webtonative
+package wempiler
 
 /** Any JavaScript value a screen can hold (the same set as runtime/rust). Nothing can change one. */
 sealed class Value {

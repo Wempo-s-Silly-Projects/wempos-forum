@@ -33,7 +33,7 @@ use gpui_base::input::{
     Input, InputAccessibility, InputBaseState, InputEditorStyle, InputEvent, InputModeKind,
     InputState, Textarea, TextareaState,
 };
-use web_to_native::Value;
+use wempiler::Value;
 
 use crate::{run, OnAct};
 

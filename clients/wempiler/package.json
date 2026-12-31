@@ -1,5 +1,5 @@
 {
-  "name": "web-to-native",
+  "name": "wempiler",
   "version": "0.1.0",
   "description": "Turns app screens written in plain JavaScript and CSS into Rust, Kotlin and Swift source code.",
   "license": "AGPL-3.0-or-later",

@@ -24,13 +24,13 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
-import { translate } from "../translator/src/index.js";
+import { translate } from "../wempiler/src/index.js";
 
 const HERE = import.meta.dirname;
 const CLIENTS = join(HERE, "..");
 export const PLACES = Object.freeze({
   rust: "desktop/src/screens",
-  kotlin: "mobile/android/screens/src/main/kotlin/webtonative/screens",
+  kotlin: "mobile/android/screens/src/main/kotlin/wempiler/screens",
   swift: "mobile/ios/Screens",
 });
 const NOTICE = `${readFileSync(fileURLToPath(import.meta.url), "utf8").split("\n").slice(0, 19).join("\n")}\n\n`;

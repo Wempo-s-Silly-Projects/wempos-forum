@@ -25,7 +25,7 @@ without the parts that made Phoenix hard for them (voice, video, calls).
 | 4 | Scope | **Full parity v1**: read, write (composer), uploads, settings, moderation views. No chat or DMs: the forum doesn't have them anymore. |
 | 5 | Mobile | **Rust core first.** iOS (SwiftUI) and Android (Kotlin) come later through UniFFI bindings of the same core. The Capacitor scaffold is parked, not shipped. |
 | 6 | GPUI tracking | **Track releases**, not a pin. The crate is pre-1.0 with breaking changes between versions; bump deliberately, eat the churn consciously. |
-| 7 | Screens | **Written once, in JavaScript and CSS**, and translated to Rust, Kotlin and Swift source. No JavaScript engine in the app. The translator is its own project (`clients/translator`, no forum code inside) and moves to its own repo later. |
+| 7 | Screens | **Written once, in JavaScript and CSS**, and translated to Rust, Kotlin and Swift source. No JavaScript engine in the app. The translator, Wempiler, is its own project (`clients/wempiler`, no forum code inside) and moves to its own repo later. |
 
 ## Architecture
 
@@ -61,10 +61,10 @@ the network, so the same file runs in a browser and as Rust, Kotlin or Swift.
 
 ```
 clients/screens/posts.js + posts.css
-   │  node clients/screens/build.js   (clients/translator does the work)
-   ├─▶ desktop/src/screens/posts.rs          drawn by translator/runtime/gpui
-   ├─▶ mobile/android/screens/.../Posts.kt   drawn by translator/runtime/compose
-   └─▶ mobile/ios/Screens/Posts.swift        drawn by translator/runtime/swiftui
+   │  node clients/screens/build.js   (clients/wempiler does the work)
+   ├─▶ desktop/src/screens/posts.rs          drawn by wempiler/runtime/gpui
+   ├─▶ mobile/android/screens/.../Posts.kt   drawn by wempiler/runtime/compose
+   └─▶ mobile/ios/Screens/Posts.swift        drawn by wempiler/runtime/swiftui
 ```
 
 - `core/src/app.rs` is the whole app without a window: it keeps what was opened,
@@ -80,7 +80,7 @@ clients/screens/posts.js + posts.css
   the Android pictures use it.
 - The made files are committed, so building an app needs no Node. A test fails
   when they are older than the screen.
-- `node --test clients/core/*.native.js clients/screens/*.native.js clients/translator/tests/*.native.js`
+- `node --test clients/core/*.native.js clients/screens/*.native.js clients/wempiler/tests/*.native.js`
   (not part of `pnpm test`) builds real Rust, Kotlin and Swift programs and compares their answers with
   JavaScript's. A language whose compiler isn't installed is skipped.
 - So far there's one screen, the post list, and it only reads: nobody is signed
@@ -200,7 +200,7 @@ tested against and show the site's stale-build warning if versions drift.
   research builds; both are dead ends by decisions 1 and 5.
 - New workspace lives in `clients/`:
   `clients/core/`, `clients/desktop/`, `clients/mobile/`, `clients/screens/`,
-  `clients/translator/`, `clients/fonts/`, later `clients/uniffi/` (bindings
+  `clients/wempiler/`, `clients/fonts/`, later `clients/uniffi/` (bindings
   crate).
 - The root repo stays Node/pnpm for the server, scripts and tests. The Rust
   workspace is separate toolchain, separate lockfile, own CI job.

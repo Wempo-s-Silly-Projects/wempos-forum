@@ -12,8 +12,8 @@ gpui_platform = "0.3.0"
 serde_json = { workspace = true }
 sys-locale = "0.3"
 tokio = { version = "1", features = ["rt-multi-thread"] }
-web-to-native = { path = "../translator/runtime/rust" }
-web-to-native-gpui = { path = "../translator/runtime/gpui" }
+wempiler = { path = "../wempiler/runtime/rust" }
+wempiler-gpui = { path = "../wempiler/runtime/gpui" }
 wempos-forum-core = { path = "../core" }
 
 [target.'cfg(target_os = "linux")'.dependencies]

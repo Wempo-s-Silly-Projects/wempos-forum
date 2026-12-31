@@ -14,7 +14,7 @@ android {
   defaultConfig { minSdk = 26 }
   buildFeatures { compose = true }
   sourceSets["main"].apply {
-    kotlin.directories += listOf("kotlin", "compose").map { clients.resolve("translator/runtime/$it").path }
+    kotlin.directories += listOf("kotlin", "compose").map { clients.resolve("wempiler/runtime/$it").path }
     assets.directories += listOf("fonts/text", "screens/art").map { clients.resolve(it).path }
   }
 }

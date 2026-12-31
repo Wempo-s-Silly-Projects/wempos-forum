@@ -39,7 +39,7 @@ use gpui::{
     MouseButton, ObjectFit, Pixels, Point, ScrollHandle, SharedString, Stateful,
     StrikethroughStyle, StyleRefinement, StyledText, TextAlign, UnderlineStyle, Window,
 };
-use web_to_native::{style_while, Rule, Style, Value};
+use wempiler::{style_while, Rule, Style, Value};
 
 use text_box::TextBoxPiece;
 pub use text_box::{TextBox, TextBoxes};

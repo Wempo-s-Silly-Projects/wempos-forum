@@ -40,8 +40,8 @@ it("JavaScript it can't translate stops with the line", () => {
     ["function f() { return new Date(); }", /NewExpression/],
     ["async function f() { return 1; }", /async/],
     ["import { x } from \"y\";", /only import \{ el, act \}/],
-    ["import { act, el } from \"web-to-native\"; function f() { return el(\"a\", { on: { click: () => alert(1) } }); }", /act\.something/],
-    ['import { act, el } from "web-to-native"; function f() { return el("p", { on: { scroll: () => act.a() } }); }', /"scroll".*click, contextmenu, input or enter/],
+    ["import { act, el } from \"wempiler\"; function f() { return el(\"a\", { on: { click: () => alert(1) } }); }", /act\.something/],
+    ['import { act, el } from "wempiler"; function f() { return el("p", { on: { scroll: () => act.a() } }); }', /"scroll".*click, contextmenu, input or enter/],
     ["function f( {", /^screen\.js:1:/],
   ];
   for (const [js, message] of cases) refuse({ js }, message);

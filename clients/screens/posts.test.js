@@ -23,7 +23,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { it } from "node:test";
-import { inJavaScript } from "../translator/tests/run-screen.js";
+import { inJavaScript } from "../wempiler/tests/run-screen.js";
 import { madeScreens } from "./build.js";
 import { STATES } from "./posts.states.js";
 

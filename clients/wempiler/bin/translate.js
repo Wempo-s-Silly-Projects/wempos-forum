@@ -43,7 +43,7 @@ try {
     const { file, code } = translate({
       name: basename(path, ".js"), js: readFileSync(path, "utf8"), css: existsSync(styles) ? readFileSync(styles, "utf8") : "", language: values.to,
     });
-    writeFileSync(join(values.out, file), `${notice}// Made from ${basename(path)} by web-to-native. Change that file, not this one.\n${code}`);
+    writeFileSync(join(values.out, file), `${notice}// Made from ${basename(path)} by Wempiler. Change that file, not this one.\n${code}`);
     console.log(join(values.out, file));
   }
 } catch (error) {

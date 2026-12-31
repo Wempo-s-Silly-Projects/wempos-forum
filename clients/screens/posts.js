@@ -22,12 +22,12 @@
 // `room` says what fits: "phone" is one thing at a time with a bar at the
 // bottom, "two" is the boards and one thing beside them, and "three" is the
 // boards, the list and the open post:
-// web-to-native writes them in Rust for the desktop and in Kotlin and Swift for
+// Wempiler writes them in Rust for the desktop and in Kotlin and Swift for
 // phones. They look like public/styles.css and say what public/js/read says.
 //
 // state: what App::view in clients/core/src/app.rs makes. Every text in it is
 // in the reader's language already, and `words` has the rest by their key.
-import { act, el } from "web-to-native";
+import { act, el } from "wempiler";
 
 // Letters of the font "Wempos Forum Icons" (clients/fonts/icons.json).
 const ICONS = {

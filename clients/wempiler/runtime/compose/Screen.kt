@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-package webtonative
+package wempiler
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOut

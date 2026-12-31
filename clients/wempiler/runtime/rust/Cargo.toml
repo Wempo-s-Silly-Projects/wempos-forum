@@ -1,5 +1,5 @@
 [package]
-name = "web-to-native"
+name = "wempiler"
 description = "What JavaScript means by its values, for screens translated to Rust."
 license = "AGPL-3.0-or-later"
 version = "0.1.0"

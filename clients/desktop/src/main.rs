@@ -41,8 +41,8 @@ use gpui::{
     Window, WindowAppearance, WindowBounds, WindowOptions,
 };
 use tokio::runtime::Runtime;
-use web_to_native::Value;
-use web_to_native_gpui::{Entered, Face, Screen, Show, Spot, TextBoxes, Touched};
+use wempiler::Value;
+use wempiler_gpui::{Entered, Face, Screen, Show, Spot, TextBoxes, Touched};
 use wempos_forum_core::session::ForumClient;
 use wempos_forum_core::{Ask, ForumError, Frame, Kept, Room, Step, Timestamp};
 
@@ -529,7 +529,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let client = ForumClient::new(&forum)?;
     let network = Runtime::new()?;
     gpui_platform::application().run(move |cx: &mut App| {
-        web_to_native_gpui::init(cx);
+        wempiler_gpui::init(cx);
         cx.set_reduce_motion(motion::less());
         if let Err(error) = cx.text_system().add_fonts(FONTS.map(Into::into).to_vec()) {
             eprintln!("the forum's own font didn't load, using another one: {error}");

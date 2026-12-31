@@ -36,10 +36,10 @@ import app.cash.paparazzi.Paparazzi
 import java.io.File
 import org.junit.Rule
 import org.junit.Test
-import webtonative.Screen
-import webtonative.Value
-import webtonative.screens.posts.STYLES
-import webtonative.screens.posts.posts
+import wempiler.Screen
+import wempiler.Value
+import wempiler.screens.posts.STYLES
+import wempiler.screens.posts.posts
 
 /** Draws the post list the way an Android phone does. */
 class PostsPicture {

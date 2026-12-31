@@ -4,8 +4,8 @@
 # its own toolchain and lockfile.
 [workspace]
 members = ["core", "desktop"]
-# The translator is a project of its own that only happens to live here.
-exclude = ["translator"]
+# Wempiler, the translator, is a project of its own that only happens to live here.
+exclude = ["wempiler"]
 resolver = "2"
 
 [workspace.package]

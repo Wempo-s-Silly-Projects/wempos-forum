@@ -20,7 +20,7 @@
 
 // Not a real screen: every corner of JavaScript a screen may use, so each
 // translation has to give the same answers as JavaScript.
-import { el, act } from "web-to-native";
+import { el, act } from "wempiler";
 
 const LIMIT = 3;
 const WORDS = ["one", "two", "three"];

@@ -66,7 +66,7 @@ export const RUST = Object.freeze({
   fn: (name, params, lines, open) => `${open ? "pub " : ""}fn ${name}(${params.map((param) => `${param}: Value`).join(", ")}) -> Value ${block(lines)}`,
   module: ({ body, rules }) => [
     "#![allow(non_snake_case, unused_variables, unused_parens, unreachable_code, dead_code, clippy::all)]",
-    "use web_to_native::{js, Rule, Style, Value};", "", body, "",
+    "use wempiler::{js, Rule, Style, Value};", "", body, "",
     `pub static STYLES: &[Rule] = &[\n${rules.map(({ name, when, style }) => `  Rule { class: "${name}", when: "${when}", style: Style { ${[...style.map(([field, kind, value]) => `${snake(field)}: Some(${
       kind === "color" ? `(0x${value[0]}, 0x${value[1]})` : kind === "size" ? decimal(value) : kind === "word" ? `"${value}"` : value})`), "..Style::NONE"].join(", ")} } },`).join("\n")}\n];`,
   ].join("\n"),
@@ -89,7 +89,7 @@ export const KOTLIN = Object.freeze({
   when: (test, yes, no) => `if (${test}) ${block(yes)}${no ? ` else ${block(no)}` : ""}`,
   fn: (name, params, lines, open) => `${open ? "" : "private "}fun ${name}(${params.map((param) => `${param}: Value`).join(", ")}): Value ${block(lines)}`,
   module: ({ name, body, rules }) => [
-    `@file:Suppress("ALL")`, "", `package webtonative.screens.${snake(name)}`, "", "import webtonative.Js", "import webtonative.Rule", "import webtonative.Style", "import webtonative.Value", "", body, "",
+    `@file:Suppress("ALL")`, "", `package wempiler.screens.${snake(name)}`, "", "import wempiler.Js", "import wempiler.Rule", "import wempiler.Style", "import wempiler.Value", "", body, "",
     `val STYLES = listOf<Rule>(\n${rules.map(({ name: rule, when, style }) => `  Rule("${rule}", "${when}", Style(${style.map(([field, kind, value]) => `${field} = ${
       kind === "color" ? `0x${value[0]}L to 0x${value[1]}L` : kind === "size" ? `${value}f` : kind === "word" ? `"${value}"` : value}`).join(", ")})),`).join("\n")}\n)`,
   ].join("\n"),

@@ -41,7 +41,7 @@ const read = (json) => JSON.parse(json, (_key, value) => (typeof value === "stri
 export async function inJavaScript(path, name, state) {
   const folder = mkdtempSync(join(tmpdir(), "screen-"));
   const copy = join(folder, basename(path).replace(/\.js$/, ".mjs"));
-  writeFileSync(copy, readFileSync(path, "utf8").replaceAll('"web-to-native"', JSON.stringify(pathToFileURL(join(ROOT, "web/tree.js")).href)));
+  writeFileSync(copy, readFileSync(path, "utf8").replaceAll('"wempiler"', JSON.stringify(pathToFileURL(join(ROOT, "web/tree.js")).href)));
   return read(JSON.stringify((await import(pathToFileURL(copy).href))[name](state)));
 }
 
@@ -50,15 +50,15 @@ const pascal = (name) => name.replace(/(^|[-_])(\w)/g, (_, _gap, letter) => lett
 const BUILDERS = {
   async rust(folder, name, fn) {
     mkdirSync(join(folder, "src"));
-    writeFileSync(join(folder, "Cargo.toml"), `[package]\nname = "screen"\nversion = "0.1.0"\nedition = "2021"\n[dependencies]\nweb-to-native = { path = ${JSON.stringify(join(ROOT, "runtime/rust"))} }\nserde_json = "1"\n[workspace]\n`);
+    writeFileSync(join(folder, "Cargo.toml"), `[package]\nname = "screen"\nversion = "0.1.0"\nedition = "2021"\n[dependencies]\nwempiler = { path = ${JSON.stringify(join(ROOT, "runtime/rust"))} }\nserde_json = "1"\n[workspace]\n`);
     copyFileSync(join(folder, `${name}.rs`), join(folder, "src/screen.rs"));
-    writeFileSync(join(folder, "src/main.rs"), `mod screen;\nfn main() {\n  let given = std::fs::read_to_string(std::env::args().nth(1).unwrap()).unwrap();\n  let state = web_to_native::Value::from_json(&serde_json::from_str(&given).unwrap());\n  println!("{}", screen::${fn}(state).to_json());\n}\n`);
+    writeFileSync(join(folder, "src/main.rs"), `mod screen;\nfn main() {\n  let given = std::fs::read_to_string(std::env::args().nth(1).unwrap()).unwrap();\n  let state = wempiler::Value::from_json(&serde_json::from_str(&given).unwrap());\n  println!("{}", screen::${fn}(state).to_json());\n}\n`);
     await run("cargo", ["build", "--quiet", "--target-dir", join(folder, "target")], { cwd: folder, ...BIG });
     return [join(folder, "target/debug/screen")];
   },
   async kotlin(folder, name, fn) {
     cpSync(join(ROOT, "runtime/kotlin"), folder, { recursive: true });
-    writeFileSync(join(folder, "Main.kt"), `fun main(args: Array<String>) {\n  println(webtonative.screens.${name}.${fn}(webtonative.Value.fromJson(java.io.File(args[0]).readText())).toJson())\n}\n`);
+    writeFileSync(join(folder, "Main.kt"), `fun main(args: Array<String>) {\n  println(wempiler.screens.${name}.${fn}(wempiler.Value.fromJson(java.io.File(args[0]).readText())).toJson())\n}\n`);
     await run("kotlinc", [...readdirSync(folder).filter((file) => file.endsWith(".kt")), "-include-runtime", "-d", "screen.jar"], { cwd: folder, ...BIG });
     return ["java", "-Dstdout.encoding=UTF-8", "-jar", join(folder, "screen.jar")];
   },

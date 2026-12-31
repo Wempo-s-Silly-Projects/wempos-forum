@@ -1,5 +1,5 @@
 [package]
-name = "web-to-native-gpui"
+name = "wempiler-gpui"
 description = "Draws a translated screen with GPUI."
 license = "AGPL-3.0-or-later"
 version = "0.1.0"
@@ -9,4 +9,4 @@ edition = "2021"
 gpui = "0.3.0"
 gpui-base = "1.2.0"
 ttf-parser = "0.25"
-web-to-native = { path = "../rust" }
+wempiler = { path = "../rust" }

@@ -6418,27 +6418,27 @@ dependencies = [
 ]
 
 [[package]]
-name = "web-to-native"
+name = "weezl"
+version = "0.1.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a28ac98ddc8b9274cb41bb4d9d4d5c425b6020c50c46f25559911905610b4a88"
+
+[[package]]
+name = "wempiler"
 version = "0.1.0"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
-name = "web-to-native-gpui"
+name = "wempiler-gpui"
 version = "0.1.0"
 dependencies = [
  "gpui",
  "gpui-base",
  "ttf-parser",
- "web-to-native",
+ "wempiler",
 ]
-
-[[package]]
-name = "weezl"
-version = "0.1.12"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a28ac98ddc8b9274cb41bb4d9d4d5c425b6020c50c46f25559911905610b4a88"
 
 [[package]]
 name = "wempos-forum-core"
@@ -6468,8 +6468,8 @@ dependencies = [
  "serde_json",
  "sys-locale",
  "tokio",
- "web-to-native",
- "web-to-native-gpui",
+ "wempiler",
+ "wempiler-gpui",
  "wempos-forum-core",
  "windows-sys 0.61.2",
 ]

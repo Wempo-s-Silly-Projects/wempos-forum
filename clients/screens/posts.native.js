@@ -20,13 +20,13 @@
 
 // The post list has to come out the same in every app as it does in JavaScript.
 // Not part of `pnpm test`, because it compiles a program in each language:
-//   node --test clients/screens/*.native.js clients/translator/tests/*.native.js
+//   node --test clients/screens/*.native.js clients/wempiler/tests/*.native.js
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { COMPILERS, inJavaScript, inLanguage, isHere } from "../translator/tests/run-screen.js";
+import { COMPILERS, inJavaScript, inLanguage, isHere } from "../wempiler/tests/run-screen.js";
 import { STATES } from "./posts.states.js";
 
 const HERE = import.meta.dirname;

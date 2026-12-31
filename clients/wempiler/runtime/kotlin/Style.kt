@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-package webtonative
+package wempiler
 
 /** What a class looks like. Sizes are pixels (dp), a color is 0xRRGGBBAA for a light and for a dark screen. */
 class Rule(val name: String, val `when`: String, val style: Style)
