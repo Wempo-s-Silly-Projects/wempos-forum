@@ -12,6 +12,10 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Added
 
+- The forum fits tablets now. The menu stands down the side and stays there
+  while you scroll, buttons are big enough for a finger, and when you hold the
+  tablet sideways the boards stand next to the posts. Phones held sideways get the
+  side menu too, and on phones the alerts button shows a dot when something's new.
 - Signing up has its own page now, at `/register`, with a green button that
   takes you there. The rules are under the boxes, "José Peña" turns into a
   name that fits while you type, and when something's wrong it says so in your

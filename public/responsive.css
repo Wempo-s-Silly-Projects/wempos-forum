@@ -22,7 +22,7 @@
 
 /* The v4.0 responsive layer (spec step 7): every rule below this file owns
    the narrow-viewport presentation, and styles.css (loaded before it) is
-   desktop-only. At widths ≥ 900px nothing in the media-query rungs applies —
+   desktop-only. With a mouse, nothing in the media-query rungs applies at widths ≥ 1160px —
    desktop renders exactly the v3.1 look, EXCEPT the four intentional global
    guards below (no sideways page scroll, internal-scroll wide content, the
    hidden mobile bar), which apply at every width by design. The identity
@@ -36,7 +36,10 @@
    * ≤899px  — narrow desktop: the column compresses fluidly.
    * ≤640px  — phone: single full-width column; the bottom app bar owns
      navigation (the icon nav leaves the header; the theme toggle stays);
-     44px+ touch targets; the bar steps aside while the keyboard is up.
+     the bar steps aside while the keyboard is up.
+   * wider, but worked with a finger: a tablet. The bar becomes a rail down
+     the side, and from 1000px the boards stand beside the posts.
+   44px+ touch targets go with the finger, not with the width.
 
    Wide-content rule: nothing ever scrolls the page sideways — long code,
    and tables scroll inside their own boxes. */
@@ -225,14 +228,6 @@ table,
     display: block;
   }
 
-  .mobile-bar-item svg path {
-    stroke: currentColor;
-    fill: none;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-
   /* The active destination reads in the forum's green with a short accent
      bar on top — same hand-drawn identity, no new vocabulary. */
   .mobile-bar-item:hover {
@@ -303,42 +298,6 @@ table,
   }
   body:has(.app-banner) { padding-bottom: calc(9.4rem + env(safe-area-inset-bottom)); }
 
-  /* ---- touch ergonomics: primary controls get 44px+ targets ---- */
-   .mobile-bar-item,
-   button,
-   [role="button"] {
-     min-height: 2.75rem;
-   }
-  .button,
-  .feed-tab,
-  .feed-view,
-  .form-actions button {
-    min-height: 2.75rem;
-    padding: 0.6rem 0.95rem;
-  }
-
-  .view-count,
-  .reply-count {
-    min-height: 2.75rem;
-    padding: 0.6rem 0.8rem;
-  }
-
-  input:not([type="checkbox"]):not([type="radio"]),
-  select,
-  textarea {
-    min-height: 2.75rem;
-  }
-
-  textarea {
-    min-height: 5rem;
-  }
-
-  .icon-button {
-    padding: 0;
-    min-width: 2.75rem;
-    min-height: 2.75rem;
-  }
-
   /* Cards stack: the post header's author row and timestamp flow instead
      of squeezing; the timestamp loses its desktop left margin (it owned a
      fixed 3.1rem indent that overhangs 320px columns); action rows wrap to
@@ -394,6 +353,156 @@ table,
 
   .personal-tags {
     margin-inline-end: 0;
+  }
+}
+
+/* ---- touch ergonomics: every control a fingertip can hit (44px+) ----
+   For phones, and for any screen that's worked with a finger, whatever its
+   size: a tablet is wide, and its owner's thumb isn't smaller. */
+@media (width <= 640px), (pointer: coarse) {
+  .mobile-bar-item,
+  button,
+  [role="button"] {
+    min-height: 2.75rem;
+  }
+
+  .button,
+  .feed-tab,
+  .feed-view,
+  .form-actions button {
+    min-height: 2.75rem;
+    padding: 0.6rem 0.95rem;
+  }
+
+  .view-count,
+  .reply-count {
+    min-height: 2.75rem;
+    padding: 0.6rem 0.8rem;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    min-height: 2.75rem;
+  }
+
+  textarea {
+    min-height: 5rem;
+  }
+
+  .icon-button {
+    padding: 0;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+}
+
+/* ---- tablets: worked with a finger, wider than a phone ----
+   A phone's bar turned on its side: the same places, in a rail down the edge
+   where a thumb already is, and always in view. The header keeps the name,
+   the search and the theme, in one row. A phone lying down gets it too: its
+   screen is too low for a bar along the bottom. A laptop with a touch screen
+   has a mouse as its first pointer, so it keeps the header. */
+@media (width > 640px) and (pointer: coarse) {
+  :root { --rail: calc(5.5rem + env(safe-area-inset-left, 0px)); }
+  :root[dir="rtl"] { --rail: calc(5.5rem + env(safe-area-inset-right, 0px)); }
+
+  body { padding-inline-start: var(--rail); }
+
+  .mobile-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    position: fixed;
+    inset-block: 0;
+    inset-inline-start: 0;
+    z-index: 6;
+    width: var(--rail);
+    padding-block: calc(0.6rem + env(safe-area-inset-top, 0px)) calc(0.6rem + env(safe-area-inset-bottom, 0px));
+    padding-inline: calc(var(--rail) - 5.1rem) 0.4rem;
+    overflow-y: auto;
+    background: var(--paper);
+    border-inline-end: 2px solid var(--ink);
+  }
+
+  .mobile-bar-item {
+    display: grid;
+    flex: none;
+    justify-items: center;
+    align-content: center;
+    gap: 0.2rem;
+    width: 100%;
+    min-height: 3.6rem;
+    padding: 0.35rem 0.2rem;
+    border-radius: var(--button-radius);
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+
+  .mobile-bar-item svg { display: block; width: 1.6rem; height: 1.6rem; }
+  .mobile-bar .nav-menu-toggle { border: 0; background: none; font: inherit; font-size: 0.75rem; }
+
+  .mobile-bar-item:is([aria-current="page"], [aria-expanded="true"]) { color: var(--on-yellow); background: var(--yellow); }
+
+  /* "more" opens beside the rail, its groups next to each other. */
+  .mobile-bar .nav-menu-panel {
+    position: fixed;
+    inset-block: auto calc(0.6rem + env(safe-area-inset-bottom, 0px));
+    inset-inline: calc(var(--rail) + 0.6rem) auto;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: 0.8rem;
+    align-items: start;
+    width: min(46rem, 100vw - var(--rail) - 1.2rem);
+    max-width: none;
+    max-height: calc(100dvh - 1.2rem);
+    overflow-y: auto;
+  }
+  .mobile-bar .nav-group + .nav-group { margin-top: 0; padding-top: 0; border-top: 0; }
+  .mobile-bar .nav-group { align-content: start; }
+  .mobile-bar .nav-menu-panel .shortcut-sheet > summary { min-height: 2.75rem; }
+
+  .header-inner {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0.8rem;
+  }
+  .header-search { grid-column: auto; grid-row: auto; }
+  #theme-toggle { grid-column: auto; grid-row: auto; }
+  .account-nav { display: none; }
+
+  /* The rail has its corner and the boards have the space beside the page. */
+  .who-online { position: static; z-index: auto; width: min(100% - 2rem, 780px); margin: 0 auto 1.5rem; }
+  .app-banner, .link-warning { inset-inline-start: calc(var(--rail) + 0.6rem); }
+
+  .composer-tool,
+  .accent-swatch { min-width: 2.75rem; min-height: 2.75rem; }
+  summary,
+  .desk-nav-link { min-height: 2.75rem; align-content: center; }
+}
+
+/* A tablet lying down: the boards stand beside the posts and stay in view. */
+@media (width >= 1000px) and (pointer: coarse) {
+  .main-content:has(> .feed-tabs) {
+    display: grid;
+    grid-template-columns: 13rem minmax(0, 1fr);
+    column-gap: 1.25rem;
+    align-content: start;
+    width: min(100% - 2rem, 1030px);
+  }
+  .main-content:has(> .feed-tabs) > * { grid-column: 2; min-width: 0; }
+  .main-content:has(> .feed-tabs) > .feed-tabs {
+    grid-column: 1;
+    /* One long row beside all the others, however many a page has. */
+    grid-row: 1 / span 40;
+    position: sticky;
+    top: 1rem;
+    align-self: start;
+    flex-flow: column nowrap;
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
   }
 }
 

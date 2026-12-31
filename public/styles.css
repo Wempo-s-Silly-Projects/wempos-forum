@@ -1322,6 +1322,9 @@ dialog h2 {
   background: var(--coral);
   border: 2px solid var(--paper);
 }
+/* In the bar it sits on the bell, not on the button's corner. */
+.mobile-bar-item { position: relative; }
+.mobile-bar-item .notification-badge { top: 0.3rem; inset-inline-end: calc(50% - 1rem); }
 
 .notification-item {
   display: block;
@@ -2084,6 +2087,7 @@ dialog h2 {
   align-items: center;
   gap: 0.45rem;
   margin-top: 0.6rem;
+  flex-wrap: wrap;
 }
 .accent-picker-label {
   color: var(--muted);
@@ -3087,9 +3091,9 @@ mark.search-hit {
   font-size: 0.75rem;
   font-weight: 700;
 }
-/* No room beside the page: it goes under it. */
+/* No room beside the page: it goes under it, and under an open menu. */
 @media (width <= 1130px) {
-  .who-online { position: static; width: min(100% - 2rem, 780px); margin: 0 auto 1.5rem; }
+  .who-online { position: static; z-index: auto; width: min(100% - 2rem, 780px); margin: 0 auto 1.5rem; }
 }
 @media (width <= 640px) {
   .who-online { display: none; }
@@ -3726,7 +3730,7 @@ mark.search-hit {
    touch-only screens where the shortcut cannot be typed. */
 .composer-shortcut { display: block; }
 @media (hover: none) and (pointer: coarse) {
-  .composer-shortcut { display: none; }
+  .composer-shortcut, .post-keys-hint, .main-content > .shortcut-sheet { display: none; }
 }
 /* Wave 2026-11-21-20 newcomer cards: the welcome card for new accounts and
    the "tricks to try" tips card on the signed-in home feed. Tokens only, so both
@@ -4066,7 +4070,7 @@ mark.search-hit {
 .nav-menu-item > span { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .nav-menu-item svg { width: 1.1rem; height: 1.1rem; flex-shrink: 0; }
 .nav-menu-item svg path,
-.mobile-bar .nav-menu-toggle svg path {
+.mobile-bar-item svg path {
   stroke: currentColor;
   fill: none;
   stroke-width: 2;
