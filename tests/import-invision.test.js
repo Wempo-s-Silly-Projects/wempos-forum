@@ -153,7 +153,7 @@ test("IPB 2: rights in the forum's row, converge passwords, marked quotes", asyn
     const all = { start_perms: "3", read_perms, show_perms, ...(download_perms === undefined ? {} : { download_perms }) };
     return `a:${Object.keys(all).length}:{${Object.entries(all).map(([k, v]) => `s:${k.length}:"${k}";s:${v.length}:"${v}";`).join("")}}`;
   };
-  const f = (id, permission_array, more = {}) => ({ id, name: `Forum ${id}`, parent_id: -1, sub_can_post: 1, redirect_on: 0, password: "", permission_array, ...more });
+  const f = (id, permission_array, more = {}) => ({ id, name: `Forum ${id}`, parent_id: -1, sub_can_post: 1, redirect_on: 0, password: "", min_posts_view: 0, can_view_others: 1, permission_array, ...more });
   const quote = "<!--quoteo(post=2:date=Jan 1 2006, 10:00 AM:name=Gwen)--><div class='quotetop'>QUOTE(Gwen &#064; Jan 1 2006, 10:00 AM) <a href=\"index.php?act=findpost&pid=2\">x</a></div><div class='quotemain'><!--quotec-->hi<br />there<!--QuoteEnd--></div><!--QuoteEEnd-->";
   const r = await read({
     b_groups: [{ g_id: 2, g_view_board: 1, g_perm_id: "2,7", g_other_topics: 1 }],
@@ -180,7 +180,7 @@ test("IPB 2: rights in the forum's row, converge passwords, marked quotes", asyn
 });
 
 const IPS4 = {
-  core_groups: [{ g_id: 2, g_view_board: 1 }, { g_id: 3, g_view_board: 1 }],
+  core_groups: [{ g_id: 2, g_view_board: 1, g_other_topics: 1 }, { g_id: 3, g_view_board: 1, g_other_topics: 1 }],
   core_permission_index: [rights(1), rights(2, { perm_view: "2,3", perm_2: "2,3" }), rights(3, { perm_view: "*", perm_2: "3" }), rights(4, { perm_view: "ca", perm_2: "ca" })],
   forums_forums: [forum(1, { name: "", parent_id: -1, sub_can_post: 0 }), forum(2, { name: "" }), forum(3, { name: "" }), forum(4, { name: "" })],
   core_sys_lang: [{ lang_id: 1, lang_default: 0 }, { lang_id: 2, lang_default: 1 }],

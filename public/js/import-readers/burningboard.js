@@ -42,7 +42,7 @@ import { CustomCodes, withoutHidden } from "./hidden-text.js";
 import { htmlToMarkup, readTag, visibleHtml } from "./html-text.js";
 import { decodeEntities, renderTree, textOf } from "./markup.js";
 import { BoardPlaces, OldCharset, sendPoll, sendPost, topicExtras, withoutCode } from "./mysql-forum.js";
-import { ClosedBoards, listPrivateMessages, needPermissionTables } from "./privacy.js";
+import { ClosedBoards, columnsNeeded, isKept, listPrivateMessages, needColumns, needPermissionTables, SeenColumns } from "./privacy.js";
 import { rows } from "./sql-dump.js";
 
 const LABEL = "WoltLab Burning Board";
@@ -138,6 +138,25 @@ const ENTER = "canEnterBoard";
 const READ = "canReadThread";
 const FILES = "canDownloadAttachment";
 const GLOBAL = "user.board.";
+/** What opens a board; every version from 3 on has all three. */
+const DOORS = [SEE, ENTER, READ];
+
+/** Who may read what stands in these: the exporters named above read them in
+ *  3 as well as in 4 and later. In 4 and later NULL is a top board's parentID. */
+const HIDING = ["isDeleted", "isDisabled"];
+const forumColumns = (isV3) => ({
+  have: { thread: HIDING, board: ["isInvisible", "parentID"], board_to_group: ["groupID", ...DOORS] },
+  filled: { thread: ["threadID", "boardID"], board: ["boardID", ...(isV3 ? ["parentID"] : [])], board_to_group: ["boardID"] },
+});
+const POST_COLUMNS = { have: { post: HIDING }, filled: { post: ["postID", "threadID"] } };
+const WCF_COLUMNS = {
+  have: { acl_option_to_group: ["optionID", "groupID", "optionValue"] },
+  filled: { acl_option_to_group: ["objectID"], ...Object.fromEntries(["", "user_"].flatMap((user) => [[`${user}group_option`, ["optionID", "optionName"]], [`${user}group_option_value`, ["groupID", "optionID", "optionValue"]]])) },
+};
+/** Boards of private threads: Suite 3.1 had them (https://woltlab.com/community/thread/283547-update-woltlab-suite-5-2-6-3-1-14),
+ *  WBB4xExporter says "isPrivate ?? 0" as Burning Board 4 (framework 2) didn't. */
+const PRIVATE_SINCE = 3;
+const PRIVATE_THREADS = { have: { board: ["isPrivate"] } };
 
 /**
  * A visitor is in the groups "Everyone" (1) and "Guests" (2), which every
@@ -165,6 +184,11 @@ export class WoltlabGuest {
     const rights = this.boards.get(boardId) ?? new Map();
     this.boards.set(boardId, rights);
     rights.set(right, { ...rights.get(right), [groupId]: value });
+  }
+
+  /** Something is set here that can't be read in full. */
+  close(boardId) {
+    this.setBoard(boardId, SEE, GUESTS, 0);
   }
 
   setEverywhere(right, value) {
@@ -405,7 +429,7 @@ const WCF_COLLECT = {
   group_option_value: collectOptionValue,
   user_group_option_value: collectOptionValue,
   acl_option: (c, row) => c.aclOptions.set(str(row.optionID), { type: str(row.objectTypeID), name: str(row.optionName) }),
-  acl_option_to_group: (c, row) => c.aclRows.push([str(row.optionID), str(row.objectID), str(row.groupID), num(row.optionValue)]),
+  acl_option_to_group: (c, row) => c.aclRows.push([str(row.optionID), str(row.objectID), row.groupID === null ? null : str(row.groupID), num(row.optionValue)]),
   object_type: (c, row) => c.types.set(str(row.objectTypeID), str(row.objectType)),
   attachment: (c, row) => c.attachments.push({
     // 1.0 calls it a message, 1.1 a container, 2.0 and later an object.
@@ -453,7 +477,7 @@ class PluginColumns {
   }
 }
 
-const isHiddenRow = (row, columns) => isOn(row.isDeleted) || isOn(row.isDisabled) || (columns?.hide(row) ?? false);
+const isHiddenRow = (row, columns) => isKept(row.isDeleted) || isKept(row.isDisabled) || (columns?.hide(row) ?? false);
 
 const WBB_COLLECT = {
   board(c, row) {
@@ -462,7 +486,7 @@ const WBB_COLLECT = {
     c.boards.set(id, {
       id, name: str(row.title), parentId: id0(row.parentID), holdsTopics: kind === KIND_BOARD, isLink: kind === KIND_LINK, takesNoPosts: isOn(row.isClosed),
       // Private: only the author and the staff see a topic. Invisible: left out of every list, and nothing public says a link still opened it.
-      shut: isOn(row.isPrivate) || isOn(row.isInvisible) || str(row.password) !== "",
+      shut: isKept(row.isPrivate) || isKept(row.isInvisible) || str(row.password) !== "",
     });
   },
   board_to_group: (c, row) => c.groupRows.push(row),
@@ -500,6 +524,7 @@ function findForum(tables, given) {
 
 async function firstPass(reopen, options) {
   const tables = new Map();
+  const seen = new SeenColumns();
   const buckets = new Map();
   const bucket = (prefix, make) => {
     const c = buckets.get(prefix) ?? make();
@@ -516,7 +541,7 @@ async function firstPass(reopen, options) {
     tables.set(t, new PluginColumns(columns));
     marks.create(t, columns.map(snake));
   };
-  for await (const { table, row } of rows(reopen(), want, { onCreateTable })) {
+  for await (const { table, row } of rows(reopen(), want, { onCreateTable, onColumns: seen.hear })) {
     if (!tables.has(table)) tables.set(table, new PluginColumns());
     if (marks.wants(table)) marks.add(table, Object.fromEntries(Object.entries(row).map(([k, v]) => [snake(k), v])));
     const wcf = WCF_NAME.exec(table);
@@ -527,11 +552,25 @@ async function firstPass(reopen, options) {
   const where = findForum(new Set(tables.keys()), options.prefix);
   const forum = buckets.get(where.prefix) ?? newWbb();
   const base = buckets.get(where.wcf) ?? newWcf();
+  needColumns(seen, where.prefix, forumColumns(where.isV3), LABEL);
+  needColumns(seen, where.wcf, WCF_COLUMNS, LABEL);
+  if (!where.isV3 && (base.major === 0 || base.major >= PRIVATE_SINCE)) needColumns(seen, where.prefix, PRIVATE_THREADS, LABEL);
+  needDoors(base);
   options.onAddons?.(tables.has(`${where.wcf}package`) ? base.packages : null);
   for (const t of forum.threads.values()) base.charset.hear(t.title);
   hideMarked(forum.threads, new Set([...marks.marked("topic", where.prefix), ...marks.marked("topic", where.wcf)]));
   const markedPosts = new Set([...marks.marked("post", where.prefix), ...marks.marked("post", where.wcf)]);
   return { ...where, forum, base, markedPosts, columns: tables.get(`${where.prefix}post`) };
+}
+
+/** The three rights must be known by name, for the whole forum and, where a
+ *  board has settings of its own, for boards; else those settings say nothing. */
+function needDoors({ optionNames, aclOptions, aclRows, types }) {
+  const names = new Set(optionNames.values());
+  const ofBoards = new Set([...aclOptions.values()].filter(({ type }) => types.get(type) === BOARD_TYPE).map(({ name }) => name));
+  const lost = DOORS.filter((right) => !names.has(GLOBAL + right) || (aclRows.length > 0 && !ofBoards.has(right)));
+  if (lost.length === 0) return;
+  throw new Error(`This backup doesn't say what the ${LABEL} rights ${lost.join(", ")} are set to, so private boards can't be told from public ones. Export the whole database, structure and data, and try again.`);
 }
 
 // ------------------------------------------------------ putting it together
@@ -540,6 +579,7 @@ function guestOf({ forum, base, isV3 }, boards) {
   const guest = new WoltlabGuest((id) => boards.get(id)?.parentId);
   if (isV3) {
     for (const row of forum.groupRows) {
+      if (row.groupID === null || DOORS.some((right) => row[right] === null)) guest.close(str(row.boardID));
       for (const [right, value] of Object.entries(row)) {
         // -1: not set here.
         if (right.startsWith("can") && value !== null && num(value) !== NEVER) guest.setBoard(str(row.boardID), right, str(row.groupID), num(value));
@@ -548,7 +588,10 @@ function guestOf({ forum, base, isV3 }, boards) {
   } else {
     for (const [optionId, boardId, groupId, value] of base.aclRows) {
       const option = base.aclOptions.get(optionId);
-      if (option && base.types.get(option.type) === BOARD_TYPE) guest.setBoard(boardId, option.name, groupId, value === 1 ? 1 : 0);
+      const type = base.types.get(option?.type);
+      // Whose setting, or what it's about, is lost: it may have shut this board.
+      if (groupId === null || !option?.name || !type) guest.close(boardId);
+      else if (type === BOARD_TYPE) guest.setBoard(boardId, option.name, groupId, value === 1 ? 1 : 0);
     }
   }
   for (const [optionId, value] of base.optionValues) {
@@ -615,7 +658,7 @@ export async function* readBurningboard(reopen, options = {}) {
   // The version tells BBCode with HTML allowed from the suite's own HTML.
   const isSuite = !isV3 && base.major >= HTML_SINCE;
 
-  for await (const { row } of rows(reopen(), new Set([`${prefix}post`]))) {
+  for await (const { row } of rows(reopen(), new Set([`${prefix}post`]), { onColumns: columnsNeeded(prefix, POST_COLUMNS, LABEL) })) {
     const id = str(row.postID);
     const topic = forum.threads.get(str(row.threadID));
     const hidden = isHiddenRow(row, columns) || markedPosts.has(id);

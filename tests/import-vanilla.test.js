@@ -37,7 +37,7 @@ const discussion = (id, categoryId, more = {}) => ({
   DiscussionID: id, Type: null, CategoryID: categoryId, InsertUserID: 2, Name: `Topic ${id}`, Body: `start ${id}`, Format: "Html", Closed: 0, Announce: 0,
   DateInserted: when(id), DateUpdated: null, GroupID: null, ...more,
 });
-const comment = (id, discussionId, more = {}) => ({ CommentID: id, DiscussionID: discussionId, InsertUserID: 3, Body: `comment ${id}`, Format: "Html", DateInserted: when(id), DateUpdated: null, ...more });
+const comment = (id, discussionId, more = {}) => ({ CommentID: id, DiscussionID: discussionId, InsertUserID: 3, Body: `comment ${id}`, Format: "Html", DateInserted: when(id), DateUpdated: null, DateDeleted: null, ...more });
 const right = (role, category, view) => ({ RoleID: role, JunctionTable: "Category", JunctionColumn: "PermissionCategoryID", JunctionID: category, [VIEW]: view });
 const MD5 = createHash("md5").update("a test password").digest("hex");
 
@@ -232,7 +232,7 @@ test("Vanilla: a 50 MB backup streams, with the comments before their discussion
   const chunks = function* () {
     yield head;
     for (let from = 1; from <= COMMENTS; from += 100) {
-      yield `INSERT INTO \`GDN_Comment\` VALUES ${Array.from({ length: 100 }, (_, i) => `(${from + i},${((from + i) % TOPICS) + 1},3,'${words}${from + i}','Html','${when(1)}',NULL)`).join(",")};\n`;
+      yield `INSERT INTO \`GDN_Comment\` VALUES ${Array.from({ length: 100 }, (_, i) => `(${from + i},${((from + i) % TOPICS) + 1},3,'${words}${from + i}','Html','${when(1)}',NULL,NULL)`).join(",")};\n`;
     }
     yield small;
     yield topics;

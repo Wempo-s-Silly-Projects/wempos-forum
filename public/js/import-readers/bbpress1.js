@@ -43,12 +43,15 @@ import { CustomCodes } from "./hidden-text.js";
 import { htmlText } from "./html-tree.js";
 import { wordpressPasswordHash } from "./old-passwords.js";
 import { unserialize } from "./php-value.js";
-import { needPermissionTables } from "./privacy.js";
+import { columnsNeeded, needColumns, needPermissionTables, SeenColumns } from "./privacy.js";
 import { rows } from "./sql-dump.js";
 
 const PASS1 = ["usermeta", "forums", "topics", "users", "meta"];
 const CORE = ["topics", "posts", "forums"];
 const ADDONS = { topic: ["topic_id"], post: ["post_id"], known: new Set([...PASS1, ...CORE, "term_relationships"]) };
+/** Who may read what stands in these (bb-admin/includes/defaults.bb-schema.php). */
+const COLUMNS = { filled: { topics: ["topic_id", "forum_id", "topic_status"], meta: ["object_type"] } };
+const POST_COLUMNS = { filled: { posts: ["post_id", "topic_id", "post_status"] } };
 const NEWS_NAME = /announce|news|updates/i;
 
 export const isBbpress1 = (tables) => [...tables].some(([name, columns]) => name.endsWith("topics") && ["topic_id", "topic_open", "topic_status", "topic_poster"].every((column) => columns.includes(column)));
@@ -74,6 +77,7 @@ async function firstPass(reopen, options) {
   const tables = new Set();
   const buckets = new Map();
   const users = new Map();
+  const seen = new SeenColumns();
   const marks = new AddonMarks(ADDONS);
   const want = (t) => splitTable(t, PASS1) !== null || t.endsWith("posts") || marks.wants(t);
   const onCreateTable = (t, columns) => {
@@ -84,7 +88,7 @@ async function firstPass(reopen, options) {
     if (!buckets.has(prefix)) buckets.set(prefix, { forums: new Map(), topics: new Map(), options: new Map(), guests: new Map(), encoding: new Encoding(), starts: new Map() });
     return buckets.get(prefix);
   };
-  for await (const { table, row } of rows(reopen(), want, { onCreateTable })) {
+  for await (const { table, row } of rows(reopen(), want, { onCreateTable, onColumns: seen.hear })) {
     tables.add(table);
     marks.add(table, row);
     const where = splitTable(table, PASS1);
@@ -97,6 +101,7 @@ async function firstPass(reopen, options) {
   }
   const prefix = pickPrefix(tables, CORE, "bb_", "bbPress 1.x", options.prefix);
   needPermissionTables(tables, prefix, ["meta"], "bbPress 1.x");
+  needColumns(seen, prefix, COLUMNS, "bbPress 1.x");
   const data = at(prefix);
   for (const topic of data.topics.values()) topic.firstPostId = data.starts.get(topic.id) ?? "";
   hideMarked(data.topics, marks.marked("topic", prefix));
@@ -133,7 +138,7 @@ export async function* readBbpress1(reopen, options = {}) {
   const base = siteBase(options.oldSiteUrl) ?? siteBase(data.options.get("uri"));
   const ctx = { data, members, out, places: new Map(), orderer: new TopicOrderer(), slugs: data.options.get("mod_rewrite") === "slugs", text: { base, codes: new CustomCodes() } };
   for (const id of data.forums.keys()) placeOf(id, ctx);
-  for await (const { row } of rows(reopen(), new Set([`${data.prefix}posts`]))) {
+  for await (const { row } of rows(reopen(), new Set([`${data.prefix}posts`]), { onColumns: columnsNeeded(data.prefix, POST_COLUMNS, "bbPress 1.x") })) {
     convertPost(row, ctx).forEach((post) => out.post(post));
     const full = out.take();
     if (full) yield full;

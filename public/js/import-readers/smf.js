@@ -49,7 +49,7 @@ import {
 } from "./common.js";
 import { guessCharset, LegacyText } from "./legacy-text.js";
 import { decodeEntities } from "./markup.js";
-import { closedBoardItem, closedPostItem, listPrivateMessages, needPermissionTables } from "./privacy.js";
+import { closedBoardItem, closedPostItem, columnsNeeded, isShown, listPrivateMessages, needColumns, needPermissionTables, SeenColumns } from "./privacy.js";
 import { convertSmfText } from "./smf-markup.js";
 import { rows } from "./sql-dump.js";
 
@@ -61,6 +61,20 @@ const PASS1 = ["board_permissions_view", "board_permissions", "personal_messages
 const CORE = ["messages", "topics", "members"];
 const ADDONS = { topic: ["id_topic", "ID_TOPIC"], post: ["id_msg", "ID_MSG"], known: new Set([...PASS1, ...CORE, "user_drafts", "approval_queue", "log_reported"]) };
 const OWN_COLUMNS = new Set(["approved"]);
+/** Who may read what stands in these, by the 2.x and the 1.1 name. "approved"
+ *  came with 2.0 (other/upgrade_2-0_mysql.sql), the list of who a board is
+ *  denied to with 2.1 (upgrade_2-1_mysql.sql; tag v2.1.4 of
+ *  https://github.com/SimpleMachines/SMF, read 2026-12-31). */
+const COLUMNS = {
+  have: { boards: [["member_groups", "memberGroups"]] },
+  filled: {
+    settings: ["variable", "value"], boards: [["id_board", "ID_BOARD"]], topics: [["id_topic", "ID_TOPIC"], ["id_board", "ID_BOARD"]],
+    board_permissions: [["id_group", "ID_GROUP"], "permission", ["add_deny", "addDeny"], ["id_profile", "ID_BOARD"]], board_permissions_view: ["id_group", "id_board", "deny"],
+  },
+};
+const SINCE_20 = { have: { topics: ["approved"], attachments: ["approved"] } };
+const SINCE_21 = { have: { boards: ["deny_member_groups"] } };
+const POSTS_SINCE_20 = { have: { messages: ["approved"] } };
 const GUEST = "-1";
 const NEWS_NAME = /announce|news|updates/i;
 /** attachment_type: 0 a file, 1 an avatar, 3 the small copy of a picture. */
@@ -71,7 +85,7 @@ const NAME_SAMPLES = 2000;
 const pick = (row, now, before) => row[now] ?? row[before];
 const id = (row, now, before) => str(pick(row, now, before));
 /** 0 in an "approved" column hides; 1.1 has no such column. */
-const isWaiting = (row) => row.approved !== undefined && row.approved !== null && num(row.approved) !== 1;
+const isWaiting = (row) => !isShown(row.approved);
 const hasGuests = (list) => str(list).split(",").some((group) => group.trim() === GUEST);
 const line = (s) => decodeEntities(s).replace(/\s+/g, " ").trim();
 
@@ -162,7 +176,8 @@ function collectBoard(c, row) {
   const board = id(row, "id_board", "ID_BOARD");
   c.boards.set(board, {
     id: board, name: str(row.name), category: id(row, "id_cat", "ID_CAT"),
-    groups: pick(row, "member_groups", "memberGroups"), denied: row.deny_member_groups, isLink: str(row.redirect).trim() !== "",
+    groups: pick(row, "member_groups", "memberGroups"), // An empty list denies nobody; no list at all may deny anyone.
+    denied: row.deny_member_groups === null ? GUEST : row.deny_member_groups, isLink: str(row.redirect).trim() !== "",
     profile: str(row.id_profile), permissionMode: num(row.permission_mode),
   });
 }
@@ -242,6 +257,7 @@ function textFixer(data) {
 async function firstPass(reopen, options) {
   const tables = new Set();
   const buckets = new Map();
+  const seen = new SeenColumns();
   const marks = new AddonMarks(ADDONS);
   const home = (t) => {
     const where = splitTable(t, PASS1, options.prefix);
@@ -252,7 +268,7 @@ async function firstPass(reopen, options) {
     tables.add(t);
     marks.create(t, columns);
   };
-  for await (const { table, row } of rows(reopen(), (t) => home(t) !== null || marks.wants(t), { onCreateTable })) {
+  for await (const { table, row } of rows(reopen(), (t) => home(t) !== null || marks.wants(t), { onCreateTable, onColumns: seen.hear })) {
     tables.add(table);
     marks.add(table, row);
     const where = home(table);
@@ -267,10 +283,14 @@ async function firstPass(reopen, options) {
   const prefix = pickPrefix(tables, CORE, SMF_DEFAULT_PREFIX, "SMF", options.prefix);
   needPermissionTables(tables, prefix, PERMISSION_TABLES, "SMF");
   const data = buckets.get(prefix) ?? emptyCollected();
+  needColumns(seen, prefix, COLUMNS, "SMF");
+  const is2 = seen.has(`${prefix}boards`, "id_board") || seen.has(`${prefix}topics`, "id_topic");
+  if (is2) needColumns(seen, prefix, SINCE_20, "SMF");
+  if (is2 && !/^2\.0\b/.test(data.settings.get("smfVersion") ?? "")) needColumns(seen, prefix, SINCE_21, "SMF");
   options.onAddons?.(smfMods(data, tables.has(`${prefix}log_packages`)));
   hideMarked(data.topics, marks.marked("topic", prefix));
   data.markedPosts = marks.marked("post", prefix);
-  return { prefix, data };
+  return { prefix, data, postColumns: is2 ? POSTS_SINCE_20 : {} };
 }
 
 class Places {
@@ -373,7 +393,7 @@ function memberBook(data, text) {
 
 /** Stream an SMF backup as bundle batches. */
 export async function* readSmf(reopen, options = {}) {
-  const { prefix, data } = await firstPass(reopen, options);
+  const { prefix, data, postColumns } = await firstPass(reopen, options);
   const text = textFixer(data);
   const out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
   const places = new Places(data, text);
@@ -384,7 +404,7 @@ export async function* readSmf(reopen, options = {}) {
   emitPolls(ctx);
   const emit = (posts) => posts.forEach((p) => out.post(p));
 
-  for await (const { row } of rows(reopen(), new Set([`${prefix}messages`]))) {
+  for await (const { row } of rows(reopen(), new Set([`${prefix}messages`]), { onColumns: columnsNeeded(prefix, postColumns, "SMF") })) {
     const topic = data.topics.get(id(row, "id_topic", "ID_TOPIC"));
     if (topic) emit(convertPost(row, topic, ctx));
     else out.missing({ kind: "post", reason: "unsupported", sourceId: id(row, "id_msg", "ID_MSG"), detail: TOPIC_GONE_DETAIL });

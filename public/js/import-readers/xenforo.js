@@ -41,7 +41,7 @@ import { CustomCodes, withoutHidden } from "./hidden-text.js";
 import { renderTree } from "./markup.js";
 import { withPasswordHash } from "./password-schemes.js";
 import {
-  ClosedBoards, closedBoardItem, closedPostItem, listPrivateMessages, needPermissionTables, XENFORO_PERMISSION_TABLES, XenforoGuest,
+  closedBoardItem, ClosedBoards, closedPostItem, columnsNeeded, listPrivateMessages, needColumns, needPermissionTables, SeenColumns, XENFORO_PERMISSION_TABLES, XenforoGuest,
 } from "./privacy.js";
 import { rows } from "./sql-dump.js";
 
@@ -51,6 +51,16 @@ const CORE = ["post", "thread", "user"];
 const ADDONS = { topic: ["thread_id"], post: ["post_id"], known: new Set([...PASS1, ...CORE]), types: { topic: "thread", post: "post" } };
 /** Columns of the forum's own that the reader judges itself. */
 const OWN_COLUMNS = new Set([]);
+/** Who may read what stands in these. XenForo isn't public source: the names
+ *  are the ones MyBB's merge system and WoltLab's exporter read
+ *  (https://github.com/mybb/merge-system boards/xenforo2,
+ *  https://github.com/WoltLab/com.woltlab.wcf.exporter XF2xExporter, read 2026-12-31). */
+const RIGHT = ["user_id", "user_group_id", "permission_group_id", "permission_id", "permission_value"];
+const COLUMNS = {
+  have: { thread: ["node_id", "discussion_state"] },
+  filled: { permission_entry: RIGHT, permission_entry_content: ["content_type", "content_id", ...RIGHT], node: ["node_id", "parent_node_id"] },
+};
+const POST_COLUMNS = { have: { post: ["message_state"] } };
 const VISIBLE = "visible";
 const NEWS_NAME = /announce|news|updates/i;
 const SLUG_MAX = 80;
@@ -126,7 +136,7 @@ function collect(c, suffix, row) {
     if (str(row.discussion_type) === "redirect") return;
     c.threads.set(str(row.thread_id), {
       id: str(row.thread_id), nodeId: str(row.node_id), title: str(row.title), firstPostId: str(row.first_post_id),
-      pinned: num(row.sticky) === 1, locked: str(row.discussion_open) === "0", hidden: str(row.discussion_state || VISIBLE) !== VISIBLE || saysHidden(row, OWN_COLUMNS),
+      pinned: num(row.sticky) === 1, locked: str(row.discussion_open) === "0", hidden: str(row.discussion_state) !== VISIBLE || saysHidden(row, OWN_COLUMNS),
     });
   } else if (suffix === "attachment") {
     if (str(row.content_type) !== "post" || num(row.unassociated) === 1) return;
@@ -150,13 +160,14 @@ function collect(c, suffix, row) {
 async function firstPass(reopen, options) {
   const tables = new Set();
   const buckets = new Map();
+  const seen = new SeenColumns();
   const marks = new AddonMarks(ADDONS);
   const want = (t) => splitTable(t, PASS1, options.prefix) !== null || marks.wants(t);
   const onCreateTable = (t, columns) => {
     tables.add(t);
     marks.create(t, columns);
   };
-  for await (const { table, row } of rows(reopen(), want, { onCreateTable })) {
+  for await (const { table, row } of rows(reopen(), want, { onCreateTable, onColumns: seen.hear })) {
     tables.add(table);
     marks.add(table, row);
     const where = splitTable(table, PASS1, options.prefix);
@@ -170,6 +181,7 @@ async function firstPass(reopen, options) {
   }
   const prefix = pickPrefix(tables, CORE, XENFORO_DEFAULT_PREFIX, "XenForo", options.prefix);
   needPermissionTables(tables, prefix, [...XENFORO_PERMISSION_TABLES, "node"], "XenForo");
+  needColumns(seen, prefix, COLUMNS, "XenForo");
   const data = buckets.get(prefix) ?? emptyCollected();
   options.onAddons?.(tables.has(`${prefix}addon`) ? data.addons : null);
   hideMarked(data.threads, marks.marked("topic", prefix));
@@ -237,7 +249,7 @@ export async function* readXenforo(reopen, options = {}) {
   const orderer = new TopicOrderer();
   const emit = (posts) => posts.forEach((p) => out.post(p));
 
-  for await (const { row } of rows(reopen(), new Set([`${prefix}post`]))) {
+  for await (const { row } of rows(reopen(), new Set([`${prefix}post`]), { onColumns: columnsNeeded(prefix, POST_COLUMNS, "XenForo") })) {
     const id = str(row.post_id);
     const thread = data.threads.get(str(row.thread_id));
     if (!thread) {
@@ -262,7 +274,7 @@ function convertPost(row, thread, place, ctx) {
   const id = str(row.post_id);
   const isFirst = id === thread.firstPostId;
   const extras = threadStartExtras(thread, ctx.stubs);
-  if (thread.hidden || str(row.message_state || VISIBLE) !== VISIBLE || ctx.markedPosts.has(id) || saysHidden(row, OWN_COLUMNS)) {
+  if (thread.hidden || str(row.message_state) !== VISIBLE || ctx.markedPosts.has(id) || saysHidden(row, OWN_COLUMNS)) {
     ctx.out.missing({ kind: "post", reason: "unsupported", sourceId: id, place: place.name, detail: thread.hidden ? TOPIC_HIDDEN_DETAIL : HIDDEN_DETAIL });
     return isFirst ? ctx.orderer.firstGone(thread.id, thread.title, extras) : [];
   }
