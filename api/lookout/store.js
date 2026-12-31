@@ -23,6 +23,7 @@ import { BOT_NAMES_SQL } from "../ai/bots.js";
 import { rows, wroteRow } from "../core/db.js";
 import { ROLE_MEMBER_DB } from "../core/roles.js";
 import { publicChainSql } from "../core/visibility.js";
+import { wordsSql } from "../core/described.js";
 import { reportReason } from "./decide.js";
 
 const VERSION = "lookout/v1";
@@ -37,7 +38,7 @@ const MAX_SAVE_TRIES = 16;
 
 /** By a member (not staff, not an AI helper), and something a guest can read right now. */
 const READABLE_SQL = `u.role = '${ROLE_MEMBER_DB}' AND u.username_key NOT IN (${BOT_NAMES_SQL}) AND ${publicChainSql("p")}`;
-const COLUMNS = "SELECT p.id, p.body, p.author_id, p.created_at, p.staged_at, u.created_at AS user_created, " +
+const COLUMNS = `SELECT p.id, ${wordsSql("p")} AS body, p.author_id, p.created_at, p.staged_at, u.created_at AS user_created, ` +
   `CASE WHEN ${READABLE_SQL} THEN 1 ELSE 0 END AS readable `;
 const FRESH_SQL = COLUMNS + "FROM posts p JOIN users u ON u.id = p.author_id WHERE p.id > ? ORDER BY p.id LIMIT ?";
 // CROSS JOIN pins the join order: start from the small table and look each

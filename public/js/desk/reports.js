@@ -23,7 +23,7 @@ import { el } from "../core/dom.js";
 import { t } from "../core/i18n.js";
 import { botChip } from "../core/people.js";
 import { banForm, hideRecentForm, peekToggle, reasonForm } from "./member-tools.js";
-import { actionButton, actions, dateTime, empty, oneButtonForm } from "./parts.js";
+import { actionButton, actions, dateTime, empty, oneButtonForm, pictureWords } from "./parts.js";
 import { deskPart, pickView, viewSwitch } from "./views.js";
 
 // Whoever claims a report handles it; any other staff member can let it go.
@@ -48,6 +48,7 @@ function postReport(report, samePost, viewer) {
     el("div", { class: "report-claim" }, claim(report)),
     samePost > 1 && el("p", { class: "report-repeat", data: { count: samePost }, text: t("desk.reports.repeat", { count: samePost }) }),
     el("a", { href: `/posts/${post.id}`, text: t("desk.reports.postBy", { username: post.author.username, body: post.body }) }),
+    pictureWords(post.pictureDescriptions),
     peekToggle(post.author.id),
     actions(
       decide("dismiss", "desk.reports.dismiss", "button button-secondary", "check"),

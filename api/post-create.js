@@ -19,8 +19,8 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Writing a post or a reply:
-//   POST /api/posts               { body, board?, gifIds? }
-//   POST /api/posts/:id/replies   { body, gifIds? }
+//   POST /api/posts               { body, board?, gifIds?, descriptions? }
+//   POST /api/posts/:id/replies   { body, gifIds?, descriptions? }
 // or the same fields as a form, with the files under "images".
 //
 // Replies go two deep: under the post, or under a reply to it. A post with
@@ -42,6 +42,7 @@ import { ACTIVE_BAN_SQL, canViewPost } from "./core/visibility.js";
 import { assertNewUserLimits } from "./newuser-limits.js";
 import { HELD_BACK_SQL, mustWaitForStaff, queueForStaff, waitingReply } from "./post-approvals.js";
 import { noteNewOrReturning } from "./post-notices.js";
+import { withDescriptions } from "./picture-descriptions.js";
 import { pingAboutPost, pingAboutReply } from "./post-pings.js";
 import { earlierTry, fingerprintOf, replayKey, replayed } from "./post-replay.js";
 import { afterTextStored, readPostText, reportWatchedWords } from "./post-text.js";
@@ -57,7 +58,8 @@ async function readDraft(request, env, user, key, name) {
   const sent = await readComposed(request, env, user, earlier && Number(earlier.id));
   if (sent.files.length) await assertNotKidAccount(env, user.id);
   const text = await readPostText(env, request, user, sent.fields, { name, canHold: true });
-  return { ...sent, ...text, key };
+  const { hold, flagged, ...pictures } = await withDescriptions(env, request, user, sent);
+  return { ...sent, ...text, ...pictures, hold: text.hold || hold, flagged: [...new Set([...text.flagged, ...flagged])], key };
 }
 
 /** A repeat of a try that worked costs nothing; anything else uses up the member's limits. */

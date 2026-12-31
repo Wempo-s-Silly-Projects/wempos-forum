@@ -27,6 +27,7 @@ import { t } from "../core/i18n.js";
 import { isNetworkFailure, queueReply } from "../core/outbox.js";
 import { navigate, rerender } from "../core/router.js";
 import { prepareImageUploads } from "../core/upload-prep.js";
+import { describedAs } from "./describe.js";
 import { emptyDraft, finishDraft } from "./drafts.js";
 import { attachedTo } from "./pictures.js";
 
@@ -39,8 +40,8 @@ const OTHER_WORDS = /Idempotency-Key was already used for a different submission
 const tries = new WeakMap();
 
 /** What makes it the same post. Pictures count as they were picked, before they're made smaller. */
-export const signature = ({ body, board = null, targetId = null, files, gifs }) =>
-  JSON.stringify([body, board, targetId, files.map(({ name, size, type, lastModified }) => [name, size, type, lastModified]), gifs]);
+export const signature = ({ body, board = null, targetId = null, files, gifs, descriptions = [] }) =>
+  JSON.stringify([body, board, targetId, files.map(({ name, size, type, lastModified }) => [name, size, type, lastModified]), gifs, descriptions]);
 
 function keyFor(form, draft) {
   const signed = signature(draft);
@@ -73,7 +74,7 @@ async function addPoll(postId, poll) {
 
 async function sendPost(form, text) {
   const { files, gifs, poll } = attachedTo(form);
-  const made = await send(form, "/api/posts", { body: text("body"), board: form.dataset.board || text("board") || null, files, gifs });
+  const made = await send(form, "/api/posts", { body: text("body"), board: form.dataset.board || text("board") || null, files, gifs, ...describedAs(form, { files, gifs }) });
   const pollIsOn = !poll || await addPoll(made.id, poll);
   // A post that waits for staff can't be opened yet.
   await navigate(made.held ? "/" : `/posts/${made.id}`);
@@ -99,7 +100,7 @@ async function keepForLater(form, draft, noAnswer) {
 async function sendReply(form, text) {
   const { files, gifs } = attachedTo(form);
   const targetId = Number(form.dataset.postId);
-  const draft = { body: text("body"), targetId, files, gifs };
+  const draft = { body: text("body"), targetId, files, gifs, ...describedAs(form, { files, gifs }) };
   let made;
   try {
     made = await send(form, `/api/posts/${targetId}/replies`, draft);

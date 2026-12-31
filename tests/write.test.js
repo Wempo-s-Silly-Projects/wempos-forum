@@ -26,6 +26,7 @@ import { isShouting, sentenceCase } from "../public/js/write/caps.js";
 import { draftKey, readable } from "../public/js/write/draft-store.js";
 import { placeOf } from "../public/js/write/edit.js";
 import { findEmoji, unpack, withTone } from "../public/js/write/emoji-picker.js";
+import { answerTo } from "../public/js/write/describe.js";
 import { formattedHtml } from "../public/js/write/field.js";
 import { arrange } from "../public/js/write/gallery.js";
 import { bestMatches, mentionAt } from "../public/js/write/mentions.js";
@@ -109,7 +110,15 @@ test("the same post keeps its key, a changed one doesn't", () => {
   const picture = { name: "a.png", size: 5, type: "image/png", lastModified: 1 };
   const post = { body: "hi", board: "general", files: [picture], gifs: [] };
   assert.equal(signature(post), signature({ ...post, files: [{ ...picture }] }));
-  for (const change of [{ body: "ho" }, { board: "help" }, { targetId: 4 }, { files: [] }, { gifs: ["x"] }]) assert.notEqual(signature(post), signature({ ...post, ...change }));
+  for (const change of [{ body: "ho" }, { board: "help" }, { targetId: 4 }, { files: [] }, { gifs: ["x"] }, { descriptions: ["a cat"] }]) assert.notEqual(signature(post), signature({ ...post, ...change }));
+});
+
+test("a computer's words stay marked until the writer says something about them", () => {
+  assert.equal(answerTo({ draft: null, agreed: false, text: "a cat" }), null);
+  assert.equal(answerTo({ draft: "a dog", agreed: false, text: "a dog" }), "kept");
+  assert.equal(answerTo({ draft: "a dog", agreed: true, text: "a dog" }), "agreed");
+  assert.equal(answerTo({ draft: "a dog", agreed: true, text: "a cat" }), "changed");
+  assert.equal(answerTo({ draft: "a dog", agreed: false, text: "" }), null);
 });
 
 test("the emoji list is what Unicode's file says", () => {

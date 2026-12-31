@@ -121,9 +121,9 @@ export const EXPORT_SECTIONS = Object.freeze([
   // Ids only: the page fetches each image itself. Picked GIFs are someone else's.
   {
     name: "uploads", cap: 500,
-    sql: `SELECT id, post_id, status, ${mimeSql("attachments")} AS mime, created_at FROM attachments WHERE created_by = ?1 AND source_kind <> 'gif' ` +
+    sql: `SELECT id, post_id, status, ${mimeSql("attachments")} AS mime, created_at, description FROM attachments WHERE created_by = ?1 AND source_kind <> 'gif' ` +
       "AND status <> 'rejected' ORDER BY created_at DESC, id DESC",
-    shape: (row) => ({ id: row.id, postId: Number(row.post_id), status: row.status, mime: row.mime, uploadedAt: iso(row.created_at) }),
+    shape: (row) => ({ id: row.id, postId: Number(row.post_id), status: row.status, mime: row.mime, description: row.description ?? null, uploadedAt: iso(row.created_at) }),
   },
   {
     name: "drafts", cap: 1000,

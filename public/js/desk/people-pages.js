@@ -26,7 +26,7 @@ import { form, inputField } from "../core/forms.js";
 import { t } from "../core/i18n.js";
 import { roleChip } from "../core/people.js";
 import { unbanForm } from "./member-tools.js";
-import { actions, button, dateOnly, dateTime, empty, errorText, list, muted, oneButtonForm, outcomeLabel, statusLine, whileBusy } from "./parts.js";
+import { actions, button, dateOnly, dateTime, empty, errorText, list, muted, oneButtonForm, outcomeLabel, pictureWords, statusLine, whileBusy } from "./parts.js";
 
 const NAME_LENGTH = 24;
 
@@ -133,10 +133,11 @@ export const approvals = waitingRoom({
 
 export const heldPosts = waitingRoom({
   path: "/api/admin/post-approvals", name: "post-approvals", words: "postApprovals",
-  about: ({ id, isReply, preview, createdAt, decidedAt }) => [
+  about: ({ id, isReply, preview, createdAt, decidedAt, pictureDescriptions }) => [
     el("span", { class: "muted", text: ` ${t("postApprovals.meta", {
       kind: t(isReply ? "postApprovals.reply" : "postApprovals.post"), date: dateOnly(decidedAt ?? createdAt) })}` }),
     el("p", { class: "post-approvals-preview", text: preview }),
+    pictureWords(pictureDescriptions),
     el("a", { href: `/posts/${id}`, text: t("postApprovals.open") }),
   ],
 });

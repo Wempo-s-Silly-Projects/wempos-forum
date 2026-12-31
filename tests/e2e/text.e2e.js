@@ -180,14 +180,22 @@ test("a tick in your own post is saved, and one that can't be saved goes back", 
 test("pictures open big; keys walk through them and close gives the keyboard back", async () => {
   const { page, troubles, close } = await open(await visitor());
   await page.route("**/api/attachments/*", (route) => route.fulfill({ body: PIXEL, contentType: "image/png" }));
-  await showPictures(page, [1, 2, 3].map((id) => ({ id, version: "a", mime: "image/png", width: 1, height: 1, awaiting: id === 3 })));
+  await showPictures(page, [1, 2, 3].map((id) => ({ id, version: "a", mime: "image/png", width: 1, height: 1, awaiting: id === 3, description: id === 3 ? null : `cat ${id}`, descriptionIsDraft: id === 2 })));
   assert.equal(await page.locator(".attachment-pending").count(), 1);
   const [buttons, dialog] = [page.locator(".attachment-expand"), page.locator("#attachment-lightbox")];
   await buttons.first().click();
   await page.locator("#attachment-lightbox[open]").waitFor();
   assert.equal(await dialog.locator(".lightbox-previous").isDisabled(), true);
+  assert.deepEqual(await buttons.evaluateAll((all) => all.map((button) => button.getAttribute("aria-label"))), [
+    "cat 1. view full image 1 of 3", "a computer's guess, nobody checked it: cat 2. view full image 2 of 3", "view full image 3 of 3",
+  ]);
+  const caption = dialog.locator(".lightbox-description");
+  assert.equal(await caption.textContent(), "cat 1");
   await page.keyboard.press("ArrowRight");
+  assert.equal(await caption.textContent(), "a computer's guess, nobody checked it: cat 2");
   await page.keyboard.press("End");
+  assert.equal(await caption.textContent(), "nobody described this picture yet.");
+  assert.equal(await dialog.locator(".lightbox-describe-button").isVisible(), false);
   assert.match(await page.locator("#attachment-lightbox-image").getAttribute("src"), /\/3\?v=a$/);
   await dialog.locator(".lightbox-size").click();
   assert.equal(await dialog.getAttribute("data-size"), "actual");
