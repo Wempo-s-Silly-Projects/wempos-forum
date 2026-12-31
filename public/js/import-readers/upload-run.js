@@ -230,9 +230,24 @@ async function needSample(request, reopen, onBatch) {
 
 const PACKED = "/api/admin/import/packed";
 
+/** Names already in use there. The server looks at a part and says which to ask again. */
+async function refusedNames(names, ask) {
+  const refused = [];
+  for (let left = names; left.length;) {
+    const answer = await ask("names", { names: left });
+    refused.push(...answer.refused);
+    const { unchecked = [] } = answer;
+    if (unchecked.length >= left.length) throw new Error("the server checked no names");
+    left = unchecked;
+  }
+  return refused;
+}
+
 /**
  * Packs a forum that was read (pack-forum.js), sends it and opens it. `request`
- * is { source, communityName, oldSiteUrl, consent, fileBytes, packedId? }.
+ * is { source, communityName, oldSiteUrl, consent, fileBytes, packedId?,
+ * approve?(summary) }: `approve` is asked right before it opens, and a no
+ * leaves everything there, closed. Answers { id, summary, isOpen }.
  */
 export async function sendForum(forum, request, io, onProgress = () => {}) {
   const ask = (path, body) => withRetry(io, () => io.json(`${PACKED}/${path}`, body));
@@ -240,13 +255,14 @@ export async function sendForum(forum, request, io, onProgress = () => {}) {
     source: request.source, communityName: request.communityName, oldSiteUrl: request.oldSiteUrl ?? "", fileBytes: request.fileBytes, consent: request.consent,
   })).id;
   const { summary, pinned } = await packForum(forum, {
-    names: async (names) => (await ask("names", { names })).refused,
+    names: (names) => refusedNames(names, ask),
     reserve: (counts) => ask("reserve", { id, ...counts }),
     rows: (table, text) => withRetry(io, () => io.put(`${PACKED}/rows?id=${id}&table=${table}`, new TextEncoder().encode(text))),
   }, { onProgress });
+  if (request.approve && !(await request.approve(summary))) return { id, summary, isOpen: false };
   onProgress({ step: "open" });
   await ask("open", { id, summary, pinned });
-  return { id, summary };
+  return { id, summary, isOpen: true };
 }
 
 /**

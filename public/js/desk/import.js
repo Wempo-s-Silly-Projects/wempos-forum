@@ -19,41 +19,29 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // "Bring your community in": copies the public history of a Discord server or
-// an old forum into this one, a bit every day. The server does the work; this page shows how far.
+// an old forum into this one. A Discord server or a NodeBB address comes a bit
+// every day: the server does the work and this page shows how far. A backup file
+// is packed right here (import-upload.js) and open the same evening.
 import { api } from "../core/api.js";
 import { el } from "../core/dom.js";
 import { t } from "../core/i18n.js";
 import { claimSection } from "./import-claim.js";
+import { packedForum, reportParts, takeOut } from "./import-packed.js";
 import { importSetup, tokenField } from "./import-setup.js";
-import { BACKUPS, FORUMS, uploadSetup } from "./import-upload.js";
+import { FORUMS, uploadSetup } from "./import-upload.js";
 import { button, count, errorText, labelled, muted, statusLine } from "./parts.js";
 
 const BASE = "/api/admin/import";
 const STATUS = `${BASE}/status`;
+const PACKED = `${BASE}/packed/status`;
 const POLL_MS = 10_000;
 const MB = 1024 * 1024;
 const OVER = ["done", "cancelled", "failed"];
 
-// What couldn't come, in groups people understand (the CSV has every one).
-const LOST = Object.freeze({
-  pictures: ["image_too_big", "image_fetch_failed", "over_size_budget"],
-  files: ["file_not_image"],
-  extras: ["sticker", "custom_emoji_reaction", "embed", "poll"],
-  system: ["system_message", "empty_message"],
-  optedOut: ["opted_out"],
-  places: ["private_place", "voice_or_call"],
-});
 const ACT_ICONS = Object.freeze({ go: "play", resume: "play", pause: "pause", cancel: "x" });
 const PROBLEMS = Object.freeze({
   forum_refused: "forumRefused", bad_token: "token", token_missing: "token", missing_permission: "permission", not_found: "permission", rate_limited: "slow", discord_down: "slow",
 });
-
-/** [[group, how many], ...] without the empty ones; what no group knows is "other". */
-export function lostGroups({ missingTotal, missingByReason = {} }) {
-  const groups = Object.entries(LOST).map(([group, reasons]) => [group, reasons.reduce((sum, reason) => sum + (Number(missingByReason[reason]) || 0), 0)]);
-  const known = groups.reduce((sum, [, lost]) => sum + lost, 0);
-  return [...groups, ["other", (Number(missingTotal) || 0) - known]].filter(([, lost]) => lost > 0);
-}
 
 const line = (key, values) => el("p", { text: t(key, values) });
 const notice = (text) => el("p", { class: "notice", text });
@@ -63,9 +51,6 @@ const bar = (done, total) => {
   return el("progress", { max: most, value: Math.min(done, most) });
 };
 
-const reportParts = (report) => el("div", { class: "import-report" },
-  line("import.report.counts", { posts: count(report.posts), members: count(report.members), missing: count(report.missingTotal) }),
-  el("ul", { class: "import-report-reasons" }, lostGroups(report).map(([group, lost]) => el("li", { text: `${t(`import.lost.${group}`)} · ${count(lost)}` }))));
 const download = () => el("a", { href: `${BASE}/missing.csv`, download: true, text: t("import.report.download") });
 
 function estimate({ source, scan, estimate: guess }) {
@@ -80,8 +65,6 @@ function estimate({ source, scan, estimate: guess }) {
 }
 
 const STATES = {
-  // Cut off part way (the page was closed): the same file carries on.
-  uploading: (job, { started, cancel }) => [notice(t("import.uploading")), job.source in BACKUPS && uploadSetup(job.source, started, job), cancel()],
   scanning: ({ source, scanProgress }, { pause, cancel }) => {
     const { counted = 0, units = 0 } = scanProgress ?? {};
     return [line(source === "nodebb" ? "import.nodebb.scanning" : "import.scanning", { done: count(counted), total: count(units) }), bar(counted, units), pause(), cancel()];
@@ -103,9 +86,9 @@ const STATES = {
     return [problem(lastError), labelled("import-field", t("import.token.label"), token),
       act("import.resume", "resume", () => (token.value ? { token: token.value } : {})), cancel()];
   },
-  done: ({ report, forumUrl }, { again }) => [line("import.doneText"), report && reportParts(report), download(), claimSection(), el("a", { href: "/", text: forumUrl || "/" }), again()],
-  failed: ({ lastError, report }, { again }) => [problem(lastError), ...(report ? [reportParts(report), download()] : []), again()],
-  cancelled: ({ report }, { again }) => [notice(t("import.cancelled")), ...(report ? [reportParts(report), download()] : []), again()],
+  done: ({ report, forumUrl }, { again }) => [line("import.doneText"), report && reportParts("import.report.counts", report), download(), claimSection(), el("a", { href: "/", text: forumUrl || "/" }), again()],
+  failed: ({ lastError, report }, { again }) => [problem(lastError), ...(report ? [reportParts("import.report.counts", report), download()] : []), again()],
+  cancelled: ({ report }, { again }) => [notice(t("import.cancelled")), ...(report ? [reportParts("import.report.counts", report), download()] : []), again()],
 };
 
 function importPage(first) {
@@ -113,13 +96,30 @@ function importPage(first) {
   const status = statusLine("import-status");
   let settingUp = false;
 
+  const packed = el("div");
+  let filling = null; // the packed one that isn't finished
+
   const started = () => {
     settingUp = false;
     return refresh();
   };
+  const paintPacked = (forums) => {
+    filling = forums.find((forum) => forum.status === "filling") ?? null;
+    const done = forums.filter((forum) => forum.status !== "filling");
+    packed.replaceChildren(...done.map((forum) => packedForum(forum, refreshAll)), ...(done.length && first.job?.status !== "done" ? [claimSection()] : []));
+  };
+  /** Cut off part way (the page was closed): the same file carries on. */
+  const carryOn = () => {
+    const cancel = button(t("common.cancel"), "x", async () => {
+      cancel.disabled = true;
+      await takeOut(filling.id).catch((error) => { status.textContent = errorText(error, "import.error.generic"); });
+      await refreshAll();
+    }, "button-link");
+    return el("div", {}, el("h3", { text: filling.name }), notice(t("import.packed.unfinished")), uploadSetup(filling.source, refreshAll, filling), cancel);
+  };
   const showSetup = () => {
     settingUp = true;
-    body.replaceChildren(importSetup(started));
+    body.replaceChildren(filling ? carryOn() : importSetup(refreshAll));
   };
   const act = (words, path, details = () => ({}), look = undefined) => button(t(words), ACT_ICONS[path], async ({ currentTarget }) => {
     currentTarget.disabled = true;
@@ -140,6 +140,10 @@ function importPage(first) {
     again: () => button(t("import.again"), "refresh-cw", showSetup, "button-link"),
   };
   const paint = (job) => {
+    if (filling) {
+      if (!body.querySelector(".import-upload")) showSetup();
+      return;
+    }
     if (settingUp && (!job || OVER.includes(job.status))) return;
     if (!job) return showSetup();
     settingUp = false;
@@ -154,8 +158,19 @@ function importPage(first) {
     }
   }
 
+  /** An import of either kind began, opened or went. */
+  async function refreshAll() {
+    try {
+      paintPacked((await api(PACKED)).forums);
+    } catch (error) {
+      status.textContent = errorText(error, "import.error.generic");
+    }
+    await started();
+  }
+
+  paintPacked(first.forums ?? []);
   paint(first.job);
-  const page = el("div", { class: "community-import" }, muted(t("import.intro")), notice(t("import.untried")), body, status);
+  const page = el("div", { class: "community-import" }, muted(t("import.intro")), notice(t("import.untried")), packed, body, status);
   const timer = setInterval(() => {
     if (!page.isConnected) return clearInterval(timer);
     // A refresh would lose the token, the file or the name somebody is busy with.
@@ -165,4 +180,10 @@ function importPage(first) {
   return page;
 }
 
-export const communityImport = { load: (ask) => ask(STATUS), build: importPage };
+export const communityImport = {
+  load: async (ask) => {
+    const [{ job }, { forums }] = await Promise.all([ask(STATUS), ask(PACKED)]);
+    return { job, forums };
+  },
+  build: importPage,
+};

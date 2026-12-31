@@ -24,6 +24,8 @@
 import { api } from "../core/api.js";
 import { el } from "../core/dom.js";
 import { t, tn } from "../core/i18n.js";
+import { BACKUPS } from "../import-readers/sources.js";
+import { packedReport } from "./import-packed.js";
 import { button, copyText, count, labelled, muted, statusLine, tick, whileBusy } from "./parts.js";
 
 const BASE = "/api/admin/import";
@@ -33,7 +35,6 @@ const COMMAND = "pnpm import:run backup.sql";
 const NEW_TAB = Object.freeze({ target: "_blank", rel: "noopener noreferrer" });
 
 /** Brand names, by the source they stand for. */
-export const BACKUPS = Object.freeze({ phpbb: "phpBB", xenforo: "XenForo", discourse: "Discourse", mybb: "MyBB", flarum: "Flarum" });
 export const FORUMS = Object.freeze({ ...BACKUPS, nodebb: "NodeBB" });
 
 /** Only the forum's own answers are fit to read; the rest is technical. */
@@ -42,19 +43,25 @@ const serverSaid = (error) => (Number(error?.status) > 0 && error.message) || t(
 export const failureText = (error) =>
   (error?.code === "backup_unreadable" ? t("import.upload.badFile") : t("import.upload.failed", { why: serverSaid(error) }));
 
-export function progressText({ pass, passes, bytesRead, totalBytes, posts, members, missing }) {
-  const percent = totalBytes > 0 ? Math.min(100, Math.floor((bytesRead / totalBytes) * 100)) : 0;
-  return t("import.upload.progress", { pass, passes, percent, posts: count(posts), members: count(members), missing: count(missing) });
+/** How far: first the file is read, then the posts are packed and sent. */
+export function howFar({ step, bytesRead = 0, totalBytes = 0, posts = 0, total = 0 }) {
+  const [done, all] = step === "pack" || step === "open" ? [posts, total] : [bytesRead, totalBytes];
+  return { pass: step === "pack" ? 2 : 1, percent: all > 0 ? Math.min(100, Math.floor((done / all) * 100)) : 0 };
 }
 
-/** How runUpload talks to the forum. onJob hears the job's id as soon as there is one. */
-const uploadIo = (onJob) => ({
+export function progressText(progress) {
+  const { posts = 0, members = 0, missing = 0 } = progress;
+  return t("import.upload.progress", { ...howFar(progress), passes: 2, posts: count(posts), members: count(members), missing: count(missing) });
+}
+
+/** How runPackedUpload talks to the forum. onStarted hears the import's id as soon as there is one. */
+const uploadIo = (onStarted) => ({
   async json(path, body) {
     const answer = await api(path, { method: "POST", body });
-    if (path.endsWith("/start") && answer?.jobId) onJob(Number(answer.jobId));
+    if (path.endsWith("/start")) onStarted(Number(answer.id));
     return answer;
   },
-  put: (path, bytes) => api(path, { method: "PUT", body: new Blob([bytes], { type: "application/gzip" }), idempotent: true }),
+  put: (path, bytes) => api(path, { method: "PUT", body: new Blob([bytes], { type: "application/json" }), idempotent: true }),
 });
 
 const addressField = (value = "") => el("input", { type: "url", placeholder: "https://", value });
@@ -130,13 +137,13 @@ function sampleQuestion() {
   };
 }
 
-/** "Use one command instead": the job and its key, which is shown only once. */
+/** "Use one command instead": the import and its key, which is shown only once. */
 function commandBox(details, onMade) {
   const status = statusLine("import-status");
   const make = button(t("import.command.make"), "hammer", () => whileBusy(make, async () => {
     status.textContent = "";
     try {
-      const { key } = await api(`${BASE}/upload/start`, { method: "POST", body: { ...details(), command: true } });
+      const { key } = await api(`${BASE}/packed/start`, { method: "POST", body: { ...details(), command: true } });
       onMade();
       const copy = button(t("import.command.copy"), "copy", async () => {
         status.textContent = t(await copyText(key) ? "import.notice.copied" : ERROR);
@@ -150,13 +157,25 @@ function commandBox(details, onMade) {
   return el("details", { class: "import-command" }, el("summary", { text: t("import.command.title") }), muted(t("import.command.help")), make, status);
 }
 
-/** The steps for a backup file. `job` is an upload that was cut off: the same file carries on. */
-export function uploadSetup(source, started, job) {
-  let jobId = job?.id;
-  let fileBytes = job?.fileBytes;
+/** Everything is up and still closed: what came, what couldn't, and the owner's go. */
+function approval(summary) {
+  const node = el("div", { class: "import-ready" });
+  const answer = new Promise((resolve) => {
+    node.append(packedReport("import.packed.ready", summary), button(t("import.go"), "play", () => resolve(true), "button button-primary"));
+  });
+  return { node, answer };
+}
+
+/**
+ * The steps for a backup file. `begun` is an import that was cut off: the same
+ * file carries on. finished() is told once it is open.
+ */
+export function uploadSetup(source, finished, begun) {
+  let packedId = begun?.id;
+  let fileBytes = begun?.fileBytes;
   const file = el("input", { type: "file", accept: ".sql,.gz,.tgz,.tar,.zip" });
-  const name = el("input", { maxLength: 200, value: job?.communityName ?? "" });
-  const oldSite = addressField(job?.oldSiteUrl);
+  const name = el("input", { maxLength: 200, value: begun?.name ?? "" });
+  const oldSite = addressField(begun?.oldSiteUrl);
   const consent = agreements();
   const addons = addonQuestion();
   const sample = sampleQuestion();
@@ -180,34 +199,42 @@ export function uploadSetup(source, started, job) {
   const send = async (picked) => {
     bar.hidden = false;
     say("import.uploading");
-    const { runUpload } = await import("../import-readers/upload-run.js");
+    const { runPackedUpload } = await import("../import-readers/upload-run.js");
     const io = uploadIo((id) => {
-      jobId = id;
+      packedId = id;
       fileBytes = picked.size;
     });
-    const request = { ...details(), harmlessAddons: addons.harmless(), sampleMatches: sample.answer() === "same", ...(jobId ? { jobId } : {}) };
-    await runUpload(picked, request, io, (progress) => {
-      bar.max = Math.max(1, progress.totalBytes * progress.passes);
-      bar.value = Math.min(bar.max, progress.totalBytes * (progress.pass - 1) + progress.bytesRead);
+    const approve = (summary) => {
+      const { node, answer } = approval(summary);
+      ready.replaceChildren(node);
+      return answer.finally(() => ready.replaceChildren());
+    };
+    const request = { ...details(), harmlessAddons: addons.harmless(), sampleMatches: sample.answer() === "same", approve, ...(packedId ? { packedId } : {}) };
+    bar.max = 200;
+    await runPackedUpload(picked, request, io, (progress) => {
+      const { pass, percent } = howFar(progress);
+      if (progress.step === "open") return;
+      bar.value = (pass - 1) * 100 + percent;
       status.textContent = progressText(progress);
     });
   };
+  const ready = el("div", { "aria-live": "polite" });
   const start = button(t("import.upload.start"), "play", async () => {
     const [picked] = file.files;
     if (!picked) return say("import.upload.file");
-    if (jobId && fileBytes > 0 && picked.size !== fileBytes) return say("import.upload.otherFile");
+    if (packedId && fileBytes > 0 && picked.size !== fileBytes) return say("import.upload.otherFile");
     const compared = sample.answer();
     if (compared === "") return say("import.sample.stopped");
     if (compared === "different" || compared === "unsure") return say("import.sample.no");
-    await whileBusy(start, () => send(picked).then(started, stopped));
+    await whileBusy(start, () => send(picked).then(finished, stopped));
   });
 
   return el("section", { class: "import-step import-upload" },
     el("h3", { icon: "upload", text: t("import.upload.title") }), muted(t("import.upload.help")),
     labelled("import-field", t("import.upload.file"), file), labelled("import-field", t("import.upload.name"), name),
     source !== "discourse" && labelled("import-field", t("import.upload.oldSite"), oldSite),
-    consent.node, addons.node, sample.node, start, bar, status,
-    !job && commandBox(details, () => { start.disabled = true; }));
+    consent.node, addons.node, sample.node, start, bar, status, ready,
+    !begun && commandBox(details, () => { start.disabled = true; }));
 }
 
 /** NodeBB needs no backup: the forum reads what a visitor sees at that address. */

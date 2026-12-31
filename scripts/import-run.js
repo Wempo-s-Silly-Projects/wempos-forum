@@ -22,7 +22,7 @@
 // backup in with one command instead of the owner page (handy for a big
 // file). It asks for the one-time key from the import page, reads the backup
 // on this computer, sends the converted public posts and names (never the
-// file itself), shows what will come over, and starts the import. Run it
+// file itself), shows what will come over, and opens it. Run it
 // again with the same file to carry on after a cut-off. The key is asked
 // for, never an argument, so it stays out of the shell history.
 import { openAsBlob } from "node:fs";
@@ -31,7 +31,7 @@ import { Writable } from "node:stream";
 import { pathToFileURL } from "node:url";
 import { UnknownAddonsError } from "../public/js/import-readers/addons.js";
 import { SampleNeededError } from "../public/js/import-readers/sample.js";
-import { BackupUnreadableError, runUpload } from "../public/js/import-readers/upload-run.js";
+import { BackupUnreadableError, runPackedUpload } from "../public/js/import-readers/upload-run.js";
 import { IMPORT_KEY_HEADER } from "../api/import/upload-key.js";
 
 const USAGE = "usage: pnpm import:run <backup file> <forum address, like https://admin.example.com>";
@@ -59,7 +59,7 @@ function keyedIo(origin, key, fetchImpl) {
   };
   return {
     json: (path, body) => send("POST", path, "application/json", JSON.stringify(body)),
-    put: (path, bytes) => send("PUT", path, "application/gzip", bytes),
+    put: (path, bytes) => send("PUT", path, "application/json", bytes),
   };
 }
 
@@ -88,36 +88,30 @@ async function answered(upload, { say, hidNothing, looksTheSame }) {
 export const sampleLines = (sample) => sample.flatMap(({ board, posts }) => ["", `${board}:`, ...posts.flatMap(({ url, text, replies, reply }) => [
   `  ${url || "(no old address)"}${reply ? "" : ` (${replies} ${replies === 1 ? "reply" : "replies"})`}`, `    ${text.replace(/\s+/g, " ")}`])]);
 
-/** Sends the backup and starts the import. False when the person said no. */
+/** Sends the backup and opens it. False when the person said no. */
 export async function runImport(options) {
   const { file, say } = options;
   const io = keyedIo(forumOrigin(options.forum), options.key.trim(), options.fetchImpl ?? ((url, init) => fetch(url, init)));
-  const job = await io.json("/api/admin/import/upload/attach", { fileBytes: file.size });
-  let counted = null;
-  if (job.status === "scanning") {
-    say(`reading ${job.communityName} (${job.source})...`);
-    const upload = (answers) => runUpload(file, {
-      source: job.source, communityName: job.communityName, oldSiteUrl: job.oldSiteUrl, jobId: job.jobId,
-      consent: { ownerOfForum: true, membersTold: true }, ...answers,
-    }, io, (progress) => {
-      options.onProgress?.(progress);
-      if (progress.pass === progress.passes) counted = progress;
-    });
-    const sent = await answered(upload, options);
-    if (!sent) {
-      say("ok, then this backup can't come over: hidden things could turn public. nothing was sent. you can cancel it on the import page.");
-      return false;
-    }
-    const { estimate: plan } = sent;
-    if (counted) say(`${counted.posts} posts and ${counted.members} members can come over. ${counted.missing} things can't, they'll be listed.`);
-    if (plan) say(`on the free plan that takes about ${plan.days} day${plan.days === 1 ? "" : "s"}.${plan.fits ? "" : ` about ${plan.leftOutMb} MB of pictures won't fit.`}`);
-  } else say("the backup is already uploaded.");
-  if (!(await options.confirm())) {
-    say("ok, nothing started. it's waiting on the import page.");
+  const begun = await io.json("/api/admin/import/packed/attach", { fileBytes: file.size });
+  say(`reading ${begun.communityName} (${begun.source})...`);
+  const approve = (summary) => {
+    const lost = Object.values(summary.missing).reduce((sum, n) => sum + n, 0);
+    say(`everything is up, and nobody can see it yet: ${summary.posts} posts and ${summary.members} members. ${lost} things can't come, they're listed on the import page.`);
+    return options.confirm();
+  };
+  const sent = await answered((answers) => runPackedUpload(file, {
+    source: begun.source, communityName: begun.communityName, oldSiteUrl: begun.oldSiteUrl, packedId: begun.id,
+    consent: { ownerOfForum: true, membersTold: true }, approve, ...answers,
+  }, io, options.onProgress), options);
+  if (!sent) {
+    say("ok, then this backup can't come over: hidden things could turn public. nothing was sent. you can cancel it on the import page.");
     return false;
   }
-  await io.json("/api/admin/import/upload/go", {});
-  say("started! the forum does the rest by itself. you can watch it on the import page.");
+  if (!sent.isOpen) {
+    say("ok, it stays closed. run the same command again to open it, or cancel it on the import page.");
+    return false;
+  }
+  say("it's open! have a look at your forum.");
   return true;
 }
 

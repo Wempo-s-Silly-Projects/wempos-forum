@@ -77,14 +77,19 @@ export async function takeOver(env, id, password) {
 export async function oldMemberSignIn(env, { login, password, keepGoing }) {
   const { turn: first, sealed } = parsePlace(keepGoing);
   const ids = (await packedMemberIds(env, login)).slice(0, MAX_SAME_LOGIN);
+  const tooLate = () => { throw new HttpError(409, "that took too long. try signing in again?"); };
   let needsLink = false;
   for (let turn = first; turn < ids.length; turn += 1) {
     const stored = await oldHashOf(env, ids[turn]);
+    const work = turn === first ? sealed : undefined;
+    // Work that belongs to nothing isn't a step, and only real steps get past
+    // the limit on tries (session.js). So it ends here.
+    if (!stored && work !== undefined) tooLate();
     if (!stored) continue;
-    const answer = await checkOldPassword(stored, password, turn === first ? sealed : undefined, env);
+    const answer = await checkOldPassword(stored, password, work, env);
     if (!answer.done) return { keepGoing: `${turn}.${answer.sealed}` };
     if (answer.ok) return { user: await takeOver(env, ids[turn], password) };
-    if (answer.expired) throw new HttpError(409, "that took too long. try signing in again?");
+    if (answer.expired) tooLate();
     needsLink ||= answer.needsLink === true;
   }
   if (needsLink) {

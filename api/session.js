@@ -338,7 +338,7 @@ async function login(request, env) {
   // Old forums allowed names ours doesn't, with spaces and accents.
   const isName = isOldLogin ? username.length > 0 && username.length <= MAX_OLD_LOGIN : isValidUsername(username);
   if (!isName || password.length < 1 || password.length > 128) throw new HttpError(400, "enter your username and password.");
-  if (!isNextStep) await rateLimit(request, env, "login", "account:" + username.toLowerCase());
+  if (!isNextStep) await rateLimit(request, env, "login", "account:" + username.normalize("NFC").toLowerCase());
   let user;
   if (isOldStep) {
     const old = await oldMemberSignIn(env, { login: username, password, keepGoing: body.keepGoing });

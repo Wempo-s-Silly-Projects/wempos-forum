@@ -41,23 +41,24 @@ export async function newImportKey(sessionHash) {
 
 export const hasImportKey = (request) => request.headers.has(IMPORT_KEY_HEADER);
 
-async function opens(database, job, key) {
-  if (!/^[A-Za-z0-9_-]{43}$/.test(key) || !job || !isUploaded(job.source) || !["scanning", "scanned"].includes(job.status)) return false;
-  const { keyHash, keyUntil, keySession, createdBy } = job.settings;
-  if (keyUntil <= nowSeconds() || !equalConstantTime(await sha256Hex(key), keyHash)) return false;
+/** Does this request's key fit { keyHash, keyUntil, keySession, createdBy }? */
+export async function keyOpens(request, database, { keyHash, keyUntil, keySession, createdBy }) {
+  const key = request.headers.get(IMPORT_KEY_HEADER) ?? "";
+  if (!/^[A-Za-z0-9_-]{43}$/.test(key) || !(keyUntil > nowSeconds()) || !equalConstantTime(await sha256Hex(key), keyHash)) return false;
   const maker = await database.prepare(
     "SELECT u.role FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ? AND u.id = ?",
   ).bind(keySession, nowSeconds(), createdBy).first();
   return maker?.role === "admin"; // what the table calls the owner
 }
 
+export const refuseKey = () => refuse(401, "import_key", "that key doesn't work (anymore). sign in, cancel this import on the import page and make a new command.");
+
 /** The job this request's key opens. Every no is the same no. */
 export async function jobForKey(request, env) {
   await rateLimit(request, env, "write");
   const job = await latestJob(db(env));
-  if (!(await opens(db(env), job, request.headers.get(IMPORT_KEY_HEADER) ?? ""))) {
-    refuse(401, "import_key", "that key doesn't work (anymore). sign in, cancel this import on the import page and make a new command.");
-  }
+  const takesKeys = job && isUploaded(job.source) && ["scanning", "scanned"].includes(job.status);
+  if (!takesKeys || !(await keyOpens(request, db(env), job.settings))) refuseKey();
   await assertNotBanned(env, job.settings.createdBy);
   return job;
 }

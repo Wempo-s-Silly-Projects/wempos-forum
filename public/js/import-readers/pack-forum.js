@@ -191,7 +191,7 @@ export async function readForum(batches, onProgress = () => {}) {
       forum.images += post.images?.length ?? 0;
       await forum.piles.add(post);
     }
-    onProgress({ step: "read", posts: forum.piles.posts, members: forum.members.list.length });
+    onProgress({ step: "read", posts: forum.piles.posts, members: forum.members.list.length, missing: forum.missing.length });
   }
   return forum;
 }
@@ -263,7 +263,7 @@ export async function packForum(forum, server, { onProgress = () => {}, now = Ma
     for (const name of new Set([source.sourceTopicId, ...(source.sourceTopicAliases ?? [])].filter(Boolean))) links.topic.add(String(name), root.id);
     for (const scope of ["all", `board:${place.board}`, ...tags.map((tag) => `tag:${tag}`)]) listed(scope, root.id, active);
     if (source.pinned) pinned.push(root.id);
-    onProgress({ step: "pack", posts: nextId - firstPost, total });
+    onProgress({ step: "pack", posts: nextId - firstPost, total, members: members.list.length, missing: missing.length });
   }
   await sendPacks("threads", await threads.finish());
   await sendPacks("cards", await cards.finish());
