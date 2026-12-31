@@ -19,20 +19,26 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 //! Wempo's Forum in a terminal: the experimental Rust version of clients/cli.
-//! Both read the same commands.txt. Only here in Node: browse and completion.
+//! Both read the same commands.txt. Only in Node: browse, completion and update.
 
 mod commands;
+mod extras;
 mod forum;
 mod markdown;
+mod newcomer;
+mod offline;
 mod pass_on;
 mod show;
 mod values;
+mod words;
+mod writing;
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::io::{stderr, stdin, stdout, BufRead, IsTerminal, Read, Write};
 use std::path::PathBuf;
 use std::process::{Command as Program, ExitCode, Stdio};
+use std::sync::OnceLock;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::{json, Map, Value};
@@ -43,6 +49,7 @@ use commands::{
     Raw,
 };
 use forum::{drop_session, is_signed_in, read_kept, save, Forum, FORUMS};
+use offline::forget_offline;
 use pass_on::{quote_line, share_page};
 use show::{clean_text, safe_json, Show};
 use values::{build_request, fill, read_all, read_post, Body, Help, Request, Typed};
@@ -59,6 +66,10 @@ fn now() -> i64 {
 }
 fn at_keyboard() -> bool {
     stdin().is_terminal() && stderr().is_terminal()
+}
+
+fn has_looks() -> bool {
+    stdout().is_terminal() && std::env::var_os("NO_COLOR").is_none_or(|value| value.is_empty())
 }
 
 /// Prints a line. A reader that left early, like `head`, is fine.
@@ -312,7 +323,12 @@ impl Cli {
 
     /// Asks which version this forum runs. Once a day is enough.
     fn ask_version(&self) -> Fine<()> {
-        let version = one_line(&self.forum.version()?, 40);
+        let version = match self.forum.version() {
+            Ok(said) => one_line(&said, 40),
+            // Without a line, what it said last time will do.
+            Err(error) if error.is_offline => return Ok(()),
+            Err(error) => return Err(error),
+        };
         let (at, mut forums) = known_forums()?;
         let about = forums
             .entry(self.forum.site.clone())
@@ -399,13 +415,14 @@ impl Cli {
         }
         let there = Forum::new(site.clone())?;
         if what == "remove" {
-            if is_signed_in(&site)? {
+            if there.kept("cookie").is_some() {
                 // Signed out there too, when it answers.
                 let _ = there.post("/api/auth/logout", json!({}));
             }
             forums.shift_remove(&site);
             keep_forums(if at == site { HOME } else { &at }, forums)?;
             drop_session(&site)?;
+            forget_offline(&site)?;
             say(&format!("forgot {site}."));
             return Ok(());
         }
@@ -443,16 +460,26 @@ impl Cli {
         if self.options.json {
             return say(&safe_json(value));
         }
-        let looks = stdout().is_terminal()
-            && std::env::var_os("NO_COLOR").is_none_or(|value| value.is_empty());
-        say(&Show {
+        say(&self.lines(value).join("\n"));
+    }
+
+    fn lines(&self, value: &Value) -> Vec<String> {
+        Show {
             now: now(),
             spoilers: self.options.spoilers,
-            looks,
-            me: self.forum.kept("me").and_then(|id| id.parse().ok()),
+            looks: has_looks(),
+            me: self.forum.me(),
+            words: &self.forum.words.borrow(),
         }
         .lines(value)
-        .join("\n"));
+    }
+
+    fn bold(&self, text: &str) -> String {
+        if has_looks() {
+            format!("\u{1b}[1m{text}\u{1b}[22m")
+        } else {
+            text.into()
+        }
     }
 
     fn open_page(&self, path: &str) -> Fine<()> {
@@ -657,6 +684,9 @@ impl Cli {
             "WEB" => return self.open_page(&command.path),
             _ => {}
         }
+        if !self.options.json {
+            self.load_words()?;
+        }
         self.check(command, None, "that")?;
         for arg in command.args.iter().filter(|arg| arg.is_option) {
             let option = format!("--{}", arg.name);
@@ -685,6 +715,11 @@ impl Cli {
             }
             values.insert(arg.name.clone(), Typed::Json(json!(text)));
         }
+        self.proofread_body(command, &mut values)?;
+        // The owner may have picked another view for the front page.
+        if command.words[0] == "feed" && values.is_empty() && self.is_home_new()? {
+            values.insert("new".into(), Typed::Json(json!("new")));
+        }
         if command.asks_first && !self.options.yes {
             if !at_keyboard() {
                 return oops(format!("{}. sure? add --yes if you're sure.", command.help));
@@ -698,31 +733,86 @@ impl Cli {
         if command.method == "SAVE" {
             return self.save(command, &raw, &values);
         }
+        // A key gets its answer about you somewhere else.
+        if self.forum.has_key() && command.path == "/api/session" {
+            self.show(&self.forum.session()?);
+            return Ok(());
+        }
         let request = build_request(command, &values, &self.fixed(command)?);
-        match self.forum.ask(&request, "application/json") {
-            Ok(reply) => self.show(&without_token(reply.body)),
+        let me = self.forum.me();
+        let key = uuid::Uuid::new_v4().to_string();
+        match self
+            .forum
+            .ask_once(&request, "application/json", Some(&key))
+        {
+            Ok(reply) => {
+                let body = without_token(reply.body);
+                self.show(&body);
+                self.keep(command, &values, &body)?;
+            }
+            Err(error)
+                if error.is_offline && self.without_line(command, &values, &request, &key)? =>
+            {
+                return Ok(())
+            }
             Err(error) if error.is_no_address => return oops("this forum doesn't have that."),
             Err(error) if error.code == "not_found" && !command.path.contains('{') => {
                 return oops("this forum has that switched off.")
             }
             Err(error) => return self.guest_page(command, &values, error),
         }
-        Ok(())
+        // The sign-in ran out: nobody else gets to read what was kept.
+        if me.is_some() && self.forum.me().is_none() {
+            forget_offline(&self.forum.site)?;
+        }
+        self.catch_up()
     }
 
     fn itself(&self, command: &Command, raw: &Raw) -> Fine<()> {
         let typed = |name: &str| raw.get(name).and_then(|values| values.first()).cloned();
-        match command.words[0].as_str() {
-            "forums" => self.forums(
-                command.words.get(1).map(String::as_str),
-                &typed("address").unwrap_or_default(),
-            ),
+        let (name, what) = (
+            command.words[0].as_str(),
+            command.words.get(1).map(String::as_str),
+        );
+        if !self.options.json && !["signout", "forums"].contains(&name) {
+            self.load_words()?;
+        }
+        match name {
+            "home" => self.home(),
+            "tips" => self.tips(what),
+            "tour" => {
+                self.tour();
+                Ok(())
+            }
+            "searches" => self.show_searches(what),
+            "mention" => self.mention(&typed("name").unwrap_or_default()),
+            "emoji" => {
+                let input = typed("words").or(typed("group")).or(typed("tone"));
+                self.emoji(what, input.as_deref())
+            }
+            "language" => self.language(typed("code").as_deref()),
+            "offline" => self.offline(what, typed("number").as_deref()),
+            "forums" => self.forums(what, &typed("address").unwrap_or_default()),
+            "signin" if raw.contains_key("key") => self.use_key(command),
             "signin" => self.sign_in(typed("username")),
             "signout" => {
-                let told = self.forum.post("/api/auth/logout", json!({}));
+                // A key has no session to end. It's deleted on the website.
+                let has_key = self.forum.has_key();
+                // First: the forum's answer already clears who you are.
+                self.forget_searches()?;
+                forget_offline(&self.forum.site)?;
+                let told = if has_key {
+                    Ok(Value::Null)
+                } else {
+                    self.forum.post("/api/auth/logout", json!({}))
+                };
                 self.forum.forget()?;
                 told?;
-                say("signed out. bye!");
+                say(if has_key {
+                    "signed out. the key still works elsewhere until you delete it on the website."
+                } else {
+                    "signed out. bye!"
+                });
                 Ok(())
             }
             "help" => self.help(&typed("words").unwrap_or_default()),
@@ -811,6 +901,34 @@ impl Cli {
         Ok(())
     }
 
+    /// Asked for like a password: it opens the same door.
+    fn use_key(&self, command: &Command) -> Fine<()> {
+        let whoami = Command {
+            method: "GET".into(),
+            path: "/api/key/whoami".into(),
+            ..command.clone()
+        };
+        self.check(&whoami, None, "API keys")?;
+        if self.forum.me().is_some() {
+            return oops("you're already signed in here. sign out first: signout");
+        }
+        let user = self
+            .forum
+            .use_key(ask_secret("your API key:", false)?.trim())?;
+        let scopes: Vec<&str> = user["scopes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .collect();
+        say(&clean_text(&format!(
+            "hi {} :3 this key can: {}.",
+            user["username"].as_str().unwrap_or_default(),
+            scopes.join(", ")
+        )));
+        Ok(())
+    }
+
     fn help(&self, words: &str) -> Fine<()> {
         let wanted: Vec<String> = words
             .to_lowercase()
@@ -883,7 +1001,7 @@ impl Cli {
             .unwrap_or_default();
         let reply = self.forum.post(
             &format!("/api/posts/{under}/replies"),
-            json!({ "body": text }),
+            json!({ "body": self.proofread(text)? }),
         )?;
         self.show(&reply);
         Ok(())
@@ -956,10 +1074,8 @@ impl Cli {
         let session = self.forum.session()?;
         if !session["user"].is_object() {
             return Err(Oops {
-                message: "sign in first: signin".into(),
                 status: 401,
-                code: String::new(),
-                is_no_address: false,
+                ..Oops::new("sign in first: signin")
             });
         }
         let unread = session["unreadNotifications"].as_i64().unwrap_or(0);
@@ -1002,14 +1118,50 @@ fn start() -> Fine<()> {
     if options.help || rest.is_empty() {
         rest.insert(0, "help".into());
     }
-    Cli::new(site, options)?.run(&rest)
+    let cli = Cli::new(site, options)?;
+    if cli.has("POST /api/client-errors") {
+        let _ = CRASHES_GO_TO.set(cli.forum.site.clone());
+    }
+    cli.run(&rest)
+}
+
+/// A forum that counts crashes, once we know which one it is.
+static CRASHES_GO_TO: OnceLock<String> = OnceLock::new();
+/// The line of this program that broke.
+static BROKE_AT: OnceLock<String> = OnceLock::new();
+
+/// Like clients/cli/src/crash.js: only which line broke. Not even what it
+/// said, because that can hold what you typed.
+fn crash_report(place: &str) -> Value {
+    json!({ "build": forum::CLIENT, "kind": "window-error", "route": "home", "message": "panic", "stack": format!("at ? ({place})") })
+}
+
+/// Sent without anything that says who you are. DO_NOT_TRACK=1 turns it off.
+fn send_crash() {
+    let is_off =
+        std::env::var("DO_NOT_TRACK").is_ok_and(|value| !["", "0"].contains(&value.as_str()));
+    if let (false, Some(site), Some(place)) = (is_off, CRASHES_GO_TO.get(), BROKE_AT.get()) {
+        forum::send_crash(site, &crash_report(place));
+    }
 }
 
 fn main() -> ExitCode {
-    match start() {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
+    std::panic::set_hook(Box::new(|broke| {
+        let place = broke.location().map_or_else(String::new, |at| {
+            let file = at.file().rsplit(['/', '\\']).next().unwrap_or_default();
+            format!("{file}:{}:{}", at.line(), at.column())
+        });
+        eprintln!("something in this program broke at {place}. that's our bug, not you. tell us at https://github.com/Wempo-s-Silly-Projects/wempos-forum/issues");
+        let _ = BROKE_AT.set(place);
+    }));
+    match std::panic::catch_unwind(start) {
+        Ok(Ok(())) => ExitCode::SUCCESS,
+        Ok(Err(error)) => {
             eprintln!("{}", clean_text(&error.message));
+            ExitCode::FAILURE
+        }
+        Err(_) => {
+            send_crash();
             ExitCode::FAILURE
         }
     }

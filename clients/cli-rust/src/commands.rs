@@ -28,22 +28,22 @@ use serde_json::Value;
 pub const CATALOGUE: &str = include_str!("../../cli/commands.txt");
 
 /// Something the person can do something about: shown as one line.
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct Oops {
     pub message: String,
     pub status: u16,
     pub code: String,
     /// An older forum said that address isn't there at all.
     pub is_no_address: bool,
+    /// No answer came at all.
+    pub is_offline: bool,
 }
 
 impl Oops {
     pub fn new(message: impl Into<String>) -> Self {
         Self {
             message: message.into(),
-            status: 0,
-            code: String::new(),
-            is_no_address: false,
+            ..Self::default()
         }
     }
 }

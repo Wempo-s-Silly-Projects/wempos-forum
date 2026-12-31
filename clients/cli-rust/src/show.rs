@@ -21,10 +21,11 @@
 //! Turns an answer of the forum into lines of text. The same as
 //! clients/cli/src/show.js, and tested on the same examples.
 
-use serde_json::{Map, Value};
+use serde_json::{json, Map, Value};
 
 use crate::markdown::mask_spoilers;
 use crate::values::seconds_of;
+use crate::words::Words;
 
 const HIDDEN_KEYS: [&str; 10] = [
     "csrfToken",
@@ -77,7 +78,8 @@ pub fn safe_json(value: &Value) -> String {
     })
 }
 
-pub fn relative_time(value: &Value, now: i64) -> String {
+/// "3h ago" or "in 2d". `value` is a date or seconds since 1970.
+pub fn relative_time(value: &Value, now: i64, words: &Words) -> String {
     let Some(at) = value
         .as_i64()
         .or_else(|| value.as_str().and_then(seconds_of))
@@ -85,7 +87,15 @@ pub fn relative_time(value: &Value, now: i64) -> String {
         return clean_text(&plain(value));
     };
     let away = (now - at).abs();
-    let Some((seconds, unit)) = STEPS.iter().find(|(seconds, _)| away >= *seconds) else {
+    let step = STEPS.iter().find(|(seconds, _)| away >= *seconds);
+    if !words.is_english() {
+        let (seconds, unit) = step.unwrap_or(&(i64::MAX, "s"));
+        let ahead = if at > now { 1 } else { -1 };
+        if let Some(said) = words.time(ahead * (away / seconds), unit) {
+            return said;
+        }
+    }
+    let Some((seconds, unit)) = step else {
         return "just now".into();
     };
     let count = format!("{}{unit}", away / seconds);
@@ -135,15 +145,16 @@ fn spaced(key: &str) -> String {
     clean_text(&words)
 }
 
-pub struct Show {
+pub struct Show<'a> {
     pub now: i64,
     pub spoilers: bool,
     pub looks: bool,
     /// The id of who's looking.
     pub me: Option<i64>,
+    pub words: &'a Words,
 }
 
-impl Show {
+impl Show<'_> {
     fn text(&self, value: &Value) -> String {
         let text = plain(value);
         clean_text(&if self.spoilers {
@@ -159,6 +170,38 @@ impl Show {
             text
         }
     }
+    fn ago(&self, value: &Value) -> String {
+        relative_time(value, self.now, self.words)
+    }
+    fn say(&self, key: &str, english: &str) -> String {
+        self.text(&json!(self.words.say(
+            &format!("render.{key}"),
+            english,
+            &[]
+        )))
+    }
+    /// "3 likes", or in another language what the website says: a whole text, or its button's word.
+    fn count(&self, key: &str, number: i64, one: &str, more: &str) -> String {
+        let english = many(number, one, more);
+        if self.words.is_english() {
+            return english;
+        }
+        self.text(&json!(self.words.many(key, number, &english)))
+    }
+    /// Ours, which reads better in English than the website's.
+    fn english_or(&self, key: &str, ours: &str) -> String {
+        if self.words.is_english() {
+            ours.into()
+        } else {
+            self.say(key, ours)
+        }
+    }
+    fn label(&self, key: &str, number: i64, one: &str, more: &str) -> String {
+        if self.words.is_english() {
+            return many(number, one, more);
+        }
+        format!("{}: {number}", self.say(key, more))
+    }
     fn heading(&self, key: &str) -> String {
         self.look(1, format!("{}:", spaced(key)))
     }
@@ -169,7 +212,7 @@ impl Show {
         if is_time_key(key)
             && (value.is_string() || value.as_f64().is_some_and(|number| number > 1e9))
         {
-            return relative_time(value, self.now);
+            return self.ago(value);
         }
         self.text(value)
     }
@@ -194,16 +237,18 @@ impl Show {
                 "[{}] {} ({}){you}",
                 self.text(&option["id"]),
                 self.text(&option["label"]),
-                many(option["count"].as_i64().unwrap_or(0), "vote", "votes")
+                self.count(
+                    "polls.total",
+                    option["count"].as_i64().unwrap_or(0),
+                    "vote",
+                    "votes"
+                )
             ));
         }
         if poll["closed"] == true {
             lines.push("closed".into());
         } else if !is_empty(&poll["closesAt"]) {
-            lines.push(format!(
-                "closes {}",
-                relative_time(&poll["closesAt"], self.now)
-            ));
+            lines.push(format!("closes {}", self.ago(&poll["closesAt"])));
         }
         lines
     }
@@ -232,19 +277,18 @@ impl Show {
         let mut facts: Vec<String> = vec![];
         let by_id = by["id"].as_i64();
         if by_id.is_some() && by_id == starter {
-            facts.push("author".into());
+            facts.push(self.say("threadAuthor", "author"));
         }
         if by_id.is_some() && by_id == self.me {
-            facts.push("you".into());
+            facts.push(self.say("you", "you"));
         }
         if !is_empty(&by["role"]) && by["role"] != "member" {
             facts.push(self.text(&by["role"]));
         }
-        for (key, words) in [
-            ("isNew", "new here"),
-            ("cakeday", "cake day 🍰"),
-            ("earlyV2", "early v2"),
-        ] {
+        if by["isNew"] == true {
+            facts.push(self.english_or("newMember", "new here"));
+        }
+        for (key, words) in [("cakeday", "cake day 🍰"), ("earlyV2", "early v2")] {
             if by[key] == true {
                 facts.push(words.into());
             }
@@ -256,29 +300,40 @@ impl Show {
             facts.push(self.text(&post["board"]));
         }
         if !is_empty(&post["createdAt"]) {
-            facts.push(relative_time(&post["createdAt"], self.now));
+            facts.push(self.ago(&post["createdAt"]));
         }
         if !is_empty(&post["editedAt"]) {
-            facts.push("edited".into());
+            facts.push(self.english_or("edited", "edited"));
         }
-        facts.extend(count(&["likeCount", "likes"]).map(|count| many(count, "like", "likes")));
-        facts.extend(count(&["dislikeCount"]).map(|count| many(count, "dislike", "dislikes")));
+        facts.extend(
+            count(&["likeCount", "likes"]).map(|count| self.label("like", count, "like", "likes")),
+        );
+        facts.extend(
+            count(&["dislikeCount"])
+                .map(|count| self.label("dislike", count, "dislike", "dislikes")),
+        );
         facts.extend(
             count(&["replyCount", "subReplyCount", "replies"])
-                .map(|count| many(count, "reply", "replies")),
+                .map(|count| self.count("counts.replies", count, "reply", "replies")),
         );
-        facts.extend(count(&["viewCount"]).map(|count| many(count, "view", "views")));
+        facts
+            .extend(count(&["viewCount"]).map(|count| self.label("views", count, "view", "views")));
         match post["viewerReaction"].as_str() {
             Some("like") => facts.push("you liked it".into()),
             Some("dislike") => facts.push("you disliked it".into()),
             _ => {}
         }
         if !is_empty(&post["suggestionStatus"]) {
-            facts.push(self.text(&post["suggestionStatus"]));
+            let status = plain(&post["suggestionStatus"]);
+            facts.push(self.say(&status, &status));
         }
         for key in ["pinned", "locked", "unlisted", "hidden", "solved"] {
             if post[key] == true || !is_empty(&post[format!("{key}At")]) {
-                facts.push(key.into());
+                facts.push(if key == "pinned" {
+                    self.say(key, key)
+                } else {
+                    key.into()
+                });
             }
         }
         if !is_empty(&post["slowModeSeconds"]) {
@@ -551,6 +606,7 @@ mod tests {
                 spoilers: example["spoilers"] == true,
                 looks: false,
                 me: example["me"].as_i64(),
+                words: &Words::default(),
             };
             assert_eq!(
                 Value::from(show.lines(&example["answer"])),

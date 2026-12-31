@@ -78,6 +78,8 @@ export function computer(site, program = NODE_VERSION) {
     const child = execFile(file, [...first, ...typed], {
       cwd: home, env: { PATH: process.env.PATH, HOME: home, XDG_CONFIG_HOME: home, WEMPOS_FORUM_SITE: site, ...env },
     }, (error, out, trouble) => resolve({ code: error ? error.code : 0, out, trouble }));
+    // It may stop before it reads anything, like for a post that isn't there.
+    child.stdin.on("error", (error) => { if (error.code !== "EPIPE") throw error; });
     child.stdin.end(input);
   });
   return { home, run, remove: () => rmSync(home, { recursive: true, force: true }) };

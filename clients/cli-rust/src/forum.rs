@@ -39,13 +39,16 @@ use wempos_forum_core::ForumError;
 
 use crate::commands::{oops, Fine, Oops};
 use crate::values::{Body, Request};
+use crate::words::Words;
 
-const CLIENT: &str = concat!("cli-rust/", env!("CARGO_PKG_VERSION"));
-const NEEDS_BROWSER: &str = "the forum has its browser captcha on, and this app can't do that one. until the forum lets apps in, you can read without signing in: feed, board and post work.";
+pub const CLIENT: &str = concat!("cli-rust/", env!("CARGO_PKG_VERSION"));
+const NEEDS_BROWSER: &str = "the forum has its browser captcha on, and this app can't do that one. you can read without signing in: feed, board and post work. if this forum has API keys, make one on the website (settings, security) and come in with: signin --key";
 const OLD_CAPTCHA: &str = "this forum has a captcha there that needs a browser, and this app can't do that one. reading works without it: feed, board and post.";
+const WHOAMI: &str = "/api/key/whoami";
 /// The files things are kept in.
 const SESSIONS: &str = "sessions.json";
 pub const FORUMS: &str = "forums.json";
+const MEMORY: &str = "memory.json";
 
 impl From<ForumError> for Oops {
     fn from(error: ForumError) -> Self {
@@ -98,8 +101,34 @@ fn keep(site: &str, cookie: Option<&str>, changes: &[(&str, Option<&str>)]) -> F
     save(SESSIONS, &all)
 }
 
-/// Forgets the sign-in there.
+/// Small things this computer remembers for somebody, like their last searches.
+/// `who` is a member's id on `site`. Without both it's for everybody here.
+fn place_of(place: Option<(&str, &str)>) -> String {
+    place.map_or("everybody".into(), |(site, who)| format!("{site} {who}"))
+}
+
+pub fn recall(place: Option<(&str, &str)>) -> Fine<Value> {
+    Ok(read_kept(MEMORY)?
+        .remove(&place_of(place))
+        .unwrap_or_else(|| json!({})))
+}
+
+/// Saves what changed. Null takes something away.
+pub fn remember(place: Option<(&str, &str)>, changes: Value) -> Fine<()> {
+    let mut all = read_kept(MEMORY)?;
+    let mine = all.entry(place_of(place)).or_insert_with(|| json!({}));
+    if let (Some(mine), Value::Object(changes)) = (mine.as_object_mut(), changes) {
+        mine.extend(changes);
+        mine.retain(|_, value| !value.is_null());
+    }
+    save(MEMORY, &all)
+}
+
+/// Forgets the sign-in there, and what was remembered.
 pub fn drop_session(site: &str) -> Fine<()> {
+    let mut memory = read_kept(MEMORY)?;
+    memory.retain(|place, _| !place.starts_with(&format!("{site} ")));
+    save(MEMORY, &memory)?;
     let mut all = read_kept(SESSIONS)?;
     if all.shift_remove(site).is_none() {
         return Ok(());
@@ -165,7 +194,7 @@ impl Reply {
     }
 
     /// What it says went wrong, in words.
-    fn trouble(&self) -> String {
+    fn trouble(&self, words: &Words) -> String {
         let said = |key: &str| self.body[key].as_str().unwrap_or_default().to_string();
         if wants_human(self.status, &self.body) {
             return OLD_CAPTCHA.into();
@@ -173,11 +202,13 @@ impl Reply {
         if self.status == 401 && said("error") == "captcha required" {
             return NEEDS_BROWSER.into();
         }
-        let mut lines = vec![if said("error").is_empty() {
+        let plain = if said("error").is_empty() {
             format!("the forum answered {} and didn't say why.", self.status)
         } else {
             said("error")
-        }];
+        };
+        // The reader's own words for it, by its code.
+        let mut lines = vec![words.say(&error_key(&said("code")), &plain, &[])];
         for (key, name) in [
             ("reason", "reason"),
             ("expiresAt", "until"),
@@ -197,8 +228,21 @@ impl Reply {
     }
 }
 
+/// "post_not_found" is "errors.postNotFound" in the website's texts.
+fn error_key(code: &str) -> String {
+    let mut parts = code.split('_');
+    let first = parts.next().unwrap_or_default().to_string();
+    let rest = parts.map(|part| {
+        let mut letters = part.chars();
+        let first = letters.next().map(|letter| letter.to_ascii_uppercase());
+        first.into_iter().chain(letters).collect::<String>()
+    });
+    format!("errors.{}", first + &rest.collect::<String>())
+}
+
 pub struct Forum {
     pub site: String,
+    pub words: RefCell<Words>,
     kept: RefCell<Map<String, Value>>,
     http: Client,
 }
@@ -223,6 +267,7 @@ impl Forum {
             .map_err(|error| Oops::new(error.to_string()))?;
         Ok(Self {
             site,
+            words: RefCell::default(),
             kept: RefCell::new(kept),
             http,
         })
@@ -243,7 +288,68 @@ impl Forum {
         keep(&self.site, cookie.as_deref(), changes)
     }
 
+    /// Signed in with an API key instead of a password. It never travels together with a cookie.
+    pub fn has_key(&self) -> bool {
+        self.kept.borrow().contains_key("key")
+    }
+
+    /// The id of who's signed in, from the last time the forum said so.
+    pub fn me(&self) -> Option<i64> {
+        self.kept("me")?.parse().ok()
+    }
+
+    /// Signs in with a key made on the website. Gives { id, username, role, scopes }.
+    pub fn use_key(&self, key: &str) -> Fine<Value> {
+        let is_key = key.strip_prefix("wk_").is_some_and(|rest| {
+            (16..=200).contains(&rest.len())
+                && rest
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || b"_-".contains(&byte))
+        });
+        if !is_key {
+            return oops("that doesn't look like an API key. they start with wk_.");
+        }
+        let only_key = Map::from_iter([("key".to_string(), json!(key))]);
+        let before = self.kept.replace(only_key);
+        let answer = self.answered(&Request::get(WHOAMI), "application/json", None);
+        self.kept.replace(before);
+        let user = answer?.body;
+        let Some(id) = user["id"].as_i64() else {
+            return oops("the forum didn't say whose key that is.");
+        };
+        self.remember(&[
+            ("cookie", None),
+            ("name", None),
+            ("csrf", None),
+            ("key", Some(key)),
+            ("me", Some(&id.to_string())),
+        ])?;
+        Ok(user)
+    }
+
+    fn key_session(&self) -> Fine<Value> {
+        let user = self.get(WHOAMI)?;
+        let may_count = user["scopes"]
+            .as_array()
+            .is_some_and(|all| all.contains(&json!("unread")));
+        let unread = if may_count {
+            self.get("/api/key/unread")?["unread"].take()
+        } else {
+            json!(0)
+        };
+        Ok(json!({ "user": user, "unreadNotifications": unread }))
+    }
+
+    /// The website's texts in one language, or null.
+    pub fn texts(&self, code: &str) -> Fine<Value> {
+        let (status, body) = self.look(&format!("/locales/{code}.json"))?;
+        Ok(if status == 200 { body } else { Value::Null })
+    }
+
     fn take_cookie(&self, reply: &Response) -> Fine<()> {
+        if self.has_key() {
+            return Ok(());
+        }
         for line in reply
             .headers()
             .get_all("Set-Cookie")
@@ -283,12 +389,16 @@ impl Forum {
             .request(method, url)
             .header("Accept", accept)
             .header("X-Wempo-Client", CLIENT);
-        if let Some(cookie) = self.kept("cookie") {
-            let name = self.kept("name").unwrap_or_else(|| COOKIES[0].into());
-            asking = asking.header("Cookie", format!("{name}={cookie}"));
-        }
-        if let Some(altcha) = self.kept("altcha") {
-            asking = asking.header("X-Altcha-Solution", altcha);
+        if let Some(key) = self.kept("key") {
+            asking = asking.bearer_auth(key);
+        } else {
+            if let Some(cookie) = self.kept("cookie") {
+                let name = self.kept("name").unwrap_or_else(|| COOKIES[0].into());
+                asking = asking.header("Cookie", format!("{name}={cookie}"));
+            }
+            if let Some(altcha) = self.kept("altcha") {
+                asking = asking.header("X-Altcha-Solution", altcha);
+            }
         }
         if is_write {
             asking = asking
@@ -339,15 +449,15 @@ impl Forum {
             } else {
                 error.without_url().to_string()
             };
-            Oops::new(format!(
-                "couldn't reach {} ({why}).{}",
-                self.site,
-                if is_write {
-                    " check if it went through before you try again."
-                } else {
-                    ""
-                }
-            ))
+            let next = if is_write {
+                " check if it went through before you try again."
+            } else {
+                ""
+            };
+            Oops {
+                is_offline: true,
+                ..Oops::new(format!("couldn't reach {} ({why}).{next}", self.site))
+            }
         };
         let reply = asking.send().map_err(unreachable)?;
         self.take_cookie(&reply)?;
@@ -377,8 +487,9 @@ impl Forum {
     }
 
     /// Asks, does the app captcha when the forum wants it, and gets a fresh token when the old one ran out.
-    fn answered(&self, request: &Request, accept: &str) -> Fine<Reply> {
-        let key = uuid::Uuid::new_v4().to_string();
+    /// The forum does two with the same `key` once.
+    fn answered(&self, request: &Request, accept: &str, key: Option<&str>) -> Fine<Reply> {
+        let key = key.map_or_else(|| uuid::Uuid::new_v4().to_string(), String::from);
         let mut reply = self.once(request, accept, &key)?;
         if reply.status == 403
             && reply.body["code"] == "captcha_required"
@@ -415,18 +526,22 @@ impl Forum {
             200..=299 => Ok(reply),
             300..=399 => oops("the forum sent this somewhere else, so it stopped here."),
             status => Err(Oops {
-                message: reply.trouble(),
+                message: reply.trouble(&self.words.borrow()),
                 status,
                 code: reply.body["code"].as_str().unwrap_or_default().into(),
                 is_no_address: reply.body["error"] == NO_ADDRESS,
+                is_offline: false,
             }),
         }
     }
 
     /// Who's signed in here. Also gets the token that writes need.
     pub fn session(&self) -> Fine<Value> {
+        if self.has_key() {
+            return self.key_session();
+        }
         let request = Request::get("/api/session");
-        let mut session = self.answered(&request, "application/json")?.body;
+        let mut session = self.answered(&request, "application/json", None)?.body;
         if let Some(token) = session
             .as_object_mut()
             .and_then(|all| all.shift_remove("csrfToken"))
@@ -438,10 +553,14 @@ impl Forum {
     }
 
     pub fn ask(&self, request: &Request, accept: &str) -> Fine<Reply> {
-        if request.method != "GET" && self.kept("csrf").is_none() {
+        self.ask_once(request, accept, None)
+    }
+
+    pub fn ask_once(&self, request: &Request, accept: &str, key: Option<&str>) -> Fine<Reply> {
+        if request.method != "GET" && self.kept("csrf").is_none() && !self.has_key() {
             self.session()?;
         }
-        self.answered(request, accept)
+        self.answered(request, accept, key)
     }
 
     pub fn get(&self, path: &str) -> Fine<Value> {
@@ -476,10 +595,30 @@ impl Forum {
 
     pub fn forget(&self) -> Fine<()> {
         self.remember(&[
+            ("key", None),
             ("cookie", None),
             ("name", None),
             ("csrf", None),
             ("me", None),
         ])
+    }
+}
+
+/// Trouble with it is nobody's problem.
+pub fn send_crash(site: &str, report: &Value) {
+    let mut building = Client::builder()
+        .redirect(redirect::Policy::none())
+        .timeout(Duration::from_secs(3))
+        .user_agent("wempos-forum-cli");
+    if site.starts_with("http://") {
+        building = building.no_proxy();
+    }
+    if let Ok(http) = building.build() {
+        let _ = http
+            .post(format!("{site}/api/client-errors"))
+            .header("Origin", site)
+            .header("Content-Type", "application/json")
+            .body(report.to_string())
+            .send();
     }
 }
