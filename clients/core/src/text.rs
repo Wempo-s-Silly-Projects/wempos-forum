@@ -516,22 +516,22 @@ pub fn masked_excerpt(body: &str, max: usize) -> String {
     out
 }
 
+fn without_marks(run: &[(String, usize)]) -> String {
+    let tokens = tokenize(&joined(run), false);
+    tokens.into_iter().map(|token| token.text).collect()
+}
+
 /// One line, covered and without the marks: for a preview.
 pub fn one_line(body: &str) -> String {
     let covered = mask_spoilers(body);
     let texts: Vec<String> = scan(&covered)
         .iter()
         .flat_map(|block| match block.kind {
-            BlockKind::Code => vec![joined(&block.lines), " ".to_owned()],
-            _ => runs(block)
-                .into_iter()
-                .flat_map(|run| tokenize(&joined(run), false))
-                .map(|token| token.text)
-                .chain([" ".to_owned()])
-                .collect(),
+            BlockKind::Code => vec![joined(&block.lines)],
+            _ => runs(block).into_iter().map(without_marks).collect(),
         })
         .collect();
-    let words = texts.concat();
+    let words = texts.join(" ");
     let words: Vec<&str> = words
         .split(is_space)
         .filter(|word| !word.is_empty())
@@ -671,8 +671,8 @@ mod tests {
     #[test]
     fn a_preview_has_no_marks_and_keeps_spoilers_covered() {
         assert_eq!(
-            one_line("# hi\n\nit has **bold** words, `code` and [a link](/rules)\n- one"),
-            "hi it has bold words, code and a link one"
+            one_line("# hi\n\nit has **bold** words, `code` and [a link](/rules)\n- one\n- two"),
+            "hi it has bold words, code and a link one two"
         );
         assert_eq!(one_line("**no** ||way||"), "no \u{2592}\u{2592}\u{2592}");
         assert_eq!(one_line("cut **off"), "cut **off");

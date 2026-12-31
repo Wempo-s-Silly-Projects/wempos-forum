@@ -51,6 +51,15 @@ const made = Array.from({ length: 4000 }, () => Array.from({ length: 1 + pick(24
 const hrefOf = ({ type, href, handle, hashtag }) => (type === "link" ? href : handle ? `/users/${handle}` : hashtag ? `/tag/${hashtag.slug}` : null);
 const tokens = (text, hashtags) => tokenizeInline(text, { hashtags }).map((token) => [token.type, token.text, hrefOf(token)]);
 
+// The website shows a preview with its marks, like "**this**". The apps leave
+// the marks out, so this puts one together from what the website reads.
+const words = (text) => tokenizeInline(text).map((token) => token.text).join("");
+const preview = (text) => parseBlocks(maskSpoilers(text)).flatMap((block) => {
+  if (block.kind === "code") return block.text;
+  const oneByOne = block.kind === "list" || block.kind === "quote";
+  return oneByOne ? block.text.map(words) : words(block.text.join("\n"));
+}).join(" ").replace(/\s+/g, " ").trim();
+
 test("the core reads a text exactly like the website", () => {
   const texts = [...HARD, ...made];
   const run = spawnSync("cargo", ["run", "--quiet", "--package", "wempos-forum-core", "--example", "read_text"], {
@@ -67,7 +76,7 @@ test("the core reads a text exactly like the website", () => {
       blocks: parseBlocks(text).map((block) => [block.kind, block.text, block.level ?? 0, block.info ?? ""]),
       masked: maskSpoilers(text),
       excerpt: maskedExcerpt(text, 12),
-      line: maskSpoilers(text).replace(/\s+/g, " ").trim(),
+      line: preview(text),
     }, JSON.stringify(text));
   });
 });
