@@ -29,15 +29,13 @@
 // self-signed certificates (they are accepted by default for Caddy's own CA).
 // All accounts and passwords are made up per run and never printed.
 import { mkdirSync } from "node:fs";
-import { createRequire } from "node:module";
 import { randomBytes } from "node:crypto";
 import { crc32, deflateSync } from "node:zlib";
 import process from "node:process";
 import { Buffer } from "node:buffer";
 import { URL } from "node:url";
 import { join } from "node:path";
-
-const { chromium } = createRequire(import.meta.url)("playwright");
+import { chromium } from "playwright";
 
 const base = (process.env.FORUM_URL || "").replace(/\/+$/, "");
 const setupKey = (process.env.FORUM_SETUP_KEY || "").trim();

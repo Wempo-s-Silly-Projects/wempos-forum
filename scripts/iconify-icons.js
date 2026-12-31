@@ -29,7 +29,6 @@
 // The SVGs are committed, so deploys need no build step and the browser only
 // ever loads same-origin files (CSP img-src 'self'; no Iconify API, no CDN,
 // nothing about members leaves the forum).
-import { createRequire } from "node:module";
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -169,13 +168,13 @@ function catalogueText(rows, sets) {
   return out.join("\n") + "\n";
 }
 
-const nodeRequire = createRequire(import.meta.url);
+const packageJson = (specifier) => JSON.parse(readFileSync(new URL(import.meta.resolve(specifier)), "utf8"));
 export const loadInstalledSet = (set) => {
   try {
     return {
-      icons: nodeRequire(`@iconify-json/${set}/icons.json`),
-      info: nodeRequire(`@iconify-json/${set}/info.json`),
-      version: (nodeRequire(`@iconify-json/${set}/package.json`)).version,
+      icons: packageJson(`@iconify-json/${set}/icons.json`),
+      info: packageJson(`@iconify-json/${set}/info.json`),
+      version: packageJson(`@iconify-json/${set}/package.json`).version,
     };
   } catch {
     throw new Error(`@iconify-json/${set} isn't installed: pnpm add -D -w --save-exact @iconify-json/${set}`);

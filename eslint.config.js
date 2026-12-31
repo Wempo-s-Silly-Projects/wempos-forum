@@ -25,8 +25,7 @@ import globals from 'globals';
 // defineConfig() + globalIgnores() follow the ESLint 10 configuration-files
 // docs (https://eslint.org/docs/latest/use/configure/configuration-files).
 // ecmaVersion already turns on the matching ES globals, so the worker block
-// doesn't add globals.es2021. sourceType stays 'module' for every file
-// (.pnpmfile.cjs included, which declares its CommonJS globals itself).
+// doesn't add globals.es2021. sourceType stays 'module' for every file.
 export default defineConfig([
   globalIgnores([
     'public/js/vendor/**',
