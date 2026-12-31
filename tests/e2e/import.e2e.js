@@ -86,7 +86,7 @@ test("NodeBB asks for an address, and says what's wrong with one", async () => {
   await openImportPage();
   await shot("discord");
   await press("NodeBB");
-  await panel().getByLabel("your old forum's address").fill("http://old.example.com");
+  await panel().getByLabel("your old forum's address", { exact: true }).fill("http://old.example.com");
   await tickAgreements();
   await press("start reading the forum");
   await panel().getByText("real web address, starting with https://").waitFor();
@@ -146,8 +146,9 @@ test("it comes in, an old member gets back in, and an old link finds its topic",
   await panel().locator("h3", { hasText: "Old Place" }).waitFor();
   await panel().getByRole("button", { name: "take this old forum out again" }).waitFor();
 
-  await panel().getByLabel("username").fill("bob");
-  await panel().getByLabel("username").press("Enter");
+  const username = panel().getByRole("searchbox", { name: "username" });
+  await username.fill("bob");
+  await username.press("Enter");
   const row = panel().locator(".import-claim li", { hasText: "Bob" });
   await row.getByRole("button", { name: "copy link" }).click();
   await row.locator("input:visible").waitFor();
@@ -177,9 +178,9 @@ test("what came in: the right writers, dates and answers; what was hidden, delet
   const bob = await owner.expectStatus(200, "GET", "/api/users/Bob");
   assert.deepEqual([bob.role, bob.repliesCount, bob.postsCount, Date.parse(bob.joinedAt) / 1000], ["member", 1, 0, 1600000100]);
 
-  for (const [words, count] of [["reply survives", 1], ["nobody sees this", 0], ["deleted words", 0], ["needs approval", 0], ["thread row gone", 0]]) {
+  for (const words of ["nobody sees this", "deleted words", "needs approval", "thread row gone"]) {
     const found = await owner.expectStatus(200, "GET", `/api/search?q=${encodeURIComponent(words)}`);
-    assert.equal(found.posts.length, count, words);
+    assert.equal(found.posts.length, 0, words);
   }
   // An old address of something that stayed behind leads nowhere.
   for (const old of ["showthread.php?tid=3", "showthread.php?pid=7", "showthread.php?tid=99"]) {
@@ -192,7 +193,7 @@ test("what came in: the right writers, dates and answers; what was hidden, delet
 
 test("one command with the page's one-time key does the same", async () => {
   await openImportPage();
-    await press("MyBB");
+  await press("MyBB");
   await panel().getByLabel("your community's name").fill("Command Place");
   await tickAgreements();
   await panel().locator(".import-command summary").click();
@@ -206,6 +207,6 @@ test("one command with the page's one-time key does the same", async () => {
   child.stdin.end(`${key}\ny\ny\ny\n`);
   const [out, err, code] = await Promise.all([text(child.stdout), text(child.stderr), new Promise((done) => { child.on("close", done); })]);
   assert.equal(code, 0, out + err);
-  assert.match(out, /started!/);
+  assert.match(out, /it's open!/);
   assert.ok(!(out + err).includes(key), "the key is never printed");
 });

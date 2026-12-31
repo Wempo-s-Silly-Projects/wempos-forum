@@ -9,9 +9,10 @@
 --     first_id of the row to rewrite
 --   3 packed_names: scope is a key of member id
 --   6 packed_lists: thread id leaves the list `scope`, where it stood at `at`
+--   7 packed_picture_sources (0165): scope is the forum, id is first_n
 -- The lowest go first: names and passwords before anything else.
 CREATE TABLE packed_clean_work (
-  kind INTEGER NOT NULL CHECK (kind BETWEEN 1 AND 6),
+  kind INTEGER NOT NULL CHECK (kind BETWEEN 1 AND 7),
   scope TEXT NOT NULL DEFAULT '',
   id INTEGER NOT NULL,
   at INTEGER NOT NULL DEFAULT 0,

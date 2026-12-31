@@ -74,6 +74,8 @@ const MAX_BCRYPT_COST = 13;
 const MAX_PHPASS_LOG2 = 17;
 const MAX_PBKDF2_ROUNDS = 1_000_000;
 const MAX_PASSWORD = 1000;
+/** bcrypt reads 72 bytes. SMF puts the name first, and what is left has to be a real password. */
+const MAX_NAME_IN_BCRYPT = 56;
 
 const SEAL_MS = 2 * 60 * 1000;
 const SEAL_PREFIX = "opw1.";
@@ -302,7 +304,10 @@ const planPhpass = (inputs, stored) => {
 const SLOW = {
   bcrypt: ({ password, hash }) => planBcrypt([Buffer.from(password)], hash),
   "phpbb-bcrypt": ({ password, hash }) => planBcrypt([Buffer.from(phpbbText(password))], hash),
-  "smf-bcrypt": ({ password, hash, name }) => planBcrypt([Buffer.from(name.toLowerCase() + password)], hash),
+  "smf-bcrypt": ({ password, hash, name }) => {
+    const lower = Buffer.from(name.toLowerCase());
+    return lower.length > MAX_NAME_IN_BCRYPT ? null : planBcrypt([join(lower, password)], hash);
+  },
   "nodebb-bcrypt": ({ password, hash }) => planBcrypt([Buffer.from(hashHex("sha512", password))], hash),
   "vbulletin-bcrypt": ({ password, hash }) => planBcrypt(byteForms(password).slice(0, 2).map((form) => Buffer.from(md5(form))), hash),
   "wordpress-bcrypt": ({ password, hash }) => hash.startsWith("$wp$")
@@ -428,7 +433,7 @@ export async function checkOldPassword(stored, password, sealed, env) {
   if (isNextCall && !Object.hasOwn(SLOW, row.scheme)) return expired;
   if ([row.hash, row.salt, row.name].some((value) => value.length > MAX_STORED)) return isNextCall ? expired : needsLink;
   // PHP's bcrypt stops reading at a zero byte, so "a\0b" would pass for "a".
-  if (typeof password !== "string" || password === "" || password.length > MAX_PASSWORD || password.includes("\0")) {
+  if (typeof password !== "string" || password.trim() === "" || password.length > MAX_PASSWORD || password.includes("\0")) {
     return { done: true, ok: false };
   }
   if (Object.hasOwn(QUICK, row.scheme)) {

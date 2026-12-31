@@ -377,6 +377,20 @@ test("broken and hostile rows never throw and never let anyone in", async () => 
   for (const password of ["", null, undefined, 5, {}, "x".repeat(1001)]) await wrong({ scheme: "bcrypt", hash: good }, password);
 });
 
+test("bcrypt reads 72 bytes, so a long name in front may not push the password out", needsPhp, async () => {
+  const name = "猫".repeat(24);
+  const hash = php("return crypt($in, '$2y$04$abcdefghijklmnopqrstuu');", name + "a real password");
+  await link({ scheme: "smf-bcrypt", hash, name }, "z");
+  await link({ scheme: "smf-bcrypt", hash, salt: name, name: "short" }, "z");
+  const short = "ж".repeat(20);
+  await right({ scheme: "smf-bcrypt", hash: php("return crypt($in, '$2y$04$abcdefghijklmnopqrstuu');", short + "a real password"), name: short }, "a real password");
+});
+
+test("only spaces are no password, where the old forum took them off", async () => {
+  await wrong({ scheme: "phpbb-md5", hash: md5("") }, "   ");
+  await wrong({ scheme: "md5", hash: md5("") }, " ");
+});
+
 test("a zero byte doesn't cut the password short", async () => {
   await wrong(bcryptRow(VECTORS[0]), "U*U\0");
   await wrong(bcryptRow(VECTORS[0]), "U*U\0more");

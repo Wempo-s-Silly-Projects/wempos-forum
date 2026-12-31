@@ -26,6 +26,7 @@ import { createHash } from "node:crypto";
 import { beforeEach, test } from "node:test";
 import { runMediaTick } from "../api/media-tick.js";
 import { flushR2Usage, resetR2UsageForTests } from "../api/core/media-store.js";
+import { cleanPacks } from "../api/packed/clean.js";
 import { DAILY_PICTURE_ROWS, runPackedPictureTick } from "../api/packed/picture-job.js";
 import { scanStoredPictures } from "../api/image-scan-job.js";
 import { runScheduledJobs } from "../api/scheduled.js";
@@ -34,6 +35,7 @@ import { readForum } from "../public/js/import-readers/pack-forum.js";
 import { sendPictureFiles } from "../public/js/import-readers/pack-pictures.js";
 import { MAX_UPLOAD_PIECE_BYTES } from "../public/js/import-readers/upload-format.js";
 import { runPackedUpload, sendForum } from "../public/js/import-readers/upload-run.js";
+import { openLines } from "../public/js/shared/thread-pack.js";
 import { copyBlock, tarArchive } from "./fixtures/import-discourse/helpers.js";
 import { NOW_MS, all, answer, call, count, fileOf, importWorld, row, seedUser, session } from "./helpers/import.js";
 import { fakeBucket } from "./helpers/media.js";
@@ -242,6 +244,42 @@ test("an erased member's pictures go, and the ones still to come never do", asyn
   assert.equal(count(env, "SELECT COUNT(*) AS n FROM packed_picture_chunks"), 0);
   await minutes(2);
   assert.deepEqual([stored(env), asked.length], [0, 2]);
+});
+
+const cleaned = async (env) => {
+  for (let at = 0; at < 60; at += 1) await cleanPacks(env);
+};
+const UNDER_BEN = [[["ann", []], ["ben", []], ["cat", [image("cats")], 1]]];
+
+test("a reply that goes because of what it answered takes its pictures along", async () => {
+  const { env, first, get, minutes } = await pictureWorld(UNDER_BEN);
+  await minutes(2);
+  assert.equal(stored(env), 1);
+  const [reply] = (await get(`/api/posts/${first}`)).replies;
+  row(env, "INSERT INTO packed_erased (member_id) VALUES (?)", reply.author.id);
+  await cleaned(env);
+  assert.equal(count(env, "SELECT (SELECT COUNT(*) FROM packed_pictures) + (SELECT COUNT(*) FROM packed_picture_chunks) AS n"), 0);
+});
+
+test("and one that was still to come is never fetched, before the cleaning or after", async () => {
+  for (const isCleaned of [false, true]) {
+    const { env, first, get, minutes, asked } = await pictureWorld(UNDER_BEN);
+    const [reply] = (await get(`/api/posts/${first}`)).replies;
+    row(env, "INSERT INTO packed_erased (member_id) VALUES (?)", reply.author.id);
+    if (isCleaned) await cleaned(env);
+    await minutes(3);
+    assert.deepEqual([stored(env), asked.length], [0, 0]);
+  }
+});
+
+test("where an erased member's pictures would have come from is forgotten, the others stay", async () => {
+  const { env, first, get } = await pictureWorld([[["ann", [image("anns")]], ["ben", [image("bens")]]]]);
+  const [reply] = (await get(`/api/posts/${first}`)).replies;
+  row(env, "INSERT INTO packed_erased (member_id) VALUES (?)", reply.author.id);
+  await cleaned(env);
+  const pack = await openLines(Buffer.from(row(env, "SELECT hex(data) AS data FROM packed_picture_sources").data, "hex"));
+  assert.deepEqual(pack.parts.map(([n]) => pack.line(n).value.name), ["anns.png"]);
+  assert.equal(count(env, "SELECT COUNT(*) AS n FROM packed_clean_work"), 0);
 });
 
 test("a picture obeys what its post obeys", async () => {

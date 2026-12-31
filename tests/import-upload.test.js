@@ -216,7 +216,7 @@ test("upload routes: owner only, consent, real address, gzip, piece numbers", as
 });
 
 test("pictures are only fetched from the old forum's own address", async () => {
-  for (const bad of ["ftp://old.example.com", "http://localhost", "http://10.0.0.1", "https://localhost", "https://10.0.0.1", "https://a.internal", "https://old.example.com:8443", "https://u:p@old.example.com", "https://[::1]"]) {
+  for (const bad of ["ftp://old.example.com", "http://localhost", "http://10.0.0.1", "https://localhost", "https://10.0.0.1", "https://a.internal", "https://printer.local.", "http://localhost./", "https://old.example.com:8443", "https://u:p@old.example.com", "https://[::1]"]) {
     assert.equal(oldSiteHost(bad), null, bad);
   }
   const env = makeEnv();

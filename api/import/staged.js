@@ -188,7 +188,7 @@ const isPlain = (url) => !url.username && !url.password && !url.port;
 export function oldSiteHost(address) {
   const url = URL.parse(address);
   if (!url || !["https:", "http:"].includes(url.protocol) || !isPlain(url)) return null;
-  const host = url.hostname.toLowerCase();
+  const host = url.hostname.toLowerCase().replace(/\.+$/, "");
   return host.includes(".") && !host.includes(":") && !PRIVATE_HOST.test(host) && !IPV4.test(host) ? host : null;
 }
 

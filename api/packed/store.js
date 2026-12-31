@@ -50,7 +50,7 @@ export const isPackedPostId = async (env, id) => (await packedForums(env)).some(
 export const isPackedMemberId = async (env, id) => (await packedForums(env)).some(({ firstMember, lastMember }) => firstMember <= id && id <= lastMember);
 
 /** What packed_clean_work (migration 0164) calls the tables. The triggers there use the same numbers. */
-export const CLEAN = Object.freeze({ members: 1, secrets: 2, names: 3, threads: 4, cards: 5, lists: 6 });
+export const CLEAN = Object.freeze({ members: 1, secrets: 2, names: 3, threads: 4, cards: 5, lists: 6, pictures: 7 });
 
 /** Puts the rows of `table` that hold these ids on the work list of the job that rewrites packs (clean.js). */
 export function toCleanStatement(env, table, ids) {

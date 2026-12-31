@@ -146,6 +146,7 @@ class Step {
       )] : []),
       // The last reply is out, so the packs before this one can go too.
       ...(lefts.some(({ left }) => left === "[]") ? [toCleanStatement(this.#env, "threads", lefts.filter(({ left }) => left === "[]").map(({ part }) => part.root))] : []),
+      this.sql("DELETE FROM packed_pictures WHERE post_id IN (SELECT value FROM json_each(?))", JSON.stringify(parts.flatMap(({ out }) => out.map((post) => post.id)))),
       ...await changeStatements(this.#env, parts.flatMap(({ part, out }) => out.map(({ id: ref }) => ({ kind: "post", ref, root: part.root, word: part.board })))),
     ]);
   }
@@ -264,6 +265,27 @@ class Step {
     await this.write([...statements, this.done(work)]);
   }
 
+  /** Where the pictures of erased members would have come from: addresses and file names. */
+  async pictures(work) {
+    const where = "WHERE forum_id = ? AND first_n = ?";
+    const [{ results: [row] }, erased] = await this.database.batch([
+      this.sql(`SELECT hex(data) AS data FROM packed_picture_sources ${where}`, Number(work.scope), work.id),
+      this.sql("SELECT member_id AS id FROM packed_erased"),
+    ]);
+    const members = idSet(erased);
+    this.opened += 1;
+    const pack = row && await readable("packed_picture_sources", work.id, () => openLines(bytesFromHex(row.data)));
+    const numbers = (pack?.parts ?? []).map(([n]) => n);
+    const stays = numbers.filter((n) => !members.has(pack.line(n).value.by));
+    const change = async () => {
+      this.hasRewritten = true;
+      if (!stays.length) return this.sql(`DELETE FROM packed_picture_sources ${where}`, Number(work.scope), work.id);
+      const { bytes } = await packLines(stays.map((n) => pack.raw(n)));
+      return this.sql(`UPDATE packed_picture_sources SET data = unhex(?) ${where}`, hexOf(bytes), Number(work.scope), work.id);
+    };
+    await this.write([...(stays.length < numbers.length ? [await change()] : []), this.done(work)]);
+  }
+
   // ---- old logins --------------------------------------------------------------------
 
   /** Takes every erased member out of a row of packed_names. Answers the key it starts with now, and the statement. */
@@ -309,7 +331,10 @@ class Step {
       return this.write([...statements, waiting("next_name = ?", "next_name < ?", key, key)]);
     }
     const row = await this.sql("SELECT first_id, last_id FROM packed_threads WHERE first_id BETWEEN ? AND ? ORDER BY first_id LIMIT 1", Math.max(forum.next_post, forum.first_post), forum.last_post).first();
-    if (!row) return this.write([waiting("is_clean = 1", "next_name IS NULL")]);
+    if (!row) {
+      return this.write([waiting("is_clean = 1", "next_name IS NULL"), this.sql(
+        `INSERT OR IGNORE INTO packed_clean_work (kind, scope, id) SELECT ${CLEAN.pictures}, forum_id, first_n FROM packed_picture_sources WHERE forum_id = ?`, forum.id)]);
+    }
     const next = Number(row.last_id) + 1;
     return this.threads(Number(row.first_id), { isWalk: true, also: [waiting("next_post = ?", "next_post < ?", next, next)] });
   }

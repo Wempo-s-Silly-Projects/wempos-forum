@@ -34,17 +34,21 @@ import { scannerOn } from "../core/image-scan.js";
 import { CHUNK_BYTES, createAvatarVersion, imageChunks, imageDimensionsStatement } from "../core/images.js";
 import { hexPieces, joinedHexRows, r2Only } from "../core/media-store.js";
 import { isModuleOn } from "../core/modules.js";
+import { ROLE_OWNER_DB, publicRole } from "../core/roles.js";
 import { MAX_DATABASE_BYTES, databaseBytes, rowsWritten, sizeAfter } from "../import/budget.js";
 import { MAX_FAILURES, runnableJob } from "../import/jobs.js";
 import { MISSING_REASONS } from "../import/source.js";
 import { oldForumPictures } from "../import/staged.js";
 import { readPicture } from "../import/write-posts.js";
 import { movePicturesStatements } from "./pictures.js";
+import { packedPost } from "./read.js";
 import { bytesFromHex } from "./store.js";
 
 export const DAILY_PICTURE_ROWS = 20_000;
 /** Two a minute use up the day's rows, and leave the minute's 50 queries room for the other jobs. */
 const PICTURES_PER_TICK = 2;
+/** Staff: hidden from some is no reason to leave a picture out. */
+const SEES_ALL = Object.freeze({ role: publicRole(ROLE_OWNER_DB) });
 /** What the biggest picture can cost, on a post that is awake, with every index. */
 const MOST_ROWS = 80;
 const ROWS_PER_PICTURE = 16;
@@ -118,9 +122,12 @@ class PictureRun {
   async stateOf({ post, root, by }) {
     const state = await this.db.prepare(
       "SELECT EXISTS (SELECT 1 FROM packed_gone WHERE post_id IN (?1, ?2)) OR EXISTS (SELECT 1 FROM packed_erased WHERE member_id = ?3) AS gone, " +
-        "EXISTS (SELECT 1 FROM posts WHERE id = ?1) AS awake",
+        "EXISTS (SELECT 1 FROM posts WHERE id = ?1) AS awake, EXISTS (SELECT 1 FROM packed_gone) OR EXISTS (SELECT 1 FROM packed_erased) AS any",
     ).bind(post, root, by).first();
-    return { isGone: Number(state.gone) === 1, isAwake: Number(state.awake) === 1 };
+    const isAwake = Number(state.awake) === 1;
+    // It may hang under something that went. Only its pack knows.
+    const isUnder = Number(state.gone) !== 1 && !isAwake && Number(state.any) === 1 && !(await packedPost(this.env, post, SEES_ALL));
+    return { isGone: Number(state.gone) === 1 || isUnder, isAwake };
   }
 
   /** { bytes, mime, hash, ... } of a picture that passed, { reason }, { isWaiting }, or {} when nobody wants it any more. */

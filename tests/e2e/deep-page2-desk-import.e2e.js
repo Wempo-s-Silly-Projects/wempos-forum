@@ -175,8 +175,10 @@ test("Discord: a bot that can only read, the servers it's in, and everything the
     assert.equal(await page.getByLabel(say("import.upload.oldSite")).count(), 0, "a Discourse backup carries its pictures");
     await sources.last().click();
     assert.deepEqual(await pressed(), ["NodeBB"]);
-    await page.getByLabel(say("import.nodebb.address")).fill(" https://old.example/ ");
-    await page.getByLabel(say("import.upload.ownerOfForum")).check();
+    const withoutBackup = page.locator(".import-upload").last();
+    assert.equal(await page.locator(".import-upload").count(), 2, "with a backup or without");
+    await withoutBackup.getByLabel(say("import.nodebb.address")).fill(" https://old.example/ ");
+    await withoutBackup.getByLabel(say("import.upload.ownerOfForum")).check();
     await press(box(page), say("import.nodebb.start"));
     await eventually("it starts", () => lastSent(asked)[0] === `POST ${BASE}/nodebb/start`);
     assert.deepEqual(lastSent(asked)[1], { address: "https://old.example/", consent: { ownerOfForum: true, membersTold: false } });
@@ -283,7 +285,7 @@ function zip(files) {
   return Buffer.concat([...parts, list, end]);
 }
 /** What the packs that went up say, as text. Each row ends in its gzip, as hex. */
-const textOf = (asked) => asked.filter(startsWith("rows")).flatMap(({ body }) => JSON.parse(body.toString()).map((row) => gunzipSync(Buffer.from(row.at(-1), "hex")).toString())).join("\n");
+const textOf = (asked) => asked.filter(startsWith("rows")).flatMap(({ body }) => (typeof body === "string" ? JSON.parse(body) : body).map((row) => gunzipSync(Buffer.from(row.at(-1), "hex")).toString())).join("\n");
 const startsWith = (what) => ({ path }) => path.startsWith(`${BASE}/packed/${what}`);
 const packedServer = ({ path }) => {
   if (path === `${BASE}/packed/start`) return { id: 7, key: "secret-key" };
