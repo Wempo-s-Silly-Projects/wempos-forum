@@ -328,6 +328,18 @@ In order of build:
 | Windows | .exe (NSIS) |
 | Linux | .AppImage + .deb + .rpm |
 
+**The phone app on a Mac.** `clients/desktop/mac-app.sh` builds "Wempo's Forum
+Mobile.app": the desktop app with the cargo feature `phone`, so it always draws
+the phone's screens and opens as tall and narrow as one. It's an app of its own
+(`com.wempos-forum.phone`) with its own settings and sign-in, beside the desktop
+app. It needs a Mac; the "Mac app" workflow does it on GitHub's and keeps the
+zip with the run. The app has no Apple certificate. A Mac that downloads it says
+it couldn't check it for malware, with only "Done" and "Move to Trash". To open
+it anyway: press Done, go to System Settings > Privacy & Security, scroll down
+to Security, press "Open Anyway" and type the Mac's password. That's once per
+download ([Apple's page](https://support.apple.com/en-us/102445), read
+2026-12-31). A build made on the same Mac opens right away.
+
 Icons derive from the forum's own bubble glyph; the tray template is the
 black-on-transparent variant. Release builds pin the API surface they were
 tested against and show the site's stale-build warning if versions drift.

@@ -64,7 +64,14 @@ use wempos_forum_core::picture::{self, MOST_BYTES};
 use wempos_forum_core::session::{BrowserTry, ForumClient};
 use wempos_forum_core::{Ask, ForumError, Frame, Kept, Room, Step, Timestamp};
 
-const APP_ID: &str = "com.wempos-forum.desktop";
+/// The phone's screens in a window of their own (`--features phone`): an app beside
+/// the desktop one, with its own settings and its own sign-in.
+const PHONE: bool = cfg!(feature = "phone");
+const APP_ID: &str = if PHONE {
+    "com.wempos-forum.phone"
+} else {
+    "com.wempos-forum.desktop"
+};
 /// For the member's list of signed-in apps. Not the computer's own name: people
 /// put their real one in there.
 const COMPUTER: &str = if cfg!(target_os = "macos") {
@@ -98,7 +105,7 @@ const MONO: &str = if cfg!(target_os = "macos") {
 };
 /// As far as the edge a window opens and stops, at least.
 const SMALLEST: (f32, f32) = (360., 480.);
-const USUAL: (f32, f32) = (1320., 840.);
+const USUAL: (f32, f32) = if PHONE { (412., 860.) } else { (1320., 840.) };
 const FRAMES: u8 = 4;
 /// More than fit in a post, so the app can say which ones it left out.
 const MOST_FILES: usize = 10;
@@ -165,6 +172,17 @@ fn faces() -> Vec<Face> {
         bytes,
     })
     .collect()
+}
+
+/// The name a forum's session has in the computer's password store. The phone app
+/// has its own: signing out of one app would leave the other with a dead one.
+fn key_name(client: &ForumClient) -> String {
+    let origin = client.origin().as_str();
+    if PHONE {
+        format!("{origin}#phone")
+    } else {
+        origin.to_owned()
+    }
 }
 
 /// Where the reader's language and theme are kept.
@@ -655,8 +673,8 @@ impl Forum {
         let earlier = std::mem::replace(&mut self.keyring, Task::ready(()));
         self.keyring = cx.spawn_in(window, async move |this, cx| {
             earlier.await;
-            let origin = client.origin().as_str();
-            let stored = match cx.update(|_, cx| cx.read_credentials(origin)) {
+            let key = key_name(&client);
+            let stored = match cx.update(|_, cx| cx.read_credentials(&key)) {
                 Ok(stored) => stored.await,
                 // The window is gone.
                 Err(_) => return,
@@ -701,12 +719,11 @@ impl Forum {
         let earlier = std::mem::replace(&mut self.keyring, Task::ready(()));
         self.keyring = cx.spawn(async move |this, cx| {
             earlier.await;
-            let origin = client.origin().as_str();
+            let key = key_name(&client);
             // Linux keeps one for every name, so the old one always goes first.
-            let mut done = cx.update(|cx| cx.delete_credentials(origin)).await;
+            let mut done = cx.update(|cx| cx.delete_credentials(&key)).await;
             if let Some((member, session)) = now {
-                let write =
-                    cx.update(|cx| cx.write_credentials(origin, &member, session.as_bytes()));
+                let write = cx.update(|cx| cx.write_credentials(&key, &member, session.as_bytes()));
                 done = write.await;
             }
             if let Err(error) = done {
@@ -816,7 +833,11 @@ impl Forum {
         wempos_forum_core::Window {
             now: Timestamp::now(),
             dark: self.dark(window),
-            room: Room::of(window.viewport_size().width.into()),
+            room: if PHONE {
+                Room::Phone
+            } else {
+                Room::of(window.viewport_size().width.into())
+            },
             shares: false,
         }
     }
@@ -1064,6 +1085,16 @@ fn first_place(frame: Option<Frame>, cx: &App) -> WindowBounds {
     }
 }
 
+gpui::actions!(forum, [Quit]);
+
+/// A Mac app has no Command-Q of its own: it comes from the menu at the top.
+fn mac_menu(cx: &mut App) {
+    cx.on_action(|_: &Quit, cx| cx.quit());
+    cx.bind_keys([gpui::KeyBinding::new("cmd-q", Quit, None)]);
+    let quit = gpui::MenuItem::action("Quit Wempo's Forum", Quit);
+    cx.set_menus([gpui::Menu::new("Wempo's Forum").items([quit])]);
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let forum = std::env::var("WEMPO_FORUM").unwrap_or_else(|_| read_kept().origin().into());
     let client = ForumClient::new(&forum)?;
@@ -1073,6 +1104,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let network = Runtime::new()?;
     gpui_platform::application().run(move |cx: &mut App| {
         wempiler_gpui::init(cx);
+        if cfg!(target_os = "macos") {
+            mac_menu(cx);
+        }
         cx.set_reduce_motion(motion::less());
         let mut fonts = FONTS.map(Into::into).to_vec();
         #[cfg(target_os = "linux")]
