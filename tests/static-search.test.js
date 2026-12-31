@@ -21,7 +21,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildSearch, publicFiles, updateSearch } from "../api/ready/search-files.js";
-import { openSearch } from "../public/js/read/static-search.js";
+import { markWords, openSearch } from "../public/js/read/static-search.js";
 import { SEARCH_DIR, readShard, readWords, termsOf } from "../public/js/shared/search-index.js";
 
 const COMMON = "server lamp window garden bread river music paper yellow quick silent bridge copper market winter planet engine button".split(" ");
@@ -207,4 +207,12 @@ test("what is removed is in no file afterwards, whatever happened before", async
       assert.deepEqual([hit?.thread, hit?.post], [id, wanted]);
     }
   }
+});
+
+test("the words that were found are marked, whole words and in any script", () => {
+  const marked = (text, terms) => markWords(text, terms).filter(({ hit }) => hit).map((part) => part.text);
+  assert.deepEqual(marked("Go on, a good Café or two CAFE", ["go", "cafe"]), ["Go", "Café", "CAFE"]);
+  assert.deepEqual(marked("我在东京都工作", ["东京", "京都"]), ["东京"]);
+  assert.deepEqual(marked("nothing here", ["cat"]), []);
+  assert.equal(markWords("a <b> cat!", ["cat"]).map(({ text }) => text).join(""), "a <b> cat!");
 });

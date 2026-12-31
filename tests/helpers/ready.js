@@ -83,6 +83,8 @@ export async function readyForum({ pagesPerLook = 500 } = {}) {
   const problems = [];
   const place = madeUpPlace();
   const store = memoryStore();
+  // Switched on like on a server of its own; the publisher below does the looking.
+  Object.assign(f.env, { READY_TARGET: place, READY_PAGES: "on", READY: { getByName: () => ({ fetch: async () => Response.json({ seen: 0 }) }) } });
   const stamp = { value: "1" };
   const make = {
     page: (address) => buildWhole(address, {

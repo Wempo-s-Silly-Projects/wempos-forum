@@ -1439,6 +1439,7 @@
   "search.fullBuild": "Keresési index felépítése",
   "search.fullBuilding": "A keresési index felépítése folyamatban…",
   "search.fullBuilt": "A keresési index naprakész.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "Válasz",
   "wall.replyAria": "Válasz neki: {name}",
   "admin.section.branding": "Arculat",

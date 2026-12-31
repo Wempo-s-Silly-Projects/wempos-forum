@@ -1439,6 +1439,7 @@
   "search.fullBuild": "Ndërto indeksin e kërkimit",
   "search.fullBuilding": "Po ndërtohet indeksi i kërkimit…",
   "search.fullBuilt": "Indeksi i kërkimit është i përditësuar.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "Përgjigju",
   "wall.replyAria": "Përgjigju {name}",
   "admin.section.branding": "Identiteti",

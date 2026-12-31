@@ -1439,6 +1439,7 @@
   "search.fullBuild": "Rakenna hakuhakemisto",
   "search.fullBuilding": "Rakennetaan hakuhakemistoa…",
   "search.fullBuilt": "Hakuhakemisto on ajan tasalla.",
+  "search.busy": "haku ei toimi juuri nyt. kokeile uudelleen muutaman minuutin päästä :3",
   "wall.reply": "Vastaa",
   "wall.replyAria": "Vastaa käyttäjälle {name}",
   "admin.section.branding": "Brändi",

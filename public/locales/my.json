@@ -1439,6 +1439,7 @@
   "search.fullBuild": "ရှာဖွေမှု အညွှန်းကို တည်ဆောက်ရန်",
   "search.fullBuilding": "ရှာဖွေမှု အညွှန်းကို တည်ဆောက်နေပါတယ်…",
   "search.fullBuilt": "ရှာဖွေမှု အညွှန်းက နောက်ဆုံးအခြေအနေအထိ ပြည့်စုံနေပါပြီ!",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "ပြန်စာရေးရန်",
   "wall.replyAria": "{name} ကို ပြန်စာရေးရန်",
   "admin.section.branding": "အမှတ်တံဆိပ်",

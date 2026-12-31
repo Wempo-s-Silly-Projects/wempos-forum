@@ -1439,6 +1439,7 @@
   "search.fullBuild": "Drehevel menegva an hwilas",
   "search.fullBuilding": "Ow trehevel menegva an hwilas…",
   "search.fullBuilt": "Menegva an hwilas yw nowydh.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "Gorthybi",
   "wall.replyAria": "Gorthybi dhe {name}",
   "admin.section.branding": "Merkyans",

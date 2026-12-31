@@ -1439,6 +1439,7 @@
   "search.fullBuild": "འཚོལ་ཞིབ་ཀྱི་དཀར་ཆག་བཟོ།",
   "search.fullBuilding": "འཚོལ་ཞིབ་ཀྱི་དཀར་ཆག་བཟོ་དོ…",
   "search.fullBuilt": "འཚོལ་ཞིབ་ཀྱི་དཀར་ཆག་ དུས་མཐུན་ཨིན།",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "ལན།",
   "wall.replyAria": "{name} ལུ་ལན།",
   "admin.section.branding": "བརྡ་མཚོན།",

@@ -1466,6 +1466,7 @@
   "search.fullBuild": "Izgradi indeks pretrage",
   "search.fullBuilding": "Indeks pretrage se gradi…",
   "search.fullBuilt": "Indeks pretrage je ažuran.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "Odgovori",
   "wall.replyAria": "Odgovori korisniku {name}",
   "admin.section.branding": "Brend",

@@ -1439,6 +1439,7 @@
   "search.fullBuild": "সন্ধান সূচী নিৰ্মাণ কৰক",
   "search.fullBuilding": "সন্ধান সূচী নিৰ্মাণ হৈ আছে…",
   "search.fullBuilt": "সন্ধান সূচী আপডেট হ'ল!",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "উত্তৰ দিয়ক",
   "wall.replyAria": "{name}ক উত্তৰ দিয়ক",
   "admin.section.branding": "ব্ৰেণ্ডিং",

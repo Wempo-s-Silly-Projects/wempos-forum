@@ -1439,6 +1439,7 @@
   "search.fullBuild": "Pangani mndandanda wosakira",
   "search.fullBuilding": "Ikupanga mndandanda wosakira…",
   "search.fullBuilt": "Mndandanda wosakira ndi watsopano.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "Yankhani",
   "wall.replyAria": "Yankhani {name}",
   "admin.section.branding": "Dzina ndi maonekedwe",

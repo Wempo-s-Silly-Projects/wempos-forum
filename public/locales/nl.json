@@ -1439,6 +1439,7 @@
   "search.fullBuild": "Zoekindex opbouwen",
   "search.fullBuilding": "Zoekindex wordt opgebouwd…",
   "search.fullBuilt": "De zoekindex is bijgewerkt.",
+  "search.busy": "zoeken lukt nu even niet. probeer het over een paar minuten nog eens :3",
   "wall.reply": "Reageren",
   "wall.replyAria": "Reageer op {name}",
   "admin.section.branding": "Huisstijl",

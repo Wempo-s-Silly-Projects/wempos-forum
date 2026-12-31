@@ -1439,6 +1439,7 @@
   "search.fullBuild": "የፍለጋ ማውጫውን ገንባ",
   "search.fullBuilding": "የፍለጋ ማውጫው እየተገነባ ነው…",
   "search.fullBuilt": "የፍለጋ ማውጫው የዘመነ ነው።",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "ምላሽ ስጥ",
   "wall.replyAria": "ለ{name} ምላሽ ስጥ",
   "admin.section.branding": "የምርት መለያ",

@@ -1439,6 +1439,7 @@
   "search.fullBuild": "অনুসন্ধান সূচি তৈরি করুন",
   "search.fullBuilding": "অনুসন্ধান সূচি তৈরি হচ্ছে…",
   "search.fullBuilt": "অনুসন্ধান সূচি হালনাগাদ আছে।",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "উত্তর দিন",
   "wall.replyAria": "{name}-কে উত্তর দিন",
   "admin.section.branding": "ব্র্যান্ডিং",

@@ -1439,6 +1439,7 @@
   "search.fullBuild": "Konstrui la serĉindekson",
   "search.fullBuilding": "Konstruante la serĉindekson…",
   "search.fullBuilt": "La serĉindekso estas ĝisdata.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "Respondi",
   "wall.replyAria": "Respondi al {name}",
   "admin.section.branding": "foruma identeco",

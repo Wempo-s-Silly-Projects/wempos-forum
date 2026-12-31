@@ -1439,6 +1439,7 @@
   "search.fullBuild": "בניית אינדקס החיפוש",
   "search.fullBuilding": "בונה את אינדקס החיפוש…",
   "search.fullBuilt": "אינדקס החיפוש מעודכן.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "תגובה",
   "wall.replyAria": "תגובה ל־{name}",
   "admin.section.branding": "מיתוג",

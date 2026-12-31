@@ -45,7 +45,8 @@ export function moreReads(path, answers) {
   return path === "/c/showcase" ? ["/api/traditions/showcase"] : [];
 }
 
-export async function openReadyServer() {
+/** hasFile(path): whether the forum behind this one has a ready file there itself. */
+export async function openReadyServer({ hasFile = () => false } = {}) {
   const files = new Map();
   const asked = [];
   let target = "";
@@ -59,18 +60,19 @@ export async function openReadyServer() {
     inner.on("error", () => response.destroy());
     request.pipe(inner);
   };
-  const server = http.createServer((request, response) => {
+  const answerTo = async (request, response) => {
     const { pathname } = new URL(request.url, target);
     const file = request.method === "GET" && files.get(pathname);
     if (file) {
       if (request.headers["if-none-match"] === file.tag) return void response.writeHead(304, { ETag: file.tag, "Cache-Control": "no-cache" }).end();
       return void response.writeHead(200, { "Content-Type": file.type, "Cache-Control": "no-cache", ETag: file.tag }).end(file.body);
     }
-    if (PLAIN.test(pathname)) return void passOn(request, response);
+    if (PLAIN.test(pathname) || (request.method === "GET" && await hasFile(pathname))) return void passOn(request, response);
     asked.push(`${request.method} ${request.url}`);
     if (refusal) return void response.writeHead(refusal.status, { "Content-Type": refusal.type }).end(refusal.body);
     passOn(request, response);
-  });
+  };
+  const server = http.createServer((request, response) => { answerTo(request, response).catch(() => response.destroy()); });
   server.on("upgrade", (request, socket) => {
     asked.push(`LIVE ${request.url}`);
     socket.destroy();

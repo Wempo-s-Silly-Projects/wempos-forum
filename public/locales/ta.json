@@ -1439,6 +1439,7 @@
   "search.fullBuild": "தேடல் அட்டவணையை உருவாக்கு",
   "search.fullBuilding": "தேடல் அட்டவணை உருவாக்கப்படுகிறது…",
   "search.fullBuilt": "தேடல் அட்டவணை புதுப்பிக்கப்பட்டுள்ளது.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "பதிலளி",
   "wall.replyAria": "{name}-க்கு பதிலளி",
   "admin.section.branding": "அடையாளம்",

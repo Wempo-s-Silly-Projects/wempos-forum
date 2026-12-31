@@ -103,7 +103,8 @@
     const meta = (name) => document.querySelector(`meta[name="${name}"]`)?.content;
     if (!meta("ready")) return;
     const isOurs = readable(meta("ready-path") ?? "") === readable(location.pathname)
-      && [...new URLSearchParams(location.search).keys()].every((name) => NO_MEANING.test(name));
+      && (location.pathname === "/search" // it reads the words by itself
+        || [...new URLSearchParams(location.search).keys()].every((name) => NO_MEANING.test(name)));
     // Going back can bring a copy from the browser's own store without a question.
     const isBack = performance.getEntriesByType?.("navigation")[0]?.type === "back_forward";
     root.dataset.ready = whoIsLooking();

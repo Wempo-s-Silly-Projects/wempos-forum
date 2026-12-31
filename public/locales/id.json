@@ -1439,6 +1439,7 @@
   "search.fullBuild": "Bangun indeks pencarian",
   "search.fullBuilding": "Membangun indeks pencarian…",
   "search.fullBuilt": "Indeks pencarian sudah terbaru.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "Balas",
   "wall.replyAria": "Balas {name}",
   "admin.section.branding": "Identitas",

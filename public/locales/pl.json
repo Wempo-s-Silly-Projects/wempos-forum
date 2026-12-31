@@ -1493,6 +1493,7 @@
   "search.fullBuild": "Zbuduj indeks wyszukiwania",
   "search.fullBuilding": "Budowanie indeksu wyszukiwania…",
   "search.fullBuilt": "Indeks wyszukiwania jest aktualny.",
+  "search.busy": "wyszukiwanie teraz nie działa. spróbuj ponownie za kilka minut :3",
   "wall.reply": "Odpowiedz",
   "wall.replyAria": "Odpowiedz użytkownikowi {name}",
   "admin.section.branding": "Marka",

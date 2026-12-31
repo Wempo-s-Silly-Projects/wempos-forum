@@ -1466,6 +1466,7 @@
   "search.fullBuild": "Zostaviť vyhľadávací index",
   "search.fullBuilding": "Vyhľadávací index sa zostavuje…",
   "search.fullBuilt": "Vyhľadávací index je aktuálny.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "Odpovedať",
   "wall.replyAria": "Odpovedať používateľovi {name}",
   "admin.section.branding": "Značka",

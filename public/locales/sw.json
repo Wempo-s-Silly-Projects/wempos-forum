@@ -1439,6 +1439,7 @@
   "search.fullBuild": "Jenga faharasa ya utafutaji",
   "search.fullBuilding": "Inajenga faharasa ya utafutaji…",
   "search.fullBuilt": "Faharasa ya utafutaji imesasishwa!",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "Jibu",
   "wall.replyAria": "Mjibu {name}",
   "admin.section.branding": "Utambulisho",

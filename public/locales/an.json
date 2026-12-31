@@ -1439,6 +1439,7 @@
   "search.fullBuild": "Construir l'indiz de busqueda",
   "search.fullBuilding": "Construindo l'indiz de busqueda…",
   "search.fullBuilt": "L'indiz de busqueda ye a lo día.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "Responder",
   "wall.replyAria": "Responder a {name}",
   "admin.section.branding": "Imachen d'o foro",

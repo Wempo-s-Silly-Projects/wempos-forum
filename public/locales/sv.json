@@ -1439,6 +1439,7 @@
   "search.fullBuild": "Bygg sökindexet",
   "search.fullBuilding": "Bygger sökindexet…",
   "search.fullBuilt": "Sökindexet är uppdaterat.",
+  "search.busy": "sökningen funkar inte just nu. försök igen om några minuter :3",
   "wall.reply": "Svara",
   "wall.replyAria": "Svara {name}",
   "admin.section.branding": "Varumärke",

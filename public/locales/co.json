@@ -1439,6 +1439,7 @@
   "search.fullBuild": "Custruisce l'indice di ricerca",
   "search.fullBuilding": "Custruzzione di l'indice di ricerca…",
   "search.fullBuilt": "L'indice di ricerca hè à ghjornu.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "Risponde",
   "wall.replyAria": "Risponde à {name}",
   "admin.section.branding": "Identità",

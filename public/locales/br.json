@@ -1439,6 +1439,7 @@
   "search.fullBuild": "Sevel ar roll-klask",
   "search.fullBuilding": "O sevel ar roll-klask…",
   "search.fullBuilt": "Hizivaet eo ar roll-klask.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "Respont",
   "wall.replyAria": "Respont da {name}",
   "admin.section.branding": "Identelezh ar forom",

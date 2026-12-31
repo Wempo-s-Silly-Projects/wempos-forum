@@ -1439,6 +1439,7 @@
   "search.fullBuild": "検索インデックスを作成",
   "search.fullBuilding": "検索インデックスを作成しています…",
   "search.fullBuilt": "検索インデックスは最新です。",
+  "search.busy": "いま検索が使えません。数分たってからもう一度試してね :3",
   "wall.reply": "返信する",
   "wall.replyAria": "{name} さんに返信",
   "admin.section.branding": "ブランディング",

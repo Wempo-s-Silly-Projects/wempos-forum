@@ -1439,6 +1439,7 @@
   "search.fullBuild": "Эҙләү индексын төҙөргә",
   "search.fullBuilding": "Эҙләү индексы төҙөлә…",
   "search.fullBuilt": "Эҙләү индексы яңыртылған.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "Яуап бирергә",
   "wall.replyAria": "{name} ҡулланыусыһына яуап бирергә",
   "admin.section.branding": "Брендинг",

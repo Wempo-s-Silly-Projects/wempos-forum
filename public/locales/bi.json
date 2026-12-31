@@ -1439,6 +1439,7 @@
   "search.fullBuild": "Mekem lis blong sarej",
   "search.fullBuilding": "Stap mekem lis blong sarej…",
   "search.fullBuilt": "Lis blong sarej i niu finis.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "Ansa",
   "wall.replyAria": "Ansa long {name}",
   "admin.section.branding": "Brending",

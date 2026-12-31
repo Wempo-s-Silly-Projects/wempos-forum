@@ -1439,6 +1439,7 @@
   "search.fullBuild": "สร้างดัชนีการค้นหา",
   "search.fullBuilding": "กำลังสร้างดัชนีการค้นหา…",
   "search.fullBuilt": "ดัชนีการค้นหาเป็นปัจจุบันแล้ว",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "ตอบกลับ",
   "wall.replyAria": "ตอบกลับ {name}",
   "admin.section.branding": "แบรนด์",

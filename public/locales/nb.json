@@ -1439,6 +1439,7 @@
   "search.fullBuild": "Bygg søkeindeksen",
   "search.fullBuilding": "Bygger søkeindeksen…",
   "search.fullBuilt": "Søkeindeksen er oppdatert.",
+  "search.busy": "søket virker ikke akkurat nå. prøv igjen om noen minutter :3",
   "wall.reply": "Svar",
   "wall.replyAria": "Svar {name}",
   "admin.section.branding": "Navn og slagord",

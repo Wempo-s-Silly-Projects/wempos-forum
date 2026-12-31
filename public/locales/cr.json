@@ -1439,6 +1439,7 @@
   "search.fullBuild": "ᐅᓰᐦᑕ ᓂᑐᓂᑫᐏᓇᐦᐊᐢᑖᐏᐣ",
   "search.fullBuilding": "ᐁᐅᓰᐦᑖᕽ ᓂᑐᓂᑫᐏᓇᐦᐊᐢᑖᐏᐣ…",
   "search.fullBuilt": "ᓂᑐᓂᑫᐏᓇᐦᐊᐢᑖᐏᐣ ᐊᓄᐦᐨ ᐃᓯ ᐊᔮᐤ᙮",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "ᓇᐢᑵᐘᓯᐦᑕ",
   "wall.replyAria": "ᓇᐢᑵᐘᓯᐦᑕᒪᐤ {name}",
   "admin.section.branding": "branding",

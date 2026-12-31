@@ -1439,6 +1439,7 @@
   "search.fullBuild": "खोज सूचकांक बनाएँ",
   "search.fullBuilding": "खोज सूचकांक बन रहा है…",
   "search.fullBuilt": "खोज सूचकांक अद्यतन है।",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "जवाब दें",
   "wall.replyAria": "{name} को जवाब दें",
   "admin.section.branding": "ब्रांडिंग",

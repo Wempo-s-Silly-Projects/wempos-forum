@@ -1439,6 +1439,7 @@
   "search.fullBuild": "Шырав индексне ту",
   "search.fullBuilding": "Шырав индексне тӑваҫҫӗ…",
   "search.fullBuilt": "Шырав индексӗ ҫӗнелнӗ.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "Хуравла",
   "wall.replyAria": "{name} хуравла",
   "admin.section.branding": "Брендинг",

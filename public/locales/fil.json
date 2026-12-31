@@ -1439,6 +1439,7 @@
   "search.fullBuild": "Buuin ang search index",
   "search.fullBuilding": "Binubuo ang search index…",
   "search.fullBuilt": "up to date na ang search index!",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "Sumagot",
   "wall.replyAria": "Sagutin si {name}",
   "admin.section.branding": "Pagkakakilanlan",

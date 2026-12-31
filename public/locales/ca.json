@@ -1439,6 +1439,7 @@
   "search.fullBuild": "Crea l'índex de cerca",
   "search.fullBuilding": "S'està creant l'índex de cerca…",
   "search.fullBuilt": "L'índex de cerca està al dia.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "Respon",
   "wall.replyAria": "Respon a {name}",
   "admin.section.branding": "Identitat",

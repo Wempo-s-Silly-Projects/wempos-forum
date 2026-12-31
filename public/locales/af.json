@@ -1439,6 +1439,7 @@
   "search.fullBuild": "Bou die soekindeks",
   "search.fullBuilding": "Bou tans die soekindeks…",
   "search.fullBuilt": "Die soekindeks is op datum.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "Antwoord",
   "wall.replyAria": "Antwoord {name}",
   "admin.section.branding": "Handelsmerk",
