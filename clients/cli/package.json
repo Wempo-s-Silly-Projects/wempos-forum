@@ -1,0 +1,22 @@
+{
+  "name": "wempos-forum-cli",
+  "version": "1.0.0",
+  "description": "Wempo's Forum, but in your terminal.",
+  "keywords": ["forum", "cli", "wempo"],
+  "homepage": "https://wempos-forum.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Wempo-s-Silly-Projects/wempos-forum.git",
+    "directory": "clients/cli"
+  },
+  "bugs": "https://github.com/Wempo-s-Silly-Projects/wempos-forum/issues",
+  "author": "ItsWempo",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "bin": {
+    "wempos-forum": "bin/wempos-forum.js",
+    "wf": "bin/wempos-forum.js"
+  },
+  "files": ["bin", "src", "bash", "commands.txt", "versions.txt"]
+}
