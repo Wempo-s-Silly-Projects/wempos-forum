@@ -46,6 +46,8 @@ const MISSING_PER_ROW = 5000;
 const NAMES_PER_QUESTION = 2000;
 /** Packs come out 5 to 15% smaller than the piles (forums of made-up posts, 2026-12-31). A bit too much is better than too little. */
 const PACKED_SHARE = 0.95;
+/** A profile shows five; a few more, because some may wake up or go. */
+const TOPICS_PER_MEMBER = 10;
 const TOO_BIG_DETAIL = "post too big to upload";
 
 const toHex = (bytes) => bytes.toHex?.() ?? Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -76,14 +78,14 @@ class Members {
     this.byOldId.set(id, this.list.length);
     this.list.push({
       oldId: id, base: plainUsername(displayName, sourceUsername), logins: [sourceUsername, displayName].filter(Boolean),
-      joinedAt: seconds(joinedAt) || null, isBot: isBot === true, ...(passwordHash ? { passwordHash } : {}), posts: 0,
+      joinedAt: seconds(joinedAt) || null, isBot: isBot === true, ...(passwordHash ? { passwordHash } : {}), posts: 0, topics: [],
     });
   }
 
   #former() {
     if (!this.byOldId.has(FORMER_MEMBER)) {
       this.byOldId.set(FORMER_MEMBER, this.list.length);
-      this.list.push({ oldId: FORMER_MEMBER, base: "former_member", logins: [], joinedAt: null, isBot: true, posts: 0 });
+      this.list.push({ oldId: FORMER_MEMBER, base: "former_member", logins: [], joinedAt: null, isBot: true, posts: 0, topics: [] });
     }
     return this.byOldId.get(FORMER_MEMBER);
   }
@@ -267,6 +269,9 @@ export async function packForum(forum, server, { onProgress = () => {}, now = Ma
     topics += 1;
     const [root] = posts;
     const tags = place.tagId ? [place.tagId] : [];
+    const started = members.list[root.authorId - firstMember].topics;
+    started.push(root.id);
+    if (started.length > TOPICS_PER_MEMBER) started.shift();
     const authors = new Map(posts.map(({ id, authorId }) => [id, authorId]));
     const active = posts.reduce((newest, { createdAt }) => Math.max(newest, createdAt), 0);
     const about = { board: place.board, tags, ...(source.locked ? { locked: true } : {}) };
@@ -295,6 +300,7 @@ export async function packForum(forum, server, { onProgress = () => {}, now = Ma
     if (member.oldId !== FORMER_MEMBER) links.member.add(member.oldId, id);
     await sendPacks("members", await people.addLines([lineOf(id, id, {
       name: member.name, joined: member.joinedAt ?? now, posts: member.posts, ...(member.isBot ? { bot: 1 } : {}),
+      ...(member.topics.length ? { topics: member.topics.toReversed() } : {}),
     })]));
     for (const login of new Set([member.name, ...member.logins].map((name) => name.normalize("NFC").trim().toLowerCase()))) logins.add(`@${login}`, id);
     if (member.passwordHash && !member.isBot) await sendPacks("secrets", await secrets.addLines([lineOf(id, id, member.passwordHash)]));

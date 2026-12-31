@@ -68,7 +68,17 @@ export async function forgetTheirs(userId) {
 
 // ---- With a line
 
-const askForum = (threads) => api("/api/posts/still-visible", { method: "POST", body: { threads }, idempotent: true });
+/** The forum may answer for some and name the ones to ask for `later`. */
+export async function askForum(threads) {
+  const found = [];
+  for (let left = threads; left.length;) {
+    const { threads: answered, later = [] } = await api("/api/posts/still-visible", { method: "POST", body: { threads: left }, idempotent: true });
+    found.push(...answered);
+    if (later.length >= left.length) throw new Error("the forum looked at nothing");
+    left = left.filter(({ id }) => later.includes(id));
+  }
+  return { threads: found };
+}
 const sendReply = ({ key, targetId, body }) => api(`/api/posts/${targetId}/replies`, { method: "POST", body: { body }, idempotencyKey: key, retry: false });
 
 async function recheck(isGlance) {

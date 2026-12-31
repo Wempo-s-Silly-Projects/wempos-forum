@@ -26,6 +26,7 @@ import { db, nowSeconds, rows } from "../core/db.js";
 import { NO_PASSWORD } from "../import/writer.js";
 import { takeOver } from "./sign-in.js";
 import { bytesFromHex, hasPackedForums, isPackedMemberId } from "./store.js";
+import { packedCardsOf, withErased } from "./lists.js";
 import { packedMemberIds, packedMembers } from "./wake.js";
 
 const NAME = /^[A-Za-z0-9_]{3,24}$/;
@@ -70,6 +71,20 @@ export async function asleepByName(env, name) {
 }
 
 export const asleepById = async (env, id) => ((await isPackedMemberId(env, id)) ? (await asleepOf(env, [id]))[0] ?? null : null);
+
+/**
+ * The newest threads this old member started that are still packed, as cards,
+ * newest first. Their line has only the last ten, so there are never more.
+ * `hidden` are members whose posts don't show.
+ */
+export async function packedThreadsBy(env, memberId, limit, hidden) {
+  if (!(await isPackedMemberId(env, memberId)) || (await withErased(env, hidden)).has(memberId)) return [];
+  const { topics = [] } = (await packedMembers(env, [memberId])).get(memberId) ?? {};
+  const cards = [];
+  // Each card may be in a pack of its own, so no more than needed.
+  for (let at = 0; at < topics.length && cards.length < limit; at += limit) cards.push(...(await packedCardsOf(env, topics.slice(at, at + limit))).values());
+  return cards.slice(0, limit);
+}
 
 // ---- links -----------------------------------------------------------------------
 

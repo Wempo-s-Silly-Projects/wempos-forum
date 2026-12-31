@@ -342,7 +342,7 @@ test("waking a long thread goes well while the job takes its card away", async (
 
 test("opening and waking write down what changed", async () => {
   const { env, first, wake, owner } = await packedWorld([{ ...SHORT[0], pinned: true }, ...SHORT.slice(1)]);
-  assert.deepEqual(changes(env).filter(([kind]) => kind === "fresh"), [["fresh", first, first, null, 1]]);
+  assert.deepEqual(changes(env).filter(([kind]) => kind === "all"), [["all", null, null, null, 1]]);
   assert.deepEqual(changes(env).slice(1).map(([kind, ref, root, word, bumps]) => [kind, ref - first, root - first, word, bumps]), [
     ["post", 0, 0, "general", 0], ["post", 1, 0, "general", 0], ["post", 2, 0, "general", 0], ["post", 3, 0, "general", 0],
     ["post", 0, 0, "general", 1], // the pin
@@ -358,7 +358,7 @@ test("opening and waking write down what changed", async () => {
   assert.equal(generation(env), gen);
   const again = await call(env, "/api/admin/import/packed/open", { method: "POST", as: owner, body: { id: 1, summary: {}, pinned: [] } });
   assert.equal(again.ok, false);
-  assert.equal(changes(env).filter(([kind]) => kind === "fresh").length, 1);
+  assert.equal(changes(env).filter(([kind]) => kind === "all").length, 1);
 });
 
 test("opening raises the guest copies' number once, together with its row", async () => {

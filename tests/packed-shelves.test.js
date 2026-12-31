@@ -69,7 +69,7 @@ const SHORT = [
 const LONG = { body: "long topic", replies: Array.from({ length: 1500 }, (_, n) => (n % 4 === 1 ? ["cat", n, `under-${n}. ${"lorem ".repeat(30)}`] : [n % 3 ? "ben" : "dan", 0, `reply-${n}. ${"ipsum ".repeat(30)}`])) };
 const TOPICS = [LONG, ...SHORT];
 const ALPHA = 1501; // where SHORT starts, counted from the first post
-const BEFORE_SHELVES = { upload: 56, read: 17, wake: 12, clean: 28, idle: 1, remove: 8 };
+const BEFORE_SHELVES = { upload: 46, read: 17, wake: 12, clean: 28, idle: 1, remove: 7 };
 
 /** A database that says how big it is, like D1 does, and tells `before(sql)` what comes. */
 function sized(database, { bytes = 0, before = () => {} } = {}) {

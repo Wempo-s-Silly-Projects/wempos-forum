@@ -186,6 +186,7 @@ ${agentSearchOn(env) ? search : ""}- Markdown rendering: send \`Accept: text/mar
 - A2A agent (read-only, JSON-RPC): ${origin}/a2a (card: ${origin}/.well-known/agent-card.json)
 - How auth works: ${origin}/auth.md
 - Sitemap: ${origin}/sitemap.xml
+- Threads of old forums that moved here: ${origin}/sitemap.xml?old=all (404 when there are none)
 - RSS feed of the latest public topics: ${origin}/feed.xml
 - API catalog: ${origin}/.well-known/api-catalog
 - Crawler policy: ${origin}/robots.txt (search and citation yes, model training no)

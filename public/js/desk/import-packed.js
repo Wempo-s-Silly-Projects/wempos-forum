@@ -23,6 +23,7 @@
 import { api } from "../core/api.js";
 import { el } from "../core/dom.js";
 import { t } from "../core/i18n.js";
+import { withRetry } from "../import-readers/retry.js";
 import { readPackedText } from "../shared/packed-rows.js";
 import { missingAsCsv } from "../shared/csv.js";
 import { button, count, errorText, muted, statusLine, whileBusy } from "./parts.js";
@@ -71,9 +72,9 @@ async function downloadMissing({ id }) {
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }
 
-/** Takes one out. The server does a bit each time it is asked. */
+/** Takes one out. The server does a bit each time it is asked, and a big one is asked more often than a minute allows. */
 export async function takeOut(id) {
-  for (;;) if (!(await api(`${BASE}/remove`, { method: "POST", body: { id } })).left) return;
+  for (;;) if (!(await withRetry({}, () => api(`${BASE}/remove`, { method: "POST", body: { id } }))).left) return;
 }
 
 /** One old forum that is open, or on its way out. changed() is called when it's gone. */

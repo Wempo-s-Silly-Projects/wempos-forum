@@ -108,6 +108,7 @@ Public, unauthenticated read surfaces:
 - \`/a2a\` — A2A v1.0 JSON-RPC agent answering public reads only (card: \`/.well-known/agent-card.json\`)
 - \`Accept: text/markdown\` on \`/\`, \`/c/<board>\`, \`/posts/<id>\` — markdown renderings
 - \`GET /sitemap.xml\` — every public thread and board
+- \`GET /sitemap.xml?old=all\` — the sitemaps with the threads of old forums that moved here (404 when there are none)
 - \`GET /openapi.json\` — OpenAPI description of every endpoint a guest or an API key can reach
 
 Hidden posts and content by banned members are never served on any of these.
@@ -277,6 +278,7 @@ Use only these read tools. Do not call token-gated write tools. No public agent 
 
 - \`https://wempos-forum.com/robots.txt\` describes crawler policy.
 - \`https://wempos-forum.com/sitemap.xml\` lists public threads and boards.
+- \`https://wempos-forum.com/sitemap.xml?old=all\` lists the sitemaps of old forums that moved here (404 when there are none).
 - \`https://wempos-forum.com/openapi.json\` describes the public API.
 - \`https://wempos-forum.com/.well-known/mcp/server-card.json\` describes the MCP service.
 - \`https://wempos-forum.com/.well-known/agent-card.json\` is the A2A agent card for the read-only \`/a2a\` agent.

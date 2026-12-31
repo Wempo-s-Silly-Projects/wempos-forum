@@ -241,6 +241,13 @@ export async function wakePost(env, id, viewer) {
   }
 }
 
+/** Before a write that names its post somewhere wakeForWrite doesn't look, such as a tool of /mcp. */
+export async function wakeFirst(request, env, id, member) {
+  if (!(await isPackedPostId(env, id))) return;
+  await rateLimit(request, env, "wake", `user:${member.id}`);
+  await wakePost(env, id, member);
+}
+
 // ---- in front of the routes --------------------------------------------------------
 
 const DIGITS = /^\d{1,15}$/;

@@ -27,10 +27,14 @@
 //
 // Staff are checked like any member, so no copy ever holds a hidden post. A
 // reply only counts while it's right under that post.
+//
+// `later` in the answer lists threads of an old forum (api/packed/) that this
+// request didn't get to: ask again for those.
 import { requireUser } from "./core/auth.js";
 import { db, rows } from "./core/db.js";
 import { HttpError, json, rateLimit, readJson } from "./core/http.js";
 import { canViewPosts } from "./core/visibility.js";
+import { packedStillOpen } from "./packed/saved.js";
 
 const PATH = "/api/posts/still-visible";
 // public/js/core/offline-store.js keeps no more than this.
@@ -59,11 +63,15 @@ export async function handleOfflineVisibilityRoutes(request, env, url, path, met
   const found = ids.length ? await rows(db(env).prepare(
     "SELECT id, author_id, visibility, parent_id FROM posts WHERE id IN (SELECT value FROM json_each(?))",
   ).bind(JSON.stringify(ids))) : [];
-  const mayRead = await canViewPosts(env, found, { id: user.id, role: "member" });
+  const asMember = { id: user.id, role: "member" };
+  const mayRead = await canViewPosts(env, found, asMember);
   const parents = new Map(found.filter((_, index) => mayRead[index]).map((row) => [Number(row.id), Number(row.parent_id)]));
+  const { open: packed, later } = await packedStillOpen(env, asMember, threads, new Set(found.map(({ id }) => Number(id))));
   return json({
-    threads: threads.map(({ id, replies }) => ({
-      id, visible: parents.has(id), replies: parents.has(id) ? replies.filter((reply) => parents.get(reply) === id) : [],
-    })),
+    threads: threads.filter(({ id }) => !later.has(id)).map(({ id, replies }) => {
+      const visible = parents.has(id) || packed.has(id);
+      return { id, visible, replies: visible ? replies.filter((reply) => parents.get(reply) === id || packed.has(reply)) : [] };
+    }),
+    ...(later.size ? { later: [...later] } : {}),
   });
 }

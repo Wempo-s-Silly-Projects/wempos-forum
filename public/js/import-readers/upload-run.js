@@ -42,6 +42,7 @@ import { readNodebb } from "./nodebb.js";
 import { packForum, readForum } from "./pack-forum.js";
 import { sendPictureFiles } from "./pack-pictures.js";
 import { readPhpbb } from "./phpbb.js";
+import { withRetry } from "./retry.js";
 import { readSmf } from "./smf.js";
 import { SampleNeededError, SamplePicker } from "./sample.js";
 import { gunzipIfNeeded, readTar } from "./tar.js";
@@ -52,27 +53,10 @@ import { readVanilla } from "./vanilla.js";
 import { readVbulletin } from "./vbulletin.js";
 import { readXenforo } from "./xenforo.js";
 
-const RETRIES = 6;
-const RETRY_BASE_MS = 1000;
 /** Room left in a piece for the picture's header and gzip's own bytes. */
 const IMAGE_PIECE_SLACK = 4096;
-const FATAL = new Set([400, 401, 403, 404, 409, 413]);
 const TOO_BIG_DETAIL = "post too big to upload";
 const MIME = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp" };
-
-const statusOf = (error) => Number(error?.status) || 0;
-
-async function withRetry(io, send) {
-  const sleep = io.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      return await send();
-    } catch (error) {
-      if (FATAL.has(statusOf(error)) || attempt >= RETRIES) throw error;
-      await sleep(RETRY_BASE_MS * 2 ** attempt);
-    }
-  }
-}
 
 /** The file's bytes, slice by slice, counting what's been read. */
 async function* fileBytes(file, onBytes) {

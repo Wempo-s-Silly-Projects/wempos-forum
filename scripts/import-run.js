@@ -30,6 +30,7 @@ import { createInterface } from "node:readline/promises";
 import { Writable } from "node:stream";
 import { pathToFileURL } from "node:url";
 import { UnknownAddonsError } from "../public/js/import-readers/addons.js";
+import { withRetry } from "../public/js/import-readers/retry.js";
 import { SampleNeededError } from "../public/js/import-readers/sample.js";
 import { BackupUnreadableError, runPackedUpload } from "../public/js/import-readers/upload-run.js";
 import { IMPORT_KEY_HEADER } from "../api/import/upload-key.js";
@@ -55,7 +56,7 @@ function keyedIo(origin, key, fetchImpl) {
     const answer = await response.json().catch(() => null);
     if (response.ok) return answer;
     const why = typeof answer?.error === "string" ? answer.error : `the forum answered ${response.status}`;
-    throw Object.assign(new Error(why), { status: response.status });
+    throw Object.assign(new Error(why), { status: response.status, retryAfter: Number(response.headers.get("Retry-After")) });
   };
   return {
     json: (path, body) => send("POST", path, "application/json", JSON.stringify(body)),
@@ -92,7 +93,8 @@ export const sampleLines = (sample) => sample.flatMap(({ board, posts }) => ["",
 export async function runImport(options) {
   const { file, say } = options;
   const io = keyedIo(forumOrigin(options.forum), options.key.trim(), options.fetchImpl ?? ((url, init) => fetch(url, init)));
-  const begun = await io.json("/api/admin/import/packed/attach", { fileBytes: file.size });
+  // Right after a cut-off run the minute may still be full.
+  const begun = await withRetry(io, () => io.json("/api/admin/import/packed/attach", { fileBytes: file.size }));
   say(`reading ${begun.communityName} (${begun.source})...`);
   const approve = (summary) => {
     const lost = Object.values(summary.missing).reduce((sum, n) => sum + n, 0);
