@@ -36,10 +36,12 @@ import { readBbpress } from "./bbpress.js";
 import { readBurningboard } from "./burningboard.js";
 import { BACKUP_FILE_PREFIX, readDiscourse } from "./discourse.js";
 import { readFlarum } from "./flarum.js";
+import { readInvision } from "./invision.js";
 import { readMybb } from "./mybb.js";
 import { packForum, readForum } from "./pack-forum.js";
 import { sendPictureFiles } from "./pack-pictures.js";
 import { readPhpbb } from "./phpbb.js";
+import { readSmf } from "./smf.js";
 import { SampleNeededError, SamplePicker } from "./sample.js";
 import { gunzipIfNeeded, readTar } from "./tar.js";
 import {
@@ -88,7 +90,7 @@ async function* fileBytes(file, onBytes) {
 
 const SQL_READERS = {
   phpbb: readPhpbb, xenforo: readXenforo, mybb: readMybb, flarum: readFlarum, vbulletin: readVbulletin, burningboard: readBurningboard,
-  vanilla: readVanilla, bbpress: readBbpress,
+  smf: readSmf, invision: readInvision, vanilla: readVanilla, bbpress: readBbpress,
 };
 
 function readerFor({ source, oldSiteUrl, harmlessAddons }, reopen) {

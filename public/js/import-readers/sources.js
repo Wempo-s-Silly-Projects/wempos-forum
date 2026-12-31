@@ -22,5 +22,5 @@
 // Brand names, the same in every language.
 export const BACKUPS = Object.freeze({
   phpbb: "phpBB", xenforo: "XenForo", discourse: "Discourse", mybb: "MyBB", flarum: "Flarum", vbulletin: "vBulletin", burningboard: "Burning Board",
-  vanilla: "Vanilla", bbpress: "bbPress",
+  smf: "SMF", invision: "Invision Community", vanilla: "Vanilla", bbpress: "bbPress",
 });

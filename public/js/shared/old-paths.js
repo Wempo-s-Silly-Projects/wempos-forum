@@ -29,6 +29,8 @@ const at = (path, end = PAGE) => new RegExp(`^${path}${end}`);
 // How a rule finds the id: `topic` and `post` name a group of `path` (a number)
 // or a key of the query (a text), or a list of them. A post wins. The first path
 // that fits decides. `old`: the number may be from before an upgrade (vbulletin.js).
+// `search` is for addresses that keep more than "a=b&c=d" in the query: it has to
+// fit too, and the numbers are its groups.
 const XENFORO_TAIL = `(?:/page-\\d+|/post-${ID}|/latest|/unread)?`;
 const XENFORO_WORDS = "account|albums|attachments|categories|conversations|direct-messages|find-new|forums|goto|help|link-forums|login|logout|" +
   "lost-password|media|members|misc|online|pages|posts|profile-posts|register|resources|search|search-forums|tags|watched|whats-new";
@@ -41,6 +43,10 @@ const WBB_FOLDER = `(?!(?:${WBB_WORDS.replace(/\b[a-z]/g, (c) => `[${c.toUpperCa
 // /title-12-2.html is page 2 of topic 12; /windows-7-12.html is topic 12 too. A
 // topic's number is nearly always bigger than its page.
 const biggest = (match) => match.slice(1).filter(Boolean).sort((a, b) => b - a)[0];
+
+/** The forum's front page, in whatever folder; the query says the rest. */
+const FRONT = /(?:^|\/)(?:index\.php)?$/;
+const INVISION_TOPIC = at(`(?:/index\\.php)?/topic/${ID}(?:-[^/]*)?(?:/[^]*)?`, "$");
 
 const RULES = {
   phpbb: [
@@ -110,15 +116,36 @@ const RULES = {
     { path: at(`/${ID}-[^/]*\\.html`, "$"), topic: 1 },
     { path: at(`/(?:${WBB_FOLDER})+${ID}-[^/]*?(?:\\.html|/(?:(?:index|thread)\\d+|last-post|first-new-post)\\.html)?`), topic: 1 },
   ],
+  // SMF puts ";" between the parts, and a reply in the topic's own number:
+  // ?topic=12.0, ?topic=12.msg34#msg34, ?action=printpage;topic=12.0, ?msg=34
+  smf: [
+    { path: FRONT, search: new RegExp(`[?;&]topic=${ID}(?:(?:\\.|%2e)(?:msg${ID}|\\w*))?(?=[;&]|$)`, "i"), topic: 1, post: 2 },
+    { path: FRONT, search: new RegExp(`[?;&]msg=${ID}(?=[;&]|$)`, "i"), post: 1 },
+    // Its "search engine friendly URLs", and the "Pretty URLs" add-on's replies.
+    { path: at(`(?:/index\\.php)?/topic,${ID}(?:\\.(?:msg${ID}|\\w+))?(?:\\.html)?`), topic: 1, post: 2 },
+    { path: new RegExp(`/msg${ID}/?$`), post: 1 },
+  ],
+  // Invision: ?showtopic=12&view=findpost&p=34 (2, 3), /topic/12-title/ (3 and
+  // up, in the query without rewriting), ?do=findComment&comment=34 (4 and up).
+  invision: [
+    { path: FRONT, search: new RegExp(`[?&]showtopic=${ID}(?=&|$)`), topic: 1, post: "p" },
+    { path: FRONT, search: /[?&]act=ST(?=&|$)/i, topic: "t", post: "p" },
+    { path: FRONT, search: /[?&](?:act=(?:findpost|print)|app=forums)(?=&|$)/i, topic: "t", post: "pid" },
+    { path: INVISION_TOPIC, search: new RegExp(`[?&](?:comment|p|pid)=${ID}(?=&|$)`), post: 1 },
+    { path: new RegExp(`^(?:/index\\.php)?/topic/\\d{1,15}(?:-[^/]*)?/page__(?:[^/]*__)?p(?:id)?__${ID}(?:__[^/]*)?/?$`), post: 1 },
+    { path: INVISION_TOPIC, topic: 1 },
+    { path: at(`/lofiversion/index\\.php/t${ID}(?:-\\d+)?\\.html`, "$"), topic: 1 },
+  ],
 };
 
 // XenForo can call "threads" anything: /brews/slug.12/. Tried last, because
 // other forums' addresses can look like that too.
 const RENAMED = { xenforo: [{ path: at(`/(?!(?:${XENFORO_WORDS})/)[^/]+/(?:[^/]*\\.)?${ID}${XENFORO_TAIL}`), topic: 1, post: 2 }] };
 
-function applyRules(rules, path, query) {
+function applyRules(rules, path, query, search) {
   for (const rule of rules) {
-    const match = rule.path.exec(path);
+    const fits = rule.path.exec(path);
+    const match = fits && rule.search ? rule.search.exec(search) : fits;
     if (!match) continue;
     for (const kind of ["post", "topic"]) {
       for (const from of [rule[kind]].flat()) {
@@ -149,17 +176,18 @@ function decoded(path) {
 /** Everything the address may mean, best guess first: [{ source, kind, id }]. */
 export function parseOldPath(pathname, search) {
   const plain = search.replaceAll("&amp;", "&"); // copied out of a page's source
-  // XenForo and MyBB's archive can hold the path in the query: /index.php?threads/slug.12/, "index.php" or not. Vanilla too: ?p=/discussion/12
-  const [whole, inQuery] = (/(^|\/)(?:index\.php)?$/.test(pathname) && /^\?(?:p=(?:\/|%2F))?([a-z][a-z0-9_-]*(?:\/|%2F)[^&=?]*|thread-[\d-]+\.html)/i.exec(plain)) ||
+  // XenForo, Invision and MyBB's archive can hold the path in the query: /index.php?threads/slug.12/, "index.php" or not. Vanilla too: ?p=/discussion/12
+  const [whole, inQuery] = (/(^|\/)(?:index\.php)?$/.test(pathname) && /^\?(?:p=(?:\/|%2F))?(\/?[a-z][a-z0-9_-]*(?:\/|%2F)[^&=?]*|thread-[\d-]+\.html)/i.exec(plain)) ||
     // vBulletin 4: /showthread.php?12-title/page2&p=99
     (/\/(?:showthread|printthread)\.php$/.test(pathname) && /^\?(\d{1,15}(?:-[^&=]*)?)(?=&|$)/.exec(plain)) || [""];
   const path = decoded(inQuery ? pathname.replace(/index\.php$/, "").replace(/\.php$/, "$&/") + inQuery : pathname);
   if (path === null) return [];
   // MyBB's plain-text copy of every topic: only what follows says which one.
   const short = path.replace(/^.*\/archive\/index\.php(?=\/thread-)/, "");
-  const query = new URLSearchParams(plain.slice(whole.length));
+  const rest = plain.slice(whole.length);
+  const query = new URLSearchParams(rest);
   const hits = [RULES, RENAMED].flatMap((sources) => withoutFolders(short).flatMap((shorter) =>
-    Object.entries(sources).map(([source, rules]) => ({ source, ...applyRules(rules, shorter, query) })))).filter((hit) => hit.id)
+    Object.entries(sources).map(([source, rules]) => ({ source, ...applyRules(rules, shorter, query, rest) })))).filter((hit) => hit.id)
     // A topic that vBulletin 5 took over from 4 is known by its old number first.
     .flatMap(({ old, ...hit }) => (old ? [{ ...hit, id: `old:${hit.id}` }, hit] : [hit]));
   return [...new Map(hits.map((hit) => [`${hit.source}:${hit.kind}:${hit.id}`, hit])).values()];
@@ -169,7 +197,7 @@ const LATER_PAGE = /\/(?:page\/\d+|feed)$/;
 
 /**
  * Some topics had other addresses that follow no rule (Discourse permalinks,
- * MyBB's Google SEO, bbPress), so those are kept whole, without the slashes around them.
+ * MyBB's Google SEO, SMF's Pretty URLs, bbPress), so those are kept whole, without the slashes around them.
  */
 function wholePaths(pathname, search) {
   const path = decoded(pathname);
@@ -178,7 +206,7 @@ function wholePaths(pathname, search) {
     .flatMap((shorter) => (search ? [shorter + search, shorter] : [shorter]))
     .flatMap((shorter) => [...new Set([shorter, shorter.toLowerCase()])])
     .filter((shorter) => shorter && shorter.length <= MAX_ALIAS)
-    .flatMap((shorter) => ["discourse", "mybb", "bbpress"].map((source) => ({ source, kind: "topic", id: `path:${source === "bbpress" ? shorter.replace(LATER_PAGE, "") : shorter}` })));
+    .flatMap((shorter) => ["discourse", "mybb", "smf", "bbpress"].map((source) => ({ source, kind: "topic", id: `path:${source === "bbpress" ? shorter.replace(LATER_PAGE, "") : shorter}` })));
 }
 
 /** Our own posts never have a slash at the end, XenForo's always do: /posts/99/ may be an old one. */

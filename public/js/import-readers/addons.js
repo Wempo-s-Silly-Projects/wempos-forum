@@ -54,6 +54,9 @@ const KNOWN = {
     "simple-custom-css", "loco-translate", "wp-migrate-db", "wp-pagenavi", "cookie-notice", "cookie-law-info", "bbp-signature", "bbp-toolkit",
     "bbpress-notify-nospam", "bbpress-enable-tinymce-visual-tab", "gd-bbpress-attachments", "buddypress",
   ]),
+  smf: new Set(),
+  // Invision's own apps, by the folder they live in.
+  invision: new Set(["core", "forums", "members", "calendar", "chat", "portal", "gallery", "blog", "downloads", "nexus", "ccs", "cms"]),
 };
 
 /** The owner has to say something about these first. */
