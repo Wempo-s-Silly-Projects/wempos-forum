@@ -27,7 +27,7 @@
 import { attachmentParts, Batcher, DEFAULT_BATCH_SIZE, guestId, markupMissing, MemberBook, TopicOrderer } from "../common.js";
 import { closedBoardItem, closedPostItem } from "../privacy.js";
 import { bodyToMarkup } from "./body.js";
-import { DateBook, readZone, zoneFromClock } from "./dates.js";
+import { DateBook, isSameZone, readZone, zoneFromClock } from "./dates.js";
 import { GenericReader } from "./engines/generic.js";
 import { ENGINES } from "./engines/index.js";
 import { parseHtml } from "./html-tree.js";
@@ -320,10 +320,10 @@ function settle(all, { leaveOut = {}, keepTakenDown = false, zone = null }) {
   all.askedNames = names;
   // A page that names no zone gets the one the others have, or the owner's word.
   const usual = { true: zone ?? mostCommon(all.memberZones), false: zone ?? mostCommon(all.zones) };
-  for (const one of [...all.posts.values(), ...all.names.values()]) one.zone = one.ownZone ?? usual[one.member === true];
+  for (const one of [...all.posts.values(), ...all.names.values()]) one.zone = !one.ownZone || isSameZone(zone, one.ownZone, one.pageAt) ? usual[one.member === true] : one.ownZone;
   for (const post of all.posts.values()) {
     const read = all.dates.read(post.rawAt, post.pageAt, post.zone);
-    Object.assign(post, { at: read?.at ?? null, unit: read?.unit, zoneSure: read?.exact === true && isSureZone(post.zone, read.at, post.pageAt), dateUnsure: read?.unsure === true, noZone: read?.exact === false });
+    Object.assign(post, { at: read?.at ?? null, unit: read?.unit, zoneSure: read?.exact === true && (post.rawAt.unix !== undefined || isSureZone(post.zone, read.at, post.pageAt)), dateUnsure: read?.unsure === true, noZone: read?.exact === false });
     all.topics.get(post.topicId)?.posts.set(post.id, post);
     const { id, name = "", guest } = post.author ?? {};
     post.authorId = id || (!guest && idOf.get(name)) || guestId(clean(name));
@@ -514,14 +514,14 @@ export async function* rescuedBatches(open, all, options = {}) {
 
 /** Counts for the owner's page. */
 export function coverage(all) {
-  const sum = { topics: 0, topicsListed: all.topics.size, posts: 0, promised: 0, closed: 0, waiting: 0, takenDown: 0, asked: 0, fromMemberPages: 0, topicsNeverSaved: 0, datesUnsure: 0, datesNoZone: 0 };
+  const sum = { topics: 0, topicsListed: all.topics.size, posts: 0, promised: 0, closed: 0, waiting: 0, takenDown: 0, asked: 0, fromMemberPages: 0, topicsNeverSaved: 0, datesUnsure: 0, datesNoZone: 0, datesHourOff: 0 };
   for (const topic of all.topics.values()) {
     const coming = topic.order.filter(({ why }) => why === null);
     sum.posts += coming.length;
     if (coming.length > 0) sum.topics += 1;
     if (topic.order.length === 0) sum.topicsNeverSaved += 1;
     sum.promised += Math.max(topic.postCount, topic.order.length);
-    for (const { why, dateUnsure, noZone, member } of topic.order) {
+    for (const { why, dateUnsure, noZone, zoneSure, at, member } of topic.order) {
       if (why === null && member) sum.fromMemberPages += 1;
       if (why === "closed") sum.closed += 1;
       if (why === "not-shown") sum.waiting += 1;
@@ -529,6 +529,7 @@ export function coverage(all) {
       if (why === "asked") sum.asked += 1;
       if (why === null && dateUnsure) sum.datesUnsure += 1;
       if (why === null && noZone) sum.datesNoZone += 1;
+      else if (why === null && at !== null && !zoneSure) sum.datesHourOff += 1; // in the other half of the year
     }
   }
   return { ...sum, engine: all.engine, siteName: clean(all.siteName), ask: boardsToAsk(all), ...all.counts };
