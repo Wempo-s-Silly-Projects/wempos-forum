@@ -144,9 +144,9 @@ export function formatGate(results) {
 }
 
 // What /api/version says production runs, as a full SHA.
-export async function askLiveCommit(app, git, fetcher = fetch) {
+export async function askLiveCommit(app, git, fetcher = fetch, origin = APPS[app].origin) {
   const hint = "pass --live <sha of the commit production runs>";
-  const response = await fetcher(`${APPS[app].origin}/api/version`, { signal: AbortSignal.timeout(VERSION_TIMEOUT_MS) })
+  const response = await fetcher(`${origin}/api/version`, { signal: AbortSignal.timeout(VERSION_TIMEOUT_MS) })
     .catch((error) => { throw new Error(`/api/version didn't answer (${reason(error)}); ${hint}`); });
   if (response.status !== 200) throw new Error(`/api/version answered ${response.status}; ${hint}`);
   const body = await response.json().catch(() => null);

@@ -24,6 +24,8 @@
 //                                                runs this on `production`)
 //   node scripts/release/deploy.js --env beta    beta
 //   node scripts/release/deploy.js --doctor      what may this token do?
+//   node scripts/release/deploy.js --dry-run     shows every step, puts nothing
+//                                                online (also with --env beta)
 //   ... --app accounts --root <its checkout>     Wempo Accounts, from its `main`
 //                                                (release.mjs there runs this)
 //
@@ -40,10 +42,11 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { checkAfterDeploy } from "./after-deploy.js";
-import { createGate, identityList, isGreen } from "./gate.js";
+import { askLiveCommit, createGate, identityList, isGreen } from "./gate.js";
 import { createGit, resolveCommit } from "./gate/git.js";
-import { NO_FREE_SLOT, UNKNOWN_MIGRATION } from "./cloudflare/config.js";
-import { cloudflarePlatform, doctor } from "./platform-cf.js";
+import { NO_FREE_SLOT, readWorkerConfig, UNKNOWN_MIGRATION } from "./cloudflare/config.js";
+import { cloudflarePlatform, doctor, practiseUpload } from "./platform-cf.js";
+import { practise, readOnly } from "./practice.js";
 import { requireWayIn } from "./reach.js";
 import { acknowledged, directReason, isOurs, plainDeploy, readIdentity, SITES } from "./route.js";
 import { smoke } from "./smoke.js";
@@ -128,9 +131,9 @@ export function betaGate(gate, note) {
   };
 }
 
-function gateFor(site, root) {
+function gateFor(site, root, waitMs = site.beta ? 0 : GATE_WAIT_MS) {
   const acknowledge = identityList(acknowledged(git(root, "log", "-1", "--format=%B")));
-  const gate = createGate({ waitMs: site.beta ? 0 : GATE_WAIT_MS, acknowledge });
+  const gate = createGate({ waitMs, acknowledge });
   const resolved = async (input) => {
     fullHistory(root);
     const find = async (name) => (name ? await resolveCommit(createGit(root), name) : null);
@@ -211,6 +214,19 @@ async function release(site, root, cloudflare) {
   });
 }
 
+async function dryRun(site, root, why) {
+  const hasToken = Boolean(process.env["CLOUDFLARE_API_TOKEN"] && process.env["CLOUDFLARE_ACCOUNT_ID"]);
+  const env = site.beta ? "beta" : undefined;
+  return await practise({ options: trainOptions(site, root), why }, {
+    platform: hasToken ? cloudflarePlatform({ ...cloudflareOptions(site, root), fetch: readOnly(fetch) }) : null,
+    askLive: () => askLiveCommit(site.app, createGit(root), fetch, site.origin),
+    gate: gateFor(site, root, 0),
+    build: (request) => practiseUpload({ root, worker: site.worker, env, accountId: process.env["CLOUDFLARE_ACCOUNT_ID"] }, request),
+    triggers: () => readWorkerConfig(root, site.worker, env),
+    print,
+  });
+}
+
 // Is the live site itself broken? Asked twice, so a hiccup doesn't count.
 export async function liveIsBroken(look, target) {
   for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -278,7 +294,7 @@ export function parseRequest(args) {
     // options", it turned a beta deploy into a production one on 2026-12-17.
     args: args[0] === "--" ? args.slice(1) : [...args],
     options: {
-      env: { type: "string" }, doctor: { type: "boolean" }, "by-hand": { type: "boolean" }, app: { type: "string" }, root: { type: "string" },
+      env: { type: "string" }, doctor: { type: "boolean" }, "by-hand": { type: "boolean" }, "dry-run": { type: "boolean" }, app: { type: "string" }, root: { type: "string" },
     },
   });
   const app = values.app ?? "forum";
@@ -287,7 +303,7 @@ export function parseRequest(args) {
   if (accounts !== (values.root !== undefined)) throw new Error("--app accounts and --root <its checkout> belong together");
   if (accounts && values.env !== undefined) throw new Error("Accounts has no --env");
   return {
-    env: values.env, doctor: values.doctor === true, byHand: values["by-hand"] === true, accounts, root: resolve(values.root ?? OWN_ROOT),
+    env: values.env, doctor: values.doctor === true, byHand: values["by-hand"] === true, dryRun: values["dry-run"] === true, accounts, root: resolve(values.root ?? OWN_ROOT),
   };
 }
 
@@ -299,18 +315,22 @@ function buildAnubis(root) {
 }
 
 async function main(args) {
-  const { env, doctor: examine, byHand, accounts, root } = parseRequest(args);
+  const { env, doctor: examine, byHand, dryRun: practice, accounts, root } = parseRequest(args);
   if (!isOurs(await readIdentity(root, env))) {
     if (!accounts) buildAnubis(root);
-    return plainDeploy(root, git(root, "rev-parse", "--short", "HEAD"), env) ? EXIT.shipped : EXIT.stopped;
+    return plainDeploy(root, git(root, "rev-parse", "--short", "HEAD"), env, {}, practice) ? EXIT.shipped : EXIT.stopped;
   }
   if (env !== undefined && env !== "beta") throw new Error("--env knows only beta; leave it out for production");
   const site = SITES[accounts ? "accounts" : env === "beta" ? "beta" : "production"];
   if (examine) return printChecks(await doctor(cloudflareOptions(site, root))) ? 0 : 1;
+  const why = directReason(git(root, "log", "-1", "--format=%B"));
+  if (practice) {
+    if (!accounts) buildAnubis(root);
+    return await dryRun(site, root, why);
+  }
   requireIntent(process.env, site.beta, byHand, site.branch);
   await requireWayIn(site.origin);
   if (!accounts) buildAnubis(root);
-  const why = directReason(git(root, "log", "-1", "--format=%B"));
   if (why) return await releaseDirect(site, root, cloudflareOptions(site, root), why);
   const report = await release(site, root, cloudflareOptions(site, root));
   print(summary(report));
