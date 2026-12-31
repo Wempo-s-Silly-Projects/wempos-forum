@@ -196,15 +196,20 @@ impl ForumClient {
         good(status, answer)
     }
 
-    /// Who is signed in, and how much they didn't read yet; or null.
+    /// Who is signed in, and how much they didn't read yet; or null. With "app"
+    /// when this session came from the browser (browser.rs).
     pub async fn who(&self) -> Result<Value, ForumError> {
         let (status, answer) = self.look("/api/session").await?;
         let mut answer = good(status, answer)?;
         self.remember_token(&answer);
         let unread = answer["unreadNotifications"].take();
+        let app = answer["app"].take();
         let mut user = answer["user"].take();
         if user.is_object() {
             user["unreadNotifications"] = unread;
+            if app.is_object() {
+                user["app"] = app;
+            }
         }
         Ok(user)
     }
@@ -283,7 +288,7 @@ impl ForumClient {
 
     /// The sign-in's own answer leaves out a lot, like whether there's a second
     /// step, so the session says who it is.
-    async fn signed_in(&self, answer: &Value) -> Result<Value, ForumError> {
+    pub(super) async fn signed_in(&self, answer: &Value) -> Result<Value, ForumError> {
         self.remember_token(answer);
         if !answer["user"].is_object() {
             return Err(ForumError::Json("a sign-in without a member".into()));
@@ -293,7 +298,11 @@ impl ForumClient {
         Ok(if user.is_object() {
             user
         } else {
-            answer["user"].clone()
+            let mut user = answer["user"].clone();
+            if answer["app"].is_object() {
+                user["app"] = answer["app"].clone();
+            }
+            user
         })
     }
 
@@ -335,7 +344,7 @@ fn good(status: u16, answer: Value) -> Result<Value, ForumError> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use std::io::{Read, Write};
     use std::net::TcpListener;
     use std::sync::{Arc, Mutex};
@@ -344,7 +353,9 @@ mod tests {
 
     /// A forum that gives these answers, one after the other, and writes down
     /// what it was asked.
-    fn forum(answers: &[(u16, &str, &str)]) -> (ForumClient, Arc<Mutex<Vec<String>>>) {
+    pub(in super::super) fn forum(
+        answers: &[(u16, &str, &str)],
+    ) -> (ForumClient, Arc<Mutex<Vec<String>>>) {
         let listener = TcpListener::bind("localhost:0").expect("a free port");
         let origin = format!(
             "http://localhost:{}",

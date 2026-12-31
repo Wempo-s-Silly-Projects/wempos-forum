@@ -31,7 +31,9 @@ mod pieces;
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use wempos_forum_core::error::ForumError;
 use wempos_forum_core::server::clean_origin;
+use wempos_forum_core::session::{Asker, BrowserTry, Returned};
 use wempos_forum_core::site::Site;
 use wempos_forum_core::words::Words;
 use wempos_forum_core::Timestamp;
@@ -42,6 +44,8 @@ use pages::{sections_for, waiting, DASHBOARD};
 use pieces::{icon, plain, Body, Button, Call, Me, Pen, Place, Press, Said};
 
 pub const HOME: &str = "https://wempos-forum.com";
+/// What the forum's captcha says to an app that nobody is signed in to.
+const CAPTCHA: &str = "captcha required";
 
 /// What the app remembers between two starts. The session isn't in here.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -103,6 +107,12 @@ struct Notice {
 
 pub struct App {
     origin: String,
+    /// What this phone calls itself, for the list of signed-in apps.
+    device: String,
+    /// Whether this forum signs people in through their browser, once it said.
+    browser: Option<bool>,
+    /// The sign-in that's open in the browser.
+    trying: Option<BrowserTry>,
     kept: Kept,
     /// The phone's languages, the favorite first.
     languages: Vec<String>,
@@ -127,6 +137,9 @@ impl App {
         let words = choose(&kept, &languages, &Site::default());
         Self {
             origin: kept.origin.clone().unwrap_or_else(|| HOME.to_owned()),
+            device: String::new(),
+            browser: None,
+            trying: None,
             kept,
             languages,
             words,
@@ -141,6 +154,12 @@ impl App {
             notice: None,
             reports: 0,
         }
+    }
+
+    /// What this phone calls itself.
+    pub fn on_device(mut self, name: String) -> Self {
+        self.device = name;
+        self
     }
 
     pub fn start(&mut self) -> Vec<Step> {
@@ -166,10 +185,7 @@ impl App {
         let sheet = self.menu.is_some() || self.form.is_some();
         match self.who {
             Who::Member(_) => sheet || self.pages.len() > 1,
-            _ => self
-                .form
-                .as_ref()
-                .is_some_and(|form| form.kind != Kind::SignIn),
+            _ => self.form.as_ref().is_some_and(|form| !form.is_door()),
         }
     }
 
@@ -207,6 +223,8 @@ impl App {
                 return vec![];
             }
             "submit" => return self.submit(window.now),
+            // The browser opened this app again: anybody's link can do that.
+            "returned" => return self.returned(word(0)),
             _ => {}
         }
         self.notice = None;
@@ -329,7 +347,7 @@ impl App {
     /// The door is a sheet too, so there's always one while nobody is signed in.
     fn redo_door(&mut self, now: Timestamp) {
         if self.who == Who::Guest {
-            self.open_form(Kind::SignIn, now);
+            self.open_form(self.door_kind(), now);
         } else {
             self.form = None;
         }
@@ -355,6 +373,7 @@ impl App {
                 name: value("name").trim().to_owned(),
                 password: value("password"),
             })],
+            Kind::Browser => return self.open_browser(),
             Kind::Code { challenge } => {
                 vec![Step::Ask(Ask::Code {
                     challenge: challenge.clone(),
@@ -390,6 +409,8 @@ impl App {
         self.kept.origin = (origin != HOME).then(|| origin.clone());
         self.origin.clone_from(&origin);
         self.site = Site::default();
+        self.browser = None;
+        self.trying = None;
         self.words = choose(&self.kept, &self.languages, &self.site);
         self.form = None;
         let mut steps = vec![Step::Move(origin), Step::Keep];
@@ -488,7 +509,11 @@ impl App {
     ) -> Vec<Step> {
         if matches!(
             ask,
-            Ask::Send(_) | Ask::SignIn { .. } | Ask::Code { .. } | Ask::SignOut
+            Ask::Send(_)
+                | Ask::SignIn { .. }
+                | Ask::Code { .. }
+                | Ask::Redeem { .. }
+                | Ask::SignOut
         ) {
             self.busy = false;
         }
@@ -508,15 +533,22 @@ impl App {
             }
             // The forum's short answer doesn't say there's a second step, but
             // this was it.
-            (Ask::Code { .. }, Ok(Answer::Who(mut user))) if user.is_object() => {
+            (Ask::Code { .. } | Ask::Redeem { .. }, Ok(Answer::Who(mut user)))
+                if user.is_object() =>
+            {
                 user["totpEnabled"] = true.into();
                 self.welcome(&user, now)
             }
             (_, Ok(Answer::Who(user))) => self.welcome(&user, now),
-            (_, Ok(Answer::SignedOut)) => {
-                self.leave(now);
-                vec![Step::Keep]
+            (_, Ok(Answer::Door(browser))) => {
+                self.browser = Some(browser);
+                if self.who == Who::Asking {
+                    self.who = Who::Guest;
+                    self.redo_door(now);
+                }
+                vec![]
             }
+            (_, Ok(Answer::SignedOut)) => self.leave(now),
             (_, Ok(Answer::Code(challenge))) => {
                 self.open_form(Kind::Code { challenge }, now);
                 vec![]
@@ -573,13 +605,17 @@ impl App {
                 if self.pages.iter().all(|page| page.turn != *turn) => {}
             // The page with the forum's name; everything works without.
             Ask::Site => {}
-            Ask::Who => self.who = Who::Unknown(text),
-            Ask::SignIn { .. } | Ask::Code { .. } => self.trouble(text),
+            Ask::Who | Ask::Door => self.who = Who::Unknown(text),
+            Ask::SignIn { .. } | Ask::Code { .. } | Ask::Redeem { .. } => self.trouble(text),
             // Signed out somewhere else.
             _ if trouble.status == 401 => {
-                self.leave(now);
-                self.trouble(text);
-                return vec![Step::Keep];
+                let steps = self.leave(now);
+                self.trouble(if text == CAPTCHA {
+                    self.words.fill("door.ended", &[])
+                } else {
+                    text
+                });
+                return steps;
             }
             Ask::Page { turn, .. } => self.on(*turn, |page| page.trouble = Some(text)),
             Ask::Older { turn, .. } => {
@@ -598,8 +634,7 @@ impl App {
 
     fn welcome(&mut self, user: &Value, now: Timestamp) -> Vec<Step> {
         if !user.is_object() {
-            self.leave(now);
-            return vec![];
+            return self.leave(now);
         }
         self.me = Me::read(user);
         self.who = Who::Member(self.me.clone());
@@ -612,14 +647,82 @@ impl App {
         steps
     }
 
-    /// Nobody is signed in any more: nothing of the desk stays behind.
-    fn leave(&mut self, now: Timestamp) {
-        self.who = Who::Guest;
+    /// Nobody is signed in any more: nothing of the desk stays behind. Which
+    /// door it is may be a question for the forum first.
+    fn leave(&mut self, now: Timestamp) -> Vec<Step> {
+        self.who = if self.browser.is_some() {
+            Who::Guest
+        } else {
+            Who::Asking
+        };
         self.me = Me::default();
         self.pages.clear();
         self.menu = None;
         self.reports = 0;
-        self.open_form(Kind::SignIn, now);
+        self.redo_door(now);
+        let mut steps = vec![Step::Keep];
+        if self.browser.is_none() {
+            steps.push(Step::Ask(Ask::Door));
+        }
+        steps
+    }
+
+    fn door_kind(&self) -> Kind {
+        if self.browser == Some(true) {
+            Kind::Browser
+        } else {
+            Kind::SignIn
+        }
+    }
+
+    /// The forum's own page to sign in, with a new secret for every try.
+    fn open_browser(&mut self) -> Vec<Step> {
+        self.trouble_gone();
+        let asker = Asker {
+            app: "admin",
+            port: None,
+            device: &self.device,
+            desk: true,
+        };
+        let page = BrowserTry::new().and_then(|tried| {
+            let forum =
+                Url::parse(&self.origin).map_err(|error| ForumError::Network(error.to_string()))?;
+            Ok((tried.address(&forum, &asker)?, tried))
+        });
+        match page {
+            Ok((page, tried)) => {
+                self.trying = Some(tried);
+                vec![Step::Browse(page)]
+            }
+            Err(error) => {
+                self.trouble(error.message());
+                vec![]
+            }
+        }
+    }
+
+    fn returned(&mut self, address: &str) -> Vec<Step> {
+        let answer = match (&self.trying, Url::parse(address)) {
+            (Some(tried), Ok(address)) => tried.read(&address),
+            _ => Returned::NotOurs,
+        };
+        match answer {
+            Returned::NotOurs => {
+                // The phone closed the app in the meantime, and the try with it.
+                if self.trying.is_none() && !matches!(self.who, Who::Member(_)) {
+                    self.say(self.words.fill("door.startOver", &[]), true);
+                }
+            }
+            Returned::Denied => self.trying = None,
+            Returned::Code(code) => {
+                if let (Some(tried), false) = (self.trying.take(), self.busy) {
+                    self.busy = true;
+                    self.trouble_gone();
+                    return vec![Step::Ask(Ask::Redeem { tried, code })];
+                }
+            }
+        }
+        vec![]
     }
 
     /// Everything for the screen.
@@ -773,7 +876,7 @@ impl App {
             "fields": form.shown().map(|field| field_view(field, pen)).collect::<Vec<_>>(),
             "another": form.reasons().is_some(),
             // The door has a way back from the code and the address.
-            "away": form.kind != Kind::SignIn,
+            "away": !form.is_door(),
         })
     }
 }

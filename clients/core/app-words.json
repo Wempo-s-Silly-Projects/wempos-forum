@@ -11,7 +11,11 @@
     "part.note": "select the words you want.",
     "settings.onDevice": "saved on this device only.",
     "settings.elsewhere": "you on other sites",
-    "tour.account": "your account, notifications and settings live here."
+    "tour.account": "your account, notifications and settings live here.",
+    "door.inBrowser": "sign in with your browser",
+    "door.browserNote": "your browser opens. sign in there and you come right back.",
+    "door.startOver": "that sign-in didn't finish. press the button again.",
+    "door.ended": "you got signed out. sign in again."
   },
   "es": {
     "forums.title": "foros",
@@ -25,7 +29,11 @@
     "part.note": "selecciona las palabras que quieras.",
     "settings.onDevice": "Se guarda solo en este dispositivo.",
     "settings.elsewhere": "tú en otros sitios",
-    "tour.account": "aquí están tu cuenta, tus notificaciones y los ajustes."
+    "tour.account": "aquí están tu cuenta, tus notificaciones y los ajustes.",
+    "door.inBrowser": "iniciar sesión en tu navegador",
+    "door.browserNote": "se abre tu navegador. inicia sesión ahí y vuelves aquí enseguida.",
+    "door.startOver": "ese inicio de sesión no terminó. pulsa el botón otra vez.",
+    "door.ended": "se cerró tu sesión. inicia sesión de nuevo."
   },
   "pt": {
     "forums.title": "fóruns",
@@ -39,7 +47,11 @@
     "part.note": "seleciona as palavras que quiseres.",
     "settings.onDevice": "salvo só neste dispositivo.",
     "settings.elsewhere": "você em outros sites",
-    "tour.account": "aqui ficam a sua conta, as notificações e as definições."
+    "tour.account": "aqui ficam a sua conta, as notificações e as definições.",
+    "door.inBrowser": "entrar pelo navegador",
+    "door.browserNote": "seu navegador abre. entre por lá e você volta direto pra cá.",
+    "door.startOver": "essa entrada não terminou. toque no botão de novo.",
+    "door.ended": "sua sessão terminou. entre de novo."
   },
   "fr": {
     "forums.title": "forums",
@@ -53,7 +65,11 @@
     "part.note": "sélectionne les mots que tu veux.",
     "settings.onDevice": "Enregistré uniquement sur cet appareil.",
     "settings.elsewhere": "toi sur d’autres sites",
-    "tour.account": "ton compte, tes notifications et les réglages sont ici."
+    "tour.account": "ton compte, tes notifications et les réglages sont ici.",
+    "door.inBrowser": "se connecter dans ton navigateur",
+    "door.browserNote": "ton navigateur s'ouvre. connecte-toi là-bas et tu reviens ici aussitôt.",
+    "door.startOver": "cette connexion n'est pas allée au bout. appuie encore sur le bouton.",
+    "door.ended": "tu as été déconnecté·e. reconnecte-toi."
   },
   "de": {
     "forums.title": "Foren",
@@ -67,7 +83,11 @@
     "part.note": "Wähle die Wörter aus, die du willst.",
     "settings.onDevice": "Wird nur auf diesem Gerät gespeichert.",
     "settings.elsewhere": "du auf anderen Seiten",
-    "tour.account": "hier findest du dein Konto, deine Benachrichtigungen und die Einstellungen."
+    "tour.account": "hier findest du dein Konto, deine Benachrichtigungen und die Einstellungen.",
+    "door.inBrowser": "im Browser anmelden",
+    "door.browserNote": "dein Browser geht auf. melde dich dort an, dann bist du gleich wieder hier.",
+    "door.startOver": "die Anmeldung wurde nicht fertig. drück noch mal auf den Knopf.",
+    "door.ended": "du wurdest abgemeldet. melde dich wieder an."
   },
   "it": {
     "forums.title": "forum",
@@ -81,7 +101,11 @@
     "part.note": "seleziona le parole che vuoi.",
     "settings.onDevice": "Salvato solo su questo dispositivo.",
     "settings.elsewhere": "tu su altri siti",
-    "tour.account": "qui trovi il tuo account, le notifiche e le impostazioni."
+    "tour.account": "qui trovi il tuo account, le notifiche e le impostazioni.",
+    "door.inBrowser": "accedi dal browser",
+    "door.browserNote": "si apre il browser. accedi lì e torni subito qui.",
+    "door.startOver": "quell'accesso non è finito. premi di nuovo il pulsante.",
+    "door.ended": "la tua sessione è finita. accedi di nuovo."
   },
   "ca": {
     "forums.title": "fòrums",
@@ -95,7 +119,11 @@
     "part.note": "selecciona les paraules que vulguis.",
     "settings.onDevice": "Es desa només en aquest dispositiu.",
     "settings.elsewhere": "tu en altres llocs",
-    "tour.account": "aquí hi ha el teu compte, les notificacions i la configuració."
+    "tour.account": "aquí hi ha el teu compte, les notificacions i la configuració.",
+    "door.inBrowser": "inicia la sessió al navegador",
+    "door.browserNote": "s'obre el navegador. inicia-hi la sessió i tornes aquí de seguida.",
+    "door.startOver": "aquest inici de sessió no ha acabat. torna a prémer el botó.",
+    "door.ended": "s'ha tancat la teva sessió. torna-la a iniciar."
   },
   "eu": {
     "forums.title": "foroak",
@@ -123,7 +151,11 @@
     "account.answerThere": "răspunde în browser",
     "settings.onDevice": "Salvat doar pe acest dispozitiv.",
     "settings.elsewhere": "tu pe alte site-uri",
-    "tour.account": "aici sunt contul tău, notificările și setările."
+    "tour.account": "aici sunt contul tău, notificările și setările.",
+    "door.inBrowser": "conectează-te în browser",
+    "door.browserNote": "se deschide browserul. conectează-te acolo și revii imediat aici.",
+    "door.startOver": "conectarea nu s-a terminat. apasă din nou butonul.",
+    "door.ended": "ai fost deconectat. conectează-te din nou."
   },
   "nl": {
     "forums.title": "forums",
@@ -137,7 +169,11 @@
     "part.note": "selecteer de woorden die je wilt.",
     "settings.onDevice": "Alleen op dit apparaat opgeslagen.",
     "settings.elsewhere": "jij op andere sites",
-    "tour.account": "hier vind je je account, meldingen en instellingen."
+    "tour.account": "hier vind je je account, meldingen en instellingen.",
+    "door.inBrowser": "inloggen in je browser",
+    "door.browserNote": "je browser gaat open. log daar in en je bent zo weer hier.",
+    "door.startOver": "dat inloggen is niet afgemaakt. druk nog een keer op de knop.",
+    "door.ended": "je bent uitgelogd. log opnieuw in."
   },
   "af": {
     "forums.title": "forums",
@@ -159,7 +195,11 @@
     "part.note": "markér de ord, du vil have.",
     "settings.onDevice": "Gemmes kun på denne enhed.",
     "settings.elsewhere": "dig på andre sider",
-    "tour.account": "her finder du din konto, dine notifikationer og indstillingerne."
+    "tour.account": "her finder du din konto, dine notifikationer og indstillingerne.",
+    "door.inBrowser": "log ind i din browser",
+    "door.browserNote": "din browser åbner. log ind der, så er du straks tilbage her.",
+    "door.startOver": "det login blev ikke færdigt. tryk på knappen igen.",
+    "door.ended": "du er blevet logget ud. log ind igen."
   },
   "nb": {
     "forums.title": "forumer",
@@ -173,7 +213,11 @@
     "part.note": "merk ordene du vil ha.",
     "settings.onDevice": "Lagres bare på denne enheten.",
     "settings.elsewhere": "deg på andre sider",
-    "tour.account": "her finner du kontoen din, varslene og innstillingene."
+    "tour.account": "her finner du kontoen din, varslene og innstillingene.",
+    "door.inBrowser": "logg inn i nettleseren",
+    "door.browserNote": "nettleseren åpnes. logg inn der, så er du straks tilbake her.",
+    "door.startOver": "den innloggingen ble ikke ferdig. trykk på knappen igjen.",
+    "door.ended": "du ble logget ut. logg inn igjen."
   },
   "sv": {
     "forums.title": "forum",
@@ -187,7 +231,11 @@
     "part.note": "markera orden du vill ha.",
     "settings.onDevice": "Sparas bara på den här enheten.",
     "settings.elsewhere": "du på andra sajter",
-    "tour.account": "här finns ditt konto, dina aviseringar och inställningarna."
+    "tour.account": "här finns ditt konto, dina aviseringar och inställningarna.",
+    "door.inBrowser": "logga in i webbläsaren",
+    "door.browserNote": "webbläsaren öppnas. logga in där så är du strax tillbaka här.",
+    "door.startOver": "den inloggningen blev inte klar. tryck på knappen igen.",
+    "door.ended": "du har loggats ut. logga in igen."
   },
   "fi": {
     "forums.title": "foorumit",
@@ -198,7 +246,11 @@
     "account.answerThere": "vastaa selaimessa",
     "settings.onDevice": "Tallennetaan vain tähän laitteeseen.",
     "settings.elsewhere": "sinä muilla sivustoilla",
-    "tour.account": "täältä löydät tilisi, ilmoituksesi ja asetukset."
+    "tour.account": "täältä löydät tilisi, ilmoituksesi ja asetukset.",
+    "door.inBrowser": "kirjaudu selaimessa",
+    "door.browserNote": "selain avautuu. kirjaudu siellä, niin palaat heti tänne.",
+    "door.startOver": "kirjautuminen jäi kesken. paina nappia uudelleen.",
+    "door.ended": "sinut kirjattiin ulos. kirjaudu uudelleen."
   },
   "et": {
     "forums.title": "foorumid",
@@ -220,7 +272,11 @@
     "part.note": "zaznacz słowa, które chcesz.",
     "settings.onDevice": "Zapisywane tylko na tym urządzeniu.",
     "settings.elsewhere": "ty na innych stronach",
-    "tour.account": "tutaj znajdziesz swoje konto, powiadomienia i ustawienia."
+    "tour.account": "tutaj znajdziesz swoje konto, powiadomienia i ustawienia.",
+    "door.inBrowser": "zaloguj się w przeglądarce",
+    "door.browserNote": "otworzy się przeglądarka. zaloguj się tam i zaraz tu wrócisz.",
+    "door.startOver": "to logowanie nie zostało dokończone. naciśnij przycisk jeszcze raz.",
+    "door.ended": "twoja sesja się skończyła. zaloguj się ponownie."
   },
   "cs": {
     "forums.title": "fóra",
@@ -234,7 +290,11 @@
     "part.note": "vyber slova, která chceš.",
     "settings.onDevice": "Uloženo jen v tomhle zařízení.",
     "settings.elsewhere": "ty na jiných webech",
-    "tour.account": "tady najdeš svůj účet, oznámení a nastavení."
+    "tour.account": "tady najdeš svůj účet, oznámení a nastavení.",
+    "door.inBrowser": "přihlásit se v prohlížeči",
+    "door.browserNote": "otevře se prohlížeč. přihlas se tam a hned se vrátíš sem.",
+    "door.startOver": "přihlášení se nedokončilo. stiskni tlačítko znovu.",
+    "door.ended": "tvoje přihlášení skončilo. přihlas se znovu."
   },
   "sk": {
     "forums.title": "fóra",
@@ -246,7 +306,11 @@
     "account.answerThere": "odpovedať v prehliadači",
     "settings.onDevice": "Uložené len v tomto zariadení.",
     "settings.elsewhere": "ty na iných weboch",
-    "tour.account": "tu nájdeš svoj účet, oznámenia a nastavenia."
+    "tour.account": "tu nájdeš svoj účet, oznámenia a nastavenia.",
+    "door.inBrowser": "prihlásiť sa v prehliadači",
+    "door.browserNote": "otvorí sa prehliadač. prihlás sa tam a hneď sa vrátiš sem.",
+    "door.startOver": "prihlásenie sa nedokončilo. stlač tlačidlo znova.",
+    "door.ended": "tvoje prihlásenie skončilo. prihlás sa znova."
   },
   "hu": {
     "forums.title": "fórumok",
@@ -256,7 +320,11 @@
     "account.notKept": "ez az eszköz nem tudta megőrizni a bejelentkezésedet, így legközelebb újra be kell jelentkezned.",
     "account.answerThere": "válaszolj a böngészőben",
     "settings.onDevice": "Csak ezen az eszközön van mentve.",
-    "tour.account": "itt találod a fiókodat, az értesítéseidet és a beállításokat."
+    "tour.account": "itt találod a fiókodat, az értesítéseidet és a beállításokat.",
+    "door.inBrowser": "bejelentkezés a böngészőben",
+    "door.browserNote": "megnyílik a böngésződ. jelentkezz be ott, és rögtön visszajutsz ide.",
+    "door.startOver": "a bejelentkezés nem fejeződött be. nyomd meg újra a gombot.",
+    "door.ended": "kijelentkeztettünk. jelentkezz be újra."
   },
   "hr": {
     "forums.title": "forumi",
@@ -306,7 +374,11 @@
     "account.notKept": "αυτή η συσκευή δεν μπόρεσε να κρατήσει τη σύνδεσή σου, οπότε θα χρειαστεί να συνδεθείς ξανά την επόμενη φορά.",
     "account.answerThere": "απάντησε στον περιηγητή σου",
     "settings.onDevice": "Αποθηκεύεται μόνο σε αυτή τη συσκευή.",
-    "tour.account": "εδώ θα βρεις τον λογαριασμό σου, τις ειδοποιήσεις και τις ρυθμίσεις."
+    "tour.account": "εδώ θα βρεις τον λογαριασμό σου, τις ειδοποιήσεις και τις ρυθμίσεις.",
+    "door.inBrowser": "σύνδεση στον περιηγητή σου",
+    "door.browserNote": "ανοίγει ο περιηγητής σου. συνδέσου εκεί και επιστρέφεις αμέσως εδώ.",
+    "door.startOver": "η σύνδεση δεν ολοκληρώθηκε. πάτησε ξανά το κουμπί.",
+    "door.ended": "αποσυνδέθηκες. συνδέσου ξανά."
   },
   "ru": {
     "forums.title": "форумы",
@@ -320,7 +392,11 @@
     "part.note": "выдели нужные слова.",
     "settings.onDevice": "Сохраняется только на этом устройстве.",
     "settings.elsewhere": "ты на других сайтах",
-    "tour.account": "здесь твой аккаунт, уведомления и настройки."
+    "tour.account": "здесь твой аккаунт, уведомления и настройки.",
+    "door.inBrowser": "войти через браузер",
+    "door.browserNote": "откроется браузер. войди там и сразу вернёшься сюда.",
+    "door.startOver": "вход не завершился. нажми кнопку ещё раз.",
+    "door.ended": "сеанс закончился. войди снова."
   },
   "uk": {
     "forums.title": "форуми",
@@ -334,7 +410,11 @@
     "part.note": "виділи потрібні слова.",
     "settings.onDevice": "Зберігається лише на цьому пристрої.",
     "settings.elsewhere": "ти на інших сайтах",
-    "tour.account": "тут твій обліковий запис, сповіщення й налаштування."
+    "tour.account": "тут твій обліковий запис, сповіщення й налаштування.",
+    "door.inBrowser": "увійти через браузер",
+    "door.browserNote": "відкриється браузер. увійди там і одразу повернешся сюди.",
+    "door.startOver": "вхід не завершився. натисни кнопку ще раз.",
+    "door.ended": "сеанс закінчився. увійди знову."
   },
   "be": {
     "forums.title": "форумы",
@@ -356,7 +436,11 @@
     "part.note": "istediğin kelimeleri seç.",
     "settings.onDevice": "Yalnızca bu cihazda saklanır.",
     "settings.elsewhere": "diğer sitelerde sen",
-    "tour.account": "hesabın, bildirimlerin ve ayarların burada."
+    "tour.account": "hesabın, bildirimlerin ve ayarların burada.",
+    "door.inBrowser": "tarayıcında giriş yap",
+    "door.browserNote": "tarayıcın açılır. orada giriş yap, hemen buraya dönersin.",
+    "door.startOver": "o giriş tamamlanmadı. düğmeye tekrar bas.",
+    "door.ended": "oturumun kapandı. tekrar giriş yap."
   },
   "az": {
     "forums.title": "forumlar",
@@ -378,7 +462,11 @@
     "part.note": "حدّد الكلمات التي تريدها.",
     "settings.onDevice": "يُحفظ على هذا الجهاز فقط.",
     "settings.elsewhere": "أنت على مواقع أخرى",
-    "tour.account": "هنا تجد حسابك وإشعاراتك والإعدادات."
+    "tour.account": "هنا تجد حسابك وإشعاراتك والإعدادات.",
+    "door.inBrowser": "تسجيل الدخول من المتصفح",
+    "door.browserNote": "سيفتح المتصفح. سجّل الدخول هناك وستعود إلى هنا فورًا.",
+    "door.startOver": "لم يكتمل تسجيل الدخول. اضغط الزر مرة أخرى.",
+    "door.ended": "انتهت جلستك. سجّل الدخول من جديد."
   },
   "he": {
     "forums.title": "פורומים",
@@ -388,7 +476,11 @@
     "account.notKept": "המכשיר לא הצליח לשמור את ההתחברות, ולכן בפעם הבאה צריך יהיה להתחבר שוב.",
     "account.answerThere": "לענות בדפדפן",
     "settings.onDevice": "נשמר במכשיר הזה בלבד.",
-    "tour.account": "כאן נמצאים החשבון שלך, ההתראות וההגדרות."
+    "tour.account": "כאן נמצאים החשבון שלך, ההתראות וההגדרות.",
+    "door.inBrowser": "התחברות בדפדפן",
+    "door.browserNote": "הדפדפן ייפתח. התחברות שם מחזירה ישר לכאן.",
+    "door.startOver": "ההתחברות לא הסתיימה. צריך ללחוץ שוב על הכפתור.",
+    "door.ended": "החיבור הסתיים. צריך להתחבר שוב."
   },
   "fa": {
     "forums.title": "انجمن‌ها",
@@ -398,7 +490,11 @@
     "account.notKept": "این دستگاه نتوانست ورود شما را نگه دارد، پس دفعهٔ بعد باید دوباره وارد شوید.",
     "account.answerThere": "در مرورگر پاسخ بده",
     "settings.onDevice": "فقط در همین دستگاه ذخیره می‌شود.",
-    "tour.account": "حساب، اعلان‌ها و تنظیماتت اینجا هستند."
+    "tour.account": "حساب، اعلان‌ها و تنظیماتت اینجا هستند.",
+    "door.inBrowser": "ورود از مرورگر",
+    "door.browserNote": "مرورگرت باز می‌شود. آنجا وارد شو و فوری برمی‌گردی اینجا.",
+    "door.startOver": "ورود کامل نشد. دوباره دکمه را بزن.",
+    "door.ended": "نشستت تمام شد. دوباره وارد شو."
   },
   "hi": {
     "forums.title": "फ़ोरम",
@@ -420,7 +516,11 @@
     "part.note": "pilih kata yang kamu mau.",
     "settings.onDevice": "Hanya disimpan di perangkat ini.",
     "settings.elsewhere": "kamu di situs lain",
-    "tour.account": "akun, notifikasi, dan pengaturanmu ada di sini."
+    "tour.account": "akun, notifikasi, dan pengaturanmu ada di sini.",
+    "door.inBrowser": "masuk lewat browser",
+    "door.browserNote": "browser-mu terbuka. masuk di sana, lalu kamu langsung kembali ke sini.",
+    "door.startOver": "proses masuk itu belum selesai. tekan tombolnya lagi.",
+    "door.ended": "sesimu berakhir. masuk lagi."
   },
   "ms": {
     "forums.title": "forum",
@@ -430,7 +530,11 @@
     "account.notKept": "peranti ini tidak dapat menyimpan log masuk anda, jadi anda perlu log masuk semula lain kali.",
     "account.answerThere": "jawab dalam pelayar",
     "settings.onDevice": "Disimpan pada peranti ini sahaja.",
-    "tour.account": "akaun, pemberitahuan dan tetapan anda ada di sini."
+    "tour.account": "akaun, pemberitahuan dan tetapan anda ada di sini.",
+    "door.inBrowser": "log masuk dalam pelayar",
+    "door.browserNote": "pelayar anda dibuka. log masuk di sana dan anda terus kembali ke sini.",
+    "door.startOver": "log masuk itu tidak selesai. tekan butang itu sekali lagi.",
+    "door.ended": "sesi anda tamat. log masuk semula."
   },
   "fil": {
     "forums.title": "mga forum",
@@ -452,7 +556,11 @@
     "part.note": "chọn những từ bạn muốn.",
     "settings.onDevice": "Chỉ lưu trên thiết bị này.",
     "settings.elsewhere": "bạn trên các trang khác",
-    "tour.account": "tài khoản, thông báo và cài đặt của bạn ở đây."
+    "tour.account": "tài khoản, thông báo và cài đặt của bạn ở đây.",
+    "door.inBrowser": "đăng nhập bằng trình duyệt",
+    "door.browserNote": "trình duyệt sẽ mở ra. đăng nhập ở đó rồi bạn quay lại đây ngay.",
+    "door.startOver": "lần đăng nhập đó chưa xong. nhấn nút lần nữa.",
+    "door.ended": "phiên của bạn đã kết thúc. hãy đăng nhập lại."
   },
   "th": {
     "forums.title": "ฟอรัม",
@@ -482,7 +590,11 @@
     "part.note": "使いたい言葉を選んでね。",
     "settings.onDevice": "この端末にのみ保存されます。",
     "settings.elsewhere": "ほかのサイトのあなた",
-    "tour.account": "アカウント、通知、設定はここにあります。"
+    "tour.account": "アカウント、通知、設定はここにあります。",
+    "door.inBrowser": "ブラウザでログイン",
+    "door.browserNote": "ブラウザが開きます。そこでログインすると、すぐここに戻ります。",
+    "door.startOver": "ログインが終わりませんでした。もう一度ボタンを押してください。",
+    "door.ended": "ログアウトされました。もう一度ログインしてください。"
   },
   "ko": {
     "forums.title": "포럼",
@@ -496,7 +608,11 @@
     "part.note": "원하는 단어를 선택하세요.",
     "settings.onDevice": "이 기기에만 저장돼요.",
     "settings.elsewhere": "다른 사이트의 나",
-    "tour.account": "계정, 알림, 설정은 여기에 있어요."
+    "tour.account": "계정, 알림, 설정은 여기에 있어요.",
+    "door.inBrowser": "브라우저에서 로그인",
+    "door.browserNote": "브라우저가 열려요. 거기서 로그인하면 바로 여기로 돌아와요.",
+    "door.startOver": "로그인이 끝나지 않았어요. 버튼을 다시 눌러 주세요.",
+    "door.ended": "로그아웃됐어요. 다시 로그인해 주세요."
   },
   "zh-Hans": {
     "forums.title": "论坛",
@@ -510,7 +626,11 @@
     "part.note": "选中你想要的文字。",
     "settings.onDevice": "仅保存在此设备上。",
     "settings.elsewhere": "你在其他网站",
-    "tour.account": "你的账号、通知和设置都在这里。"
+    "tour.account": "你的账号、通知和设置都在这里。",
+    "door.inBrowser": "用浏览器登录",
+    "door.browserNote": "浏览器会打开。在那里登录后，你会马上回到这里。",
+    "door.startOver": "那次登录没有完成。请再按一次按钮。",
+    "door.ended": "你已退出登录。请重新登录。"
   },
   "zh-Hant": {
     "forums.title": "論壇",
@@ -524,7 +644,11 @@
     "part.note": "選取你想要的文字。",
     "settings.onDevice": "僅儲存在此裝置上。",
     "settings.elsewhere": "你在其他網站",
-    "tour.account": "你的帳號、通知和設定都在這裡。"
+    "tour.account": "你的帳號、通知和設定都在這裡。",
+    "door.inBrowser": "用瀏覽器登入",
+    "door.browserNote": "瀏覽器會開啟。在那裡登入後，你會馬上回到這裡。",
+    "door.startOver": "那次登入沒有完成。請再按一次按鈕。",
+    "door.ended": "你已登出。請重新登入。"
   },
   "sr-Latn": {
     "forums.title": "forumi",

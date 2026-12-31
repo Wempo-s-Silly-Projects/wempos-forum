@@ -40,13 +40,21 @@ import wempiler.screens.desk.desk
 
 /** The window. Everything in it comes from the Rust side: this draws screens and hands taps back. */
 class DeskActivity : ComponentActivity() {
+  private companion object {
+    const val SIGN_IN = "/app-signin"
+    // CustomTabsIntent.EXTRA_SESSION: all a browser needs to see to open one.
+    const val CUSTOM_TAB = "android.support.customtabs.extra.SESSION"
+  }
+
   // --paper and --desk in clients/screens/posts.css, light and dark.
   private val paper = Color(0xfffffaf0) to Color(0xff1d2836)
   private val table = Color(0xfff7efdc) to Color(0xff131b27)
 
+  private val model: DeskModel by viewModels()
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
-    val model: DeskModel by viewModels()
+    if (savedInstanceState == null) intent.dataString?.let(model::returned)
     setContent {
       val phoneDark = isSystemInDarkTheme()
       LaunchedEffect(phoneDark) { model.phoneIsDark(phoneDark) }
@@ -62,8 +70,18 @@ class DeskActivity : ComponentActivity() {
     }
   }
 
+  /** The app was still there when the browser came back. */
+  public override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    intent.dataString?.let(model::returned)
+  }
+
   private fun open(address: String) {
+    val page = address.toUri()
+    val show = Intent(Intent.ACTION_VIEW, page)
+    // The reader's own browser, but on top of the app: it goes away by itself when they come back.
+    if (page.path == SIGN_IN) show.putExtras(Bundle().apply { putBinder(CUSTOM_TAB, null) })
     // A phone without any browser: there is nothing to open it with.
-    try { startActivity(Intent(Intent.ACTION_VIEW, address.toUri())) } catch (_: ActivityNotFoundException) { return }
+    try { startActivity(show) } catch (_: ActivityNotFoundException) { return }
   }
 }

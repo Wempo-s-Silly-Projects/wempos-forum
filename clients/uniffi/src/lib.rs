@@ -90,18 +90,20 @@ fn lock(inside: &Mutex<Inside>) -> MutexGuard<'_, Inside> {
 
 #[uniffi::export]
 impl Desk {
-    /// `kept` is what `Phone::keep` got last, `languages` the phone's own, the favorite first.
+    /// `kept` is what `Phone::keep` got last, `languages` the phone's own, the favorite first,
+    /// `device` what the phone calls itself.
     #[uniffi::constructor]
     pub fn new(
         kept: Option<String>,
         languages: Vec<String>,
+        device: String,
         dark: bool,
         phone: Arc<dyn Phone>,
     ) -> Arc<Self> {
         let saved: Saved = kept
             .and_then(|kept| serde_json::from_str(&kept).ok())
             .unwrap_or_default();
-        let app = App::new(saved.app, languages);
+        let app = App::new(saved.app, languages).on_device(device);
         let client = client(app.origin());
         if let Some(session) = &saved.session {
             client.keep_session(session);

@@ -68,6 +68,8 @@ pub struct Hold {
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Kind {
     SignIn,
+    /// Signing in happens in the browser: only a button here.
+    Browser,
     Code {
         challenge: String,
     },
@@ -311,6 +313,13 @@ impl Form {
                     .input(Input::Password)
                     .needed(),
             ]),
+            Kind::Browser => new(
+                "svgkit/log-in",
+                "nav.moderationDesk",
+                "door.inBrowser",
+                "primary",
+            )
+            .lede(pen.say("door.browserNote")),
             Kind::Code { .. } => new(
                 "svgkit/key-round",
                 "auth.totpTitle",
@@ -694,6 +703,11 @@ impl Form {
     }
 
     /// Everything that has to be filled in is.
+    /// The first thing there is while nobody is signed in: no way back from it.
+    pub fn is_door(&self) -> bool {
+        matches!(self.kind, Kind::SignIn | Kind::Browser)
+    }
+
     pub fn is_ready(&self) -> bool {
         self.shown()
             .all(|field| !field.needed || !field.value.trim().is_empty())
@@ -718,7 +732,9 @@ impl Form {
         let case = |id: &str, what: &str| format!("/api/admin/cases/{id}/{what}");
         let or_null = |name: &str| Some(get(name)).filter(|text| !text.is_empty());
         Ok(Some(Then::Call(match &self.kind {
-            Kind::SignIn | Kind::Code { .. } | Kind::Address { .. } => return Ok(None),
+            Kind::SignIn | Kind::Browser | Kind::Code { .. } | Kind::Address { .. } => {
+                return Ok(None)
+            }
             Kind::Sure { call, .. } => (**call).clone(),
             Kind::Ban { id, .. } => {
                 let mut body = json!({ "reason": raw("reason") });

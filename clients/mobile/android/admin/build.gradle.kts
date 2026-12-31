@@ -55,6 +55,8 @@ dependencies {
 }
 
 tasks.withType<Test>().configureEach {
+  // Android holds on to the first app it sees, so a second test would get the first one's files.
+  forkEvery = 1
   systemProperty("jna.library.path", clients.resolve("target/debug").path)
   systemProperty("robolectric.graphicsMode", "NATIVE")
   System.getenv("DESK_FORUM")?.let { environment("DESK_FORUM", it) }

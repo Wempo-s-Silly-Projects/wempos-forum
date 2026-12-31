@@ -7417,6 +7417,7 @@ dependencies = [
  "base64 0.22.1",
  "cosmic-text",
  "futures-util",
+ "getrandom 0.3.4",
  "hmac 0.12.1",
  "html5ever",
  "image",

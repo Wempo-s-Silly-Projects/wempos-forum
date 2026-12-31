@@ -24,7 +24,7 @@ use futures_util::future::join_all;
 use reqwest::Method;
 use serde_json::Value;
 use wempos_forum_core::error::ForumError;
-use wempos_forum_core::session::{ForumClient, SignIn};
+use wempos_forum_core::session::{BrowserTry, ForumClient, SignIn};
 use wempos_forum_core::site::Site;
 
 use crate::pieces::Call;
@@ -58,11 +58,30 @@ impl Read {
 pub enum Ask {
     Site,
     Who,
-    Page { turn: u64, reads: Vec<Read> },
-    Older { turn: u64, path: String },
+    /// Whether people sign in here through their browser.
+    Door,
+    Page {
+        turn: u64,
+        reads: Vec<Read>,
+    },
+    Older {
+        turn: u64,
+        path: String,
+    },
     Send(Call),
-    SignIn { name: String, password: String },
-    Code { challenge: String, code: String },
+    SignIn {
+        name: String,
+        password: String,
+    },
+    Code {
+        challenge: String,
+        code: String,
+    },
+    /// The code the browser came back with.
+    Redeem {
+        tried: BrowserTry,
+        code: String,
+    },
     SignOut,
 }
 
@@ -70,6 +89,7 @@ pub enum Answer {
     Site(Site),
     /// Whoever is signed in, or null.
     Who(Value),
+    Door(bool),
     Page(Vec<Value>),
     Older(Value),
     Sent(Value),
@@ -139,7 +159,15 @@ pub async fn answer(client: &ForumClient, ask: &Ask) -> Result<Answer, Trouble> 
             wempos_forum_core::Answer::Site(site) => Answer::Site(site),
             _ => Answer::Site(Site::default()),
         },
-        Ask::Who => Answer::Who(client.who().await?),
+        Ask::Who => match client.who().await {
+            // The live site's captcha is for browsers, so it's what an app
+            // hears there while nobody is signed in.
+            Err(ForumError::Http(401, _)) if client.has_browser_sign_in().await? => {
+                Answer::Who(Value::Null)
+            }
+            user => Answer::Who(user?),
+        },
+        Ask::Door => Answer::Door(client.has_browser_sign_in().await?),
         Ask::Page { reads, .. } => {
             let answers = join_all(reads.iter().map(|one| async move {
                 match read(client, &one.path).await {
@@ -159,6 +187,7 @@ pub async fn answer(client: &ForumClient, ask: &Ask) -> Result<Answer, Trouble> 
             SignIn::Code(challenge) => Answer::Code(challenge),
         },
         Ask::Code { challenge, code } => Answer::Who(client.send_code(challenge, code).await?),
+        Ask::Redeem { tried, code } => Answer::Who(client.redeem(tried, code).await?),
         Ask::SignOut => {
             client.sign_out().await?;
             Answer::SignedOut
