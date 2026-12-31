@@ -35,10 +35,14 @@ export const APPS = {
     origin: "https://wempos-forum.com",
     // The local vendor cache; .assetsignore keeps it out of the upload.
     unshippedAssets: ["public/js/vendor/"],
+    // The build writes these again right before every upload (scripts/app-pack.js),
+    // so leftovers of an earlier one never ship.
+    rebuiltAssets: ["public/js/app-pack-start.bin", "public/js/app-pack-rest.bin"],
   },
   accounts: {
     repo: "Wempo-s-Silly-Projects/wempo-accounts",
     origin: "https://accounts.wempos-forum.com",
     unshippedAssets: [],
+    rebuiltAssets: [],
   },
 };

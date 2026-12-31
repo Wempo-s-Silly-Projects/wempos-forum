@@ -219,7 +219,7 @@ async function dryRun(site, root, why) {
   const env = site.beta ? "beta" : undefined;
   return await practise({ options: trainOptions(site, root), why }, {
     platform: hasToken ? cloudflarePlatform({ ...cloudflareOptions(site, root), fetch: readOnly(fetch) }) : null,
-    askLive: () => askLiveCommit(site.app, createGit(root), fetch, site.origin),
+    askLive: () => askLiveCommit(site.app, createGit(root), fetch, { origin: site.origin, hint: `set ${LIVE_COMMIT_VAR} to the live commit` }),
     gate: gateFor(site, root, 0),
     build: (request) => practiseUpload({ root, worker: site.worker, env, accountId: process.env["CLOUDFLARE_ACCOUNT_ID"] }, request),
     triggers: () => readWorkerConfig(root, site.worker, env),
