@@ -33,7 +33,8 @@ const ORIGIN = "https://wempos-forum.com";
 /**
  * `root` is the checkout whose code runs, `sqliteFile` a forum from
  * seed-forum.js (copied, the file itself doesn't change). ask(path, options)
- * answers { status, body, cost }. `log(sql, rowsRead)` hears every statement.
+ * answers { status, body, cost }, and tick(cron, due) runs the scheduled jobs
+ * and answers their cost. `log(sql, rowsRead)` hears every statement.
  * `reuseReplies` counts the same, but isn't for timing: see rememberReads.
  */
 export async function startCostForum(root, sqliteFile, workDir, { bindings = {}, log, reuseReplies } = {}) {
@@ -54,8 +55,11 @@ export async function startCostForum(root, sqliteFile, workDir, { bindings = {},
   // drawn first screen into it too.
   const shell = readFileSync(join(checkout, "public/index.html"), "utf8");
   const assets = async (request) => {
-    const [, locale] = /^\/locales\/([\w-]+)\.json$/.exec(new URL(request.url).pathname) ?? [];
+    const { pathname } = new URL(request.url);
+    const [, locale] = /^\/locales\/([\w-]+)\.json$/.exec(pathname) ?? [];
     if (locale) return new Response(readFileSync(join(checkout, "public/locales", `${locale}.json`)), { headers: { "Content-Type": "application/json" } });
+    // The health check asks for a script too.
+    if (pathname.endsWith(".js")) return new Response(readFileSync(join(checkout, "public", pathname)), { headers: { "Content-Type": "text/javascript; charset=utf-8" } });
     return new Response(shell, { headers: { "Content-Type": "text/html; charset=utf-8" } });
   };
   const env = testEnv({
@@ -78,5 +82,10 @@ export async function startCostForum(root, sqliteFile, workDir, { bindings = {},
     await Promise.allSettled(pending);
     return { status: reply.status, type: reply.headers.get("Content-Type") ?? "", body: text, cost: { ...counter } };
   };
-  return { meta, db, ask, dispose };
+  const tick = async (cron, due) => {
+    Object.assign(counter, newCounter());
+    await worker.scheduled({ cron, scheduledTime: due }, env);
+    return { ...counter };
+  };
+  return { meta, db, ask, tick, dispose };
 }

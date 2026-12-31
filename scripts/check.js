@@ -128,7 +128,7 @@ async function main(argv) {
   if (same) process.stdout.write("check: lint and licences skipped, nothing changed since they passed\n");
   const results = await Promise.all([
     { name: "lint", command: process.execPath, args: ["node_modules/eslint/bin/eslint.js", "."] },
-    script("licences", "run-licensee.js"),
+    script("licences", "check-licenses.js"),
     script("tests", "affected-tests.js", ...(full ? ["--all"] : [])),
   ].filter(({ name }) => !same || name === "tests").map(run));
   for (const { name, ok, ms, output } of results) {

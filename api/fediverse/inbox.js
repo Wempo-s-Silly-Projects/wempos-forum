@@ -33,7 +33,7 @@
 import { isStaffOnlyBoard } from "../core/boards.js";
 import { sha256Hex } from "../core/crypto.js";
 import { boundDb, db, nowSeconds, rows } from "../core/db.js";
-import { rateLimit } from "../core/http.js";
+import { HttpError, rateLimit } from "../core/http.js";
 import { getSetting } from "../core/settings.js";
 import { maskSpoilers } from "../core/spoilers.js";
 import { applyWordFilter } from "../filter.js";
@@ -249,10 +249,11 @@ export async function handleInbox(request, env) {
   if (claim === "handled") return accepted();
   if (claim === "busy") return refuse(503, "still working on that one, send it again in a minute");
   try {
-    await HANDLERS[type](env, originOf(env), actor, activity, body);
+    await HANDLERS[type](env, originOf(env), actor, activity, body, request);
     await claim.done();
   } catch (error) {
     await claim.release();
+    if (error instanceof HttpError && error.status === 429) throw error;
     console.error("fediverse inbox failed:", error instanceof Error ? error.message : "unknown");
     return refuse(500, "could not handle that activity");
   }
@@ -287,22 +288,27 @@ async function hasRoomFor(env, inbox) {
   return true;
 }
 
+const MAX_ID = 600;
+
 async function onFollow(env, origin, actor, activity) {
-  const target = idOf(activity.object);
+  const [id, target] = [idOf(activity), idOf(activity.object)];
+  if (!target || id.length > MAX_ID || target.length > MAX_ID) return;
   const asked = localBoard(origin, target);
   const follower = actor.shared_inbox || actor.inbox;
   const already = asked && await db(env).prepare("SELECT id FROM fedi_followers WHERE board = ? AND actor_id = ?").bind(asked, actor.id).first();
   const board = already || (asked && await hasRoomFor(env, follower)) ? asked : null;
-  const signer = target && board ? boardActorId(origin, board) : target && target.startsWith(origin + "/ap/") ? target : siteActorId(origin);
+  // The signer's address goes into a header, so it's never what they sent as it is.
+  const member = target.startsWith(origin + "/ap/u/") && /^[1-9][0-9]{0,14}$/.test(target.slice((origin + "/ap/u/").length));
+  const signer = board ? boardActorId(origin, board) : member ? target : siteActorId(origin);
   const reply = withContext({
     id: activityId(origin, board ? "accept" : "reject", String(Date.now()) + "-" + crypto.randomUUID().slice(0, 8)),
-    type: board ? "Accept" : "Reject", actor: signer, object: activity,
+    type: board ? "Accept" : "Reject", actor: signer, object: { id, type: "Follow", actor: actor.id, object: target },
   });
   if (board) {
     await db(env).prepare(
       "INSERT INTO fedi_followers (board, actor_id, inbox, follow_id, created_at) VALUES (?, ?, ?, ?, ?) " +
       "ON CONFLICT(board, actor_id) DO UPDATE SET inbox = excluded.inbox, follow_id = excluded.follow_id",
-    ).bind(board, actor.id, follower, (idOf(activity) || "").slice(0, 600), nowSeconds()).run();
+    ).bind(board, actor.id, follower, id, nowSeconds()).run();
   }
   // Answered right away (one signed call), not through the queue: remote
   // servers show "pending" until the Accept arrives. If their server is down
@@ -499,13 +505,15 @@ async function onBlock(env, origin, actor, { object }) {
 // A remote group re-sharing something: only interesting when it is a reply
 // to one of our posts that we didn't get directly. The object is fetched from
 // its own server (never trusted from the wrapper) before it is stored.
-async function onAnnounce(env, origin, actor, { object }) {
+async function onAnnounce(env, origin, actor, { object }, raw, request) {
   const inner = object && typeof object === "object" ? object : null;
   const target = inner && NOTE_TYPES.has(String(inner.type)) ? inner : inner && inner.object && typeof inner.object === "object" ? inner.object : null;
   const objectId = target ? idOf(target) : idOf(object);
   if (!objectId) return;
   const mentionsUs = target ? Boolean(localPostId(origin, idOf(target.inReplyTo))) || Boolean(addressedBoard(origin, target.audience)) : false;
   if (!mentionsUs || (await findRemote(env, objectId))) return;
+  // The address is whatever the sender likes, so both sides of it are counted.
+  for (const site of ["announce:" + siteOf(actor.domain), siteOf(domainOf(objectId))]) await rateLimit(request, env, "fediverse-lookup", site);
   const fetched = await fetchJson(env, objectId, siteActorId(origin));
   if (!fetched || idOf(fetched) !== objectId) return;
   const authorId = idOf(fetched.attributedTo);

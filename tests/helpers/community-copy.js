@@ -35,7 +35,8 @@ export const REAL_ID = "11111111-2222-3333-4444-555555555555";
 
 // Answers like `pnpm exec wrangler ...`, from cloud.json, and logs each call.
 const STAND_IN = `#!${process.execPath}
-const fs = require("node:fs"), path = require("node:path");
+import fs from "node:fs";
+import path from "node:path";
 const dir = process.env.STAND_IN_DIR, file = path.join(dir, "cloud.json");
 const cloud = JSON.parse(fs.readFileSync(file, "utf8")), args = process.argv.slice(2);
 const secrets = args.indexOf("--secrets-file");
@@ -89,7 +90,6 @@ export function deployCopy(
     }));
     symlinkSync(join(ROOT, "node_modules"), join(copy, "node_modules"), "dir");
     writeFileSync(join(base, "cloud.json"), JSON.stringify({ databases: [], secrets: null, members: 0, applied: [], ...cloud }));
-    writeFileSync(join(copy, "bin/package.json"), '{ "type": "commonjs" }');
     writeFileSync(join(copy, "bin/pnpm"), STAND_IN);
     chmodSync(join(copy, "bin/pnpm"), 0o755);
     const extra = prepare(base, copy);

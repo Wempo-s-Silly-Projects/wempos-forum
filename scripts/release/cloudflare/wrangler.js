@@ -60,9 +60,9 @@ async function wrangler(ctx, args, timeoutMs, outputFile) {
     },
   });
   if (result.timedOut) throw new Error(`${command} took longer than ${timeoutMs / 1000} s and was stopped`);
-  if (result.code !== 0) {
-    throw new Error(`${command} failed (exit ${result.code ?? "none"}):\n${lastLines(ctx.scrubber.clean(result.output))}`);
-  }
+  const output = ctx.scrubber.clean(result.output);
+  if (result.code !== 0) throw new Error(`${command} failed (exit ${result.code ?? "none"}):\n${lastLines(output)}`);
+  return output;
 }
 
 // WRANGLER_OUTPUT_FILE_PATH gets one JSON object per line; a dry run writes
@@ -113,6 +113,16 @@ export async function uploadVersion(ctx, options) {
     await wrangler(ctx, uploadArgs(options), UPLOAD_TIMEOUT_MS, path);
     return uploadedVersionId(await readFile(path, "utf8").catch(() => ""));
   });
+}
+
+// Bundles exactly what uploadVersion() would send. Wrangler gets a made-up token
+// (it wins over a login on this computer), so even a dry run that isn't one
+// couldn't upload. Returns wrangler's line about the size.
+export async function buildOnly(ctx, options) {
+  const processEnv = { ...ctx.processEnv, CLOUDFLARE_API_KEY: undefined, CLOUDFLARE_EMAIL: undefined };
+  const output = await withOutputFile((path) =>
+    wrangler({ ...ctx, processEnv, token: () => "a-dry-run-has-no-token" }, [...uploadArgs(options), "--dry-run"], UPLOAD_TIMEOUT_MS, path));
+  return output.split("\n").find((line) => line.startsWith("Total Upload:"))?.trim() ?? "bundled";
 }
 
 export async function deployTriggers(ctx) {

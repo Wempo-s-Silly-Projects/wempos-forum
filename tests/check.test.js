@@ -27,7 +27,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 
-const CHECKS = { lint: "node_modules/eslint/bin/eslint.js", licences: "scripts/run-licensee.js", tests: "scripts/affected-tests.js" };
+const CHECKS = { lint: "node_modules/eslint/bin/eslint.js", licences: "scripts/check-licenses.js", tests: "scripts/affected-tests.js" };
 
 function makeRepo(t) {
   const root = mkdtempSync(join(tmpdir(), "check-"));

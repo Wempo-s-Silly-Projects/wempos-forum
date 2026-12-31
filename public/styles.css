@@ -510,7 +510,9 @@ a:hover {
 .post-more-menu,
 .nav-menu-panel,
 .recent-searches,
-.suggested-topics {
+.suggested-topics,
+.outside-post,
+.outside-desk-post {
   border: 2px solid var(--line);
   border-radius: 0.65rem 1rem 0.6rem 0.9rem;
   background: var(--paper);
@@ -5334,3 +5336,16 @@ input:is([type="email"], [type="url"], [type="password"]):not(:placeholder-shown
 .import-claim-list input { flex: 1 1 14rem; padding: 0.4rem; }
 .import-sample li { margin-block: 0.8rem; overflow-wrap: anywhere; }
 .import-sample blockquote { margin: 0.3rem 0 0; white-space: pre-line; }
+
+/* Posts from other fediverse servers, and their desk page. */
+.outside-posts { margin-block: 1.5rem; }
+/* Dashed, so nobody takes it for a post from here. */
+.outside-post, .quick-list > .outside-desk-post.outside-desk-post { border: 2px dashed var(--line); margin-block: 0.75rem; padding: 0.75rem 1rem; }
+.outside-post > p, .outside-desk-post > p { margin: 0 0 0.35rem; overflow-wrap: anywhere; }
+.outside-by { color: var(--muted); }
+.outside-title { font-weight: 600; }
+.outside-text { white-space: pre-wrap; }
+.outside-links { align-items: center; display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; }
+.outside-desk { display: grid; gap: 1.25rem; }
+.outside-desk-field { display: grid; gap: 0.25rem; }
+.outside-desk-row { align-items: center; display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; justify-content: space-between; }

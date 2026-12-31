@@ -21,7 +21,7 @@
 // A post on its own page: the post, its replies, and the box to answer in.
 import { api } from "../core/api.js";
 import { emit } from "../core/bus.js";
-import { el, heading, panel, setMessage } from "../core/dom.js";
+import { el, heading, later, panel, setMessage } from "../core/dom.js";
 import { t } from "../core/i18n.js";
 import { shortcutSheet } from "../core/keys.js";
 import { rerender } from "../core/router.js";
@@ -39,15 +39,9 @@ import { tagChips, tagEditor } from "./tags.js";
 import { attachToThread } from "./thread-extras.js";
 import { glance, markNew, readingLine, stepKeys, suggestions, threadTools } from "./thread-tools.js";
 
-/** Holds a place on the page for something that comes later; nothing comes when it fails. */
-function later(parts) {
-  const spot = el("div", { hidden: true });
-  parts.then((nodes) => spot.replaceWith(...nodes), () => spot.remove());
-  return spot;
-}
-
 // Most people never need these, so they're not in the first download.
 const staffTools = () => import("./thread-staff.js");
+const outside = () => import("./outside.js");
 
 function rootCard(post, user, tools) {
   if (post.parent) return postCard(post, { viewer: user });
@@ -125,6 +119,7 @@ async function post({ main, route, user, signal }) {
     heading({ icon: "messages-square", text: t("post.conversationTitle") }), card, whispers, slowNote(opened.slowModeSeconds), lockNotes(opened, tools),
     !parent && moduleOptedIn("topic-timers") && later(staffTools().then(({ timerParts }) => timerParts(opened, user, signal))), parts,
     opened.repliesNextBefore && olderReplies(id, opened.repliesNextBefore),
+    moduleOptedIn("fediverse") && later(outside().then(({ outsideReplies }) => outsideReplies(id, user, signal))),
     waiting, canReply && replyBox(id, id, t("post.replyPlaceholder")),
     !parent && moduleOptedIn("suggested-topics") && later(suggested(id, signal)),
   ].flat().filter(Boolean));

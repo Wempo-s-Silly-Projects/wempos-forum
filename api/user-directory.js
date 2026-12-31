@@ -24,33 +24,35 @@
 // (you always see yourself). Counts are the public face only, like the
 // summary. The "user-directory" module (off by default) 404s it.
 //
-// Each count is one grouped pass, not a count per member, and everyone who
-// would get the same page as a guest shares one edge-cached answer: D1's daily read allowance is the limit that bites.
-import { hasBlockPairs, viewerBlockFilterSql } from "./core/blocks.js";
-import { db, nowSeconds, rows } from "./core/db.js";
-import { edgeCachedGuestText } from "./core/edge-cache.js";
+// The numbers come from member-counts.js. They're ranked in blocks of ten pages
+// that visitors share, and who may be seen is asked again for every visitor.
+import { viewerBlockFilterSql } from "./core/blocks.js";
+import { db, rows } from "./core/db.js";
 import { HttpError, json, rateLimit } from "./core/http.js";
 import { NOT_KID_SQL } from "./core/kid-limits.js";
 import { hiddenProfileSql } from "./core/post-flags.js";
 import { viewerOrGuest } from "./core/profile-gate.js";
 import { isStaffViewer } from "./core/roles.js";
 import { ACTIVE_BAN_SQL } from "./core/visibility.js";
-import { publicFaceSql } from "./user-summary.js";
+import { DID_SOMETHING, PERIOD_SECONDS, TOP_MEMBERS, askMemberCounts } from "./member-counts.js";
 
 const DIRECTORY_PATH = "/api/user-directory";
 export const PAGE_SIZE = 50;
 const MAX_PAGE = 200;
-const DAY = 86400;
+const PAGES_PER_BLOCK = 10;
+const BLOCK_SIZE = PAGE_SIZE * PAGES_PER_BLOCK; // plus one is TOP_MEMBERS
+const HOUR = 3600;
+const DAY = 24 * HOUR;
 const NAME_PATTERN = /^[\p{L}\p{N}_.-]{1,32}$/u;
 
+// What each order sorts by.
 const ORDERS = new Map([
-  ["likes_received", "likes_received DESC"],
-  ["likes_given", "likes_given DESC"],
-  ["posts", "posts DESC"],
-  ["replies", "replies DESC"],
-  ["joined", "u.created_at DESC"],
+  ["likes_received", "likes_received"],
+  ["likes_given", "likes_given"],
+  ["posts", "threads"],
+  ["replies", "replies"],
+  ["joined", "(SELECT created_at FROM users WHERE id = uid)"],
 ]);
-const PERIOD_DAYS = new Map([["all", 0], ["year", 365], ["month", 30], ["week", 7]]);
 
 /** A clean query: anything unknown falls back to its default, never an error. */
 export function parseDirectoryQuery(url) {
@@ -59,64 +61,66 @@ export function parseDirectoryQuery(url) {
   const name = get("name").trim().toLowerCase();
   return {
     order: ORDERS.has(get("order")) ? get("order") : "likes_received",
-    period: PERIOD_DAYS.has(get("period")) ? get("period") : "all",
+    period: Object.hasOwn(PERIOD_SECONDS, get("period")) ? get("period") : "all",
     page: Number.isSafeInteger(page) && page >= 0 && page <= MAX_PAGE ? page : 0,
     name: NAME_PATTERN.test(name) ? name : "",
   };
 }
 
-const FACE = publicFaceSql("p");
-const LIKES_SQL = "FROM reactions r JOIN posts p ON p.id = r.post_id WHERE r.value = 'like' AND r.user_id <> p.author_id AND r.created_at >= ?";
-// Binds the window's start three times.
-const COUNTS_SQL =
-  "WITH pp AS (SELECT p.author_id AS uid, SUM(p.parent_id IS NULL) AS posts, SUM(p.parent_id IS NOT NULL) AS replies " +
-    `FROM posts p WHERE p.created_at >= ? AND ${FACE} GROUP BY p.author_id), ` +
-    `lr AS (SELECT p.author_id AS uid, COUNT(*) AS n ${LIKES_SQL} AND NOT ${ACTIVE_BAN_SQL("r.user_id")} AND ${FACE} GROUP BY p.author_id), ` +
-    `lg AS (SELECT r.user_id AS uid, COUNT(*) AS n ${LIKES_SQL} AND ${FACE} GROUP BY r.user_id) `;
+const STARTS_WITH = "uid IN (SELECT id FROM users WHERE substr(username_key, 1, ?) = ?)";
 
-// Each filter is its SQL with the values it binds, so the two can't drift.
-function memberFilters({ period, name }, viewer) {
-  const hidden = hiddenProfileSql("u.id");
-  const blocks = viewerBlockFilterSql(viewer, "u.id");
-  return [
-    !viewer && { sql: ` AND NOT ${hidden}`, binds: [] },
-    viewer && !isStaffViewer(viewer) && { sql: ` AND (u.id = ? OR NOT ${hidden})`, binds: [viewer.id] },
-    name && { sql: " AND substr(u.username_key, 1, ?) = ?", binds: [name.length, name] },
-    blocks && { sql: blocks, binds: [viewer.id, viewer.id] },
-    period !== "all" && {
-      sql: " AND COALESCE(pp.posts, 0) + COALESCE(pp.replies, 0) + COALESCE(lr.n, 0) + COALESCE(lg.n, 0) > 0", binds: [],
-    },
-  ].filter(Boolean);
+/** One block of the ranking, for everyone who asks: [{ uid, threads, replies, likes_received, likes_given }]. */
+function rankedBlock(request, env, { order, period, name }, block) {
+  // Somebody who just joined should be on the first pages of who joined last.
+  // A period's list isn't about them, and further back they change nothing.
+  const newest = order === "joined" && period === "all" && block === 0 && !name;
+  const wanted = [name && STARTS_WITH, period !== "all" && DID_SOMETHING].filter(Boolean);
+  return askMemberCounts(request, env, {
+    period,
+    key: `directory/${order}/${block}/${encodeURIComponent(name)}`,
+    top: block === 0 && !name && BLOCK_SIZE < TOP_MEMBERS && (order !== "joined" || newest),
+    binds: name ? [[...name].length, name] : [],
+    maxAge: newest ? HOUR : DAY,
+    sql: (counts) => `SELECT uid, threads, replies, likes_received, likes_given FROM (${counts})${wanted.length ? " WHERE " + wanted.join(" AND ") : ""} ` +
+      // One more than a block, to know whether there's another.
+      `ORDER BY ${ORDERS.get(order)} DESC, uid LIMIT ${BLOCK_SIZE + 1} OFFSET ${block * BLOCK_SIZE}`,
+  });
 }
 
-const toMember = (row) => ({
+/** Who of these this viewer may see: a map from id to the member's row. */
+async function visibleMembers(env, viewer, ids) {
+  const hidden = hiddenProfileSql("u.id");
+  const blocks = viewerBlockFilterSql(viewer, "u.id");
+  const profiles = isStaffViewer(viewer) ? "" : ` AND (u.id = ? OR NOT ${hidden})`;
+  const found = await rows(db(env).prepare(
+    "SELECT u.id, u.username, u.username_key, u.created_at FROM users u WHERE u.id IN (SELECT value FROM json_each(?)) " +
+      `AND u.role IN ('member', 'moderator', 'admin') AND NOT ${ACTIVE_BAN_SQL("u.id")} AND ${NOT_KID_SQL("u")}${profiles}${blocks}`,
+  ).bind(JSON.stringify(ids), ...(profiles ? [viewer?.id ?? 0] : []), ...(blocks ? [viewer.id, viewer.id] : [])));
+  return new Map(found.map((row) => [Number(row.id), row]));
+}
+
+const toMember = ({ numbers, row }) => ({
   id: Number(row.id), username: String(row.username),
-  posts: Number(row.posts), replies: Number(row.replies),
-  likesReceived: Number(row.likes_received), likesGiven: Number(row.likes_given),
+  posts: Number(numbers.threads), replies: Number(numbers.replies),
+  likesReceived: Number(numbers.likes_received), likesGiven: Number(numbers.likes_given),
   joinedAt: new Date(Number(row.created_at) * 1000).toISOString(),
 });
 
-async function readDirectory(env, query, viewer) {
-  const days = PERIOD_DAYS.get(query.period);
-  const since = days ? nowSeconds() - days * DAY : 0;
-  const filters = memberFilters(query, viewer);
-  // One row past the page says whether there's another.
-  const found = await rows(db(env).prepare(
-    COUNTS_SQL + "SELECT u.id, u.username, u.created_at, COALESCE(pp.posts, 0) AS posts, COALESCE(pp.replies, 0) AS replies, " +
-      "COALESCE(lr.n, 0) AS likes_received, COALESCE(lg.n, 0) AS likes_given FROM users u " +
-      "LEFT JOIN pp ON pp.uid = u.id LEFT JOIN lr ON lr.uid = u.id LEFT JOIN lg ON lg.uid = u.id " +
-      `WHERE u.role IN ('member', 'moderator', 'admin') AND NOT ${ACTIVE_BAN_SQL("u.id")} AND ${NOT_KID_SQL("u")}` +
-      filters.map(({ sql }) => sql).join("") + ` ORDER BY ${ORDERS.get(query.order)}, u.username_key ASC LIMIT ? OFFSET ?`,
-  ).bind(since, since, since, ...filters.flatMap(({ binds }) => binds), PAGE_SIZE + 1, query.page * PAGE_SIZE));
-  return { ...query, members: found.slice(0, PAGE_SIZE).map(toMember), more: found.length > PAGE_SIZE };
+/** The ranking again with the names, for members with the same number. */
+function compare(order) {
+  const value = ({ numbers, row }) => Number(order === "joined" ? row.created_at : numbers[ORDERS.get(order)]);
+  return (a, b) => value(b) - value(a) || (a.row.username_key < b.row.username_key ? -1 : 1);
 }
 
-/** Would this viewer's page differ from a guest's? Staff see hidden profiles, you see your own, and blocks filter. */
-async function needsOwnPage(env, viewer) {
-  if (!viewer) return false;
-  if (isStaffViewer(viewer)) return true;
-  const hidden = await db(env).prepare(`SELECT ${hiddenProfileSql("u.id")} AS hidden FROM users u WHERE u.id = ?`).bind(viewer.id).first();
-  return Boolean(hidden?.hidden) || hasBlockPairs(env, viewer);
+async function readDirectory(request, env, query, viewer) {
+  const block = Math.floor(query.page / PAGES_PER_BLOCK);
+  const ranked = await rankedBlock(request, env, query, block);
+  const inBlock = ranked.slice(0, BLOCK_SIZE);
+  const visible = await visibleMembers(env, viewer, inBlock.map(({ uid }) => Number(uid)));
+  const members = inBlock.map((numbers) => ({ numbers, row: visible.get(Number(numbers.uid)) }))
+    .filter(({ row }) => row).sort(compare(query.order)).map(toMember);
+  const start = (query.page % PAGES_PER_BLOCK) * PAGE_SIZE;
+  return { ...query, members: members.slice(start, start + PAGE_SIZE), more: members.length > start + PAGE_SIZE || ranked.length > BLOCK_SIZE };
 }
 
 export async function handleUserDirectoryRoutes(request, env, url, path, method) {
@@ -125,7 +129,5 @@ export async function handleUserDirectoryRoutes(request, env, url, path, method)
   await rateLimit(request, env, "read");
   const query = parseDirectoryQuery(url);
   const viewer = await viewerOrGuest(request, env);
-  if (await needsOwnPage(env, viewer)) return json(await readDirectory(env, query, viewer));
-  const key = "/user-directory?" + new URLSearchParams(query);
-  return json(JSON.parse(await edgeCachedGuestText(request, env, key, async () => JSON.stringify(await readDirectory(env, query, null)))));
+  return json(await readDirectory(request, env, query, viewer));
 }

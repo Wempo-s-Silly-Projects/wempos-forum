@@ -59,7 +59,7 @@ RUN . ./versions.env \
   && mkdir -p /opt/go && tar -xzf "$file" -C /opt/go --strip-components=1 && rm "$file"
 ENV PATH=/opt/node/bin:/opt/pnpm:/opt/go/bin:$PATH
 WORKDIR /app
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .pnpmfile.cjs ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .pnpmfile.mjs ./
 RUN CI=1 pnpm install --prod --frozen-lockfile --ignore-scripts >/dev/null
 COPY . .
 RUN GOCACHE=/tmp/go-build GOPATH=/tmp/go GOFLAGS=-modcacherw node --no-warnings scripts/build-anubis.js >/dev/null \

@@ -53,9 +53,6 @@ coverage/
 .pnpm-store
 yarn-error.log
 .eslintcache
-.stylelintcache
-# licensed/licensee cache
-/.licenses
 
 # Plugins installed on top of the forum. Discourse-style plugins that ship
 # with the forum get a `!/plugins/<name>` line here.

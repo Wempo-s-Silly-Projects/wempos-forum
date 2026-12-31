@@ -309,7 +309,11 @@ export async function readCapped(message, cap) {
 const PUBLIC_NAMES = new Set([PUBLIC_AUDIENCE, "as:Public", "Public"]);
 export const isPublicObject = (object) => [...idsOf(object.to), ...idsOf(object.cc)].some((id) => PUBLIC_NAMES.has(id));
 
-export const isOwnAddress = (env, url) => domainOf(url) === domainOf(originOf(env));
+// The forum itself or a name under it (the admin panel's, for one).
+export function isOwnAddress(env, url) {
+  const [host, own] = [domainOf(url), domainOf(originOf(env))];
+  return host === own || host.endsWith("." + own);
+}
 
 // Only what a server says is ActivityPub: a file somebody uploaded there isn't
 // an account of that server.

@@ -22,7 +22,7 @@
 // the same code, with what a page starts with in the small one.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -88,7 +88,7 @@ test("a fresh checkout makes the same ones, named after its commit", () => {
     for (const path of tracked("public", "scripts/app-pack.js", "scripts/preloads.js", "package.json")) cpSync(join(ROOT, path), join(copy, path));
     symlinkSync(join(ROOT, "node_modules"), join(copy, "node_modules"));
     cpSync(join(ROOT, "package.json"), join(copy, "package.json"));
-    execFileSync(process.execPath, ["-e", "require('fs').writeFileSync('COMMIT', 'fedcba9\\n')"], { cwd: copy });
+    writeFileSync(join(copy, "COMMIT"), "fedcba9\n");
     execFileSync(process.execPath, ["scripts/app-pack.js"], { cwd: copy, stdio: "pipe" });
     const made = JSON.parse(gunzipSync(readFileSync(join(copy, "public", START_PACK))));
     assert.equal(made.commit, "fedcba9");

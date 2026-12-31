@@ -43,11 +43,15 @@ export const isFederatedBoard = (board) => boardNamed(board) !== null;
 const saidYesSql = (col, before = "") =>
   "EXISTS (SELECT 1 FROM fedi_member_prefs fp WHERE fp.user_id = " + col + " AND fp.opt_out = 0" + before + ")";
 
+/** Not a kid account and not held for their age. */
+export const memberOldEnoughSql = (col) =>
+  "(NOT EXISTS (SELECT 1 FROM kid_accounts fk WHERE fk.user_id = " + col + ")" +
+  " AND NOT EXISTS (SELECT 1 FROM member_facts fm WHERE fm.user_id = " + col + " AND fm.age_bracket IN ('under', '9-12')))";
+
 // Bind-free: is the member whose id is `col` allowed to federate?
 export function memberFederatesSql(col) {
   return "(NOT " + ACTIVE_BAN_SQL(col) +
-    " AND NOT EXISTS (SELECT 1 FROM kid_accounts fk WHERE fk.user_id = " + col + ")" +
-    " AND NOT EXISTS (SELECT 1 FROM member_facts fm WHERE fm.user_id = " + col + " AND fm.age_bracket IN ('under', '9-12'))" +
+    " AND " + memberOldEnoughSql(col) +
     " AND " + saidYesSql(col) +
     " AND NOT EXISTS (SELECT 1 FROM user_approvals fa WHERE fa.user_id = " + col + " AND fa.status <> 'approved')" +
     " AND NOT " + hiddenProfileSql(col) + ")";

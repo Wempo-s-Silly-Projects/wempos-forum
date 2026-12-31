@@ -123,6 +123,26 @@ test("a profile: the name, the picture's place and the bio", async () => {
   assert.equal(await open("/users/Ann"), "", "the ban's countdown is the app's");
 });
 
+test("a hidden profile keeps its page head generic and never shows its bio", async () => {
+  const { open, post, run, env } = await pages();
+  post(1, ANN);
+  run("UPDATE users SET bio = ? WHERE id = ?", "secret ducks", ANN);
+  run(
+    "INSERT INTO site_settings (key, value, updated_at) VALUES ('setting.allow_users_to_hide_profile', 'true', ?), (?, '1', ?)",
+    NOW, `hide_profile.${ANN}`, NOW,
+  );
+  const titleOf = async (path) => {
+    const reply = await worker.fetch(new Request("https://forum.test" + path, { headers: { "User-Agent": BROWSER } }), env, { waitUntil() {} });
+    return /<title>([^<]*)<\/title>/.exec(await reply.text())?.[1] ?? "";
+  };
+  // The first-screen tells a human visitor the profile is private; it never paints the bio.
+  assert.doesNotMatch(await open("/users/Ann"), /secret ducks/, "a hidden profile never shows its bio");
+  // The <head> (crawlers, link previews) is the same one a name that doesn't exist gets: no "Ann".
+  const hidden = await titleOf("/users/Ann");
+  assert.equal(hidden, await titleOf("/users/Nobody_here"), "hidden and missing names share one head");
+  assert.doesNotMatch(hidden, /Ann/, "the head never names a hidden member");
+});
+
 test("an invite: a guest gets the way in, a member goes home", async () => {
   const { open } = await pages();
   assert.match(await open("/join?ref=Ann"), /^<div class="first-screen"[^>]*><section class="panel join-panel"><h1 data-icon="person">[^<]+<\/h1><p>[^<]+<\/p><a class="button button-primary" href="\/signin" data-icon="user-plus">/);

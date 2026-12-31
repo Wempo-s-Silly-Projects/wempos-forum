@@ -132,6 +132,8 @@ boards. security problems go privately instead as described at yeh [SECURITY.md]
 
 ## license
 
+<a href="https://www.gnu.org/licenses/agpl-3.0.html"><img alt="GNU AGPLv3, Free as in Freedom" src="docs/images/agplv3-with-text-162x68.png" width="162" height="68"></a>
+
 Copyright (C) 2026 ItsWempo
 
 This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.

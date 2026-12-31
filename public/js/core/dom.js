@@ -77,6 +77,13 @@ export const heading = (title, level = 1) => el(`h${level}`, { class: level === 
 export const panel = (title, description = "", ...children) => el("section", { class: "panel" },
   heading(title, 2), description && el("p", { class: "muted", text: description }), ...children);
 
+/** Holds a place on the page for something that comes later; nothing comes when it fails. */
+export function later(parts) {
+  const spot = el("div", { hidden: true });
+  parts.then((nodes) => spot.replaceWith(...nodes), () => spot.remove());
+  return spot;
+}
+
 export const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Scrolls to something and puts the keyboard focus there too. */
