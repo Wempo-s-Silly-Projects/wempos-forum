@@ -235,7 +235,7 @@ test("this browser's notifications go off with the member, and only ever say who
 
 const QUESTIONS = "**/js/members/about-you.js*";
 
-test("signing in doesn't wait for the sign-up form, and that form never turns up on another page", async () => {
+test("signing in never asks for the sign-up form, and that form never turns up on another page", async () => {
   const guest = await Person.open("past-signin");
   try {
     await guest.run("past-signin", async () => {
@@ -243,31 +243,31 @@ test("signing in doesn't wait for the sign-up form, and that form never turns up
       const [signIn, signUp] = [page.locator("#signin-username"), page.locator("#signup-username")];
       let goOn;
       const held = new Promise((done) => { goOn = done; });
-      await page.route(QUESTIONS, async (route) => { await held; await route.fallback(); });
-      const asked = page.waitForRequest(QUESTIONS);
+      let asks = 0;
+      await page.route(QUESTIONS, async (route) => { asks += 1; await held; await route.fallback(); });
       await page.goto(`${BASE_URL}/signin`);
-      const question = await asked;
       await signIn.waitFor();
       // What the server painted is gone: this is the form that works.
       await main(page).locator(".first-screen").waitFor({ state: "detached" });
-      assert.equal(await signUp.count(), 0);
+      assert.deepEqual([asks, await signUp.count()], [0, 0]);
+      const asked = page.waitForRequest(QUESTIONS);
+      await page.goto(`${BASE_URL}/register`);
+      const question = await asked;
       await page.evaluate(async () => { (await import("/js/core/router.js")).navigate("/"); });
-      await signIn.waitFor({ state: "detached" });
       await isHome(page);
       goOn();
       await (await question.response()).finished();
       await page.evaluate(() => import("/js/members/about-you.js"));
       assert.equal(await signUp.count(), 0, "the sign-up form came along to home");
-      await page.goto(`${BASE_URL}/signin`);
+      await page.goto(`${BASE_URL}/register`);
       await signUp.waitFor();
-      await signIn.waitFor();
     });
   } finally {
     await guest.close();
   }
 });
 
-test("without its sign-up part the page still signs people in, and offers to load again", async () => {
+test("without its questions the sign-up page offers to load again, and signing in still works", async () => {
   const guest = await Person.open("past-signup-fails");
   try {
     await guest.run("past-signup-fails", async () => {
@@ -275,6 +275,7 @@ test("without its sign-up part the page still signs people in, and offers to loa
       await page.route(QUESTIONS, (route) => route.abort());
       await page.goto(`${BASE_URL}/signin`);
       await page.locator("#signin-username").waitFor();
+      await page.goto(`${BASE_URL}/register`);
       const box = main(page).locator(".panel", { hasText: say("common.unknownError") });
       await box.waitFor();
       await page.unroute(QUESTIONS);
