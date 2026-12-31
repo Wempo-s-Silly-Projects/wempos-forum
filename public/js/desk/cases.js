@@ -128,15 +128,34 @@ function caseFacts(item) {
   ];
 }
 
+const boxesOf = (card) => new Map([...card.querySelectorAll("form [name]")].map((box) => [`${box.form.dataset.form} ${box.name}`, box]));
+
+/**
+ * What somebody typed in the other forms of a card comes along to the one that
+ * takes its place. Answers the box they're still typing in, if there is one.
+ */
+function carryOver(card, next, untouched, sentForm) {
+  const boxes = boxesOf(next);
+  let typingIn = null;
+  for (const [key, box] of boxesOf(card)) {
+    const twin = box.form.dataset.form !== sentForm && boxes.get(key);
+    if (!twin) continue;
+    if (box.value !== untouched.get(key)) twin.value = box.value;
+    if (box === document.activeElement) typingIn = twin;
+  }
+  return typingIn;
+}
+
 /** Everything about one case, and the forms that change it. */
 export function caseCard(item) {
   const status = statusLine("desk-cases-status");
   const change = (action, body, method = "POST") => async (text) => {
     const { case: now } = await api(`/api/admin/cases/${item.id}/${action}`, { method, body: body(text) });
     const next = caseCard(now);
+    const typingIn = carryOver(card, next, untouched, `case-${action}`);
     card.replaceWith(next);
     next.querySelector(".desk-cases-status").textContent = t("desk.cases.saved");
-    next.focus({ preventScroll: true });
+    (typingIn ?? next).focus({ preventScroll: true });
   };
   const hours = (text) => (text("hours") ? { hours: Number(text("hours")) } : {});
   const overturn = () => {
@@ -155,6 +174,7 @@ export function caseCard(item) {
     ownForm("case-notes", noteFields(item), "desk.cases.notesButton", status,
       change("notes", (text) => ({ moderatorNote: text("moderatorNote"), staffNote: text("staffNote") }), "PATCH")),
     status);
+  const untouched = new Map([...boxesOf(card)].map(([key, box]) => [key, box.value]));
   return card;
 }
 
