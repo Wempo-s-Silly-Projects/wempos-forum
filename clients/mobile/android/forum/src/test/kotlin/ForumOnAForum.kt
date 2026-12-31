@@ -510,6 +510,54 @@ class ForumOnAForum {
     }
   }
 
+  @Test fun drawsMathAndAQuoteCardAndWatchesABoard() {
+    ActivityScenario.launch(ForumActivity::class.java).use { scenario ->
+      waitFor("plants?")
+      signIn("110-list", "111-door")
+      press("show & tell")
+      waitFor("gallery")
+      screen.waitUntil(PATIENCE_MS) { screen.onAllNodes(hasContentDescription("showcase picture:", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+      picture("112-gallery")
+      waitFor("notify me about this board")
+      screen.onAllNodesWithText("notify me about this board", substring = true).onFirst().performClick()
+      waitFor("muted")
+      picture("113-levels")
+      press("new posts")
+      waitFor("saved!")
+      picture("114-watching")
+      screen.onAllNodesWithText("recent activity").onFirst().performScrollTo().performClick()
+      waitFor("plants?")
+      screen.onAllNodesWithText("plants?").onFirst().performScrollTo().performClick()
+      screen.waitUntil(PATIENCE_MS) { screen.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+      screen.onAllNodes(hasSetTextAction()).onLast().performScrollTo().performTextInput("a round pond is \$x^2 + y^2 = r^2\$, and all the ducks in it are \$\$\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}\$\$ right?")
+      picture("115-typed")
+      press("reply")
+      screen.waitUntil(PATIENCE_MS) { screen.onAllNodes(hasContentDescription("\$x^2", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+      screen.onAllNodes(hasContentDescription("\$x^2", substring = true)).onLast().performScrollTo()
+      picture("116-math")
+      fromMenu("quote card")
+      waitFor("light card")
+      screen.waitUntil(PATIENCE_MS) { screen.onAllNodes(hasContentDescription("plants?", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+      picture("117-card")
+      press("download PNG")
+      val png = ByteArrayOutputStream()
+      val place = Uri.parse("content://files/2")
+      screen.waitUntil(PATIENCE_MS) {
+        var asked = false
+        scenario.onActivity { activity ->
+          val window = shadowOf(activity).nextStartedActivityForResult ?: return@onActivity
+          asked = true
+          check(window.intent.type == "image/png" && window.intent.getStringExtra(Intent.EXTRA_TITLE)!!.endsWith(".png"))
+          shadowOf(activity.contentResolver).registerOutputStream(place, png)
+          shadowOf(activity).receiveResult(window.intent, Activity.RESULT_OK, Intent().setData(place))
+        }
+        asked
+      }
+      screen.waitUntil(PATIENCE_MS) { png.size() > 0 }
+      picture("118-saved")
+    }
+  }
+
   @Test fun changesTheLookAndTriesTheLocks() {
     ActivityScenario.launch(ForumActivity::class.java).use { scenario ->
       waitFor("plants?")

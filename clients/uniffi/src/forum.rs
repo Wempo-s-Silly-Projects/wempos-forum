@@ -30,6 +30,7 @@ use wempos_forum_core::app::{self, App, Kept, Room, Step, Window};
 use wempos_forum_core::compose::MOST_PICTURES;
 use wempos_forum_core::export::Export;
 use wempos_forum_core::format;
+use wempos_forum_core::math;
 use wempos_forum_core::picture::MOST_BYTES;
 use wempos_forum_core::session::ForumClient;
 use wempos_forum_core::Timestamp;
@@ -252,6 +253,15 @@ impl Forum {
 
     /// The screen needs this picture. It comes to `MemberPhone::picture`, or never.
     pub fn picture(&self, address: String) {
+        if math::is_math(&address) {
+            let phone = self.phone.clone();
+            self.runtime.spawn_blocking(move || {
+                if let Some(drawn) = math::draw(&address) {
+                    phone.picture(address, drawn.bytes.to_vec());
+                }
+            });
+            return;
+        }
         let (client, own) = {
             let inside = lock(&self.inside);
             (inside.client.clone(), inside.app.own_picture(&address))
@@ -282,9 +292,10 @@ impl Forum {
     /// more. `trouble` says why it couldn't be copied.
     pub fn saved(&self, trouble: Option<String>) {
         let mut inside = lock(&self.inside);
-        inside.export = None;
+        let export = inside.export.take();
         if let Some(why) = trouble {
-            inside.app.not_saved(why);
+            let name = export.map(|export| export.name.clone()).unwrap_or_default();
+            inside.app.not_saved(&name, why);
             self.phone.draw(inside.view());
         }
     }

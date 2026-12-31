@@ -53,6 +53,7 @@ use wempiler_gpui::{forget_passwords, Entered, Face, Screen, Show, Spot, TextBox
 use wempos_forum_core::chime;
 use wempos_forum_core::export::{self, Export};
 use wempos_forum_core::format;
+use wempos_forum_core::math;
 use wempos_forum_core::picture::{self, MOST_BYTES};
 use wempos_forum_core::session::ForumClient;
 use wempos_forum_core::{Ask, ForumError, Frame, Kept, Room, Step, Timestamp};
@@ -411,6 +412,7 @@ impl Forum {
     fn save_export(&self, export: Export, window: &Window, cx: &mut Context<Self>) {
         let folder = dirs::download_dir().or_else(dirs::home_dir);
         let picked = cx.prompt_for_new_path(&folder.unwrap_or_default(), Some(&export.name));
+        let name = export.name.clone();
         cx.spawn_in(window, async move |this, cx| {
             let done = match picked.await {
                 Ok(Ok(Some(path))) => {
@@ -426,7 +428,7 @@ impl Forum {
             if let Err(why) = done {
                 // An error here only means the window is gone.
                 let _ = this.update(cx, |this, cx| {
-                    this.app.not_saved(why);
+                    this.app.not_saved(&name, why);
                     this.changed(cx);
                 });
             }
@@ -679,9 +681,16 @@ impl Forum {
             let client = self.client.clone();
             let from = client.clone();
             let asked = address.clone();
-            let answer = self
-                .network
-                .spawn(async move { client.picture(&asked).await });
+            let answer = if math::is_math(&address) {
+                self.network.spawn_blocking(move || {
+                    let drawn =
+                        math::draw(&asked).ok_or_else(|| ForumError::Network(asked.clone()))?;
+                    Ok(drawn.bytes.to_vec())
+                })
+            } else {
+                self.network
+                    .spawn(async move { client.picture(&asked).await })
+            };
             cx.spawn(async move |this, cx| {
                 let Ok(Ok(bytes)) = answer.await else {
                     return;

@@ -303,11 +303,24 @@ fn color_of(name: &str) -> [u8; 3] {
     [part(0.), part(8.), part(4.)]
 }
 
+/// The part in the middle that has the shape of the card's side. Cut off first:
+/// a picture that's only a thin line would grow to gigabytes.
+fn middle(face: &DynamicImage) -> DynamicImage {
+    let (width, height) = (face.width(), face.height());
+    let part = |length: u32, side: u32, other: u32| {
+        let fits = u64::from(length) * u64::from(side) / u64::from(other);
+        u32::try_from(fits).unwrap_or(u32::MAX).max(1)
+    };
+    let wide = width.min(part(height, FACE_WIDTH, HEIGHT));
+    let high = height.min(part(width, HEIGHT, FACE_WIDTH));
+    face.crop_imm((width - wide) / 2, (height - high) / 2, wide, high)
+}
+
 /// The picture of the post's writer, or the first letter of their name.
 fn draw_face(pen: &mut Pen, onto: &mut RgbaImage, quote: &Quote, face: Option<&[u8]>) {
     let face = face.and_then(|bytes| open(bytes)?.decode().ok());
     if let Some(face) = face {
-        let face = face.resize_to_fill(FACE_WIDTH, HEIGHT, FilterType::CatmullRom);
+        let face = middle(&face).resize_exact(FACE_WIDTH, HEIGHT, FilterType::CatmullRom);
         for (x, y, Rgba(color)) in face.to_rgba8().enumerate_pixels() {
             blend(onto, x as i32, y as i32, *color);
         }
@@ -520,6 +533,17 @@ mod tests {
             ink(&hebrew, TEXT.x + TEXT.width + 2, WIDTH) > 0,
             "the bar is on the right"
         );
+    }
+
+    #[test]
+    fn a_face_that_is_only_a_line_stays_small() {
+        for (width, height) in [(1, 20_000), (20_000, 1), (1, 1), (480, 630)] {
+            let part = middle(&DynamicImage::new_rgb8(width, height));
+            assert!(part.width() >= 1 && part.height() >= 1);
+            assert!(part.width() <= width && part.height() <= height);
+            // Not much longer than the side of the card is.
+            assert!(part.height() <= part.width() * 2 && part.width() <= part.height());
+        }
     }
 
     #[test]

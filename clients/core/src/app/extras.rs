@@ -206,9 +206,6 @@ impl App {
     /// The bytes behind the address of a picture that's on a text here;
     /// everything else is on the forum.
     pub fn own_picture(&self, address: &str) -> Option<Picture> {
-        if let Some(drawn) = crate::math::draw(address) {
-            return Some(drawn);
-        }
         let mut all = self
             .attached
             .values()

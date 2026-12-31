@@ -143,13 +143,12 @@ impl App {
         }
     }
 
-    /// The file couldn't go where the reader wanted it. False: it wasn't a card.
-    pub(super) fn quote_card_not_saved(&mut self, why: &str) -> bool {
-        let Some(Over::Quote(card)) = &mut self.over else {
-            return false;
-        };
-        card.trouble = Some(why.to_owned());
-        true
+    /// The file couldn't go where the reader wanted it. The card may be closed by now.
+    pub(super) fn quote_card_not_saved(&mut self, why: String) {
+        match &mut self.over {
+            Some(Over::Quote(card)) => card.trouble = Some(why),
+            _ => self.trouble = Some(why),
+        }
     }
 
     pub(super) fn show_quote_card(&self, window: &Window) -> Value {
@@ -236,7 +235,7 @@ mod tests {
         };
         assert_eq!(file.name, "quote-moss.png");
         assert_eq!(std::fs::read(file.path()).expect("a file"), b"light");
-        app.not_saved("the disk is full".into());
+        app.not_saved("quote-moss.png", "the disk is full".into());
         assert_eq!(
             app.view(&WINDOW)["quoteCard"]["trouble"],
             "the disk is full"
@@ -247,6 +246,8 @@ mod tests {
         assert!(app.view(&WINDOW)["quoteCard"].is_null());
         app.receive(&Ask::Quote(light), made(b"late"));
         assert!(app.view(&WINDOW)["quoteCard"].is_null());
+        app.not_saved("quote-moss.png", "no room left".into());
+        assert_eq!(app.trouble.as_deref(), Some("no room left"));
     }
 
     #[test]

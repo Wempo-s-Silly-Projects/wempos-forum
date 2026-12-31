@@ -22,7 +22,7 @@
 //! hears about from this board, and what to post when there isn't much yet.
 //! `category` in `public/js/read/feed.js`, `public/js/members/showcase.js`.
 
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 
 use super::{Answer, App, Ask, Step, Window, TEAM_BOARDS};
 use crate::error::ForumError;
@@ -77,7 +77,10 @@ const IDEAS: [(&str, [&str; 3]); 4] = [
 #[derive(Default)]
 pub(super) struct Boards {
     /// Which board has which level. None: the forum didn't say yet.
-    levels: Option<Value>,
+    levels: Option<Map<String, Value>>,
+    /// Picked since the levels were asked for, so an answer that's late can't
+    /// put the old ones back.
+    picked: Map<String, Value>,
     /// The levels to pick from are on the screen.
     open: bool,
     /// The board and the level that are on their way.
@@ -116,6 +119,7 @@ impl App {
         }
         let mut steps = vec![];
         if self.watches() {
+            self.board.picked.clear();
             steps.push(Step::Ask(Ask::Watching));
         }
         if self.has_gallery() {
@@ -129,7 +133,11 @@ impl App {
 
     pub(super) fn receive_watching(&mut self, answer: Result<Answer, ForumError>) {
         match answer {
-            Ok(Answer::Board(mut found)) => self.board.levels = Some(found["levels"].take()),
+            Ok(Answer::Board(found)) => {
+                let mut levels = found["levels"].as_object().cloned().unwrap_or_default();
+                levels.extend(self.board.picked.clone());
+                self.board.levels = Some(levels);
+            }
             // Without the level there's nothing to change.
             _ => {
                 self.board.levels = None;
@@ -140,10 +148,9 @@ impl App {
 
     pub(super) fn receive_showcase(&mut self, answer: Result<Answer, ForumError>) {
         self.board.gallery = match (answer, &self.board.gallery) {
-            (Ok(Answer::Board(mut found)), _) => match found["items"].take() {
-                Value::Array(items) => Gallery::Ready(items),
-                _ => Gallery::Ready(vec![]),
-            },
+            (Ok(Answer::Board(found)), _) => {
+                Gallery::Ready(found["items"].as_array().cloned().unwrap_or_default())
+            }
             // The ones from before are better than none.
             (_, Gallery::Ready(_)) => return,
             _ => Gallery::Failed,
@@ -178,8 +185,9 @@ impl App {
         let is_here = self.feed.board.as_deref() == Some(board);
         if worked {
             if let Some(levels) = &mut self.board.levels {
-                levels[board] = level.into();
+                levels.insert(board.to_owned(), level.into());
             }
+            self.board.picked.insert(board.to_owned(), level.into());
             self.board.open &= !is_here;
         }
         let said = if worked {
@@ -197,7 +205,7 @@ impl App {
         let Some(levels) = &self.board.levels else {
             return json!({ "level": null, "said": said, "open": false });
         };
-        let saved = levels[board].as_str().unwrap_or(NORMAL);
+        let saved = levels.get(board).and_then(Value::as_str).unwrap_or(NORMAL);
         let picked = match &self.board.saving {
             Some((on, level)) if on == board => level,
             _ => saved,
@@ -349,6 +357,24 @@ mod tests {
         act(&mut app, "openBoard", json!(["general"]));
         assert_eq!(shown(&app)["watching"]["level"], "mute");
         assert_eq!(act(&mut app, "watchBoard", json!(["loud"])), []);
+    }
+
+    #[test]
+    fn a_late_or_strange_answer_changes_nothing() {
+        let (mut app, _) = on("help", true);
+        for strange in [
+            json!([]),
+            json!("no"),
+            json!(null),
+            json!({ "levels": [1], "items": 5 }),
+        ] {
+            app.receive(&Ask::Watching, Ok(Answer::Board(strange.clone())));
+            app.receive(&Ask::Showcase, Ok(Answer::Board(strange)));
+        }
+        app.board_watched("help", "mute", true);
+        let old = json!({ "levels": { "help": "first" } });
+        app.receive(&Ask::Watching, Ok(Answer::Board(old)));
+        assert_eq!(app.show_watching("help")["level"], "mute");
     }
 
     #[test]

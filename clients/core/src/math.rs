@@ -29,12 +29,12 @@ use std::sync::{LazyLock, Mutex, PoisonError};
 use ratex_layout::{layout, to_display_list, validate_layout, LayoutOptions};
 use ratex_render::{render_to_png, RenderOptions};
 use ratex_types::color::Color;
-use ratex_types::display_item::DisplayList;
+use ratex_types::display_item::{DisplayItem, DisplayList};
 use ratex_types::math_style::MathStyle;
 use serde_json::{json, Value};
 
 use crate::picture::Picture;
-use crate::text::is_space;
+use crate::text::{is_space, tokenize, Kind};
 
 const MAX_MATH: usize = 2000;
 /// KaTeX's letters look small next to others, so the website has them larger too.
@@ -42,11 +42,21 @@ const EM: f64 = 1.21;
 /// How far above the line the middle of a small letter is.
 const MIDDLE: f64 = 0.25;
 /// The most dots for one rem of the screen.
-const MOST_DOTS: u8 = 48;
+const MOST_DOTS: u8 = 60;
 /// Room around it, for what sticks out of a letter's box.
 const EDGE: f64 = 0.08;
 /// Sizes that are remembered, so a screen isn't measured each time it's drawn.
-const REMEMBERED: usize = 500;
+const REMEMBERED: usize = 4000;
+/// Taller or wider than this, in rem, nobody could read it.
+const MOST_HIGH: f64 = 40.0;
+const MOST_WIDE: f64 = 150.0;
+/// The website stops KaTeX at 10em for a block somebody asks for.
+const MOST_BLOCK: f64 = 10.0;
+/// What may be on top of each other, as so many times the whole picture.
+const MOST_LAYERS: f64 = 8.0;
+const MOST_ITEMS: usize = 3000;
+/// Big brackets and roots.
+const MOST_SHAPES: usize = 200;
 const PLACE: &str = "math:";
 
 /// How the reader's screen shows math.
@@ -106,6 +116,14 @@ fn closer(text: &str, from: usize) -> usize {
 pub fn split(text: &str) -> Vec<Piece<'_>> {
     let bytes = text.as_bytes();
     let mut pieces = Vec::new();
+    // The marks can also pair up another way than counting them does. What's
+    // hidden without math in it stays hidden.
+    let covered: Vec<(usize, usize)> = tokenize(text, false)
+        .iter()
+        .filter(|token| token.kind == Kind::Spoiler)
+        .map(|token| (token.start, token.end))
+        .collect();
+    let mut covered = covered.into_iter().peekable();
     let (mut from, mut at, mut closes) = (0, 0, 0);
     let mut in_spoiler = false;
     while at < bytes.len() {
@@ -156,7 +174,9 @@ pub fn split(text: &str) -> Vec<Piece<'_>> {
                 continue;
             }
         };
-        if !is_usable(tex) {
+        while covered.next_if(|(_, until)| *until <= at).is_some() {}
+        let is_covered = covered.peek().is_some_and(|(start, _)| *start < end);
+        if is_covered || !is_usable(tex) {
             at += if own { 2 } else { 1 };
             continue;
         }
@@ -215,6 +235,28 @@ fn set(tex: &str, own: bool, ink: Color) -> Option<DisplayList> {
     Some(to_display_list(&whole))
 }
 
+/// Drawing it takes no longer than drawing a line or two of math does.
+fn is_quick(list: &DisplayList) -> bool {
+    let mut painted = 0.0;
+    let small = list.items.iter().all(|item| {
+        let (width, height) = match item {
+            DisplayItem::Rect { width, height, .. } => (*width, *height),
+            DisplayItem::GlyphPath { scale, .. } => (*scale, *scale),
+            DisplayItem::Line { .. } | DisplayItem::Path { .. } => return true,
+        };
+        painted += width.abs() * height.abs();
+        let is_letter = matches!(item, DisplayItem::GlyphPath { .. });
+        is_letter || width.min(height) < 0.5 || width.max(height) <= MOST_BLOCK
+    });
+    let is_shape = |item: &&DisplayItem| matches!(item, DisplayItem::Path { .. });
+    let shapes = list.items.iter().filter(is_shape).count();
+    let whole = (list.width * (list.height + list.depth)).max(1.0);
+    small
+        && shapes <= MOST_SHAPES
+        && list.items.len() <= MOST_ITEMS
+        && painted <= whole * MOST_LAYERS
+}
+
 fn paint(list: &DisplayList, dots: u8) -> Option<Vec<u8>> {
     let dots = f32::from(dots);
     let options = RenderOptions {
@@ -239,12 +281,13 @@ fn size(tex: &str, own: bool) -> Size {
     if let Some(size) = known().get(&key) {
         return *size;
     }
+    // Only measured: this is asked while a screen is made. `draw` comes later.
     let size = careful(|| {
         let list = set(tex, own, Color::BLACK)?;
-        // Once at the size it'll have: a picture that's too large has none.
-        paint(&list, MOST_DOTS)?;
         let side = |length: f64| length * EM + 2.0 * EDGE;
-        Some((side(list.width), side(list.height + list.depth)))
+        let (width, height) = (side(list.width), side(list.height + list.depth));
+        let fits = (0.0..=MOST_WIDE).contains(&width) && (0.0..=MOST_HIGH).contains(&height);
+        (fits && is_quick(&list)).then_some((width, height))
     });
     let mut known = known();
     if known.len() >= REMEMBERED {
@@ -259,6 +302,10 @@ fn size(tex: &str, own: bool) -> Size {
 pub fn part(tex: &str, own: bool, paper: Paper) -> Option<Value> {
     let (width, height) = size(tex, own)?;
     let fits = (paper.room / width).min(paper.scale);
+    // No more dots than are shown.
+    let dots = (f64::from(paper.dots) * fits)
+        .ceil()
+        .clamp(4.0, f64::from(MOST_DOTS));
     let marks = if own { "$$" } else { "$" };
     let style = if own { "own" } else { "in" };
     let hex: String = tex.bytes().map(|byte| format!("{byte:02x}")).collect();
@@ -266,13 +313,17 @@ pub fn part(tex: &str, own: bool, paper: Paper) -> Option<Value> {
         "type": "math",
         "text": format!("{marks}{tex}{marks}"),
         "own": own,
-        "picture": format!("{PLACE}{style}:{}:{}:{hex}", paper.dots, paper.ink),
+        "picture": format!("{PLACE}{style}:{}:{}:{hex}", dots as u8, paper.ink),
         "width": format!("{:.3}rem", width * fits),
         "height": format!("{:.3}rem", height * fits),
     }))
 }
 
-/// The picture behind an address from `part`.
+pub fn is_math(address: &str) -> bool {
+    address.starts_with(PLACE)
+}
+
+/// The picture behind an address from `part`. It can take a moment.
 pub fn draw(address: &str) -> Option<Picture> {
     let mut said = address.strip_prefix(PLACE)?.splitn(4, ':');
     let own = said.next()? == "own";
@@ -287,7 +338,10 @@ pub fn draw(address: &str) -> Option<Picture> {
         .map(|at| u8::from_str_radix(hex.get(at..at + 2)?, 16).ok())
         .collect();
     let tex = String::from_utf8(bytes?).ok()?;
-    let bytes = careful(|| paint(&set(&tex, own, ink)?, dots))?;
+    let bytes = careful(|| {
+        size(&tex, own)?;
+        paint(&set(&tex, own, ink)?, dots)
+    })?;
     Some(Picture::made("math.png", bytes))
 }
 
@@ -343,6 +397,7 @@ fn add(rows: &mut [(bool, Vec<Vec<Value>>)], part: Value) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::text::{read, Reading};
 
     const PAPER: Paper = Paper {
         ink: "24364a",
@@ -402,7 +457,13 @@ mod tests {
             let picture = draw(part["picture"].as_str().expect("one")).expect(tex);
             assert!(picture.bytes.starts_with(b"\x89PNG"));
         }
-        for tex in ["\\frac{a", "\\nope", "\\rule{9999em}{9999em}", "x}"] {
+        for tex in [
+            "\\frac{a",
+            "\\nope",
+            "\\rule{9999em}{9999em}",
+            "\\rule{50em}{95em}",
+            "x}",
+        ] {
             assert_eq!(part(tex, true, PAPER), None, "{tex}");
         }
         for address in [
@@ -431,16 +492,54 @@ mod tests {
             "x^".repeat(900),
             "\\def\\a{\\a\\a}\\a".to_owned(),
             "\\begin{matrix}".repeat(100),
+            format!(
+                "\\def\\a{{{}}}\\def\\b{{{}}}\\b\\b\\b\\rule{{9em}}{{9em}}",
+                "\\rule{9em}{9em}\\kern-9em".repeat(20),
+                "\\a".repeat(30)
+            ),
         ] {
             let started = std::time::Instant::now();
             size(&tex, true);
-            assert!(started.elapsed().as_secs() < 5, "{}", &tex[..20]);
+            assert!(started.elapsed().as_millis() < 1500, "{}", &tex[..20]);
+        }
+    }
+
+    #[test]
+    fn math_never_uncovers_a_spoiler() {
+        let known = [
+            "||||secret $x$||",
+            "\\||secret $x$||",
+            "**`** ||` secret $x$||",
+        ];
+        let bits = ["||", "`", "$", "$$", "x", "\\", " ", "secret", "**", "\n"];
+        let mut seed = 7_u64;
+        let made = (0..20_000).map(|_| {
+            let mut next = || {
+                seed = seed
+                    .wrapping_mul(6_364_136_223_846_793_005)
+                    .wrapping_add(1_442_695_040_888_963_407);
+                (seed >> 33) as usize
+            };
+            (0..2 + next() % 12)
+                .map(|_| bits[next() % bits.len()])
+                .collect::<String>()
+        });
+        for text in known.into_iter().map(str::to_owned).chain(made) {
+            let reading = Reading {
+                paper: Some(PAPER),
+                ..Reading::default()
+            };
+            let shown = read(&text, reading).to_string().matches("secret").count();
+            let plain = read(&text, Reading::default()).to_string();
+            // A line with math has its words twice.
+            let fewest = plain.matches("secret").count();
+            assert!(shown <= fewest * 2, "{text:?}");
         }
     }
 
     #[test]
     fn something_wide_is_made_to_fit() {
-        let wide = part(&"x+".repeat(200), true, PAPER);
+        let wide = part(&"x+".repeat(40), true, PAPER);
         assert_eq!(
             wide.map(|part| part["width"].clone()),
             Some("30.000rem".into())
