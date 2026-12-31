@@ -50,6 +50,7 @@ pub mod session;
 pub mod site;
 pub mod text;
 pub mod thread;
+pub mod tools;
 pub mod words;
 
 pub use app::{Answer, App, Ask, Frame, Kept, Room, Spot, Step, Window};

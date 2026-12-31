@@ -58,13 +58,26 @@ pub struct TextBox {
     /// The text that the app and this box agree on.
     agreed: Rc<RefCell<String>>,
     does: Rc<RefCell<Does>>,
-    _heard: Subscription,
+    _heard: [Subscription; 2],
 }
 
-/// What happens when somebody types or presses enter.
+/// Another text from the screen. The cursor goes behind it, like on a page.
+fn replace<M: InputModeKind>(
+    state: &mut InputBaseState<M>,
+    text: String,
+    window: &mut Window,
+    cx: &mut Context<InputBaseState<M>>,
+) {
+    let end = text.len();
+    state.set_value(text, window, cx);
+    state.set_selected_range(end..end, cx);
+}
+
+/// What happens when somebody types, presses enter or selects a part.
 struct Does {
     input: Value,
     enter: Value,
+    select: Value,
     on_act: OnAct,
 }
 
@@ -168,9 +181,27 @@ fn hear<M: InputModeKind>(
     does: &Rc<RefCell<Does>>,
     window: &mut Window,
     cx: &mut App,
-) -> Subscription {
+) -> [Subscription; 2] {
+    let (heard, last) = (does.clone(), RefCell::new(0..0));
+    let selects = window.observe(state, cx, move |state, window, cx| {
+        let picked = state.read(cx).selected_range();
+        let calls = heard.borrow().select.clone();
+        if calls.items().is_empty() || last.replace(picked.clone()) == picked {
+            return;
+        }
+        let on_act = heard.borrow().on_act.clone();
+        let text = state.read(cx).value();
+        let picked = text.get(picked).unwrap_or_default();
+        run(
+            &calls,
+            vec![Value::Text(picked.into())],
+            &on_act,
+            window,
+            cx,
+        );
+    });
     let (agreed, does) = (agreed.clone(), does.clone());
-    window.subscribe(state, cx, move |state, event: &InputEvent, window, cx| {
+    let types = window.subscribe(state, cx, move |state, event: &InputEvent, window, cx| {
         let text = state.read(cx).value().to_string();
         let (calls, on_act) = {
             let does = does.borrow();
@@ -194,7 +225,8 @@ fn hear<M: InputModeKind>(
             typed.extend(before.map(|before| Value::Text(before.into())));
         }
         run(&calls, typed, &on_act, window, cx);
-    })
+    });
+    [types, selects]
 }
 
 /// How a box is dressed right now.
@@ -224,6 +256,7 @@ fn look<M: InputModeKind>(
     if state.presentation().is_disabled() != disabled {
         state.set_disabled(disabled, cx);
     }
+    state.set_readonly(props.field("readonly").truthy(), cx);
     state.set_editor_style(InputEditorStyle {
         foreground: ink,
         muted_foreground: ink.opacity(FAINT),
@@ -257,6 +290,7 @@ impl RenderOnce for TextBoxPiece {
         let does = Does {
             input: on.field("input"),
             enter: on.field("enter"),
+            select: on.field("select"),
             on_act: self.on_act,
         };
         let mut boxes = self.boxes.borrow_mut();
@@ -289,7 +323,7 @@ impl RenderOnce for TextBoxPiece {
             Kind::Line(state) => {
                 state.update(cx, |state, cx| {
                     if let Some(text) = told {
-                        state.set_value(text, window, cx);
+                        replace(state, text, window, cx);
                     }
                     look(state, &props, role, ink, right, window, cx);
                 });
@@ -298,7 +332,7 @@ impl RenderOnce for TextBoxPiece {
             Kind::Page(state) => {
                 state.update(cx, |state, cx| {
                     if let Some(text) = told {
-                        state.set_value(text, window, cx);
+                        replace(state, text, window, cx);
                     }
                     look(
                         state,

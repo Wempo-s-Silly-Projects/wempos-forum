@@ -33,7 +33,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::bell::Bell;
-use crate::card::{board_label, card, member, Look, BOARDS};
+use crate::card::{board_label, card, member, Look, Preview, BOARDS};
 use crate::compose::{Attached, Mention, PollForm};
 use crate::error::ForumError;
 use crate::feed::{Feed, FeedPage, FeedRequest, Own, Status};
@@ -48,8 +48,10 @@ use crate::thread::{id_of, Thread, ENOUGH_TO_LIST, FEW};
 use crate::words::Words;
 
 mod extras;
+mod tools;
 
 use extras::Over;
+use tools::Toolbox;
 
 /// What the list of shortcuts says, as on the website: "G then H: go to the
 /// home page".
@@ -121,6 +123,14 @@ pub enum Ask {
     },
     /// The GIFs members can use.
     Gallery,
+    /// The answers the team saved.
+    SavedReplies,
+    /// What each board's new posts start with.
+    Templates,
+    /// Anything to keep in mind while answering this post?
+    Hint(i64),
+    /// What's behind this link. The forum goes and looks.
+    Preview(String),
     /// Only a moment: the number says what for.
     Pause(u64),
     /// Members whose name has this in it.
@@ -149,6 +159,10 @@ pub enum Answer {
     Bell(Vec<Value>),
     Prepared(Picture),
     Gallery(Vec<Value>),
+    SavedReplies(Value),
+    Templates(Value),
+    Hint(Value),
+    Preview(Value),
     Paused,
     Names(Vec<Value>),
 }
@@ -290,6 +304,10 @@ pub struct Kept {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mastodon: Option<String>,
     pub frame: Option<Frame>,
+    /// The emoji the reader used last, and their skin tone.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub emoji: Vec<String>,
+    pub tone: usize,
 }
 
 impl Kept {
@@ -348,6 +366,8 @@ enum Asking {
     },
     /// Throw away what's in this text box.
     Discard(String),
+    /// Put the board's starting text over the new post.
+    StartOver,
 }
 
 /// The list of forums while it's open, and the one being added.
@@ -453,6 +473,7 @@ pub struct App {
     /// What's in the text box for the Mastodon server.
     mastodon: String,
     mastodon_wrong: bool,
+    tools: Toolbox,
 }
 
 impl App {
@@ -511,6 +532,7 @@ impl App {
             turn: 0,
             mastodon: String::new(),
             mastodon_wrong: false,
+            tools: Toolbox::default(),
         }
     }
 
@@ -737,8 +759,16 @@ impl App {
             self.typed(text, said(1));
             let is_text =
                 |name: &&str| *name == NEW || name.starts_with(REPLY) || name.starts_with(EDIT);
-            let text = text.filter(is_text);
-            return text.map_or_else(Vec::new, |name| self.look_for_names(name, said(2)));
+            let Some(name) = text.filter(is_text) else {
+                return vec![];
+            };
+            let mut steps = self.look_for_names(name, said(2));
+            steps.extend(self.ask_for_hint(name, said(1).unwrap_or_default()));
+            return steps;
+        }
+        if name == "pickedPart" {
+            self.typed_tool("part", text.unwrap_or_default());
+            return vec![];
         }
         // Names came up, and this key is about them.
         if name == "mentionKey" {
@@ -750,6 +780,9 @@ impl App {
         self.said = None;
         let menu = self.menu.take();
         if let Some(steps) = self.act_on_extras(name, with, window) {
+            return steps;
+        }
+        if let Some(steps) = self.act_on_tools(name, with, window) {
             return steps;
         }
         match (name, text, id) {
@@ -848,6 +881,12 @@ impl App {
             }
             ("startPost", ..) => self.start_post(),
             ("pickBoard", Some(board), _) => {
+                // What you wrote stays; what the last board put there goes.
+                if self.is_untouched() {
+                    if let Some(place) = self.place_mut() {
+                        place.drafts.remove(NEW);
+                    }
+                }
                 self.writing = Some(board.to_owned());
                 vec![Step::Focus(NEW.into())]
             }
@@ -1191,8 +1230,11 @@ impl App {
                         .any(|kind| draft.starts_with(kind)) =>
             {
                 let draft = draft.to_owned();
+                // An empty box stays empty, also where there's a text to start with.
+                let can_be_empty =
+                    draft.starts_with(EDIT) || draft == NEW && self.template().is_some();
                 if let Some(place) = self.place_mut() {
-                    if text.is_empty() && !draft.starts_with(EDIT) {
+                    if text.is_empty() && !can_be_empty {
                         place.drafts.remove(&draft);
                     } else {
                         place.drafts.insert(draft, text);
@@ -1200,6 +1242,7 @@ impl App {
                 }
             }
             (Some(name), _) if name.starts_with("poll-") => self.typed_poll(name, text),
+            (Some(name @ ("emoji" | "saved")), _) => self.typed_tool(name, &text),
             (Some("mastodon"), _) => {
                 self.mastodon = text;
                 self.mastodon_wrong = false;
@@ -1466,6 +1509,12 @@ impl App {
                 return self.receive_prepared(name, file, answer);
             }
             (Ask::Gallery, answer) => self.receive_gallery(answer),
+            (Ask::SavedReplies, answer) => self.receive_saved(answer),
+            (Ask::Templates, Ok(Answer::Templates(all))) => {
+                self.tools.templates = serde_json::from_value(all).unwrap_or_default();
+            }
+            (Ask::Hint(post), Ok(Answer::Hint(found))) => self.receive_hint(*post, &found),
+            (Ask::Preview(address), answer) => self.receive_preview(address, answer),
             (Ask::Pause(turn), _) => return self.after_pause(*turn),
             (Ask::Names { turn, .. }, answer) => self.receive_names(*turn, answer),
             (Ask::Change(change), answer) => return self.receive_change(change, answer),
@@ -1496,6 +1545,8 @@ impl App {
         self.edits.clear();
         self.unfolded.clear();
         self.spoilers.clear();
+        let previews = &mut self.tools.previews;
+        previews.retain(|_, preview| !matches!(preview, Preview::Failed));
     }
 
     /// Opens the sign-in.
@@ -1537,7 +1588,12 @@ impl App {
             place.drafts.clear();
             place.tries.clear();
             place.gifs.clear();
+            // The first one here may have picked theirs on another forum.
+            let another = place.writer.is_some();
             place.writer = writer;
+            if another {
+                (self.kept.emoji, self.kept.tone) = (vec![], 0);
+            }
             self.sending.clear();
             self.attached.clear();
             self.poll_form = PollForm::default();
@@ -1582,6 +1638,7 @@ impl App {
         self.mention = None;
         self.sending.clear();
         self.changing.clear();
+        self.tools = Toolbox::default();
         self.close_all();
         self.door = why.map(|why| Door {
             trouble: Some(why),
@@ -1597,6 +1654,7 @@ impl App {
             self.attached.clear();
             self.poll_form = PollForm::default();
             self.kept.mastodon = None;
+            (self.kept.emoji, self.kept.tone) = (vec![], 0);
         }
         // What was still being made ready doesn't come any more.
         for attached in self.attached.values_mut() {
@@ -1649,9 +1707,14 @@ impl App {
     fn draft(&self, name: &str) -> &str {
         let place = self.kept.place(&self.origin.origin().ascii_serialization());
         let draft = place.and_then(|place| place.drafts.get(name));
-        // Nothing typed yet: what the post says now.
+        // Nothing typed yet: what the post says now, or what its board starts with.
         let is_open = name.starts_with(EDIT) && self.about.as_deref() == Some(name);
-        draft.map_or(if is_open { &self.body } else { "" }, String::as_str)
+        let start = match name {
+            NEW => self.template().unwrap_or_default(),
+            _ if is_open => &self.body,
+            _ => "",
+        };
+        draft.map_or(start, String::as_str)
     }
 
     /// Every copy of this post that's here: in the list, in a search, on a page.
@@ -1802,6 +1865,7 @@ impl App {
                 self.discard(&name);
                 vec![Step::Keep]
             }
+            Some(Asking::StartOver) => self.empty_new(),
             None => vec![],
         }
     }
@@ -1870,7 +1934,15 @@ impl App {
         let here = boards.iter().find(|(id, _)| Some(*id) == here);
         let board = here.or(boards.first()).map_or("", |(id, _)| id);
         self.writing = Some(board.to_owned());
-        vec![Step::Focus(NEW.into())]
+        // An empty box from the last time may start with something again.
+        if self.is_untouched() {
+            if let Some(place) = self.place_mut() {
+                place.drafts.remove(NEW);
+            }
+        }
+        let mut steps = vec![Step::Focus(NEW.into())];
+        steps.extend(self.ask_for_templates());
+        steps
     }
 
     /// Sends what's in a text box.
@@ -2064,6 +2136,9 @@ impl App {
                 }
             },
             Change::Poll { post, held, .. } => self.poll_sent(*post, *held, answer.is_ok()),
+            Change::RunPoll { post, .. } => self.poll_ran(*post, answer),
+            // Nobody waits for that.
+            Change::UseReply(_) => vec![],
             Change::Give { place, .. } => self.receive_given(place, answer),
             Change::Write { to, body, .. } => {
                 let name = match to {
@@ -2223,6 +2298,7 @@ impl App {
     }
 
     fn open_post(&mut self, id: i64, reply: Option<i64>) -> Vec<Step> {
+        self.forget_hint(id);
         let page = Page::Post(Box::new(Thread::new(id, reply)));
         self.pages.push(page);
         let place = self.post(Room::Phone).map(|page| self.post_place(page));
@@ -2261,6 +2337,9 @@ impl App {
             history: self.edits.get(&id),
             starter,
             member: self.me.is_some(),
+            previews: self.has_previews().then_some(&self.tools.previews),
+            host: self.origin.host_str().unwrap_or_default(),
+            runs_polls: self.server().has("PATCH /api/posts/{post}/poll"),
         };
         card(post, &look)
     }
@@ -2408,7 +2487,7 @@ impl App {
         } else {
             most
         };
-        json!({
+        let mut view = json!({
             "name": name,
             "text": text,
             "count": format!("{long} / {most}"),
@@ -2420,7 +2499,11 @@ impl App {
             "said": sending.and_then(|sending| sending.said.as_deref()),
             "attached": self.show_attached(name),
             "names": self.show_names(name),
-        })
+        });
+        for (part, shown) in self.show_tools(name) {
+            view[part] = shown;
+        }
+        view
     }
 
     fn new_post(&self, picked: &str) -> Value {
@@ -2458,10 +2541,11 @@ impl App {
                 Some("profile.deleteThreadBody"),
                 "common.delete",
             ),
+            Asking::StartOver => ("boardTemplates.resetConfirm", None, "boardTemplates.reset"),
             Asking::Discard(_) => ("render.discardEditConfirm", None, "drafts.discard"),
         };
         let say = |key: &str| self.words.fill(key, &[]);
-        json!({ "title": say(title), "body": body.map(say), "yes": say(yes) })
+        json!({ "title": say(title), "body": body.map(say), "yes": say(yes), "undo": matches!(asking, Asking::StartOver) })
     }
 
     pub fn view(&self, window: &Window) -> Value {
@@ -2544,7 +2628,12 @@ impl App {
             "can": self.can(),
             "forums": self.forums.as_ref().map(|forums| self.list_forums(forums)),
         });
-        for (name, part) in self.membership().into_iter().chain(self.show_over()) {
+        for (name, part) in self
+            .membership()
+            .into_iter()
+            .chain(self.show_over())
+            .chain(self.show_tool_windows())
+        {
             view[name] = part;
         }
         view
@@ -2662,6 +2751,7 @@ impl App {
             "reports": me.is_some() && !own && post["visibility"] != "hidden" && server.has("POST /api/posts/{post}/reports"),
             "share": self.can_share(post),
             "quotes": open.is_some_and(|page| self.may_answer(page)) && post["body"].is_string(),
+            "words": post["body"].as_str().is_some_and(|body| !body.trim().is_empty()),
             "id": id,
             "href": format!("/posts/{id}"),
             "reply": !post["parent"].is_null(),

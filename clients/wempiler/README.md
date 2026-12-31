@@ -59,7 +59,9 @@ the pieces and does what `act.wave(...)` asks for.
   lines, where enter means Ctrl+Enter or ⌘+Enter. Both events get the text as
   their last value. `type: "password"` hides it, `type: "search"` empties it on
   Escape, and `placeholder` and `maxlength` work like on a page. The `name` is
-  how the app finds a box again, so it's the only one with that name.
+  how the app finds a box again, so it's the only one with that name. With
+  `readonly: true` the text can only be selected, and `select` in `on` gets the
+  selected part (not on SwiftUI yet).
 
 - **Moving around:** `overflow-y: auto` scrolls and `overflow-x: auto` is a row
   you push along. Give either a `"data-place": "post-12"`, and each place stays

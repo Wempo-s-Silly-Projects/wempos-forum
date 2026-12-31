@@ -48,7 +48,14 @@ pub fn change(kind: &str, value: &str, picked: Range<usize>) -> Option<Change> {
         "list" => in_front("- ", value, picked),
         "heading" => in_front("# ", value, picked),
         "codeBlock" => code_block(value, picked),
-        _ => return mention(kind.strip_prefix('@')?, value, picked),
+        // "@name" finishes a name, "+text" goes over what's selected and
+        // ">text" behind it.
+        _ => match kind.split_at_checked(1)? {
+            ("@", name) => return mention(name, value, picked),
+            ("+", text) => put(text, picked),
+            (">", text) => put(text, picked.end..picked.end),
+            _ => return None,
+        },
     })
 }
 
@@ -63,6 +70,15 @@ fn mention(name: &str, value: &str, picked: Range<usize>) -> Option<Change> {
         text,
         select: to..to,
     })
+}
+
+fn put(text: &str, place: Range<usize>) -> Change {
+    let end = place.start + text.len();
+    Change {
+        place,
+        text: text.to_owned(),
+        select: end..end,
+    }
 }
 
 /// The button that Ctrl or Command and this key stand for.
@@ -210,10 +226,18 @@ mod tests {
     }
 
     #[test]
+    fn an_emoji_goes_over_the_selection_and_a_saved_reply_behind_it() {
+        assert_eq!(press("+\u{1f438}", "a <x> b"), "a \u{1f438}<> b");
+        assert_eq!(press(">hi ", "a <x> b"), "a xhi <> b");
+    }
+
+    #[test]
     fn nothing_happens_to_half_a_letter_or_for_an_unknown_button() {
         assert_eq!(change("bold", "ö", 1..2), None);
         assert_eq!(change("bold", "a", 0..9), None);
         assert_eq!(change("sparkle", "a", 0..1), None);
+        assert_eq!(change("é", "a", 0..1), None);
+        assert_eq!(change("", "a", 0..1), None);
         assert_eq!(for_key("b"), Some("bold"));
         assert_eq!(for_key("n"), None);
     }

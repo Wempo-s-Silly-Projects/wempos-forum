@@ -85,6 +85,10 @@ impl Forum {
                 }
                 Ask::Prepare { file, .. } => Answer::Prepared(file.cleaned().expect("a picture")),
                 Ask::Gallery => Answer::Gallery(list("gallery")),
+                Ask::SavedReplies => Answer::SavedReplies(self.made_up["saved"].clone()),
+                Ask::Templates => Answer::Templates(self.made_up["templates"].clone()),
+                Ask::Hint(_) => Answer::Hint(self.made_up["hint"].clone()),
+                Ask::Preview(_) => Answer::Preview(self.made_up["preview"].clone()),
                 Ask::Pause(_) => Answer::Paused,
                 Ask::Names { .. } => Answer::Names(list("names")),
                 Ask::Bell => Answer::Bell(list("notifications")),
@@ -462,6 +466,45 @@ fn main() -> Outcome<()> {
         "reporting".into(),
         member.after("en", &[("report", json!([2]))], desk)?,
     );
+
+    let link = json!(["https://snacks.example/soup"]);
+    let waving = [
+        new.clone(),
+        ("openEmoji", json!(["new"])),
+        ("pickEmoji", json!(["waving_hand"])),
+        ("skinTone", json!([3])),
+        ("openEmoji", json!(["new"])),
+        typed("emoji", "wav"),
+    ];
+    let loud = typed("new", "WHY IS THERE SO MUCH SOUP");
+    let lower = ("lowerCaps", json!(["new"]));
+    let hinted = [
+        ("openLink", json!(["/posts/5"])),
+        ("showPreview", link),
+        typed("reply-5", "s"),
+    ];
+    let saved = [new.clone(), ("openSaved", json!(["new"]))];
+    let part = [
+        open.clone(),
+        ("openPart", json!([2])),
+        ("pickedPart", json!(["what's for lunch?"])),
+    ];
+    let poll_time = [open.clone(), ("openPollTime", json!([2]))];
+    let over = [new.clone(), loud.clone(), ("startOver", json!([]))];
+    for (name, acts, window) in [
+        ("smileys", &waving[..2], phone),
+        ("emoji", &waving[..], big),
+        ("template", &waving[..1], phone),
+        ("loud", &[new.clone(), loud.clone()][..], phone),
+        ("lowered", &[new.clone(), loud, lower][..], desk),
+        ("hinted", &hinted[..], phone),
+        ("saved", &saved[..], phone),
+        ("startOver", &over[..], big),
+        ("part", &part[..], phone),
+        ("pollTime", &poll_time[..], desk),
+    ] {
+        states.insert(name.into(), member.after("en", acts, window)?);
+    }
 
     let mut gone = first.app("en")?;
     gone.act("openLink", &[json!("/posts/9")], phone);

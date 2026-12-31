@@ -60,8 +60,9 @@ class TypingTest {
 
   @Test fun lateScreensDontEatLetters() {
     var given by mutableStateOf("")
+    // Typing says the text first, and then the part before the cursor.
     val said = mutableListOf<Value>()
-    screen.setContent { ForumScreen(box(given), emptyList(), false, Color.White) { _, with -> said += with } }
+    screen.setContent { ForumScreen(box(given), emptyList(), false, Color.White) { _, with -> said += with.first() } }
     val field = screen.onNode(hasSetTextAction())
     for (letter in listOf("a", "b", "c")) { field.performTextInput(letter); screen.waitForIdle() }
     assertEquals(listOf("a", "ab", "abc").map(Value::Text), said)
@@ -75,5 +76,17 @@ class TypingTest {
     given = ""
     screen.waitForIdle()
     field.assertTextEquals("")
+  }
+
+  @Test fun aLetterThatCrossesTheScreensOwnTextDoesntHide() {
+    var given by mutableStateOf("")
+    screen.setContent { ForumScreen(box(given), emptyList(), false, Color.White) { _, _ -> } }
+    val field = screen.onNode(hasSetTextAction())
+    field.performTextInput("h")
+    for (late in listOf("a starting text", "h")) {
+      given = late
+      screen.waitForIdle()
+    }
+    field.assertTextEquals("h")
   }
 }

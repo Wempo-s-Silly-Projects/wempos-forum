@@ -103,6 +103,13 @@ pub enum Seen {
     All,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PollChange {
+    Closed(bool),
+    /// In so many seconds, or never.
+    ClosesIn(Option<u32>),
+}
+
 /// Something a member changes on the forum.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Change {
@@ -144,6 +151,13 @@ pub enum Change {
         held: bool,
         poll: Poll,
     },
+    /// Close the poll of this post, open it again, or let it close by itself.
+    RunPoll {
+        post: i64,
+        to: PollChange,
+    },
+    /// This saved reply was used.
+    UseReply(String),
     /// A picture for the gallery everybody can use, from the window with that place.
     Give {
         place: String,
@@ -210,6 +224,14 @@ impl Change {
                 format!("/api/posts/{post}/poll"),
                 Some(json!(poll)),
             ),
+            Self::RunPoll { post, to } => {
+                let to = match to {
+                    PollChange::Closed(closed) => json!({ "closed": closed }),
+                    PollChange::ClosesIn(seconds) => json!({ "closesIn": seconds }),
+                };
+                (Method::PATCH, format!("/api/posts/{post}/poll"), Some(to))
+            }
+            Self::UseReply(id) => (Method::POST, format!("/api/canned-replies/{id}/use"), None),
             Self::Give { .. } => (Method::POST, "/api/gifs".into(), None),
             Self::Write { to, body, .. } => match to {
                 To::Board(board) => {

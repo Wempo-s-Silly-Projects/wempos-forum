@@ -153,3 +153,18 @@ it("what goes along with a post", () => {
   assert.equal(does(drawn.thread, "openGallery"), 0, "a guest has no box to put one in");
   assert.ok(does(drawn.answering, "openGallery") === 1 && does(drawn.answering, "openPoll") === 0, "a poll is for a new post");
 });
+
+it("the smaller writing tools", () => {
+  const does = (tree, name) => find(tree, ({ on }) => on.click?.some((call) => call.do === name)).length;
+  assert.match(said.smileys, /emoji.*skin tone.*close/s);
+  assert.match(said.emoji, /emoji found.*\u{1f44b}\u{1f3fd}/su);
+  assert.deepEqual(["openEmoji", "openSaved", "startOver"].map((name) => does(drawn.template, name)), [1, 1, 1]);
+  assert.deepEqual([does(drawn.loud, "lowerCaps"), does(drawn.lowered, "undoCaps"), does(drawn.hinted, "dismissHint")], [1, 1, 1]);
+  assert.equal(find(drawn.lowered, ({ props }) => props.name === "new")[0].props.value, "Why is there so much soup");
+  assert.match(said.hinted, /Snacks.*soup, ranked.*from fine to very good/s);
+  assert.equal(does(drawn.lonely, "showPreview"), 0, "only for members");
+  assert.match(said.saved, /be nice.*wrong board/s);
+  assert.equal(does(drawn.part, "quotePart"), 1);
+  assert.deepEqual([does(drawn.pollTime, "pollTime"), does(drawn.pollTime, "runPoll"), does(drawn.thread, "runPoll")], [5, 1, 0], "only your own poll");
+  assert.equal(find(drawn.part, ({ props }) => props.name === "part")[0].props.readonly, true);
+});

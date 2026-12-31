@@ -170,6 +170,7 @@
 .panel-narrow { gap: 1rem; padding: 1.05rem; }
 .panel-wide { align-items: stretch; gap: 0.8rem; }
 .tools { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.tools-touch { display: flex; gap: 0.5rem; overflow-x: auto; padding: 0 0.3rem 0.35rem 0; }
 .tool { width: 2.3rem; min-height: 2.3rem; padding: 0; }
 .tool-touch { width: 2.75rem; min-height: 2.75rem; }
 .tool-words { min-height: 2.3rem; padding: 0 0.7rem; font-size: 0.9rem; }
@@ -188,6 +189,14 @@
 .gif:focus-visible { outline: 3px solid var(--focus); }
 .gif-picture { width: 6rem; height: 6rem; border-radius: 0.4rem; }
 .gif-check { position: absolute; top: 0.25rem; right: 0.25rem; }
+.emoji-row { display: flex; flex-wrap: wrap; gap: 0.2rem; }
+.emoji { display: flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; border-radius: 0.5rem; font-size: 1.5rem; line-height: 1; }
+.emoji:hover { background: var(--quiet-hover); }
+.emoji:focus-visible { outline: 3px solid var(--focus); }
+.aside { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; }
+.behind { display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; padding: 0.65rem 0.85rem; background: var(--field); border: 1.5px solid var(--line); border-radius: 0.45rem 0.65rem 0.4rem 0.55rem; }
+.behind:hover { background: var(--quiet-hover); }
+.behind:focus-visible { outline: 3px solid var(--focus); }
 .write-box { justify-content: flex-start; min-height: 7rem; }
 .too-long { color: var(--error-ink); font-weight: 700; }
 .answering { display: flex; align-items: center; gap: 0.5rem; }

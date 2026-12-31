@@ -22,6 +22,8 @@
 //! and mark the website shows on a card, decided by the same rules as
 //! `public/js/read/post-card.js`, `people.js` and `poll-block.js` there.
 
+use std::collections::HashMap;
+
 use jiff::Timestamp;
 use reqwest::Url;
 use serde_json::{json, Value};
@@ -66,6 +68,60 @@ pub struct Look<'a> {
     pub starter: Option<i64>,
     /// Somebody is signed in.
     pub member: bool,
+    /// What the reader looked up behind links. None: links have no button for that.
+    pub previews: Option<&'a HashMap<String, Preview>>,
+    /// The forum's own name on the internet.
+    pub host: &'a str,
+    /// A poll can be closed and opened again.
+    pub runs_polls: bool,
+}
+
+/// What's behind a link, once the reader asked for it.
+pub enum Preview {
+    Asked,
+    Failed,
+    Ready(Value),
+}
+
+/// The outside https link a line of its own is made of.
+fn only_link<'a>(block: &'a Value, host: &str) -> Option<&'a str> {
+    let line = block["lines"][0]
+        .as_array()
+        .filter(|_| block["kind"] == "paragraph")?;
+    let said = |part: &&Value| !part["text"].as_str().unwrap_or_default().trim().is_empty();
+    let mut parts = line.iter().filter(said);
+    let link = parts.next().filter(|_| parts.next().is_none())?;
+    let href = link["href"].as_str()?;
+    let url = href.parse::<Url>().ok()?;
+    (url.scheme() == "https" && url.host_str() != Some(host)).then_some(href)
+}
+
+/// Links on a line of their own get a button that shows what's behind them,
+/// and then what the forum found there.
+fn add_previews(blocks: &mut Value, look: &Look) {
+    let Some(previews) = look.previews else {
+        return;
+    };
+    for block in blocks.as_array_mut().into_iter().flatten() {
+        let Some(href) = only_link(block, look.host).map(str::to_owned) else {
+            continue;
+        };
+        let text = |found: &Value, name: &str| filled(&found[name]).map(str::to_owned);
+        let (status, found) = match previews.get(&href) {
+            None => ("new", Value::Null),
+            Some(Preview::Asked) => ("asked", Value::Null),
+            Some(Preview::Failed) => ("failed", Value::Null),
+            Some(Preview::Ready(found)) => (
+                "ready",
+                json!({
+                    "title": text(found, "title"),
+                    "about": text(found, "description"),
+                    "site": text(found, "siteName").or(text(found, "host")),
+                }),
+            ),
+        };
+        block["preview"] = json!({ "href": href, "status": status, "found": found });
+    }
 }
 
 fn time(value: &Value) -> Option<Timestamp> {
@@ -277,6 +333,7 @@ fn poll(poll: &Value, look: &Look) -> Value {
         "total": look.words.count("polls.total", total),
         "note": note,
         "open": !closed,
+        "runs": look.member && look.runs_polls && poll["canManage"] == true,
         "voted": look.member && !closed && !chosen.is_null(),
     })
 }
@@ -322,7 +379,8 @@ pub fn card(post: &Value, look: &Look) -> Value {
     let decided = post["suggestionStatus"]
         .as_str()
         .filter(|_| post["board"] == "suggestions");
-    let blocks = read(body, reading);
+    let mut blocks = read(body, reading);
+    add_previews(&mut blocks, look);
     let said = gist(&blocks);
     let question = post["poll"]["question"].as_str().unwrap_or_default();
     json!({
@@ -400,6 +458,9 @@ mod tests {
             history: None,
             starter: Some(3),
             member: false,
+            previews: None,
+            host: "",
+            runs_polls: true,
         };
         card(&post, &look)
     }

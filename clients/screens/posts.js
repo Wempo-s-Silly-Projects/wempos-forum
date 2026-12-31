@@ -45,6 +45,7 @@ const ICONS = {
   mute: "\ue1aa", readAll: "\ue19f",
   bold: "\ue1ab", italic: "\ue1ac", strike: "\ue1ad", textQuote: "\ue1ae", title: "\ue1af", codeBlock: "\ue1b0", eyeOff: "\ue190",
   paperclip: "\ue1b1", images: "\ue1b2", upload: "\ue1b3", quoting: "\ue135",
+  copy: "\ue11e", smile: "\ue1b4", marker: "\ue1b5", clipboard: "\ue197", capitals: "\ue1a4", unlock: "\ue131",
 };
 const TAG_ICONS = [ICONS.globe, ICONS.palette, ICONS.tag, ICONS.image, ICONS.sparkles];
 const TAG_LOOKS = ["", "tag-red", "tag-yellow"];
@@ -94,6 +95,18 @@ function piece(post, part) {
 
 const line = (post, parts, look) => el("p", { class: `words ${look}` }, parts.map((part) => piece(post, part)));
 
+/** What's behind a link on a line of its own: the forum looks, once you ask for it. */
+function behind(preview, words) {
+  const { href, status, found } = preview;
+  if (status === "failed") return el("p", { class: "muted small", text: words["safety.previewUnavailable"] });
+  if (status !== "ready") {
+    return el("div", { class: "buttons" }, el("button", { class: "button quiet small-button", disabled: status === "asked", on: { click: () => act.showPreview(href) } },
+      countIcon(status === "asked" ? ICONS.loader : ICONS.eye), words[status === "asked" ? "common.loading" : "safety.previewShow"]));
+  }
+  return el("button", { class: "behind", "aria-label": words["safety.previewLabel"], on: { click: () => act.openLink(href) } },
+    el("div", { class: "box-title" }, countIcon(ICONS.link), found.site), found.title && el("span", { class: "found-title", text: found.title }), found.about && el("p", { class: "small", text: found.about }));
+}
+
 function block(post, { kind, level, text, lines }) {
   if (kind === "code") return el("div", { class: "code-block" }, el("p", { class: "words code" }, text));
   if (kind === "heading") return el("h3", { class: `words heading-${level > 2 ? 3 : level}` }, lines[0].map((part) => piece(post, part)));
@@ -107,7 +120,7 @@ function block(post, { kind, level, text, lines }) {
 }
 
 function written(post, words) {
-  const blocks = post.blocks.map((one) => block(post, one));
+  const blocks = post.blocks.map((one) => [block(post, one), one.preview && behind(one.preview, words)]);
   if (!post.long) return el("div", { class: "written" }, blocks);
   return el("div", { class: "written" },
     el("div", { class: post.unfolded ? "written" : "written folded" }, blocks),
@@ -182,13 +195,16 @@ function pollRow(post, { id, label, count, share, mine, vote }, { words, me }) {
 
 function poll(post, state) {
   const { words, can } = state;
-  const { question, options, total, note: when, voted } = post.poll;
+  const { question, options, total, note: when, voted, open, runs } = post.poll;
   return el("div", { class: "poll" },
     el("div", { class: "poll-question" }, icon(ICONS.poll), el("p", { class: "grow", text: question })),
     options.map((option) => pollRow(post, option, state)),
     el("div", { class: "poll-foot" }, el("span", { class: "said" }, countIcon(ICONS.people), total), when && el("span", { class: "said" }, countIcon(ICONS.clock), when)),
     voted && el("p", { class: "muted small", text: words["polls.changeHint"] }),
-    voted && can.unvote && el("div", { class: "buttons" }, el("button", { class: "button quiet small-button", on: { click: () => act.vote(post.id, null) } }, countIcon(ICONS.undo), words["polls.unvote"])));
+    voted && can.unvote && el("div", { class: "buttons" }, el("button", { class: "button quiet small-button", on: { click: () => act.vote(post.id, null) } }, countIcon(ICONS.undo), words["polls.unvote"])),
+    runs && el("div", { class: "buttons" },
+      el("button", { class: "button quiet small-button", on: { click: () => act.runPoll(post.id, open) } }, countIcon(open ? ICONS.lock : ICONS.unlock), words[open ? "polls.close" : "polls.reopen"]),
+      open && el("button", { class: "button quiet small-button", on: { click: () => act.openPollTime(post.id) } }, countIcon(ICONS.clock), words["polls.deadlineLabel"])));
 }
 
 function history(post, words) {
@@ -386,9 +402,12 @@ const FORMATS = [
 const formatHelp = (words) => el("div", { class: "format-help" },
   FORMATS.map((one) => el("div", { class: "format-line" }, el("span", { class: "format-typed", text: one.typed }), el("span", { class: "small grow", text: words[one.word] }))),
   el("p", { class: "muted small", text: words["format.note"] }));
-const toolbar = (name, { words, touch, formatHelp: helping }) => [
-  el("div", { class: "tools", role: "toolbar", "aria-label": words["composer.toolbarLabel"] },
+const toolbar = ({ name, emoji, saved }, { words, touch, formatHelp: helping }) => [
+  // One row to push along on a phone, so the text and the names under it stay in sight.
+  el("div", { class: touch ? "tools-touch" : "tools", "data-place": touch ? `tools-${name}` : null, role: "toolbar", "aria-label": words["composer.toolbarLabel"] },
     FORMATS.map((one) => el("button", { class: touch ? "button quiet tool tool-touch" : "button quiet tool", "aria-label": words[one.word], title: words[one.word], on: { click: () => act.format(name, one.kind) } }, icon(one.icon))),
+    emoji && el("button", { class: touch ? "button quiet tool tool-touch" : "button quiet tool", "aria-label": words["emojiPicker.open"], title: words["emojiPicker.open"], on: { click: () => act.openEmoji(name) } }, icon(ICONS.smile)),
+    saved && el("button", { class: touch ? "button quiet tool tool-touch" : "button quiet tool", "aria-label": words["modules.label.cannedReplies"], title: words["cannedReplies.tooltip"], on: { click: () => act.openSaved(name) } }, icon(ICONS.clipboard)),
     el("button", { class: touch ? "button quiet tool-words tool-words-touch" : "button quiet tool-words", "aria-expanded": helping, on: { click: () => act.formatHelp() } }, countIcon(ICONS.question), words["format.summary"])),
   helping && formatHelp(words),
 ];
@@ -404,6 +423,10 @@ const DEADLINES = [
   { seconds: 604800, word: "polls.deadlineWeek" },
   { seconds: 2592000, word: "polls.deadlineMonth" },
 ];
+const EMOJI_GROUPS = {
+  recent: "emojiPicker.group.recent", results: "emojiPicker.group.results", smileys: "emojiPicker.group.smileys", people: "emojiPicker.group.people", animals: "emojiPicker.group.animals",
+  food: "emojiPicker.group.food", travel: "emojiPicker.group.travel", activities: "emojiPicker.group.activities", objects: "emojiPicker.group.objects", symbols: "emojiPicker.group.symbols", flags: "emojiPicker.group.flags",
+};
 const POLL_OPTIONS = ["shell.pollOption1", "shell.pollOption2", "shell.pollOption3", "shell.pollOption4"];
 /** How a poll is going to look. */
 const pollPreview = ({ question, options }) => el("div", { class: "poll" },
@@ -433,12 +456,23 @@ const extras = (name, attached, words) => [
   el("p", { class: "muted small", text: attached.note }),
 ];
 
+/** Something to say about the text, with a button next to it. */
+const aside = (letter, text, look, button) => el("div", { class: `note ${look}` }, icon(letter), el("div", { class: "aside grow" }, el("p", { text }), button));
+const capsNote = (name, caps, words) => (caps === "loud"
+  ? aside(ICONS.capitals, words["capsGuard.notice"], "", el("button", { class: "button quiet small-button", on: { click: () => act.lowerCaps(name) } }, countIcon(ICONS.capitals), words["capsGuard.fix"]))
+  : aside(ICONS.check, words["capsGuard.lowered"], "", el("button", { class: "button quiet small-button", on: { click: () => act.undoCaps() } }, countIcon(ICONS.undo), words["capsGuard.undo"])));
+const hintNote = ({ post, text, urgent }, words) => aside(urgent ? ICONS.warning : ICONS.lightbulb, text, urgent ? "note-red" : "",
+  el("button", { class: "button quiet small-button", on: { click: () => act.dismissHint(post) } }, countIcon(ICONS.check), words["composerMessages.dismiss"]));
+
 /** The text, how long it is, and what went wrong with it. `label` says what belongs in it. */
-const writeBox = ({ name, text, count, full, trouble: why, report, attached, names }, label, state) => [
-  !report && toolbar(name, state),
+const writeBox = ({ name, text, count, full, trouble: why, report, attached, names, caps, hint, template, emoji, saved }, label, state) => [
+  hint && hintNote(hint, state.words),
+  !report && toolbar({ name, emoji, saved }, state),
   el("textarea", { class: "box write-box", name, "aria-label": label, placeholder: label, value: text, on: { input: () => act.typed(name), enter: () => act.send(name) } }),
   names.length > 0 && nameList(name, names, state),
   el("p", { class: full ? "small too-long" : "muted small", text: count }),
+  caps && capsNote(name, caps, state.words),
+  template && el("div", { class: "buttons" }, el("button", { class: "button quiet small-button", on: { click: () => act.startOver() } }, countIcon(ICONS.undo), state.words["boardTemplates.reset"])),
   attached && extras(name, attached, state.words),
   state.wide && !state.touch && el("p", { class: "muted small", text: state.words["composer.sendShortcut"] }),
   why && note(ICONS.warning, why, "note-red"),
@@ -462,7 +496,7 @@ const question = ({ words, asking }) => el("div", { class: "cover" }, el("sectio
   heading(ICONS.warning, asking.title, "panel-title"),
   asking.body && el("p", { text: asking.body }),
   el("div", { class: "buttons" },
-    el("button", { class: "button danger", on: { click: () => act.yes() } }, countIcon(ICONS.trash), asking.yes),
+    el("button", { class: "button danger", on: { click: () => act.yes() } }, countIcon(asking.undo ? ICONS.undo : ICONS.trash), asking.yes),
     el("button", { class: "button quiet", on: { click: () => act.goBack() } }, countIcon(ICONS.cross), words["common.cancel"]))));
 
 /** The forum has questions for this member before the first post, and the website asks them. */
@@ -754,6 +788,7 @@ const heldItems = ({ words, held, room }) => [
   el("button", { class: "menu-item", on: { click: () => act.copyLink(held.id) } }, icon(ICONS.link), words[held.reply ? "render.copyReplyLink" : "render.copyLink"]),
   held.share && el("button", { class: "menu-item", on: { click: () => act.share(held.id) } }, icon(ICONS.share), words["share.button"]),
   held.quotes && el("button", { class: "menu-item", on: { click: () => act.quote(held.id) } }, icon(ICONS.quoting), words["render.quote"]),
+  held.words && el("button", { class: "menu-item", on: { click: () => act.openPart(held.id) } }, icon(ICONS.marker), words["part.title"]),
   held.saved !== null && heldMark(held, held.saved ? ICONS.bookmarks : ICONS.bookmark, words[held.saved ? "render.unsavePost" : "render.savePost"], "save", held.saved),
   held.follows !== null && heldMark(held, held.follows ? ICONS.quietBell : ICONS.bell, words[held.follows ? "render.unsubscribe" : "render.subscribe"], "follow", held.follows),
   held.muted !== null && heldMark(held, ICONS.mute, words[held.muted ? "render.unmuteThread" : "render.muteThread"], "mute", held.muted),
@@ -943,6 +978,45 @@ const galleryWindow = (state) => {
       el("button", { class: "button primary", disabled: !gallery.any, on: { click: () => act.insertGifs() } }, countIcon(ICONS.check), words["shell.galleryInsert"]), closeButton(words["common.close"])));
 };
 
+/** All emoji, one group at a time. */
+const emojiWindow = ({ words, picker, wide }) => el("div", { class: wide ? "forums forums-wide" : "forums" },
+  el("input", { class: "box", name: "emoji", type: "search", "aria-label": words["emojiPicker.search"], placeholder: words["emojiPicker.search"], maxlength: 100, value: picker.wanted,
+    on: { input: () => act.typed("emoji"), enter: () => act.pickEmoji(picker.emoji.length > 0 ? picker.emoji[0].id : "") } }),
+  el("nav", { class: "emoji-row", "aria-label": words["emojiPicker.title"] }, picker.groups.map(({ id, sign, picked }) =>
+    el("button", { class: picked ? "emoji picked" : "emoji", "aria-pressed": picked, "aria-label": words[EMOJI_GROUPS[id]], title: words[EMOJI_GROUPS[id]], on: { click: () => act.emojiGroup(id) } }, sign ?? icon(ICONS.history)))),
+  el("div", { class: "box-title" }, words[EMOJI_GROUPS[picker.group]]),
+  picker.searching && el("p", { class: "muted small", text: picker.found }),
+  el("div", { class: "emoji-row" }, picker.emoji.map(({ id, text, name }) => el("button", { class: "emoji", "aria-label": name, title: name, on: { click: () => act.pickEmoji(id) } }, text))),
+  picker.more && el("button", { class: "button quiet", on: { click: () => act.moreEmoji() } }, countIcon(ICONS.down), words["longPost.showMore"]),
+  el("div", { class: "filter" }, el("span", { class: "bold", text: words["emojiPicker.tone"] }),
+    el("nav", { class: "emoji-row", "aria-label": words["emojiPicker.tone"] }, picker.tones.map(({ id, text, picked }) =>
+      el("button", { class: picked ? "emoji picked" : "emoji", "aria-pressed": picked, "aria-label": id === 0 ? words["emojiPicker.toneDefault"] : `${words["emojiPicker.tone"]} ${id}`, on: { click: () => act.skinTone(id) } }, text)))),
+  el("div", { class: "buttons" }, closeButton(words["common.close"])));
+
+/** The answers the team saved. */
+const savedWindow = ({ words, savedReplies: saved, wide }) => el("div", { class: wide ? "forums forums-wide" : "forums" },
+  el("input", { class: "box", name: "saved", type: "search", "aria-label": words["cannedReplies.search"], placeholder: words["cannedReplies.search"], maxlength: 100, value: saved.wanted, on: { input: () => act.typed("saved") } }),
+  saved.status === "loading" && nothing(ICONS.loader, words["common.loading"]),
+  saved.status === "failed" && note(ICONS.warning, saved.message, "note-red"),
+  saved.status === "ready" && (saved.replies.length > 0
+    ? saved.replies.map(({ id, title, text }) => el("button", { class: "found", on: { click: () => act.pickSaved(id) } }, icon(ICONS.clipboard), el("div", { class: "found-text grow" }, el("span", { class: "found-title", text: title }), el("span", { class: "muted small", text }))))
+    : nothing(ICONS.clipboard, saved.nothing)),
+  el("div", { class: "buttons" }, closeButton(words["common.close"])));
+
+/** When your poll closes by itself, counted from now. */
+const pollTimes = ({ words, wide }) => el("div", { class: wide ? "forums forums-wide" : "forums" },
+  el("div", { class: "filter" }, DEADLINES.map(({ seconds, word }) => el("button", { class: "menu-item", on: { click: () => act.pollTime(seconds) } }, icon(seconds === 0 ? ICONS.cross : ICONS.clock), words[word]))),
+  el("div", { class: "buttons" }, closeButton(words["common.cancel"])));
+
+/** A post's words on their own, to copy or quote only some of them. */
+const partWindow = ({ words, part, wide }) => el("div", { class: wide ? "forums forums-wide" : "forums" },
+  el("p", { class: "muted", text: words["part.note"] }),
+  el("textarea", { class: "box write-box", name: "part", readonly: true, "aria-label": words["part.title"], value: part.text, on: { select: () => act.pickedPart() } }),
+  el("div", { class: "buttons" },
+    part.quotes && el("button", { class: "button primary", disabled: !part.any, on: { click: () => act.quotePart() } }, countIcon(ICONS.quoting), words["render.quote"]),
+    el("button", { class: "button secondary", on: { click: () => act.copyPart() } }, countIcon(part.copied ? ICONS.check : ICONS.copy), words[part.copied ? "takeItDown.packetCopied" : "takeItDown.packetCopy"]),
+    closeButton(words["common.close"])));
+
 /** Where to share a post. A phone has a window of its own for that. */
 const shareWindow = ({ words, sharing, copied, wide }) => el("div", { class: wide ? "forums forums-wide" : "forums" },
   el("div", { class: "filter" },
@@ -967,6 +1041,10 @@ export function posts(state) {
     state.pollForm && onTop(ICONS.poll, state.words["shell.pollTitle"], pollWindow(state), state),
     state.gallery && onTop(ICONS.images, state.words["shell.galleryTitle"], galleryWindow(state), state),
     state.sharing && onTop(ICONS.share, state.words["share.menuLabel"], shareWindow(state), state),
+    state.picker && onTop(ICONS.smile, state.words["emojiPicker.title"], emojiWindow(state), state),
+    state.savedReplies && onTop(ICONS.clipboard, state.words["modules.label.cannedReplies"], savedWindow(state), state),
+    state.pollTime && onTop(ICONS.clock, state.words["polls.deadlineLabel"], pollTimes(state), state),
+    state.part && onTop(ICONS.marker, state.words["part.title"], partWindow(state), state),
     state.asking && question(state),
     state.door && onTop(ICONS.signIn, state.words[state.door.code ? "auth.totpTitle" : "common.signIn"], signingIn(state), state),
     state.help && shortcuts(state),

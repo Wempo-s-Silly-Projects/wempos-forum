@@ -31,7 +31,7 @@ export const act = new Proxy({}, { get: (_, name) => (...given) => listener({ do
 const skipped = (value) => value === null || value === undefined || value === false;
 
 function listen(node, event, handler) {
-  if (event !== "enter" && event !== "input") {
+  if (!["enter", "input", "select"].includes(event)) {
     return node.addEventListener(event, (happened) => {
       // A button on a card that is a button itself only does its own thing.
       happened.stopPropagation();
@@ -42,7 +42,7 @@ function listen(node, event, handler) {
   return node.addEventListener(event === "enter" ? "keydown" : event, (happened) => {
     const sends = happened.key === "Enter" && !happened.isComposing && (node.tagName !== "TEXTAREA" || happened.ctrlKey || happened.metaKey);
     if (event === "enter" && !sends) return;
-    typed = [node.value];
+    typed = [event === "select" ? node.value.slice(node.selectionStart, node.selectionEnd) : node.value];
     handler();
     typed = [];
   });

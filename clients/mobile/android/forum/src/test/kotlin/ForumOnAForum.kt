@@ -38,6 +38,7 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -233,6 +234,44 @@ class ForumOnAForum {
       fromMenu("quote")
       screen.onAllNodes(hasSetTextAction()).onLast().assertIsFocused().assert(hasText("> @$member: a picture", substring = true))
       picture("26-quote")
+    }
+  }
+
+  @Test fun writesWithTheSmallTools() {
+    ActivityScenario.launch(ForumActivity::class.java).use {
+      waitFor("plants?")
+      signIn("30-list", "31-door")
+      tap("start a conversation")
+      waitFor("category")
+      val words = "what's on your mind?"
+      box(words).performTextInput("WHY IS THERE SO MUCH SOUP")
+      waitFor("lower the caps")
+      picture("32-loud")
+      screen.onNodeWithText("lower the caps").performScrollTo().performClick()
+      waitFor("caps lowered")
+      box(words).assertTextEquals("Why is there so much soup")
+      screen.onNode(hasContentDescription("add an emoji")).performScrollTo().performClick()
+      waitFor("pick an emoji")
+      picture("33-emoji")
+      box("search emoji").performTextInput("frog")
+      waitFor("1 emoji found")
+      tap("🐸")
+      waitFor("start a conversation")
+      box(words).assertTextEquals("Why is there so much soup🐸")
+      screen.onAllNodesWithText("post message").onLast().performScrollTo().performClick()
+      waitFor("your post is live!")
+      fromMenu("select text")
+      waitFor("select the words you want")
+      // Nothing can be typed there, only selected.
+      screen.onAllNodes(hasContentDescription("select text")).onLast().performTextInputSelection(TextRange(13, 25))
+      picture("34-part")
+      screen.onAllNodesWithText("quote").onLast().performScrollTo().performClick()
+      screen.onAllNodes(hasSetTextAction()).onLast().assertIsFocused().assert(hasText("> @$member: so much soup", substring = true))
+      picture("35-quoted")
+      fromMenu("delete this post")
+      waitFor("you can't undo this")
+      tap("delete")
+      waitFor("post deleted")
     }
   }
 

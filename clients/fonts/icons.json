@@ -19,5 +19,6 @@
   "svgkit/type": "e1a4", "svgkit/undo-2": "e1a5", "svgkit/user-check": "e1a6", "svgkit/user-cog": "e1a7", "svgkit/user-minus": "e1a8",
   "svgkit/user-plus": "e1a9", "svgkit/volume-x": "e1aa",
   "lucide/letter-b": "e1ab", "lucide/italic": "e1ac", "lucide/strikethrough": "e1ad", "lucide/text-quote": "e1ae", "lucide/heading-1": "e1af",
-  "lucide/square-code": "e1b0", "lucide/paperclip": "e1b1", "lucide/images": "e1b2", "svgkit/cloud-upload": "e1b3"
+  "lucide/square-code": "e1b0", "lucide/paperclip": "e1b1", "lucide/images": "e1b2", "svgkit/cloud-upload": "e1b3",
+  "svgkit/smile": "e1b4", "svgkit/highlighter": "e1b5"
 }

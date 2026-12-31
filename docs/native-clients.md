@@ -85,8 +85,14 @@ clients/screens/posts.js + posts.css
   JavaScript's. A language whose compiler isn't installed is skipped.
 - What works in the apps: reading, searching, signing in with the second
   step, liking, voting, sharing, quoting, the alerts, and writing posts and replies
-  with pictures, GIFs, a poll and @names. A profile, the settings and making an
-  account open in the browser.
+  with pictures, GIFs, a poll, @names and the website's smaller tools: the emoji
+  picker, the note about capitals, link previews, hints, a board's starting text and
+  saved replies (`src/tools.rs`, `src/app/tools.rs`). A profile, the settings and
+  making an account open in the browser.
+- The emoji in the picker are the website's: `node clients/core/emoji.js` writes
+  `core/src/emoji.json`. They're drawn with the device's own emoji font. On Linux only
+  one made of pictures (CBDT, like Noto Color Emoji) has colours, because GPUI can't draw
+  the newer layered ones; `desktop/src/emoji.rs` says why it gets a name of its own.
 - Pictures: `src/picture.rs` makes them smaller and keeps only the parts that say
   how one looks, so where a photo was taken never leaves the device. Whatever it
   can't read isn't sent. `src/compose.rs` and `src/app/extras.rs` are what goes

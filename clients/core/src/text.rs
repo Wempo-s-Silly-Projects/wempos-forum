@@ -33,7 +33,7 @@ const LONG_LINES: usize = 14;
 
 /// JavaScript's idea of white space, which also has the byte order mark in it
 /// and doesn't have U+0085.
-fn is_space(char: char) -> bool {
+pub(crate) fn is_space(char: char) -> bool {
     char == '\u{feff}' || (char.is_whitespace() && char != '\u{85}')
 }
 fn trim(text: &str) -> &str {
@@ -521,6 +521,24 @@ fn without_marks(run: &[(String, usize)]) -> String {
     tokens.into_iter().map(|token| token.text).collect()
 }
 
+/// The words the way the card shows them, covered and without the marks, with
+/// an empty line between two blocks.
+pub fn plain_text(body: &str) -> String {
+    let covered = mask_spoilers(body);
+    let blocks: Vec<String> = scan(&covered)
+        .iter()
+        .map(|block| match block.kind {
+            BlockKind::Code => joined(&block.lines),
+            _ => {
+                let lines: Vec<String> = runs(block).into_iter().map(without_marks).collect();
+                lines.join("\n").trim_matches('\n').to_owned()
+            }
+        })
+        .filter(|words| !words.is_empty())
+        .collect();
+    blocks.join("\n\n")
+}
+
 /// One line, covered and without the marks: for a preview.
 pub fn one_line(body: &str) -> String {
     let covered = mask_spoilers(body);
@@ -677,6 +695,14 @@ mod tests {
         assert_eq!(one_line("**no** ||way||"), "no \u{2592}\u{2592}\u{2592}");
         assert_eq!(one_line("cut **off"), "cut **off");
         assert_eq!(one_line("```\nlet a = 1;\n```\nthen"), "let a = 1; then");
+    }
+
+    #[test]
+    fn the_words_alone_keep_their_lines() {
+        assert_eq!(
+            plain_text("# hi\n\nit has **bold** words\nand ||a secret||\n- one\n- two\n```\nlet a = 1;\n```"),
+            "hi\n\nit has bold words\nand \u{2592}\u{2592}\u{2592}\n\none\ntwo\n\nlet a = 1;"
+        );
     }
 
     #[test]

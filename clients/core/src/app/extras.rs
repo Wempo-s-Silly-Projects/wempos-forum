@@ -24,6 +24,7 @@
 use reqwest::Url;
 use serde_json::{json, Value};
 
+use super::tools::{Part, Saved};
 use super::{Answer, App, Ask, Page, Room, Step, Window, NEW, REPLY};
 use crate::compose::{best_names, name_at_end, remember, Gallery, Gif, Mention, PollForm, OPTIONS};
 use crate::error::ForumError;
@@ -31,6 +32,7 @@ use crate::feed::Status;
 use crate::member::{is_staff, Change};
 use crate::picture::{self, Picture, Raw};
 use crate::text::{mask_spoilers, masked_excerpt, one_line};
+use crate::tools::EmojiPicker;
 
 /// The place of a picture for the gallery, instead of a text box. A number follows.
 const GALLERY: &str = "gallery-";
@@ -44,6 +46,11 @@ pub(super) enum Over {
     Gallery(Box<Gallery>),
     /// Where to share this post, on a computer.
     Share(i64),
+    Emoji(EmojiPicker),
+    Saved(Box<Saved>),
+    /// When the poll of this post closes.
+    PollTime(i64),
+    Part(Box<Part>),
 }
 
 impl App {
@@ -52,11 +59,11 @@ impl App {
     }
 
     /// A post or a reply, not a change to an old one: those can have pictures.
-    fn takes_pictures(name: &str) -> bool {
+    pub(super) fn takes_pictures(name: &str) -> bool {
         name == NEW || name.starts_with(REPLY)
     }
 
-    fn is_sending(&self, name: &str) -> bool {
+    pub(super) fn is_sending(&self, name: &str) -> bool {
         self.sending.get(name).is_some_and(|sending| sending.busy)
     }
 
@@ -271,7 +278,9 @@ impl App {
                 let name = with.get(1).and_then(Value::as_str).unwrap_or_default();
                 return Some(mention_step(place, name));
             }
-            ("quote", _) => return Some(number(0).map_or_else(Vec::new, |id| self.quote(id))),
+            ("quote", _) => {
+                return Some(number(0).map_or_else(Vec::new, |id| self.quote(id, None)))
+            }
             ("share", _) => {
                 return Some(number(0).map_or_else(Vec::new, |id| self.share(id, window)))
             }
@@ -585,8 +594,8 @@ impl App {
         url.map(Step::Browse).into_iter().collect()
     }
 
-    /// Puts what somebody said on top of your reply.
-    fn quote(&mut self, id: i64) -> Vec<Step> {
+    /// Puts what somebody said on top of your reply, or only this part of it.
+    pub(super) fn quote(&mut self, id: i64, part: Option<&str>) -> Vec<Step> {
         let post = self
             .copies(id)
             .find(|post| post["body"].is_string())
@@ -594,7 +603,10 @@ impl App {
         let Some(post) = post else { return vec![] };
         let name = post["author"]["username"].as_str().map(str::to_owned);
         let name = name.unwrap_or_else(|| self.say("glance.aMember"));
-        let said = one_line(post["body"].as_str().unwrap_or_default());
+        let said = match part {
+            Some(part) => part.split_whitespace().collect::<Vec<_>>().join(" "),
+            None => one_line(post["body"].as_str().unwrap_or_default()),
+        };
         let line = format!("> @{}: {}\n", one_line(&name), masked_excerpt(&said, QUOTE));
         let Some(page) = self.posts().next() else {
             return vec![];
@@ -677,7 +689,7 @@ impl App {
                     .collect();
                 share = json!({ "id": id, "services": all, "mastodon": self.mastodon, "wrong": self.mastodon_wrong });
             }
-            None => {}
+            _ => {}
         }
         [("pollForm", poll), ("gallery", gallery), ("sharing", share)]
     }

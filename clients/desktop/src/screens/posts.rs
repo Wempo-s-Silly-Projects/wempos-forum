@@ -23,7 +23,7 @@
 use wempiler::{js, Rule, Style, Value};
 
 fn ICONS() -> Value {
-  return js::object(vec![("home", js::text("")), ("list", js::text("")), ("bell", js::text("")), ("logout", js::text("")), ("dots", js::text("")), ("sun", js::text("")), ("moon", js::text("")), ("magnifier", js::text("")), ("mark", js::text("")), ("lightbulb", js::text("")), ("trophy", js::text("")), ("scroll", js::text("")), ("tag", js::text("")), ("thumbUp", js::text("")), ("thumbDown", js::text("")), ("eye", js::text("")), ("chat", js::text("")), ("open", js::text("")), ("link", js::text("")), ("pin", js::text("")), ("image", js::text("")), ("lock", js::text("")), ("languages", js::text("")), ("poll", js::text("")), ("person", js::text("")), ("back", js::text("")), ("forward", js::text("")), ("cross", js::text("")), ("flag", js::text("")), ("reply", js::text("")), ("quote", js::text("")), ("shield", js::text("")), ("share", js::text("")), ("signIn", js::text("")), ("refresh", js::text("")), ("up", js::text("")), ("down", js::text("")), ("history", js::text("")), ("arrowUp", js::text("")), ("arrowDown", js::text("")), ("compass", js::text("")), ("personRound", js::text("")), ("award", js::text("")), ("check", js::text("")), ("activity", js::text("")), ("clock", js::text("")), ("calendar", js::text("")), ("sort", js::text("")), ("chats", js::text("")), ("people", js::text("")), ("newspaper", js::text("")), ("hourglass", js::text("")), ("warning", js::text("")), ("inbox", js::text("")), ("loader", js::text("")), ("puzzle", js::text("")), ("palette", js::text("")), ("question", js::text("")), ("megaphone", js::text("")), ("hash", js::text("")), ("code", js::text("")), ("page", js::text("")), ("scale", js::text("")), ("globe", js::text("")), ("sparkles", js::text("")), ("keyboard", js::text("")), ("funnel", js::text("")), ("pen", js::text("")), ("key", js::text("")), ("newPerson", js::text("")), ("undo", js::text("")), ("trash", js::text("")), ("bookmark", js::text("")), ("bookmarks", js::text("")), ("quietBell", js::text("")), ("mute", js::text("")), ("readAll", js::text("")), ("bold", js::text("")), ("italic", js::text("")), ("strike", js::text("")), ("textQuote", js::text("")), ("title", js::text("")), ("codeBlock", js::text("")), ("eyeOff", js::text("")), ("paperclip", js::text("")), ("images", js::text("")), ("upload", js::text("")), ("quoting", js::text(""))]);
+  return js::object(vec![("home", js::text("")), ("list", js::text("")), ("bell", js::text("")), ("logout", js::text("")), ("dots", js::text("")), ("sun", js::text("")), ("moon", js::text("")), ("magnifier", js::text("")), ("mark", js::text("")), ("lightbulb", js::text("")), ("trophy", js::text("")), ("scroll", js::text("")), ("tag", js::text("")), ("thumbUp", js::text("")), ("thumbDown", js::text("")), ("eye", js::text("")), ("chat", js::text("")), ("open", js::text("")), ("link", js::text("")), ("pin", js::text("")), ("image", js::text("")), ("lock", js::text("")), ("languages", js::text("")), ("poll", js::text("")), ("person", js::text("")), ("back", js::text("")), ("forward", js::text("")), ("cross", js::text("")), ("flag", js::text("")), ("reply", js::text("")), ("quote", js::text("")), ("shield", js::text("")), ("share", js::text("")), ("signIn", js::text("")), ("refresh", js::text("")), ("up", js::text("")), ("down", js::text("")), ("history", js::text("")), ("arrowUp", js::text("")), ("arrowDown", js::text("")), ("compass", js::text("")), ("personRound", js::text("")), ("award", js::text("")), ("check", js::text("")), ("activity", js::text("")), ("clock", js::text("")), ("calendar", js::text("")), ("sort", js::text("")), ("chats", js::text("")), ("people", js::text("")), ("newspaper", js::text("")), ("hourglass", js::text("")), ("warning", js::text("")), ("inbox", js::text("")), ("loader", js::text("")), ("puzzle", js::text("")), ("palette", js::text("")), ("question", js::text("")), ("megaphone", js::text("")), ("hash", js::text("")), ("code", js::text("")), ("page", js::text("")), ("scale", js::text("")), ("globe", js::text("")), ("sparkles", js::text("")), ("keyboard", js::text("")), ("funnel", js::text("")), ("pen", js::text("")), ("key", js::text("")), ("newPerson", js::text("")), ("undo", js::text("")), ("trash", js::text("")), ("bookmark", js::text("")), ("bookmarks", js::text("")), ("quietBell", js::text("")), ("mute", js::text("")), ("readAll", js::text("")), ("bold", js::text("")), ("italic", js::text("")), ("strike", js::text("")), ("textQuote", js::text("")), ("title", js::text("")), ("codeBlock", js::text("")), ("eyeOff", js::text("")), ("paperclip", js::text("")), ("images", js::text("")), ("upload", js::text("")), ("quoting", js::text("")), ("copy", js::text("")), ("smile", js::text("")), ("marker", js::text("")), ("clipboard", js::text("")), ("capitals", js::text("")), ("unlock", js::text(""))]);
 }
 
 fn TAG_ICONS() -> Value {
@@ -128,12 +128,26 @@ fn line(post: Value, parts: Value, look: Value) -> Value {
   })]));
 }
 
-fn block(post: Value, given5_: Value) -> Value {
-  let from6_ = given5_.clone();
-  let kind = js::get(from6_.clone(), js::text("kind"));
-  let level = js::get(from6_.clone(), js::text("level"));
-  let text = js::get(from6_.clone(), js::text("text"));
-  let lines = js::get(from6_.clone(), js::text("lines"));
+fn behind(preview: Value, words: Value) -> Value {
+  let from5_ = preview.clone();
+  let href = js::get(from5_.clone(), js::text("href"));
+  let status = js::get(from5_.clone(), js::text("status"));
+  let found = js::get(from5_.clone(), js::text("found"));
+  if js::same(status.clone(), js::text("failed")).truthy() {
+    return js::el(js::text("p"), js::object(vec![("class", js::text("muted small")), ("text", js::get(words.clone(), js::text("safety.previewUnavailable")))]), js::list(vec![]));
+  }
+  if js::different(status.clone(), js::text("ready")).truthy() {
+    return js::el(js::text("div"), js::object(vec![("class", js::text("buttons"))]), js::list(vec![js::el(js::text("button"), js::object(vec![("class", js::text("button quiet small-button")), ("disabled", js::same(status.clone(), js::text("asked"))), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("showPreview")), ("with", js::list(vec![href.clone()]))])]))]))]), js::list(vec![countIcon((if js::same(status.clone(), js::text("asked")).truthy() { js::get(ICONS(), js::text("loader")) } else { js::get(ICONS(), js::text("eye")) })), js::get(words.clone(), (if js::same(status.clone(), js::text("asked")).truthy() { js::text("common.loading") } else { js::text("safety.previewShow") }))]))]));
+  }
+  return js::el(js::text("button"), js::object(vec![("class", js::text("behind")), ("aria-label", js::get(words.clone(), js::text("safety.previewLabel"))), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openLink")), ("with", js::list(vec![href.clone()]))])]))]))]), js::list(vec![js::el(js::text("div"), js::object(vec![("class", js::text("box-title"))]), js::list(vec![countIcon(js::get(ICONS(), js::text("link"))), js::get(found.clone(), js::text("site"))])), js::both(js::get(found.clone(), js::text("title")), || js::el(js::text("span"), js::object(vec![("class", js::text("found-title")), ("text", js::get(found.clone(), js::text("title")))]), js::list(vec![]))), js::both(js::get(found.clone(), js::text("about")), || js::el(js::text("p"), js::object(vec![("class", js::text("small")), ("text", js::get(found.clone(), js::text("about")))]), js::list(vec![])))]));
+}
+
+fn block(post: Value, given6_: Value) -> Value {
+  let from7_ = given6_.clone();
+  let kind = js::get(from7_.clone(), js::text("kind"));
+  let level = js::get(from7_.clone(), js::text("level"));
+  let text = js::get(from7_.clone(), js::text("text"));
+  let lines = js::get(from7_.clone(), js::text("lines"));
   if js::same(kind.clone(), js::text("code")).truthy() {
     return js::el(js::text("div"), js::object(vec![("class", js::text("code-block"))]), js::list(vec![js::el(js::text("p"), js::object(vec![("class", js::text("words code"))]), js::list(vec![text.clone()]))]));
   }
@@ -157,7 +171,7 @@ fn block(post: Value, given5_: Value) -> Value {
 
 fn written(post: Value, words: Value) -> Value {
   let blocks = js::map(js::get(post.clone(), js::text("blocks")), |one: Value, unused1_: Value| -> Value {
-    return block(post.clone(), one.clone());
+    return js::list(vec![block(post.clone(), one.clone()), js::both(js::get(one.clone(), js::text("preview")), || behind(js::get(one.clone(), js::text("preview")), words.clone()))]);
   });
   if js::not(js::get(post.clone(), js::text("long"))).truthy() {
     return js::el(js::text("div"), js::object(vec![("class", js::text("written"))]), js::list(vec![blocks.clone()]));
@@ -165,11 +179,11 @@ fn written(post: Value, words: Value) -> Value {
   return js::el(js::text("div"), js::object(vec![("class", js::text("written"))]), js::list(vec![js::el(js::text("div"), js::object(vec![("class", (if js::get(post.clone(), js::text("unfolded")).truthy() { js::text("written") } else { js::text("written folded") }))]), js::list(vec![blocks.clone()])), js::el(js::text("button"), js::object(vec![("class", js::text("button quiet small-button")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("toggleFold")), ("with", js::list(vec![js::get(post.clone(), js::text("id"))]))])]))]))]), js::list(vec![countIcon((if js::get(post.clone(), js::text("unfolded")).truthy() { js::get(ICONS(), js::text("up")) } else { js::get(ICONS(), js::text("down")) })), js::get(words.clone(), (if js::get(post.clone(), js::text("unfolded")).truthy() { js::text("longPost.showLess") } else { js::text("longPost.showMore") }))]))]));
 }
 
-fn avatar(given7_: Value, look: Value) -> Value {
-  let from8_ = given7_.clone();
-  let picture = js::get(from8_.clone(), js::text("picture"));
-  let drawing = js::get(from8_.clone(), js::text("drawing"));
-  let about = js::get(from8_.clone(), js::text("about"));
+fn avatar(given8_: Value, look: Value) -> Value {
+  let from9_ = given8_.clone();
+  let picture = js::get(from9_.clone(), js::text("picture"));
+  let drawing = js::get(from9_.clone(), js::text("drawing"));
+  let about = js::get(from9_.clone(), js::text("about"));
   if picture.clone().truthy() {
     return js::el(js::text("img"), js::object(vec![("class", js::glue(js::list(vec![js::text("avatar "), look.clone()]))), ("src", picture.clone()), ("alt", about.clone())]), js::list(vec![]));
   }
@@ -181,18 +195,18 @@ fn avatar(given7_: Value, look: Value) -> Value {
 }
 
 fn byline(post: Value, words: Value) -> Value {
-  let from9_ = post.clone();
-  let author = js::get(from9_.clone(), js::text("author"));
-  let rank = js::get(from9_.clone(), js::text("rank"));
+  let from10_ = post.clone();
+  let author = js::get(from10_.clone(), js::text("author"));
+  let rank = js::get(from10_.clone(), js::text("rank"));
   let place = js::both(rank.clone(), || js::el(js::text("span"), js::object(vec![("class", js::text("rank")), ("text", js::glue(js::list(vec![js::text("#"), rank.clone()])))]), js::list(vec![])));
   if js::not(author.clone()).truthy() {
     return js::el(js::text("div"), js::object(vec![("class", js::text("author"))]), js::list(vec![place.clone(), js::el(js::text("span"), js::object(vec![("class", js::text("name")), ("text", js::get(words.clone(), js::text("render.removedAccount")))]), js::list(vec![]))]));
   }
-  return js::el(js::text("div"), js::object(vec![("class", js::text("author"))]), js::list(vec![place.clone(), js::el(js::text("div"), js::object(vec![]), js::list(vec![avatar(author.clone(), js::text("")), js::both(js::get(author.clone(), js::text("crowned")), || js::el(js::text("img"), js::object(vec![("class", js::text("crown")), ("src", CROWN()), ("alt", js::text(""))]), js::list(vec![])))])), js::el(js::text("button"), js::object(vec![("class", js::text("name name-link")), ("text", js::get(author.clone(), js::text("name"))), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openLink")), ("with", js::list(vec![js::get(author.clone(), js::text("href"))]))])]))]))]), js::list(vec![])), js::map(js::get(author.clone(), js::text("chips")), |given10_: Value, unused1_: Value| -> Value {
-    let from11_ = given10_.clone();
-    let kind = js::get(from11_.clone(), js::text("kind"));
-    let text = js::get(from11_.clone(), js::text("text"));
-    let title = js::get(from11_.clone(), js::text("title"));
+  return js::el(js::text("div"), js::object(vec![("class", js::text("author"))]), js::list(vec![place.clone(), js::el(js::text("div"), js::object(vec![]), js::list(vec![avatar(author.clone(), js::text("")), js::both(js::get(author.clone(), js::text("crowned")), || js::el(js::text("img"), js::object(vec![("class", js::text("crown")), ("src", CROWN()), ("alt", js::text(""))]), js::list(vec![])))])), js::el(js::text("button"), js::object(vec![("class", js::text("name name-link")), ("text", js::get(author.clone(), js::text("name"))), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openLink")), ("with", js::list(vec![js::get(author.clone(), js::text("href"))]))])]))]))]), js::list(vec![])), js::map(js::get(author.clone(), js::text("chips")), |given11_: Value, unused1_: Value| -> Value {
+    let from12_ = given11_.clone();
+    let kind = js::get(from12_.clone(), js::text("kind"));
+    let text = js::get(from12_.clone(), js::text("text"));
+    let title = js::get(from12_.clone(), js::text("title"));
     return js::el(js::text("span"), js::object(vec![("class", js::glue(js::list(vec![js::text("chip chip-"), kind.clone()]))), ("title", title.clone()), ("text", (if js::same(kind.clone(), js::text("flair")).truthy() { text.clone() } else { js::upper(text.clone()) }))]), js::list(vec![]));
   })]));
 }
@@ -203,21 +217,21 @@ fn marks(post: Value, words: Value) -> Value {
 
 fn pictures(post: Value, words: Value) -> Value {
   let all = js::get(post.clone(), js::text("pictures"));
-  return js::el(js::text("div"), js::object(vec![("class", js::text("pictures"))]), js::list(vec![js::map(all.clone(), |given12_: Value, index: Value| -> Value {
-    let from13_ = given12_.clone();
-    let src = js::get(from13_.clone(), js::text("src"));
-    let awaiting = js::get(from13_.clone(), js::text("awaiting"));
+  return js::el(js::text("div"), js::object(vec![("class", js::text("pictures"))]), js::list(vec![js::map(all.clone(), |given13_: Value, index: Value| -> Value {
+    let from14_ = given13_.clone();
+    let src = js::get(from14_.clone(), js::text("src"));
+    let awaiting = js::get(from14_.clone(), js::text("awaiting"));
     return js::list(vec![js::el(js::text("button"), js::object(vec![("class", js::text("picture-button")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openPicture")), ("with", js::list(vec![src.clone()]))])]))])), ("aria-label", (if js::more(js::get(all.clone(), js::text("length")), js::number(1.0)).truthy() { js::join(js::split(js::join(js::split(js::get(words.clone(), js::text("render.viewFullImageOf")), js::text("{index}")), js::add(index.clone(), js::number(1.0))), js::text("{total}")), js::get(all.clone(), js::text("length"))) } else { js::get(words.clone(), js::text("render.viewFullImage")) }))]), js::list(vec![js::el(js::text("img"), js::object(vec![("class", js::text("picture")), ("src", src.clone()), ("alt", js::text(""))]), js::list(vec![]))])), js::both(awaiting.clone(), || note(js::get(ICONS(), js::text("image")), js::get(words.clone(), js::text("render.imageAwaitingReview")), js::text("")))]);
   })]));
 }
 
-fn reply(post: Value, given14_: Value) -> Value {
-  let from15_ = given14_.clone();
-  let name = js::get(from15_.clone(), js::text("name"));
-  let picture = js::get(from15_.clone(), js::text("picture"));
-  let text = js::get(from15_.clone(), js::text("text"));
-  let ago = js::get(from15_.clone(), js::text("ago"));
-  let full = js::get(from15_.clone(), js::text("full"));
+fn reply(post: Value, given15_: Value) -> Value {
+  let from16_ = given15_.clone();
+  let name = js::get(from16_.clone(), js::text("name"));
+  let picture = js::get(from16_.clone(), js::text("picture"));
+  let text = js::get(from16_.clone(), js::text("text"));
+  let ago = js::get(from16_.clone(), js::text("ago"));
+  let full = js::get(from16_.clone(), js::text("full"));
   return js::el(js::text("button"), js::object(vec![("class", js::text("reply")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openLink")), ("with", js::list(vec![js::get(post.clone(), js::text("href"))]))])]))]))]), js::list(vec![js::both(picture.clone(), || js::el(js::text("img"), js::object(vec![("class", js::text("avatar avatar-small")), ("src", picture.clone()), ("alt", js::text(""))]), js::list(vec![]))), js::el(js::text("span"), js::object(vec![("class", js::text("reply-name")), ("text", name.clone())]), js::list(vec![])), js::el(js::text("span"), js::object(vec![("class", js::text("reply-text")), ("text", text.clone())]), js::list(vec![])), js::el(js::text("span"), js::object(vec![("class", js::text("reply-time")), ("title", full.clone()), ("text", ago.clone())]), js::list(vec![]))]));
 }
 
@@ -227,17 +241,17 @@ fn replies(post: Value, words: Value) -> Value {
   })]));
 }
 
-fn pollRow(post: Value, given16_: Value, given18_: Value) -> Value {
-  let from17_ = given16_.clone();
-  let id = js::get(from17_.clone(), js::text("id"));
-  let label = js::get(from17_.clone(), js::text("label"));
-  let count = js::get(from17_.clone(), js::text("count"));
-  let share = js::get(from17_.clone(), js::text("share"));
-  let mine = js::get(from17_.clone(), js::text("mine"));
-  let vote = js::get(from17_.clone(), js::text("vote"));
-  let from19_ = given18_.clone();
-  let words = js::get(from19_.clone(), js::text("words"));
-  let me = js::get(from19_.clone(), js::text("me"));
+fn pollRow(post: Value, given17_: Value, given19_: Value) -> Value {
+  let from18_ = given17_.clone();
+  let id = js::get(from18_.clone(), js::text("id"));
+  let label = js::get(from18_.clone(), js::text("label"));
+  let count = js::get(from18_.clone(), js::text("count"));
+  let share = js::get(from18_.clone(), js::text("share"));
+  let mine = js::get(from18_.clone(), js::text("mine"));
+  let vote = js::get(from18_.clone(), js::text("vote"));
+  let from20_ = given19_.clone();
+  let words = js::get(from20_.clone(), js::text("words"));
+  let me = js::get(from20_.clone(), js::text("me"));
   let inside = js::list(vec![js::both(me.clone(), || js::el(js::text("div"), js::object(vec![("class", (if mine.clone().truthy() { js::text("poll-mark poll-mine") } else { js::text("poll-mark") }))]), js::list(vec![js::both(mine.clone(), || js::el(js::text("span"), js::object(vec![("class", js::text("icon slip-icon")), ("text", js::get(ICONS(), js::text("check")))]), js::list(vec![])))]))), js::el(js::text("span"), js::object(vec![("class", js::text("poll-label")), ("text", label.clone())]), js::list(vec![])), js::el(js::text("div"), js::object(vec![("class", js::text("poll-bar"))]), js::list(vec![js::el(js::text("div"), js::object(vec![("class", js::text("poll-fill")), ("style", js::object(vec![("width", share.clone())]))]), js::list(vec![]))])), js::both(mine.clone(), || js::el(js::text("span"), js::object(vec![("class", js::text("chip")), ("text", js::get(words.clone(), js::text("polls.yourVote")))]), js::list(vec![]))), js::el(js::text("span"), js::object(vec![("class", js::text("muted")), ("text", count.clone())]), js::list(vec![])), js::el(js::text("span"), js::object(vec![("class", js::text("poll-share")), ("text", share.clone())]), js::list(vec![]))]);
   if js::either(js::not(me.clone()), || js::not(js::get(js::get(post.clone(), js::text("poll")), js::text("open")))).truthy() {
     return js::el(js::text("div"), js::object(vec![("class", js::text("poll-row"))]), js::list(vec![inside.clone()]));
@@ -246,26 +260,28 @@ fn pollRow(post: Value, given16_: Value, given18_: Value) -> Value {
 }
 
 fn poll(post: Value, state: Value) -> Value {
-  let from20_ = state.clone();
-  let words = js::get(from20_.clone(), js::text("words"));
-  let can = js::get(from20_.clone(), js::text("can"));
-  let from21_ = js::get(post.clone(), js::text("poll"));
-  let question = js::get(from21_.clone(), js::text("question"));
-  let options = js::get(from21_.clone(), js::text("options"));
-  let total = js::get(from21_.clone(), js::text("total"));
-  let when = js::get(from21_.clone(), js::text("note"));
-  let voted = js::get(from21_.clone(), js::text("voted"));
+  let from21_ = state.clone();
+  let words = js::get(from21_.clone(), js::text("words"));
+  let can = js::get(from21_.clone(), js::text("can"));
+  let from22_ = js::get(post.clone(), js::text("poll"));
+  let question = js::get(from22_.clone(), js::text("question"));
+  let options = js::get(from22_.clone(), js::text("options"));
+  let total = js::get(from22_.clone(), js::text("total"));
+  let when = js::get(from22_.clone(), js::text("note"));
+  let voted = js::get(from22_.clone(), js::text("voted"));
+  let open = js::get(from22_.clone(), js::text("open"));
+  let runs = js::get(from22_.clone(), js::text("runs"));
   return js::el(js::text("div"), js::object(vec![("class", js::text("poll"))]), js::list(vec![js::el(js::text("div"), js::object(vec![("class", js::text("poll-question"))]), js::list(vec![icon(js::get(ICONS(), js::text("poll"))), js::el(js::text("p"), js::object(vec![("class", js::text("grow")), ("text", question.clone())]), js::list(vec![]))])), js::map(options.clone(), |option: Value, unused1_: Value| -> Value {
     return pollRow(post.clone(), option.clone(), state.clone());
-  }), js::el(js::text("div"), js::object(vec![("class", js::text("poll-foot"))]), js::list(vec![js::el(js::text("span"), js::object(vec![("class", js::text("said"))]), js::list(vec![countIcon(js::get(ICONS(), js::text("people"))), total.clone()])), js::both(when.clone(), || js::el(js::text("span"), js::object(vec![("class", js::text("said"))]), js::list(vec![countIcon(js::get(ICONS(), js::text("clock"))), when.clone()])))])), js::both(voted.clone(), || js::el(js::text("p"), js::object(vec![("class", js::text("muted small")), ("text", js::get(words.clone(), js::text("polls.changeHint")))]), js::list(vec![]))), js::both(js::both(voted.clone(), || js::get(can.clone(), js::text("unvote"))), || js::el(js::text("div"), js::object(vec![("class", js::text("buttons"))]), js::list(vec![js::el(js::text("button"), js::object(vec![("class", js::text("button quiet small-button")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("vote")), ("with", js::list(vec![js::get(post.clone(), js::text("id")), js::nothing()]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("undo"))), js::get(words.clone(), js::text("polls.unvote"))]))])))]));
+  }), js::el(js::text("div"), js::object(vec![("class", js::text("poll-foot"))]), js::list(vec![js::el(js::text("span"), js::object(vec![("class", js::text("said"))]), js::list(vec![countIcon(js::get(ICONS(), js::text("people"))), total.clone()])), js::both(when.clone(), || js::el(js::text("span"), js::object(vec![("class", js::text("said"))]), js::list(vec![countIcon(js::get(ICONS(), js::text("clock"))), when.clone()])))])), js::both(voted.clone(), || js::el(js::text("p"), js::object(vec![("class", js::text("muted small")), ("text", js::get(words.clone(), js::text("polls.changeHint")))]), js::list(vec![]))), js::both(js::both(voted.clone(), || js::get(can.clone(), js::text("unvote"))), || js::el(js::text("div"), js::object(vec![("class", js::text("buttons"))]), js::list(vec![js::el(js::text("button"), js::object(vec![("class", js::text("button quiet small-button")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("vote")), ("with", js::list(vec![js::get(post.clone(), js::text("id")), js::nothing()]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("undo"))), js::get(words.clone(), js::text("polls.unvote"))]))]))), js::both(runs.clone(), || js::el(js::text("div"), js::object(vec![("class", js::text("buttons"))]), js::list(vec![js::el(js::text("button"), js::object(vec![("class", js::text("button quiet small-button")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("runPoll")), ("with", js::list(vec![js::get(post.clone(), js::text("id")), open.clone()]))])]))]))]), js::list(vec![countIcon((if open.clone().truthy() { js::get(ICONS(), js::text("lock")) } else { js::get(ICONS(), js::text("unlock")) })), js::get(words.clone(), (if open.clone().truthy() { js::text("polls.close") } else { js::text("polls.reopen") }))])), js::both(open.clone(), || js::el(js::text("button"), js::object(vec![("class", js::text("button quiet small-button")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openPollTime")), ("with", js::list(vec![js::get(post.clone(), js::text("id"))]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("clock"))), js::get(words.clone(), js::text("polls.deadlineLabel"))])))])))]));
 }
 
 fn history(post: Value, words: Value) -> Value {
-  return js::el(js::text("div"), js::object(vec![("class", js::text("history"))]), js::list(vec![js::el(js::text("div"), js::object(vec![("class", js::text("box-title"))]), js::list(vec![countIcon(js::get(ICONS(), js::text("history"))), js::get(words.clone(), js::text("render.earlierVersions"))])), js::both(js::same(js::get(js::get(post.clone(), js::text("history")), js::text("length")), js::number(0.0)), || js::el(js::text("p"), js::object(vec![("class", js::text("muted")), ("text", js::get(words.clone(), js::text("render.noEarlierVersions")))]), js::list(vec![]))), js::map(js::get(post.clone(), js::text("history")), |given22_: Value, unused1_: Value| -> Value {
-    let from23_ = given22_.clone();
-    let ago = js::get(from23_.clone(), js::text("ago"));
-    let full = js::get(from23_.clone(), js::text("full"));
-    let text = js::get(from23_.clone(), js::text("text"));
+  return js::el(js::text("div"), js::object(vec![("class", js::text("history"))]), js::list(vec![js::el(js::text("div"), js::object(vec![("class", js::text("box-title"))]), js::list(vec![countIcon(js::get(ICONS(), js::text("history"))), js::get(words.clone(), js::text("render.earlierVersions"))])), js::both(js::same(js::get(js::get(post.clone(), js::text("history")), js::text("length")), js::number(0.0)), || js::el(js::text("p"), js::object(vec![("class", js::text("muted")), ("text", js::get(words.clone(), js::text("render.noEarlierVersions")))]), js::list(vec![]))), js::map(js::get(post.clone(), js::text("history")), |given23_: Value, unused1_: Value| -> Value {
+    let from24_ = given23_.clone();
+    let ago = js::get(from24_.clone(), js::text("ago"));
+    let full = js::get(from24_.clone(), js::text("full"));
+    let text = js::get(from24_.clone(), js::text("text"));
     return js::el(js::text("div"), js::object(vec![("class", js::text("history-version"))]), js::list(vec![js::el(js::text("span"), js::object(vec![("class", js::text("time")), ("title", full.clone()), ("text", ago.clone())]), js::list(vec![])), js::el(js::text("p"), js::object(vec![("class", js::text("words"))]), js::list(vec![text.clone()]))]));
   })]));
 }
@@ -280,29 +296,29 @@ fn reaction(post: Value, value: Value, label: Value, count: Value, heat: Value) 
   return js::el(js::text("button"), js::object(vec![("class", (if chosen.clone().truthy() { js::text("button quiet count-button chosen") } else { js::text("button quiet count-button") })), ("aria-pressed", chosen.clone()), ("aria-label", name.clone()), ("title", name.clone()), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("react")), ("with", js::list(vec![js::get(post.clone(), js::text("id")), value.clone()]))])]))]))]), js::list(vec![countIcon((if js::same(value.clone(), js::text("like")).truthy() { js::get(ICONS(), js::text("thumbUp")) } else { js::get(ICONS(), js::text("thumbDown")) })), js::both(js::different(count.clone(), js::nothing()), || js::el(js::text("span"), js::object(vec![("class", (if heat.clone().truthy() { js::glue(js::list(vec![js::text("heat-"), heat.clone()])) } else { js::text("") })), ("text", count.clone())]), js::list(vec![])))]));
 }
 
-fn buttons(post: Value, given24_: Value, given26_: Value) -> Value {
-  let from25_ = given24_.clone();
-  let toggle = js::get(from25_.clone(), js::text("toggle"));
-  let opened = js::get(from25_.clone(), js::text("opened"));
-  let answers = js::get(from25_.clone(), js::text("answers"));
-  let from27_ = given26_.clone();
-  let words = js::get(from27_.clone(), js::text("words"));
-  let room = js::get(from27_.clone(), js::text("room"));
-  let copied = js::get(from27_.clone(), js::text("copied"));
-  let thread = js::get(from27_.clone(), js::text("thread"));
+fn buttons(post: Value, given25_: Value, given27_: Value) -> Value {
+  let from26_ = given25_.clone();
+  let toggle = js::get(from26_.clone(), js::text("toggle"));
+  let opened = js::get(from26_.clone(), js::text("opened"));
+  let answers = js::get(from26_.clone(), js::text("answers"));
+  let from28_ = given27_.clone();
+  let words = js::get(from28_.clone(), js::text("words"));
+  let room = js::get(from28_.clone(), js::text("room"));
+  let copied = js::get(from28_.clone(), js::text("copied"));
+  let thread = js::get(from28_.clone(), js::text("thread"));
   let starts = js::both(js::both(thread.clone(), || js::get(thread.clone(), js::text("post"))), || js::same(js::get(js::get(thread.clone(), js::text("post")), js::text("id")), js::get(post.clone(), js::text("id"))));
   let opens = js::both(js::not(starts.clone()), || js::either(js::different(room.clone(), js::text("phone")), || thread.clone()));
   return js::el(js::text("div"), js::object(vec![("class", js::text("buttons"))]), js::list(vec![reaction(post.clone(), js::text("like"), js::get(words.clone(), js::text("render.like")), js::get(post.clone(), js::text("likes")), js::get(post.clone(), js::text("likeHeat"))), reaction(post.clone(), js::text("dislike"), js::get(words.clone(), js::text("render.dislike")), js::get(post.clone(), js::text("dislikes")), js::nothing()), js::both(js::different(js::get(post.clone(), js::text("views")), js::nothing()), || js::el(js::text("div"), js::object(vec![("class", js::text("button quiet count-button")), ("aria-label", js::glue(js::list(vec![js::get(words.clone(), js::text("render.views")), js::text(" ("), js::get(post.clone(), js::text("views")), js::text(")")]))), ("title", js::get(words.clone(), js::text("render.views")))]), js::list(vec![countIcon(js::get(ICONS(), js::text("eye"))), js::el(js::text("span"), js::object(vec![("class", (if js::get(post.clone(), js::text("viewHeat")).truthy() { js::glue(js::list(vec![js::text("heat-"), js::get(post.clone(), js::text("viewHeat"))])) } else { js::text("") })), ("text", js::get(post.clone(), js::text("views")))]), js::list(vec![]))]))), js::both(js::more(js::get(post.clone(), js::text("replies")), js::number(0.0)), || js::el(js::text("button"), js::object(vec![("class", js::text("button quiet count-button")), ("aria-label", js::glue(js::list(vec![js::get(words.clone(), js::text("render.replies")), js::text(" ("), js::get(post.clone(), js::text("replies")), js::text(")")]))), ("title", js::get(words.clone(), js::text("render.replies"))), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openLink")), ("with", js::list(vec![js::get(post.clone(), js::text("href"))]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("chat"))), js::get(post.clone(), js::text("replies"))]))), js::both(js::both(starts.clone(), || js::get(thread.clone(), js::text("share"))), || js::el(js::text("button"), js::object(vec![("class", js::text("button secondary")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("share")), ("with", js::list(vec![js::get(post.clone(), js::text("id"))]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("share"))), js::get(words.clone(), js::text("share.button"))]))), js::both(opens.clone(), || openButton(post.clone(), words.clone())), js::both(answers.clone(), || js::el(js::text("button"), js::object(vec![("class", js::text("button quiet")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("answer")), ("with", js::list(vec![js::get(post.clone(), js::text("id"))]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("reply"))), js::get(words.clone(), js::text("common.reply"))]))), js::both(toggle.clone(), || js::el(js::text("button"), js::object(vec![("class", js::text("button quiet")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("toggleReplies")), ("with", js::list(vec![js::get(post.clone(), js::text("id"))]))])]))]))]), js::list(vec![countIcon((if opened.clone().truthy() { js::get(ICONS(), js::text("up")) } else { js::get(ICONS(), js::text("down")) })), toggle.clone()]))), js::el(js::text("button"), js::object(vec![("class", js::text("button quiet icon-button")), ("aria-label", js::get(words.clone(), js::text("threadActions.more"))), ("title", js::get(words.clone(), js::text("threadActions.more"))), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openMenu")), ("with", js::list(vec![js::get(post.clone(), js::text("id"))]))])]))]))]), js::list(vec![icon(js::get(ICONS(), js::text("dots")))])), js::both(js::same(copied.clone(), js::get(post.clone(), js::text("id"))), || js::el(js::text("span"), js::object(vec![("class", js::text("said"))]), js::list(vec![countIcon(js::get(ICONS(), js::text("check"))), js::get(words.clone(), js::text("render.linkCopied"))])))]));
 }
 
 fn card(post: Value, about: Value, state: Value) -> Value {
-  let from28_ = about.clone();
-  let index = js::get(from28_.clone(), js::text("index"));
-  let fresh = js::get(from28_.clone(), js::text("fresh"));
-  let from29_ = state.clone();
-  let words = js::get(from29_.clone(), js::text("words"));
-  let wide = js::get(from29_.clone(), js::text("wide"));
-  let thread = js::get(from29_.clone(), js::text("thread"));
+  let from29_ = about.clone();
+  let index = js::get(from29_.clone(), js::text("index"));
+  let fresh = js::get(from29_.clone(), js::text("fresh"));
+  let from30_ = state.clone();
+  let words = js::get(from30_.clone(), js::text("words"));
+  let wide = js::get(from30_.clone(), js::text("wide"));
+  let thread = js::get(from30_.clone(), js::text("thread"));
   let here = js::both(thread.clone(), || js::same(js::get(thread.clone(), js::text("at")), js::get(post.clone(), js::text("id"))));
   let look = js::glue(js::list(vec![js::text("card "), (if wide.clone().truthy() { js::text("") } else { js::text("card-narrow") }), js::text(" "), (if js::get(post.clone(), js::text("hidden")).truthy() { js::text("card-hidden") } else { js::text("") }), js::text(" "), (if fresh.clone().truthy() { js::text("strip-new") } else { js::get(STRIPS(), js::remainder(index.clone(), js::number(3.0))) }), js::text(" "), (if here.clone().truthy() { js::text("card-here") } else { js::text("") })]));
   let inside = js::list(vec![js::el(js::text("div"), js::object(vec![("class", (if wide.clone().truthy() { js::text("top-line") } else { js::text("top-line top-line-narrow") }))]), js::list(vec![byline(post.clone(), words.clone()), marks(post.clone(), words.clone()), js::both(fresh.clone(), || js::el(js::text("span"), js::object(vec![("class", js::text("new-chip")), ("text", js::get(words.clone(), js::text("catchUp.newChip")))]), js::list(vec![])))])), js::both(js::get(post.clone(), js::text("notice")), || note(js::get(ICONS(), js::text("hourglass")), js::get(post.clone(), js::text("notice")), js::text("note-red"))), written(post.clone(), words.clone()), js::both(js::get(post.clone(), js::text("inReplyTo")), || js::el(js::text("button"), js::object(vec![("class", js::text("in-reply-to")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openLink")), ("with", js::list(vec![js::get(js::get(post.clone(), js::text("inReplyTo")), js::text("href"))]))])]))]))]), js::list(vec![icon(js::get(ICONS(), js::text("reply"))), js::el(js::text("span"), js::object(vec![("class", js::text("two-lines grow")), ("text", js::get(js::get(post.clone(), js::text("inReplyTo")), js::text("text")))]), js::list(vec![]))]))), js::both(js::more(js::get(js::get(post.clone(), js::text("pictures")), js::text("length")), js::number(0.0)), || pictures(post.clone(), words.clone())), js::both(js::more(js::get(js::get(post.clone(), js::text("latestReplies")), js::text("length")), js::number(0.0)), || replies(post.clone(), words.clone())), js::both(js::get(post.clone(), js::text("poll")), || poll(post.clone(), state.clone())), buttons(post.clone(), about.clone(), state.clone()), js::both(js::get(post.clone(), js::text("history")), || history(post.clone(), words.clone()))]);
@@ -316,13 +332,13 @@ fn slipCount(letter: Value, label: Value, count: Value) -> Value {
   return js::el(js::text("span"), js::object(vec![("class", js::text("slip-count")), ("aria-label", js::glue(js::list(vec![label.clone(), js::text(" ("), count.clone(), js::text(")")])))]), js::list(vec![js::el(js::text("span"), js::object(vec![("class", js::text("icon slip-icon")), ("text", letter.clone())]), js::list(vec![])), js::el(js::text("span"), js::object(vec![("text", count.clone())]), js::list(vec![]))]));
 }
 
-fn slip(post: Value, index: Value, given30_: Value) -> Value {
-  let from31_ = given30_.clone();
-  let words = js::get(from31_.clone(), js::text("words"));
-  let thread = js::get(from31_.clone(), js::text("thread"));
-  let copied = js::get(from31_.clone(), js::text("copied"));
-  let from32_ = post.clone();
-  let author = js::get(from32_.clone(), js::text("author"));
+fn slip(post: Value, index: Value, given31_: Value) -> Value {
+  let from32_ = given31_.clone();
+  let words = js::get(from32_.clone(), js::text("words"));
+  let thread = js::get(from32_.clone(), js::text("thread"));
+  let copied = js::get(from32_.clone(), js::text("copied"));
+  let from33_ = post.clone();
+  let author = js::get(from33_.clone(), js::text("author"));
   let open = js::both(thread.clone(), || js::same(js::get(thread.clone(), js::text("id")), js::get(post.clone(), js::text("id"))));
   return js::el(js::text("article"), js::object(vec![("id", js::glue(js::list(vec![js::text("slip-"), js::get(post.clone(), js::text("id"))]))), ("class", js::glue(js::list(vec![js::text("slip "), (if js::get(post.clone(), js::text("hidden")).truthy() { js::text("card-hidden") } else { js::text("") }), js::text(" "), (if open.clone().truthy() { js::text("slip-open") } else { js::get(STRIPS(), js::remainder(index.clone(), js::number(3.0))) })]))), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("pick")), ("with", js::list(vec![js::get(post.clone(), js::text("id"))]))])])), ("contextmenu", js::list(vec![js::object(vec![("do", js::text("openMenu")), ("with", js::list(vec![js::get(post.clone(), js::text("id"))]))])]))]))]), js::list(vec![js::el(js::text("div"), js::object(vec![("class", js::text("slip-top"))]), js::list(vec![js::both(author.clone(), || js::el(js::text("div"), js::object(vec![]), js::list(vec![avatar(author.clone(), js::text("avatar-slip")), js::both(js::get(author.clone(), js::text("crowned")), || js::el(js::text("img"), js::object(vec![("class", js::text("crown crown-slip")), ("src", CROWN()), ("alt", js::text(""))]), js::list(vec![])))]))), js::el(js::text("span"), js::object(vec![("class", js::text("slip-name")), ("text", (if author.clone().truthy() { js::get(author.clone(), js::text("name")) } else { js::get(words.clone(), js::text("render.removedAccount")) }))]), js::list(vec![])), js::el(js::text("span"), js::object(vec![("class", js::text("slip-time")), ("title", js::get(post.clone(), js::text("full"))), ("text", js::get(post.clone(), js::text("ago")))]), js::list(vec![]))])), js::el(js::text("p"), js::object(vec![("class", js::text("slip-text")), ("text", js::get(post.clone(), js::text("gist")))]), js::list(vec![])), js::el(js::text("div"), js::object(vec![("class", js::text("slip-marks"))]), js::list(vec![js::both(js::get(post.clone(), js::text("rank")), || js::el(js::text("span"), js::object(vec![("class", js::text("rank")), ("text", js::glue(js::list(vec![js::text("#"), js::get(post.clone(), js::text("rank"))])))]), js::list(vec![]))), js::both(js::get(post.clone(), js::text("pinned")), || js::el(js::text("span"), js::object(vec![("class", js::text("icon slip-icon pinned")), ("text", js::get(ICONS(), js::text("pin"))), ("aria-label", js::get(words.clone(), js::text("render.pinned")))]), js::list(vec![]))), js::both(js::get(post.clone(), js::text("locked")), || js::el(js::text("span"), js::object(vec![("class", js::text("icon slip-icon")), ("text", js::get(ICONS(), js::text("lock"))), ("aria-label", js::get(words.clone(), js::text("threadLock.note")))]), js::list(vec![]))), js::both(js::more(js::get(js::get(post.clone(), js::text("pictures")), js::text("length")), js::number(0.0)), || js::el(js::text("span"), js::object(vec![("class", js::text("icon slip-icon")), ("text", js::get(ICONS(), js::text("image")))]), js::list(vec![]))), js::both(js::get(post.clone(), js::text("poll")), || js::el(js::text("span"), js::object(vec![("class", js::text("icon slip-icon")), ("text", js::get(ICONS(), js::text("poll")))]), js::list(vec![]))), js::both(js::get(post.clone(), js::text("decided")), || js::el(js::text("span"), js::object(vec![("class", js::glue(js::list(vec![js::text("chip decided-"), js::get(post.clone(), js::text("decided"))]))), ("text", js::get(words.clone(), (if js::same(js::get(post.clone(), js::text("decided")), js::text("resolved")).truthy() { js::text("render.resolved") } else { js::text("render.declined") })))]), js::list(vec![]))), js::both(js::different(js::get(post.clone(), js::text("likes")), js::nothing()), || slipCount(js::get(ICONS(), js::text("thumbUp")), js::get(words.clone(), js::text("render.like")), js::get(post.clone(), js::text("likes")))), js::both(js::different(js::get(post.clone(), js::text("replies")), js::nothing()), || slipCount(js::get(ICONS(), js::text("chat")), js::get(words.clone(), js::text("render.replies")), js::get(post.clone(), js::text("replies")))), js::both(js::same(copied.clone(), js::get(post.clone(), js::text("id"))), || js::el(js::text("span"), js::object(vec![("class", js::text("said"))]), js::list(vec![countIcon(js::get(ICONS(), js::text("check"))), js::get(words.clone(), js::text("render.linkCopied"))])))]))]));
 }
@@ -335,21 +351,21 @@ fn tape() -> Value {
   return js::el(js::text("div"), js::object(vec![("class", js::text("tape"))]), js::list(vec![js::el(js::text("div"), js::object(vec![("class", js::text("tape-end"))]), js::list(vec![])), js::el(js::text("div"), js::object(vec![("class", js::text("tape-end"))]), js::list(vec![]))]));
 }
 
-fn introduction(given33_: Value) -> Value {
-  let from34_ = given33_.clone();
-  let words = js::get(from34_.clone(), js::text("words"));
-  let wide = js::get(from34_.clone(), js::text("wide"));
-  let lively = js::get(from34_.clone(), js::text("lively"));
-  let me = js::get(from34_.clone(), js::text("me"));
+fn introduction(given34_: Value) -> Value {
+  let from35_ = given34_.clone();
+  let words = js::get(from35_.clone(), js::text("words"));
+  let wide = js::get(from35_.clone(), js::text("wide"));
+  let lively = js::get(from35_.clone(), js::text("lively"));
+  let me = js::get(from35_.clone(), js::text("me"));
   return js::el(js::text("section"), js::object(vec![("class", (if wide.clone().truthy() { js::text("intro") } else { js::text("intro intro-narrow") }))]), js::list(vec![tape(), js::el(js::text("h1"), js::object(vec![("class", (if wide.clone().truthy() { js::text("intro-title") } else { js::text("intro-title intro-title-narrow") })), ("data-enter", js::both(lively.clone(), || js::text("type"))), ("text", js::get(words.clone(), js::text("feed.introTitle")))]), js::list(vec![])), js::el(js::text("p"), js::object(vec![("class", js::text("intro-text")), ("text", js::get(words.clone(), js::text("intro.welcome")))]), js::list(vec![])), js::both(wide.clone(), || js::el(js::text("div"), js::object(vec![("class", js::text("tags"))]), js::list(vec![js::map(js::list(vec![js::text("intro.interestOnline"), js::text("intro.interestThemes"), js::text("intro.interestFlairs"), js::text("intro.interestBanners"), js::text("intro.interestMore")]), |word: Value, index: Value| -> Value {
     return js::el(js::text("span"), js::object(vec![("class", js::glue(js::list(vec![js::text("tag "), js::fallback(js::get(TAG_LOOKS(), index.clone()), || js::text(""))])))]), js::list(vec![countIcon(js::get(TAG_ICONS(), index.clone())), js::get(words.clone(), word.clone())]));
   })]))), js::both(js::both(js::not(wide.clone()), || js::not(me.clone())), || js::el(js::text("button"), js::object(vec![("class", js::text("button primary panel-button")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openLink")), ("with", js::list(vec![SIGN_IN()]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("signIn"))), js::get(words.clone(), js::text("common.signIn"))]))), js::el(js::text("span"), js::object(vec![("class", (if wide.clone().truthy() { js::text("doodle doodle-wide") } else { js::text("doodle doodle-narrow") })), ("text", js::text(":3"))]), js::list(vec![]))]));
 }
 
-fn door(given35_: Value) -> Value {
-  let from36_ = given35_.clone();
-  let words = js::get(from36_.clone(), js::text("words"));
-  let me = js::get(from36_.clone(), js::text("me"));
+fn door(given36_: Value) -> Value {
+  let from37_ = given36_.clone();
+  let words = js::get(from37_.clone(), js::text("words"));
+  let me = js::get(from37_.clone(), js::text("me"));
   return js::both(js::not(me.clone()), || js::el(js::text("section"), js::object(vec![("class", js::text("panel"))]), js::list(vec![heading(js::get(ICONS(), js::text("chat")), js::get(words.clone(), js::text("auth.doorTitle")), js::text("panel-title")), js::el(js::text("p"), js::object(vec![("class", js::text("muted")), ("text", js::get(words.clone(), js::text("auth.signInBody")))]), js::list(vec![])), js::el(js::text("button"), js::object(vec![("class", js::text("button primary panel-button")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openLink")), ("with", js::list(vec![SIGN_IN()]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("signIn"))), js::get(words.clone(), js::text("common.signIn"))]))])));
 }
 
@@ -357,25 +373,25 @@ fn view(letter: Value, label: Value, picked: Value, id: Value, wide: Value) -> V
   return js::el(js::text("button"), js::object(vec![("class", js::glue(js::list(vec![js::text("view "), (if picked.clone().truthy() { js::text("picked") } else { js::text("") }), js::text(" "), (if wide.clone().truthy() { js::text("") } else { js::text("view-narrow") })]))), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openView")), ("with", js::list(vec![id.clone()]))])]))]))]), js::list(vec![countIcon(letter.clone()), label.clone()]));
 }
 
-fn views(given37_: Value) -> Value {
-  let from38_ = given37_.clone();
-  let words = js::get(from38_.clone(), js::text("words"));
-  let newest = js::get(from38_.clone(), js::text("newest"));
-  let wide = js::get(from38_.clone(), js::text("wide"));
-  let can = js::get(from38_.clone(), js::text("can"));
+fn views(given38_: Value) -> Value {
+  let from39_ = given38_.clone();
+  let words = js::get(from39_.clone(), js::text("words"));
+  let newest = js::get(from39_.clone(), js::text("newest"));
+  let wide = js::get(from39_.clone(), js::text("wide"));
+  let can = js::get(from39_.clone(), js::text("can"));
   return js::both(js::get(can.clone(), js::text("sort")), || js::el(js::text("nav"), js::object(vec![("class", js::text("views")), ("aria-label", js::get(words.clone(), js::text("feed.viewLabel")))]), js::list(vec![view(js::get(ICONS(), js::text("activity")), js::get(words.clone(), js::text("feed.viewActive")), js::not(newest.clone()), js::text("latest"), wide.clone()), view(js::get(ICONS(), js::text("clock")), js::get(words.clone(), js::text("feed.viewNewest")), newest.clone(), js::text("new"), wide.clone())])));
 }
 
 fn posts_(state: Value) -> Value {
-  let from39_ = state.clone();
-  let words = js::get(from39_.clone(), js::text("words"));
-  let status = js::get(from39_.clone(), js::text("status"));
-  let message = js::get(from39_.clone(), js::text("message"));
-  let posts = js::get(from39_.clone(), js::text("posts"));
-  let board = js::get(from39_.clone(), js::text("board"));
-  let hasMore = js::get(from39_.clone(), js::text("hasMore"));
-  let loadingMore = js::get(from39_.clone(), js::text("loadingMore"));
-  let ended = js::get(from39_.clone(), js::text("ended"));
+  let from40_ = state.clone();
+  let words = js::get(from40_.clone(), js::text("words"));
+  let status = js::get(from40_.clone(), js::text("status"));
+  let message = js::get(from40_.clone(), js::text("message"));
+  let posts = js::get(from40_.clone(), js::text("posts"));
+  let board = js::get(from40_.clone(), js::text("board"));
+  let hasMore = js::get(from40_.clone(), js::text("hasMore"));
+  let loadingMore = js::get(from40_.clone(), js::text("loadingMore"));
+  let ended = js::get(from40_.clone(), js::text("ended"));
   if js::same(status.clone(), js::text("loading")).truthy() {
     return nothing(js::get(ICONS(), js::text("loader")), js::get(words.clone(), js::text("common.loading")));
   }
@@ -391,36 +407,36 @@ fn posts_(state: Value) -> Value {
   }), js::both(hasMore.clone(), || js::el(js::text("button"), js::object(vec![("class", js::text("button secondary older")), ("disabled", loadingMore.clone()), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("loadMore")), ("with", js::list(vec![]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("history"))), (if loadingMore.clone().truthy() { js::get(words.clone(), js::text("common.loading")) } else { older.clone() })]))), js::both(ended.clone(), || js::el(js::text("div"), js::object(vec![("class", js::text("end"))]), js::list(vec![js::el(js::text("p"), js::object(vec![("text", js::get(words.clone(), js::text("feed.endOfFeed")))]), js::list(vec![])), js::el(js::text("button"), js::object(vec![("class", js::text("button quiet")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("toTop")), ("with", js::list(vec![]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("arrowUp"))), js::get(words.clone(), js::text("feed.backToTop"))]))])))]);
 }
 
-fn glance(given40_: Value) -> Value {
-  let from41_ = given40_.clone();
-  let words = js::get(from41_.clone(), js::text("words"));
-  let thread = js::get(from41_.clone(), js::text("thread"));
+fn glance(given41_: Value) -> Value {
+  let from42_ = given41_.clone();
+  let words = js::get(from42_.clone(), js::text("words"));
+  let thread = js::get(from42_.clone(), js::text("thread"));
   return js::el(js::text("div"), js::object(vec![("class", js::text("glance")), ("aria-label", js::get(words.clone(), js::text("glance.label")))]), js::list(vec![js::el(js::text("span"), js::object(vec![("class", js::text("said"))]), js::list(vec![countIcon(js::get(ICONS(), js::text("people"))), js::get(thread.clone(), js::text("people"))])), js::both(js::get(thread.clone(), js::text("top")), || js::el(js::text("button"), js::object(vec![("class", js::text("button quiet small-button")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("jumpTo")), ("with", js::list(vec![js::get(js::get(thread.clone(), js::text("top")), js::text("id"))]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("award"))), js::get(js::get(thread.clone(), js::text("top")), js::text("label"))])))]));
 }
 
-fn ways(given42_: Value) -> Value {
-  let from43_ = given42_.clone();
-  let words = js::get(from43_.clone(), js::text("words"));
-  let thread = js::get(from43_.clone(), js::text("thread"));
-  let from44_ = thread.clone();
-  let enough = js::get(from44_.clone(), js::text("enough"));
-  let byAuthor = js::get(from44_.clone(), js::text("byAuthor"));
-  let listed = js::get(from44_.clone(), js::text("listed"));
-  let jumping = js::get(from44_.clone(), js::text("jumping"));
-  let entries = js::get(from44_.clone(), js::text("entries"));
-  return js::list(vec![js::both(js::either(js::either(enough.clone(), || byAuthor.clone()), || listed.clone()), || js::el(js::text("nav"), js::object(vec![("class", js::text("jumps")), ("aria-label", js::get(words.clone(), js::text("outline.label")))]), js::list(vec![js::el(js::text("button"), js::object(vec![("class", (if jumping.clone().truthy() { js::text("button quiet small-button button-open") } else { js::text("button quiet small-button") })), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("toggleJumps")), ("with", js::list(vec![]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("compass"))), js::get(words.clone(), js::text("outline.toggle"))])), js::both(jumping.clone(), || js::el(js::text("div"), js::object(vec![("class", js::text("views"))]), js::list(vec![js::both(enough.clone(), || js::el(js::text("button"), js::object(vec![("class", js::text("button quiet small-button")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("jumpToLatest")), ("with", js::list(vec![]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("arrowDown"))), js::get(words.clone(), js::text("post.latestReply"))]))), js::both(byAuthor.clone(), || js::el(js::text("button"), js::object(vec![("class", js::text("button quiet small-button")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("jumpToAuthor")), ("with", js::list(vec![]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("personRound"))), js::get(words.clone(), js::text("post.nextAuthorReply"))]))), js::both(enough.clone(), || js::el(js::text("button"), js::object(vec![("class", js::text("button quiet small-button")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("jumpTo")), ("with", js::list(vec![js::get(js::get(thread.clone(), js::text("post")), js::text("id"))]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("arrowUp"))), js::get(words.clone(), js::text("post.firstPost"))])))]))), js::both(js::more(js::get(entries.clone(), js::text("length")), js::number(0.0)), || js::el(js::text("div"), js::object(vec![("class", js::text("entries"))]), js::list(vec![js::map(entries.clone(), |given45_: Value, unused1_: Value| -> Value {
-    let from46_ = given45_.clone();
-    let id = js::get(from46_.clone(), js::text("id"));
-    let name = js::get(from46_.clone(), js::text("name"));
-    let ago = js::get(from46_.clone(), js::text("ago"));
+fn ways(given43_: Value) -> Value {
+  let from44_ = given43_.clone();
+  let words = js::get(from44_.clone(), js::text("words"));
+  let thread = js::get(from44_.clone(), js::text("thread"));
+  let from45_ = thread.clone();
+  let enough = js::get(from45_.clone(), js::text("enough"));
+  let byAuthor = js::get(from45_.clone(), js::text("byAuthor"));
+  let listed = js::get(from45_.clone(), js::text("listed"));
+  let jumping = js::get(from45_.clone(), js::text("jumping"));
+  let entries = js::get(from45_.clone(), js::text("entries"));
+  return js::list(vec![js::both(js::either(js::either(enough.clone(), || byAuthor.clone()), || listed.clone()), || js::el(js::text("nav"), js::object(vec![("class", js::text("jumps")), ("aria-label", js::get(words.clone(), js::text("outline.label")))]), js::list(vec![js::el(js::text("button"), js::object(vec![("class", (if jumping.clone().truthy() { js::text("button quiet small-button button-open") } else { js::text("button quiet small-button") })), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("toggleJumps")), ("with", js::list(vec![]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("compass"))), js::get(words.clone(), js::text("outline.toggle"))])), js::both(jumping.clone(), || js::el(js::text("div"), js::object(vec![("class", js::text("views"))]), js::list(vec![js::both(enough.clone(), || js::el(js::text("button"), js::object(vec![("class", js::text("button quiet small-button")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("jumpToLatest")), ("with", js::list(vec![]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("arrowDown"))), js::get(words.clone(), js::text("post.latestReply"))]))), js::both(byAuthor.clone(), || js::el(js::text("button"), js::object(vec![("class", js::text("button quiet small-button")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("jumpToAuthor")), ("with", js::list(vec![]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("personRound"))), js::get(words.clone(), js::text("post.nextAuthorReply"))]))), js::both(enough.clone(), || js::el(js::text("button"), js::object(vec![("class", js::text("button quiet small-button")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("jumpTo")), ("with", js::list(vec![js::get(js::get(thread.clone(), js::text("post")), js::text("id"))]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("arrowUp"))), js::get(words.clone(), js::text("post.firstPost"))])))]))), js::both(js::more(js::get(entries.clone(), js::text("length")), js::number(0.0)), || js::el(js::text("div"), js::object(vec![("class", js::text("entries"))]), js::list(vec![js::map(entries.clone(), |given46_: Value, unused1_: Value| -> Value {
+    let from47_ = given46_.clone();
+    let id = js::get(from47_.clone(), js::text("id"));
+    let name = js::get(from47_.clone(), js::text("name"));
+    let ago = js::get(from47_.clone(), js::text("ago"));
     return js::el(js::text("button"), js::object(vec![("class", (if js::same(js::get(thread.clone(), js::text("at")), id.clone()).truthy() { js::text("entry entry-here") } else { js::text("entry") })), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("jumpTo")), ("with", js::list(vec![id.clone()]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("chat"))), js::el(js::text("span"), js::object(vec![("class", js::text("reply-name")), ("text", name.clone())]), js::list(vec![])), js::el(js::text("span"), js::object(vec![("class", js::text("time")), ("text", ago.clone())]), js::list(vec![]))]));
   })])))])))]);
 }
 
-fn filterBox(given47_: Value) -> Value {
-  let from48_ = given47_.clone();
-  let words = js::get(from48_.clone(), js::text("words"));
-  let thread = js::get(from48_.clone(), js::text("thread"));
+fn filterBox(given48_: Value) -> Value {
+  let from49_ = given48_.clone();
+  let words = js::get(from49_.clone(), js::text("words"));
+  let thread = js::get(from49_.clone(), js::text("thread"));
   return js::el(js::text("div"), js::object(vec![("class", js::text("filter")), ("aria-label", js::get(words.clone(), js::text("replyFilter.label")))]), js::list(vec![js::el(js::text("div"), js::object(vec![("class", js::text("search"))]), js::list(vec![js::el(js::text("input"), js::object(vec![("class", js::text("box grow")), ("name", js::text("filter")), ("type", js::text("search")), ("aria-label", js::get(words.clone(), js::text("replyFilter.label"))), ("placeholder", js::get(words.clone(), js::text("replyFilter.placeholder"))), ("value", js::get(js::get(thread.clone(), js::text("filter")), js::text("text"))), ("on", js::object(vec![("input", js::list(vec![js::object(vec![("do", js::text("typed")), ("with", js::list(vec![js::text("filter")]))])]))]))]), js::list(vec![])), js::both(js::get(js::get(thread.clone(), js::text("filter")), js::text("matches")), || js::el(js::text("button"), js::object(vec![("class", js::text("button quiet")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("clearFilter")), ("with", js::list(vec![]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("cross"))), js::get(words.clone(), js::text("replyFilter.clear"))])))])), js::both(js::get(js::get(thread.clone(), js::text("filter")), js::text("matches")), || js::el(js::text("p"), js::object(vec![("class", js::text("muted small")), ("text", js::get(js::get(thread.clone(), js::text("filter")), js::text("matches")))]), js::list(vec![])))]));
 }
 
@@ -431,19 +447,19 @@ fn answer(one: Value, index: Value, state: Value) -> Value {
 }
 
 fn conversation(state: Value) -> Value {
-  let from49_ = state.clone();
-  let words = js::get(from49_.clone(), js::text("words"));
-  let thread = js::get(from49_.clone(), js::text("thread"));
-  let wide = js::get(from49_.clone(), js::text("wide"));
-  let from50_ = thread.clone();
-  let slow = js::get(from50_.clone(), js::text("slow"));
-  let locked = js::get(from50_.clone(), js::text("locked"));
-  let any = js::get(from50_.clone(), js::text("any"));
-  let filter = js::get(from50_.clone(), js::text("filter"));
-  let all = js::get(from50_.clone(), js::text("replies"));
-  let news = js::get(from50_.clone(), js::text("news"));
-  let hasOlder = js::get(from50_.clone(), js::text("hasOlder"));
-  let loadingOlder = js::get(from50_.clone(), js::text("loadingOlder"));
+  let from50_ = state.clone();
+  let words = js::get(from50_.clone(), js::text("words"));
+  let thread = js::get(from50_.clone(), js::text("thread"));
+  let wide = js::get(from50_.clone(), js::text("wide"));
+  let from51_ = thread.clone();
+  let slow = js::get(from51_.clone(), js::text("slow"));
+  let locked = js::get(from51_.clone(), js::text("locked"));
+  let any = js::get(from51_.clone(), js::text("any"));
+  let filter = js::get(from51_.clone(), js::text("filter"));
+  let all = js::get(from51_.clone(), js::text("replies"));
+  let news = js::get(from51_.clone(), js::text("news"));
+  let hasOlder = js::get(from51_.clone(), js::text("hasOlder"));
+  let loadingOlder = js::get(from51_.clone(), js::text("loadingOlder"));
   if js::not(any.clone()).truthy() {
     return js::list(vec![js::both(locked.clone(), || note(js::get(ICONS(), js::text("lock")), js::get(words.clone(), js::text("threadLock.note")), js::text(""))), heading(js::get(ICONS(), js::text("chats")), js::get(words.clone(), js::text("post.repliesTitle")), js::text("heading")), nothing(js::get(ICONS(), js::text("chats")), js::get(words.clone(), js::text("post.noReplies")))]);
   }
@@ -462,20 +478,24 @@ fn formatHelp(words: Value) -> Value {
   }), js::el(js::text("p"), js::object(vec![("class", js::text("muted small")), ("text", js::get(words.clone(), js::text("format.note")))]), js::list(vec![]))]));
 }
 
-fn toolbar(name: Value, given51_: Value) -> Value {
-  let from52_ = given51_.clone();
-  let words = js::get(from52_.clone(), js::text("words"));
-  let touch = js::get(from52_.clone(), js::text("touch"));
-  let helping = js::get(from52_.clone(), js::text("formatHelp"));
-  return js::list(vec![js::el(js::text("div"), js::object(vec![("class", js::text("tools")), ("role", js::text("toolbar")), ("aria-label", js::get(words.clone(), js::text("composer.toolbarLabel")))]), js::list(vec![js::map(FORMATS(), |one: Value, unused1_: Value| -> Value {
+fn toolbar(given52_: Value, given54_: Value) -> Value {
+  let from53_ = given52_.clone();
+  let name = js::get(from53_.clone(), js::text("name"));
+  let emoji = js::get(from53_.clone(), js::text("emoji"));
+  let saved = js::get(from53_.clone(), js::text("saved"));
+  let from55_ = given54_.clone();
+  let words = js::get(from55_.clone(), js::text("words"));
+  let touch = js::get(from55_.clone(), js::text("touch"));
+  let helping = js::get(from55_.clone(), js::text("formatHelp"));
+  return js::list(vec![js::el(js::text("div"), js::object(vec![("class", (if touch.clone().truthy() { js::text("tools-touch") } else { js::text("tools") })), ("data-place", (if touch.clone().truthy() { js::glue(js::list(vec![js::text("tools-"), name.clone()])) } else { js::nothing() })), ("role", js::text("toolbar")), ("aria-label", js::get(words.clone(), js::text("composer.toolbarLabel")))]), js::list(vec![js::map(FORMATS(), |one: Value, unused1_: Value| -> Value {
     return js::el(js::text("button"), js::object(vec![("class", (if touch.clone().truthy() { js::text("button quiet tool tool-touch") } else { js::text("button quiet tool") })), ("aria-label", js::get(words.clone(), js::get(one.clone(), js::text("word")))), ("title", js::get(words.clone(), js::get(one.clone(), js::text("word")))), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("format")), ("with", js::list(vec![name.clone(), js::get(one.clone(), js::text("kind"))]))])]))]))]), js::list(vec![icon(js::get(one.clone(), js::text("icon")))]));
-  }), js::el(js::text("button"), js::object(vec![("class", (if touch.clone().truthy() { js::text("button quiet tool-words tool-words-touch") } else { js::text("button quiet tool-words") })), ("aria-expanded", helping.clone()), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("formatHelp")), ("with", js::list(vec![]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("question"))), js::get(words.clone(), js::text("format.summary"))]))])), js::both(helping.clone(), || formatHelp(words.clone()))]);
+  }), js::both(emoji.clone(), || js::el(js::text("button"), js::object(vec![("class", (if touch.clone().truthy() { js::text("button quiet tool tool-touch") } else { js::text("button quiet tool") })), ("aria-label", js::get(words.clone(), js::text("emojiPicker.open"))), ("title", js::get(words.clone(), js::text("emojiPicker.open"))), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openEmoji")), ("with", js::list(vec![name.clone()]))])]))]))]), js::list(vec![icon(js::get(ICONS(), js::text("smile")))]))), js::both(saved.clone(), || js::el(js::text("button"), js::object(vec![("class", (if touch.clone().truthy() { js::text("button quiet tool tool-touch") } else { js::text("button quiet tool") })), ("aria-label", js::get(words.clone(), js::text("modules.label.cannedReplies"))), ("title", js::get(words.clone(), js::text("cannedReplies.tooltip"))), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openSaved")), ("with", js::list(vec![name.clone()]))])]))]))]), js::list(vec![icon(js::get(ICONS(), js::text("clipboard")))]))), js::el(js::text("button"), js::object(vec![("class", (if touch.clone().truthy() { js::text("button quiet tool-words tool-words-touch") } else { js::text("button quiet tool-words") })), ("aria-expanded", helping.clone()), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("formatHelp")), ("with", js::list(vec![]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("question"))), js::get(words.clone(), js::text("format.summary"))]))])), js::both(helping.clone(), || formatHelp(words.clone()))]);
 }
 
-fn nameList(name: Value, names: Value, given53_: Value) -> Value {
-  let from54_ = given53_.clone();
-  let words = js::get(from54_.clone(), js::text("words"));
-  let touch = js::get(from54_.clone(), js::text("touch"));
+fn nameList(name: Value, names: Value, given56_: Value) -> Value {
+  let from57_ = given56_.clone();
+  let words = js::get(from57_.clone(), js::text("words"));
+  let touch = js::get(from57_.clone(), js::text("touch"));
   return js::el(js::text("div"), js::object(vec![("class", js::text("names")), ("role", js::text("listbox")), ("aria-label", js::get(words.clone(), js::text("mentions.listLabel")))]), js::list(vec![js::map(names.clone(), |one: Value, unused1_: Value| -> Value {
     return js::el(js::text("button"), js::object(vec![("class", (if js::both(js::get(one.clone(), js::text("here")), || js::not(touch.clone())).truthy() { js::text("menu-item picked") } else { js::text("menu-item") })), ("role", js::text("option")), ("aria-selected", js::get(one.clone(), js::text("here"))), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("mention")), ("with", js::list(vec![name.clone(), js::get(one.clone(), js::text("name"))]))])]))]))]), js::list(vec![icon(js::get(ICONS(), js::text("person"))), js::get(one.clone(), js::text("name"))]));
   })]));
@@ -485,14 +505,18 @@ fn DEADLINES() -> Value {
   return js::list(vec![js::object(vec![("seconds", js::number(0.0)), ("word", js::text("polls.deadlineNone"))]), js::object(vec![("seconds", js::number(3600.0)), ("word", js::text("polls.deadlineHour"))]), js::object(vec![("seconds", js::number(86400.0)), ("word", js::text("polls.deadlineDay"))]), js::object(vec![("seconds", js::number(604800.0)), ("word", js::text("polls.deadlineWeek"))]), js::object(vec![("seconds", js::number(2592000.0)), ("word", js::text("polls.deadlineMonth"))])]);
 }
 
+fn EMOJI_GROUPS() -> Value {
+  return js::object(vec![("recent", js::text("emojiPicker.group.recent")), ("results", js::text("emojiPicker.group.results")), ("smileys", js::text("emojiPicker.group.smileys")), ("people", js::text("emojiPicker.group.people")), ("animals", js::text("emojiPicker.group.animals")), ("food", js::text("emojiPicker.group.food")), ("travel", js::text("emojiPicker.group.travel")), ("activities", js::text("emojiPicker.group.activities")), ("objects", js::text("emojiPicker.group.objects")), ("symbols", js::text("emojiPicker.group.symbols")), ("flags", js::text("emojiPicker.group.flags"))]);
+}
+
 fn POLL_OPTIONS() -> Value {
   return js::list(vec![js::text("shell.pollOption1"), js::text("shell.pollOption2"), js::text("shell.pollOption3"), js::text("shell.pollOption4")]);
 }
 
-fn pollPreview(given55_: Value) -> Value {
-  let from56_ = given55_.clone();
-  let question = js::get(from56_.clone(), js::text("question"));
-  let options = js::get(from56_.clone(), js::text("options"));
+fn pollPreview(given58_: Value) -> Value {
+  let from59_ = given58_.clone();
+  let question = js::get(from59_.clone(), js::text("question"));
+  let options = js::get(from59_.clone(), js::text("options"));
   return js::el(js::text("div"), js::object(vec![("class", js::text("poll"))]), js::list(vec![js::el(js::text("div"), js::object(vec![("class", js::text("poll-question"))]), js::list(vec![icon(js::get(ICONS(), js::text("poll"))), js::el(js::text("p"), js::object(vec![("class", js::text("grow")), ("text", question.clone())]), js::list(vec![]))])), js::map(options.clone(), |option: Value, unused1_: Value| -> Value {
     return js::el(js::text("div"), js::object(vec![("class", js::text("poll-row"))]), js::list(vec![js::el(js::text("div"), js::object(vec![("class", js::text("poll-mark"))]), js::list(vec![])), js::el(js::text("span"), js::object(vec![("text", option.clone())]), js::list(vec![]))]));
   })]));
@@ -514,78 +538,99 @@ fn extras(name: Value, attached: Value, words: Value) -> Value {
   return js::list(vec![js::both(js::either(js::more(js::get(js::get(attached.clone(), js::text("pictures")), js::text("length")), js::number(0.0)), || js::more(js::get(js::get(attached.clone(), js::text("gifs")), js::text("length")), js::number(0.0))), || thumbs(name.clone(), attached.clone(), words.clone())), js::both(js::get(attached.clone(), js::text("poll")), || js::el(js::text("div"), js::object(vec![("class", js::text("filter"))]), js::list(vec![pollPreview(js::get(attached.clone(), js::text("poll"))), js::el(js::text("div"), js::object(vec![("class", js::text("buttons"))]), js::list(vec![js::el(js::text("span"), js::object(vec![("class", js::text("muted small")), ("text", js::get(words.clone(), js::text("composer.pollAttached")))]), js::list(vec![])), js::el(js::text("button"), js::object(vec![("class", js::text("button quiet small-button")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("dropPoll")), ("with", js::list(vec![]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("trash"))), js::get(words.clone(), js::text("common.remove"))]))]))]))), js::both(js::get(attached.clone(), js::text("preparing")), || js::el(js::text("div"), js::object(vec![("class", js::text("said"))]), js::list(vec![countIcon(js::get(ICONS(), js::text("loader"))), js::get(words.clone(), js::text("common.loading"))]))), js::both(js::get(attached.clone(), js::text("trouble")), || note(js::get(ICONS(), js::text("warning")), js::get(attached.clone(), js::text("trouble")), js::text("note-red"))), js::both(js::get(attached.clone(), js::text("said")), || note(js::get(ICONS(), js::text("check")), js::get(attached.clone(), js::text("said")), js::text(""))), js::el(js::text("div"), js::object(vec![("class", js::text("buttons"))]), js::list(vec![js::el(js::text("button"), js::object(vec![("class", js::text("button quiet small-button")), ("disabled", js::not(js::get(attached.clone(), js::text("free")))), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("pickPictures")), ("with", js::list(vec![name.clone()]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("paperclip"))), js::get(words.clone(), js::text("composer.attachImagesLabel"))])), js::both(js::get(attached.clone(), js::text("gallery")), || js::el(js::text("button"), js::object(vec![("class", js::text("button quiet small-button")), ("disabled", js::not(js::get(attached.clone(), js::text("free")))), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openGallery")), ("with", js::list(vec![name.clone()]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("images"))), js::get(words.clone(), js::text("composer.gallery"))]))), js::both(js::both(js::get(attached.clone(), js::text("polls")), || js::not(js::get(attached.clone(), js::text("poll")))), || js::el(js::text("button"), js::object(vec![("class", js::text("button quiet small-button")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openPoll")), ("with", js::list(vec![]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("poll"))), js::get(words.clone(), js::text("composer.pollLabel"))])))])), js::el(js::text("p"), js::object(vec![("class", js::text("muted small")), ("text", js::get(attached.clone(), js::text("note")))]), js::list(vec![]))]);
 }
 
-fn writeBox(given57_: Value, label: Value, state: Value) -> Value {
-  let from58_ = given57_.clone();
-  let name = js::get(from58_.clone(), js::text("name"));
-  let text = js::get(from58_.clone(), js::text("text"));
-  let count = js::get(from58_.clone(), js::text("count"));
-  let full = js::get(from58_.clone(), js::text("full"));
-  let why = js::get(from58_.clone(), js::text("trouble"));
-  let report = js::get(from58_.clone(), js::text("report"));
-  let attached = js::get(from58_.clone(), js::text("attached"));
-  let names = js::get(from58_.clone(), js::text("names"));
-  return js::list(vec![js::both(js::not(report.clone()), || toolbar(name.clone(), state.clone())), js::el(js::text("textarea"), js::object(vec![("class", js::text("box write-box")), ("name", name.clone()), ("aria-label", label.clone()), ("placeholder", label.clone()), ("value", text.clone()), ("on", js::object(vec![("input", js::list(vec![js::object(vec![("do", js::text("typed")), ("with", js::list(vec![name.clone()]))])])), ("enter", js::list(vec![js::object(vec![("do", js::text("send")), ("with", js::list(vec![name.clone()]))])]))]))]), js::list(vec![])), js::both(js::more(js::get(names.clone(), js::text("length")), js::number(0.0)), || nameList(name.clone(), names.clone(), state.clone())), js::el(js::text("p"), js::object(vec![("class", (if full.clone().truthy() { js::text("small too-long") } else { js::text("muted small") })), ("text", count.clone())]), js::list(vec![])), js::both(attached.clone(), || extras(name.clone(), attached.clone(), js::get(state.clone(), js::text("words")))), js::both(js::both(js::get(state.clone(), js::text("wide")), || js::not(js::get(state.clone(), js::text("touch")))), || js::el(js::text("p"), js::object(vec![("class", js::text("muted small")), ("text", js::get(js::get(state.clone(), js::text("words")), js::text("composer.sendShortcut")))]), js::list(vec![]))), js::both(why.clone(), || note(js::get(ICONS(), js::text("warning")), why.clone(), js::text("note-red")))]);
+fn aside(letter: Value, text: Value, look: Value, button: Value) -> Value {
+  return js::el(js::text("div"), js::object(vec![("class", js::glue(js::list(vec![js::text("note "), look.clone()])))]), js::list(vec![icon(letter.clone()), js::el(js::text("div"), js::object(vec![("class", js::text("aside grow"))]), js::list(vec![js::el(js::text("p"), js::object(vec![("text", text.clone())]), js::list(vec![])), button.clone()]))]));
 }
 
-fn sendButton(given59_: Value, letter: Value, label: Value, words: Value) -> Value {
-  let from60_ = given59_.clone();
-  let name = js::get(from60_.clone(), js::text("name"));
-  let empty = js::get(from60_.clone(), js::text("empty"));
-  let full = js::get(from60_.clone(), js::text("full"));
-  let busy = js::get(from60_.clone(), js::text("busy"));
+fn capsNote(name: Value, caps: Value, words: Value) -> Value {
+  return (if js::same(caps.clone(), js::text("loud")).truthy() { aside(js::get(ICONS(), js::text("capitals")), js::get(words.clone(), js::text("capsGuard.notice")), js::text(""), js::el(js::text("button"), js::object(vec![("class", js::text("button quiet small-button")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("lowerCaps")), ("with", js::list(vec![name.clone()]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("capitals"))), js::get(words.clone(), js::text("capsGuard.fix"))]))) } else { aside(js::get(ICONS(), js::text("check")), js::get(words.clone(), js::text("capsGuard.lowered")), js::text(""), js::el(js::text("button"), js::object(vec![("class", js::text("button quiet small-button")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("undoCaps")), ("with", js::list(vec![]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("undo"))), js::get(words.clone(), js::text("capsGuard.undo"))]))) });
+}
+
+fn hintNote(given60_: Value, words: Value) -> Value {
+  let from61_ = given60_.clone();
+  let post = js::get(from61_.clone(), js::text("post"));
+  let text = js::get(from61_.clone(), js::text("text"));
+  let urgent = js::get(from61_.clone(), js::text("urgent"));
+  return aside((if urgent.clone().truthy() { js::get(ICONS(), js::text("warning")) } else { js::get(ICONS(), js::text("lightbulb")) }), text.clone(), (if urgent.clone().truthy() { js::text("note-red") } else { js::text("") }), js::el(js::text("button"), js::object(vec![("class", js::text("button quiet small-button")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("dismissHint")), ("with", js::list(vec![post.clone()]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("check"))), js::get(words.clone(), js::text("composerMessages.dismiss"))])));
+}
+
+fn writeBox(given62_: Value, label: Value, state: Value) -> Value {
+  let from63_ = given62_.clone();
+  let name = js::get(from63_.clone(), js::text("name"));
+  let text = js::get(from63_.clone(), js::text("text"));
+  let count = js::get(from63_.clone(), js::text("count"));
+  let full = js::get(from63_.clone(), js::text("full"));
+  let why = js::get(from63_.clone(), js::text("trouble"));
+  let report = js::get(from63_.clone(), js::text("report"));
+  let attached = js::get(from63_.clone(), js::text("attached"));
+  let names = js::get(from63_.clone(), js::text("names"));
+  let caps = js::get(from63_.clone(), js::text("caps"));
+  let hint = js::get(from63_.clone(), js::text("hint"));
+  let template = js::get(from63_.clone(), js::text("template"));
+  let emoji = js::get(from63_.clone(), js::text("emoji"));
+  let saved = js::get(from63_.clone(), js::text("saved"));
+  return js::list(vec![js::both(hint.clone(), || hintNote(hint.clone(), js::get(state.clone(), js::text("words")))), js::both(js::not(report.clone()), || toolbar(js::object(vec![("name", name.clone()), ("emoji", emoji.clone()), ("saved", saved.clone())]), state.clone())), js::el(js::text("textarea"), js::object(vec![("class", js::text("box write-box")), ("name", name.clone()), ("aria-label", label.clone()), ("placeholder", label.clone()), ("value", text.clone()), ("on", js::object(vec![("input", js::list(vec![js::object(vec![("do", js::text("typed")), ("with", js::list(vec![name.clone()]))])])), ("enter", js::list(vec![js::object(vec![("do", js::text("send")), ("with", js::list(vec![name.clone()]))])]))]))]), js::list(vec![])), js::both(js::more(js::get(names.clone(), js::text("length")), js::number(0.0)), || nameList(name.clone(), names.clone(), state.clone())), js::el(js::text("p"), js::object(vec![("class", (if full.clone().truthy() { js::text("small too-long") } else { js::text("muted small") })), ("text", count.clone())]), js::list(vec![])), js::both(caps.clone(), || capsNote(name.clone(), caps.clone(), js::get(state.clone(), js::text("words")))), js::both(template.clone(), || js::el(js::text("div"), js::object(vec![("class", js::text("buttons"))]), js::list(vec![js::el(js::text("button"), js::object(vec![("class", js::text("button quiet small-button")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("startOver")), ("with", js::list(vec![]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("undo"))), js::get(js::get(state.clone(), js::text("words")), js::text("boardTemplates.reset"))]))]))), js::both(attached.clone(), || extras(name.clone(), attached.clone(), js::get(state.clone(), js::text("words")))), js::both(js::both(js::get(state.clone(), js::text("wide")), || js::not(js::get(state.clone(), js::text("touch")))), || js::el(js::text("p"), js::object(vec![("class", js::text("muted small")), ("text", js::get(js::get(state.clone(), js::text("words")), js::text("composer.sendShortcut")))]), js::list(vec![]))), js::both(why.clone(), || note(js::get(ICONS(), js::text("warning")), why.clone(), js::text("note-red")))]);
+}
+
+fn sendButton(given64_: Value, letter: Value, label: Value, words: Value) -> Value {
+  let from65_ = given64_.clone();
+  let name = js::get(from65_.clone(), js::text("name"));
+  let empty = js::get(from65_.clone(), js::text("empty"));
+  let full = js::get(from65_.clone(), js::text("full"));
+  let busy = js::get(from65_.clone(), js::text("busy"));
   return js::el(js::text("button"), js::object(vec![("class", js::text("button primary")), ("disabled", js::either(js::either(empty.clone(), || full.clone()), || busy.clone())), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("send")), ("with", js::list(vec![name.clone()]))])]))]))]), js::list(vec![countIcon((if busy.clone().truthy() { js::get(ICONS(), js::text("loader")) } else { letter.clone() })), (if busy.clone().truthy() { js::get(words.clone(), js::text("common.loading")) } else { label.clone() })]));
 }
 
 fn writingAbout(state: Value) -> Value {
-  let from61_ = state.clone();
-  let words = js::get(from61_.clone(), js::text("words"));
-  let about = js::get(from61_.clone(), js::text("about"));
-  let wide = js::get(from61_.clone(), js::text("wide"));
+  let from66_ = state.clone();
+  let words = js::get(from66_.clone(), js::text("words"));
+  let about = js::get(from66_.clone(), js::text("about"));
+  let wide = js::get(from66_.clone(), js::text("wide"));
   return js::el(js::text("div"), js::object(vec![("class", (if wide.clone().truthy() { js::text("forums forums-wide") } else { js::text("forums") }))]), js::list(vec![js::both(js::get(about.clone(), js::text("report")), || js::el(js::text("p"), js::object(vec![("class", js::text("muted")), ("text", js::get(words.clone(), js::text("shell.reportIntro")))]), js::list(vec![]))), writeBox(about.clone(), js::get(words.clone(), (if js::get(about.clone(), js::text("report")).truthy() { js::text("shell.reportReason") } else { js::text("render.editPostLabel") })), state.clone()), js::el(js::text("div"), js::object(vec![("class", js::text("buttons"))]), js::list(vec![sendButton(about.clone(), (if js::get(about.clone(), js::text("report")).truthy() { js::get(ICONS(), js::text("flag")) } else { js::get(ICONS(), js::text("check")) }), js::get(words.clone(), (if js::get(about.clone(), js::text("report")).truthy() { js::text("shell.reportSend") } else { js::text("common.save") })), words.clone()), js::el(js::text("button"), js::object(vec![("class", js::text("button quiet")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("goBack")), ("with", js::list(vec![]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("cross"))), js::get(words.clone(), js::text("common.cancel"))]))])), js::both(js::get(about.clone(), js::text("report")), || js::el(js::text("button"), js::object(vec![("class", js::text("menu-item")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openOutside")), ("with", js::list(vec![js::get(about.clone(), js::text("removal"))]))])]))]))]), js::list(vec![icon(js::get(ICONS(), js::text("shield"))), js::el(js::text("p"), js::object(vec![("class", js::text("small grow")), ("text", js::get(words.clone(), js::text("shell.reportTakeItDown")))]), js::list(vec![]))]))), js::both(js::both(js::get(about.clone(), js::text("report")), || js::get(about.clone(), js::text("illegal"))), || js::el(js::text("button"), js::object(vec![("class", js::text("menu-item")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openOutside")), ("with", js::list(vec![js::get(about.clone(), js::text("illegal"))]))])]))]))]), js::list(vec![icon(js::get(ICONS(), js::text("scale"))), js::el(js::text("p"), js::object(vec![("class", js::text("small grow")), ("text", js::get(words.clone(), js::text("dsaReports.reason")))]), js::list(vec![]))])))]));
 }
 
-fn question(given62_: Value) -> Value {
-  let from63_ = given62_.clone();
-  let words = js::get(from63_.clone(), js::text("words"));
-  let asking = js::get(from63_.clone(), js::text("asking"));
-  return js::el(js::text("div"), js::object(vec![("class", js::text("cover"))]), js::list(vec![js::el(js::text("section"), js::object(vec![("class", js::text("panel warning")), ("aria-label", js::get(asking.clone(), js::text("title")))]), js::list(vec![heading(js::get(ICONS(), js::text("warning")), js::get(asking.clone(), js::text("title")), js::text("panel-title")), js::both(js::get(asking.clone(), js::text("body")), || js::el(js::text("p"), js::object(vec![("text", js::get(asking.clone(), js::text("body")))]), js::list(vec![]))), js::el(js::text("div"), js::object(vec![("class", js::text("buttons"))]), js::list(vec![js::el(js::text("button"), js::object(vec![("class", js::text("button danger")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("yes")), ("with", js::list(vec![]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("trash"))), js::get(asking.clone(), js::text("yes"))])), js::el(js::text("button"), js::object(vec![("class", js::text("button quiet")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("goBack")), ("with", js::list(vec![]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("cross"))), js::get(words.clone(), js::text("common.cancel"))]))]))]))]));
+fn question(given67_: Value) -> Value {
+  let from68_ = given67_.clone();
+  let words = js::get(from68_.clone(), js::text("words"));
+  let asking = js::get(from68_.clone(), js::text("asking"));
+  return js::el(js::text("div"), js::object(vec![("class", js::text("cover"))]), js::list(vec![js::el(js::text("section"), js::object(vec![("class", js::text("panel warning")), ("aria-label", js::get(asking.clone(), js::text("title")))]), js::list(vec![heading(js::get(ICONS(), js::text("warning")), js::get(asking.clone(), js::text("title")), js::text("panel-title")), js::both(js::get(asking.clone(), js::text("body")), || js::el(js::text("p"), js::object(vec![("text", js::get(asking.clone(), js::text("body")))]), js::list(vec![]))), js::el(js::text("div"), js::object(vec![("class", js::text("buttons"))]), js::list(vec![js::el(js::text("button"), js::object(vec![("class", js::text("button danger")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("yes")), ("with", js::list(vec![]))])]))]))]), js::list(vec![countIcon((if js::get(asking.clone(), js::text("undo")).truthy() { js::get(ICONS(), js::text("undo")) } else { js::get(ICONS(), js::text("trash")) })), js::get(asking.clone(), js::text("yes"))])), js::el(js::text("button"), js::object(vec![("class", js::text("button quiet")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("goBack")), ("with", js::list(vec![]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("cross"))), js::get(words.clone(), js::text("common.cancel"))]))]))]))]));
 }
 
-fn questions(given64_: Value) -> Value {
-  let from65_ = given64_.clone();
-  let words = js::get(from65_.clone(), js::text("words"));
+fn questions(given69_: Value) -> Value {
+  let from70_ = given69_.clone();
+  let words = js::get(from70_.clone(), js::text("words"));
   return js::el(js::text("div"), js::object(vec![("class", js::text("forums"))]), js::list(vec![js::el(js::text("p"), js::object(vec![("class", js::text("bold")), ("text", js::get(words.clone(), js::text("facts.title")))]), js::list(vec![])), js::el(js::text("p"), js::object(vec![("class", js::text("muted")), ("text", js::get(words.clone(), js::text("facts.lede")))]), js::list(vec![])), js::el(js::text("div"), js::object(vec![("class", js::text("buttons"))]), js::list(vec![js::el(js::text("button"), js::object(vec![("class", js::text("button primary")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openOutside")), ("with", js::list(vec![HOME()]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("open"))), js::get(words.clone(), js::text("account.answerThere"))]))]))]));
 }
 
 fn replyBox(state: Value) -> Value {
-  let from66_ = state.clone();
-  let words = js::get(from66_.clone(), js::text("words"));
-  let thread = js::get(from66_.clone(), js::text("thread"));
-  let asked = js::get(from66_.clone(), js::text("asked"));
-  let from67_ = thread.clone();
-  let write = js::get(from67_.clone(), js::text("write"));
+  let from71_ = state.clone();
+  let words = js::get(from71_.clone(), js::text("words"));
+  let thread = js::get(from71_.clone(), js::text("thread"));
+  let asked = js::get(from71_.clone(), js::text("asked"));
+  let from72_ = thread.clone();
+  let write = js::get(from72_.clone(), js::text("write"));
   return js::el(js::text("section"), js::object(vec![("id", js::text("write")), ("class", js::text("panel panel-wide"))]), js::list(vec![heading(js::get(ICONS(), js::text("reply")), js::get(words.clone(), js::text("common.reply")), js::text("panel-title")), js::both(asked.clone(), || questions(state.clone())), js::both(js::both(js::not(asked.clone()), || js::get(write.clone(), js::text("to"))), || js::el(js::text("div"), js::object(vec![("class", js::text("answering"))]), js::list(vec![countIcon(js::get(ICONS(), js::text("reply"))), js::el(js::text("span"), js::object(vec![("class", js::text("reply-name grow")), ("text", js::get(write.clone(), js::text("to")))]), js::list(vec![])), js::el(js::text("button"), js::object(vec![("class", js::text("button quiet small-button")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("answer")), ("with", js::list(vec![js::get(thread.clone(), js::text("id"))]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("cross"))), js::get(words.clone(), js::text("common.cancel"))]))]))), js::both(js::not(asked.clone()), || writeBox(write.clone(), js::get(words.clone(), (if js::get(write.clone(), js::text("to")).truthy() { js::text("post.miniReplyPlaceholder") } else { js::text("post.replyPlaceholder") })), state.clone())), js::both(js::get(write.clone(), js::text("said")), || note(js::get(ICONS(), js::text("hourglass")), js::get(write.clone(), js::text("said")), js::text(""))), js::both(js::not(asked.clone()), || js::el(js::text("div"), js::object(vec![("class", js::text("buttons"))]), js::list(vec![sendButton(write.clone(), js::get(ICONS(), js::text("reply")), js::get(words.clone(), js::text("common.reply")), words.clone())])))]));
 }
 
-fn suggested(given68_: Value) -> Value {
-  let from69_ = given68_.clone();
-  let words = js::get(from69_.clone(), js::text("words"));
-  let thread = js::get(from69_.clone(), js::text("thread"));
-  return js::el(js::text("section"), js::object(vec![("class", js::text("panel"))]), js::list(vec![heading(js::get(ICONS(), js::text("newspaper")), js::get(words.clone(), js::text("suggestedTopics.title")), js::text("panel-title")), js::map(js::get(thread.clone(), js::text("suggested")), |given70_: Value, unused1_: Value| -> Value {
-    let from71_ = given70_.clone();
-    let href = js::get(from71_.clone(), js::text("href"));
-    let text = js::get(from71_.clone(), js::text("text"));
-    let by = js::get(from71_.clone(), js::text("by"));
+fn suggested(given73_: Value) -> Value {
+  let from74_ = given73_.clone();
+  let words = js::get(from74_.clone(), js::text("words"));
+  let thread = js::get(from74_.clone(), js::text("thread"));
+  return js::el(js::text("section"), js::object(vec![("class", js::text("panel"))]), js::list(vec![heading(js::get(ICONS(), js::text("newspaper")), js::get(words.clone(), js::text("suggestedTopics.title")), js::text("panel-title")), js::map(js::get(thread.clone(), js::text("suggested")), |given75_: Value, unused1_: Value| -> Value {
+    let from76_ = given75_.clone();
+    let href = js::get(from76_.clone(), js::text("href"));
+    let text = js::get(from76_.clone(), js::text("text"));
+    let by = js::get(from76_.clone(), js::text("by"));
     return js::el(js::text("button"), js::object(vec![("class", js::text("found")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openLink")), ("with", js::list(vec![href.clone()]))])]))]))]), js::list(vec![icon(js::get(ICONS(), js::text("chat"))), js::el(js::text("div"), js::object(vec![("class", js::text("found-text grow"))]), js::list(vec![js::el(js::text("span"), js::object(vec![("class", js::text("found-title")), ("text", text.clone())]), js::list(vec![])), js::both(by.clone(), || js::el(js::text("span"), js::object(vec![("class", js::text("muted small")), ("text", by.clone())]), js::list(vec![])))]))]));
   })]));
 }
 
-fn pageTop(given72_: Value) -> Value {
-  let from73_ = given72_.clone();
-  let words = js::get(from73_.clone(), js::text("words"));
-  let room = js::get(from73_.clone(), js::text("room"));
-  let deep = js::get(from73_.clone(), js::text("deep"));
-  let rightToLeft = js::get(from73_.clone(), js::text("rightToLeft"));
+fn pageTop(given77_: Value) -> Value {
+  let from78_ = given77_.clone();
+  let words = js::get(from78_.clone(), js::text("words"));
+  let room = js::get(from78_.clone(), js::text("room"));
+  let deep = js::get(from78_.clone(), js::text("deep"));
+  let rightToLeft = js::get(from78_.clone(), js::text("rightToLeft"));
   if js::same(room.clone(), js::text("phone")).truthy() {
     return js::nothing();
   }
@@ -593,9 +638,9 @@ fn pageTop(given72_: Value) -> Value {
 }
 
 fn page(state: Value) -> Value {
-  let from74_ = state.clone();
-  let words = js::get(from74_.clone(), js::text("words"));
-  let thread = js::get(from74_.clone(), js::text("thread"));
+  let from79_ = state.clone();
+  let words = js::get(from79_.clone(), js::text("words"));
+  let thread = js::get(from79_.clone(), js::text("thread"));
   if js::same(js::get(thread.clone(), js::text("status")), js::text("loading")).truthy() {
     return nothing(js::get(ICONS(), js::text("loader")), js::get(words.clone(), js::text("common.loading")));
   }
@@ -605,10 +650,10 @@ fn page(state: Value) -> Value {
   if js::same(js::get(thread.clone(), js::text("status")), js::text("failed")).truthy() {
     return js::el(js::text("div"), js::object(vec![("class", js::text("empty"))]), js::list(vec![js::el(js::text("span"), js::object(vec![("class", js::text("icon empty-icon")), ("text", js::get(ICONS(), js::text("warning")))]), js::list(vec![])), js::el(js::text("p"), js::object(vec![("class", js::text("center")), ("text", js::get(thread.clone(), js::text("message")))]), js::list(vec![])), js::el(js::text("button"), js::object(vec![("class", js::text("button secondary")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("reload")), ("with", js::list(vec![js::text("post")]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("refresh"))), js::get(words.clone(), js::text("common.retry"))]))]));
   }
-  return js::list(vec![pageTop(state.clone()), card(js::get(thread.clone(), js::text("post")), js::object(vec![("index", js::number(0.0)), ("toggle", js::nothing()), ("opened", js::no()), ("answers", js::no()), ("fresh", js::no())]), state.clone()), js::both(js::more(js::get(js::get(thread.clone(), js::text("tags")), js::text("length")), js::number(0.0)), || js::el(js::text("div"), js::object(vec![("class", js::text("views")), ("aria-label", js::get(words.clone(), js::text("tags.chipsLabel")))]), js::list(vec![js::map(js::get(thread.clone(), js::text("tags")), |given75_: Value, unused1_: Value| -> Value {
-    let from76_ = given75_.clone();
-    let label = js::get(from76_.clone(), js::text("label"));
-    let href = js::get(from76_.clone(), js::text("href"));
+  return js::list(vec![pageTop(state.clone()), card(js::get(thread.clone(), js::text("post")), js::object(vec![("index", js::number(0.0)), ("toggle", js::nothing()), ("opened", js::no()), ("answers", js::no()), ("fresh", js::no())]), state.clone()), js::both(js::more(js::get(js::get(thread.clone(), js::text("tags")), js::text("length")), js::number(0.0)), || js::el(js::text("div"), js::object(vec![("class", js::text("views")), ("aria-label", js::get(words.clone(), js::text("tags.chipsLabel")))]), js::list(vec![js::map(js::get(thread.clone(), js::text("tags")), |given80_: Value, unused1_: Value| -> Value {
+    let from81_ = given80_.clone();
+    let label = js::get(from81_.clone(), js::text("label"));
+    let href = js::get(from81_.clone(), js::text("href"));
     return js::el(js::text("button"), js::object(vec![("class", js::text("post-tag")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openLink")), ("with", js::list(vec![href.clone()]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("tag"))), label.clone()]));
   })]))), conversation(state.clone()), js::both(js::get(thread.clone(), js::text("write")), || replyBox(state.clone())), js::both(js::more(js::get(js::get(thread.clone(), js::text("suggested")), js::text("length")), js::number(0.0)), || suggested(state.clone()))]);
 }
@@ -617,25 +662,25 @@ fn marked(part: Value) -> Value {
   return js::el(js::text("span"), js::object(vec![("class", (if js::get(part.clone(), js::text("hit")).truthy() { js::text("hit") } else { js::text("") })), ("text", js::get(part.clone(), js::text("text")))]), js::list(vec![]));
 }
 
-fn choices(given77_: Value) -> Value {
-  let from78_ = given77_.clone();
-  let kind = js::get(from78_.clone(), js::text("kind"));
-  let label = js::get(from78_.clone(), js::text("label"));
-  let all = js::get(from78_.clone(), js::text("all"));
-  return js::el(js::text("nav"), js::object(vec![("class", js::text("views")), ("aria-label", label.clone())]), js::list(vec![icon((if js::same(kind.clone(), js::text("since")).truthy() { js::get(ICONS(), js::text("calendar")) } else { js::get(ICONS(), js::text("sort")) })), js::map(all.clone(), |given79_: Value, unused1_: Value| -> Value {
-    let from80_ = given79_.clone();
-    let text = js::get(from80_.clone(), js::text("text"));
-    let href = js::get(from80_.clone(), js::text("href"));
-    let picked = js::get(from80_.clone(), js::text("picked"));
+fn choices(given82_: Value) -> Value {
+  let from83_ = given82_.clone();
+  let kind = js::get(from83_.clone(), js::text("kind"));
+  let label = js::get(from83_.clone(), js::text("label"));
+  let all = js::get(from83_.clone(), js::text("all"));
+  return js::el(js::text("nav"), js::object(vec![("class", js::text("views")), ("aria-label", label.clone())]), js::list(vec![icon((if js::same(kind.clone(), js::text("since")).truthy() { js::get(ICONS(), js::text("calendar")) } else { js::get(ICONS(), js::text("sort")) })), js::map(all.clone(), |given84_: Value, unused1_: Value| -> Value {
+    let from85_ = given84_.clone();
+    let text = js::get(from85_.clone(), js::text("text"));
+    let href = js::get(from85_.clone(), js::text("href"));
+    let picked = js::get(from85_.clone(), js::text("picked"));
     return js::el(js::text("button"), js::object(vec![("class", (if picked.clone().truthy() { js::text("view picked") } else { js::text("view") })), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openLink")), ("with", js::list(vec![href.clone()]))])]))]))]), js::list(vec![js::both(picked.clone(), || countIcon(js::get(ICONS(), js::text("check")))), text.clone()]));
   })]));
 }
 
-fn findBox(given81_: Value) -> Value {
-  let from82_ = given81_.clone();
-  let words = js::get(from82_.clone(), js::text("words"));
-  let wanted = js::get(from82_.clone(), js::text("wanted"));
-  let wide = js::get(from82_.clone(), js::text("wide"));
+fn findBox(given86_: Value) -> Value {
+  let from87_ = given86_.clone();
+  let words = js::get(from87_.clone(), js::text("words"));
+  let wanted = js::get(from87_.clone(), js::text("wanted"));
+  let wide = js::get(from87_.clone(), js::text("wide"));
   return js::el(js::text("div"), js::object(vec![("class", js::text("search"))]), js::list(vec![js::el(js::text("input"), js::object(vec![("class", js::text("box grow")), ("name", js::text("search")), ("type", js::text("search")), ("aria-label", js::get(words.clone(), js::text("shell.searchLabel"))), ("placeholder", js::get(words.clone(), js::text("shell.searchPlaceholder"))), ("maxlength", js::number(100.0)), ("value", wanted.clone()), ("on", js::object(vec![("input", js::list(vec![js::object(vec![("do", js::text("typed")), ("with", js::list(vec![js::text("search")]))])])), ("enter", js::list(vec![js::object(vec![("do", js::text("search")), ("with", js::list(vec![]))])]))]))]), js::list(vec![])), js::both(js::not(wide.clone()), || js::el(js::text("button"), js::object(vec![("class", js::text("button secondary icon-button box-button")), ("aria-label", js::get(words.clone(), js::text("shell.search"))), ("title", js::get(words.clone(), js::text("shell.search"))), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("search")), ("with", js::list(vec![]))])]))]))]), js::list(vec![icon(js::get(ICONS(), js::text("magnifier")))])))]));
 }
 
@@ -643,50 +688,50 @@ fn found(letter: Value, title: Value, about: Value) -> Value {
   return js::el(js::text("div"), js::object(vec![("class", js::text("found"))]), js::list(vec![icon(letter.clone()), js::el(js::text("div"), js::object(vec![("class", js::text("found-text grow"))]), js::list(vec![title.clone(), about.clone()]))]));
 }
 
-fn foundReply(given83_: Value, words: Value) -> Value {
-  let from84_ = given83_.clone();
-  let where_ = js::get(from84_.clone(), js::text("where"));
-  let parts = js::get(from84_.clone(), js::text("parts"));
-  let href = js::get(from84_.clone(), js::text("href"));
+fn foundReply(given88_: Value, words: Value) -> Value {
+  let from89_ = given88_.clone();
+  let where_ = js::get(from89_.clone(), js::text("where"));
+  let parts = js::get(from89_.clone(), js::text("parts"));
+  let href = js::get(from89_.clone(), js::text("href"));
   return js::el(js::text("article"), js::object(vec![("class", js::text("panel"))]), js::list(vec![js::el(js::text("div"), js::object(vec![("class", js::text("box-title"))]), js::list(vec![countIcon(js::get(ICONS(), js::text("reply"))), where_.clone()])), js::el(js::text("p"), js::object(vec![("class", js::text("words"))]), js::list(vec![js::map(parts.clone(), |item0_: Value, item1_: Value| -> Value {
     return marked(item0_.clone());
   })])), js::el(js::text("button"), js::object(vec![("class", js::text("button quiet")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openLink")), ("with", js::list(vec![href.clone()]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("open"))), js::get(words.clone(), js::text("feed.openThread"))]))]));
 }
 
-fn foundPerson(given85_: Value) -> Value {
-  let from86_ = given85_.clone();
-  let parts = js::get(from86_.clone(), js::text("parts"));
-  let href = js::get(from86_.clone(), js::text("href"));
-  let bio = js::get(from86_.clone(), js::text("bio"));
+fn foundPerson(given90_: Value) -> Value {
+  let from91_ = given90_.clone();
+  let parts = js::get(from91_.clone(), js::text("parts"));
+  let href = js::get(from91_.clone(), js::text("href"));
+  let bio = js::get(from91_.clone(), js::text("bio"));
   return found(js::get(ICONS(), js::text("person")), js::el(js::text("button"), js::object(vec![("class", js::text("found-title")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openLink")), ("with", js::list(vec![href.clone()]))])]))]))]), js::list(vec![js::el(js::text("p"), js::object(vec![("class", js::text("words"))]), js::list(vec![js::map(parts.clone(), |item0_: Value, item1_: Value| -> Value {
     return marked(item0_.clone());
   })]))])), js::both(bio.clone(), || js::el(js::text("p"), js::object(vec![("class", js::text("muted")), ("text", bio.clone())]), js::list(vec![]))));
 }
 
-fn foundPost(given87_: Value) -> Value {
-  let from88_ = given87_.clone();
-  let parts = js::get(from88_.clone(), js::text("parts"));
-  let href = js::get(from88_.clone(), js::text("href"));
-  let about = js::get(from88_.clone(), js::text("line"));
+fn foundPost(given92_: Value) -> Value {
+  let from93_ = given92_.clone();
+  let parts = js::get(from93_.clone(), js::text("parts"));
+  let href = js::get(from93_.clone(), js::text("href"));
+  let about = js::get(from93_.clone(), js::text("line"));
   return found(js::get(ICONS(), js::text("newspaper")), js::el(js::text("button"), js::object(vec![("class", js::text("found-title")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openLink")), ("with", js::list(vec![href.clone()]))])]))]))]), js::list(vec![js::el(js::text("p"), js::object(vec![("class", js::text("words"))]), js::list(vec![js::map(parts.clone(), |item0_: Value, item1_: Value| -> Value {
     return marked(item0_.clone());
   })]))])), js::el(js::text("p"), js::object(vec![("class", js::text("muted small")), ("text", about.clone())]), js::list(vec![])));
 }
 
-fn everyWord(given89_: Value) -> Value {
-  let from90_ = given89_.clone();
-  let words = js::get(from90_.clone(), js::text("words"));
-  let search = js::get(from90_.clone(), js::text("search"));
+fn everyWord(given94_: Value) -> Value {
+  let from95_ = given94_.clone();
+  let words = js::get(from95_.clone(), js::text("words"));
+  let search = js::get(from95_.clone(), js::text("search"));
   return js::list(vec![js::both(js::not(js::get(search.clone(), js::text("asked"))), || note(js::get(ICONS(), js::text("lightbulb")), js::get(words.clone(), js::text("search.fullHint")), js::text(""))), js::both(js::both(js::get(search.clone(), js::text("asked")), || js::same(js::get(js::get(search.clone(), js::text("found")), js::text("length")), js::number(0.0))), || nothing(js::get(ICONS(), js::text("magnifier")), js::get(words.clone(), js::text("search.fullEmpty")))), js::both(js::more(js::get(js::get(search.clone(), js::text("found")), js::text("length")), js::number(0.0)), || js::el(js::text("section"), js::object(vec![("class", js::text("panel"))]), js::list(vec![js::map(js::get(search.clone(), js::text("found")), |item0_: Value, item1_: Value| -> Value {
     return foundPost(item0_.clone());
   })]))), js::both(js::get(search.clone(), js::text("hasMore")), || js::el(js::text("button"), js::object(vec![("class", js::text("button secondary older")), ("disabled", js::get(search.clone(), js::text("loadingMore"))), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("loadMore")), ("with", js::list(vec![]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("down"))), js::get(words.clone(), (if js::get(search.clone(), js::text("loadingMore")).truthy() { js::text("common.loading") } else { js::text("longPost.showMore") }))])))]);
 }
 
 fn quickly(state: Value) -> Value {
-  let from91_ = state.clone();
-  let words = js::get(from91_.clone(), js::text("words"));
-  let search = js::get(from91_.clone(), js::text("search"));
-  let foundPosts = js::get(from91_.clone(), js::text("foundPosts"));
+  let from96_ = state.clone();
+  let words = js::get(from96_.clone(), js::text("words"));
+  let search = js::get(from96_.clone(), js::text("search"));
+  let foundPosts = js::get(from96_.clone(), js::text("foundPosts"));
   return js::list(vec![js::both(js::get(search.clone(), js::text("replies")), || heading(js::get(ICONS(), js::text("chats")), js::get(words.clone(), js::text("feed.repliesTitle")), js::text("heading"))), js::both(js::get(search.clone(), js::text("replies")), || (if js::get(js::get(search.clone(), js::text("replies")), js::text("length")).truthy() { js::map(js::get(search.clone(), js::text("replies")), |one: Value, unused1_: Value| -> Value {
     return foundReply(one.clone(), words.clone());
   }) } else { nothing(js::get(ICONS(), js::text("chats")), js::get(words.clone(), js::text("feed.noReplyMatches"))) })), js::el(js::text("section"), js::object(vec![("class", js::text("panel"))]), js::list(vec![heading(js::get(ICONS(), js::text("people")), js::get(words.clone(), js::text("feed.peopleTitle")), js::text("panel-title")), (if js::get(js::get(search.clone(), js::text("people")), js::text("length")).truthy() { js::map(js::get(search.clone(), js::text("people")), |item0_: Value, item1_: Value| -> Value {
@@ -697,30 +742,30 @@ fn quickly(state: Value) -> Value {
 }
 
 fn results(state: Value) -> Value {
-  let from92_ = state.clone();
-  let words = js::get(from92_.clone(), js::text("words"));
-  let search = js::get(from92_.clone(), js::text("search"));
+  let from97_ = state.clone();
+  let words = js::get(from97_.clone(), js::text("words"));
+  let search = js::get(from97_.clone(), js::text("search"));
   return js::list(vec![js::both(js::get(state.clone(), js::text("wide")), || js::el(js::text("div"), js::object(vec![("class", js::text("page-top"))]), js::list(vec![inRow(heading(js::get(ICONS(), js::text("magnifier")), js::get(words.clone(), (if js::get(search.clone(), js::text("full")).truthy() { js::text("modules.label.search") } else { js::text("feed.searchResults") })), js::text("heading"))), js::el(js::text("button"), js::object(vec![("class", js::text("button quiet icon-button")), ("aria-label", js::get(words.clone(), js::text("common.close"))), ("title", js::get(words.clone(), js::text("common.close"))), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("closeSearch")), ("with", js::list(vec![]))])]))]))]), js::list(vec![icon(js::get(ICONS(), js::text("cross")))]))]))), js::both(js::get(search.clone(), js::text("asked")), || js::el(js::text("p"), js::object(vec![("class", js::text("muted")), ("text", js::get(search.clone(), js::text("title")))]), js::list(vec![]))), js::both(js::get(search.clone(), js::text("asked")), || js::map(js::get(search.clone(), js::text("choices")), |item0_: Value, item1_: Value| -> Value {
     return choices(item0_.clone());
   })), js::both(js::both(js::get(search.clone(), js::text("asked")), || js::get(search.clone(), js::text("full"))), || js::el(js::text("div"), js::object(vec![("class", js::text("buttons"))]), js::list(vec![js::el(js::text("button"), js::object(vec![("class", js::text("button quiet small-button")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openLink")), ("with", js::list(vec![js::get(search.clone(), js::text("classic"))]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("magnifier"))), js::get(words.clone(), js::text("search.fullClassic"))]))]))), js::both(js::same(js::get(search.clone(), js::text("status")), js::text("loading")), || nothing(js::get(ICONS(), js::text("loader")), js::get(words.clone(), js::text("common.loading")))), js::both(js::same(js::get(search.clone(), js::text("status")), js::text("failed")), || js::el(js::text("div"), js::object(vec![("class", js::text("empty"))]), js::list(vec![js::el(js::text("span"), js::object(vec![("class", js::text("icon empty-icon")), ("text", js::get(ICONS(), js::text("warning")))]), js::list(vec![])), js::el(js::text("p"), js::object(vec![("class", js::text("center")), ("text", js::get(search.clone(), js::text("message")))]), js::list(vec![])), js::el(js::text("button"), js::object(vec![("class", js::text("button secondary")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("reload")), ("with", js::list(vec![js::text("list")]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("refresh"))), js::get(words.clone(), js::text("common.retry"))]))]))), js::both(js::same(js::get(search.clone(), js::text("status")), js::text("ready")), || (if js::get(search.clone(), js::text("full")).truthy() { everyWord(state.clone()) } else { js::both(js::get(search.clone(), js::text("asked")), || quickly(state.clone())) }))]);
 }
 
-fn notice(given93_: Value, words: Value) -> Value {
-  let from94_ = given93_.clone();
-  let id = js::get(from94_.clone(), js::text("id"));
-  let day = js::get(from94_.clone(), js::text("day"));
-  let text = js::get(from94_.clone(), js::text("text"));
-  let kind = js::get(from94_.clone(), js::text("kind"));
-  let unread = js::get(from94_.clone(), js::text("unread"));
-  let ago = js::get(from94_.clone(), js::text("ago"));
-  let full = js::get(from94_.clone(), js::text("full"));
+fn notice(given98_: Value, words: Value) -> Value {
+  let from99_ = given98_.clone();
+  let id = js::get(from99_.clone(), js::text("id"));
+  let day = js::get(from99_.clone(), js::text("day"));
+  let text = js::get(from99_.clone(), js::text("text"));
+  let kind = js::get(from99_.clone(), js::text("kind"));
+  let unread = js::get(from99_.clone(), js::text("unread"));
+  let ago = js::get(from99_.clone(), js::text("ago"));
+  let full = js::get(from99_.clone(), js::text("full"));
   return js::list(vec![js::both(day.clone(), || js::el(js::text("h3"), js::object(vec![("class", js::text("day")), ("text", day.clone())]), js::list(vec![]))), js::el(js::text("button"), js::object(vec![("class", (if unread.clone().truthy() { js::text("notice notice-new") } else { js::text("notice") })), ("aria-label", (if unread.clone().truthy() { js::glue(js::list(vec![js::get(words.clone(), js::text("bell.unreadTag")), js::text(", "), text.clone()])) } else { text.clone() })), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openNotice")), ("with", js::list(vec![id.clone()]))])]))]))]), js::list(vec![icon((if js::same(kind.clone(), js::text("reply")).truthy() { js::get(ICONS(), js::text("reply")) } else { js::get(ICONS(), js::text("megaphone")) })), js::el(js::text("div"), js::object(vec![("class", js::text("found-text grow"))]), js::list(vec![js::el(js::text("p"), js::object(vec![("class", (if unread.clone().truthy() { js::text("words bold") } else { js::text("words") })), ("text", text.clone())]), js::list(vec![])), js::both(ago.clone(), || js::el(js::text("span"), js::object(vec![("class", js::text("time")), ("title", full.clone()), ("text", ago.clone())]), js::list(vec![])))]))]))]);
 }
 
 fn notices(state: Value) -> Value {
-  let from95_ = state.clone();
-  let words = js::get(from95_.clone(), js::text("words"));
-  let bell = js::get(from95_.clone(), js::text("bell"));
+  let from100_ = state.clone();
+  let words = js::get(from100_.clone(), js::text("words"));
+  let bell = js::get(from100_.clone(), js::text("bell"));
   if js::same(js::get(bell.clone(), js::text("status")), js::text("loading")).truthy() {
     return nothing(js::get(ICONS(), js::text("loader")), js::get(words.clone(), js::text("common.loading")));
   }
@@ -735,61 +780,61 @@ fn notices(state: Value) -> Value {
   })]);
 }
 
-fn bellTitle(given96_: Value, look: Value) -> Value {
-  let from97_ = given96_.clone();
-  let words = js::get(from97_.clone(), js::text("words"));
+fn bellTitle(given101_: Value, look: Value) -> Value {
+  let from102_ = given101_.clone();
+  let words = js::get(from102_.clone(), js::text("words"));
   return heading(js::get(ICONS(), js::text("bell")), js::get(words.clone(), js::text("bell.label")), look.clone());
 }
 
-fn online(given98_: Value) -> Value {
-  let from99_ = given98_.clone();
-  let words = js::get(from99_.clone(), js::text("words"));
-  let here = js::get(from99_.clone(), js::text("online"));
-  return js::el(js::text("section"), js::object(vec![("class", js::text("online"))]), js::list(vec![js::el(js::text("div"), js::object(vec![("class", js::text("online-title"))]), js::list(vec![icon(js::get(ICONS(), js::text("people"))), js::el(js::text("h2"), js::object(vec![("class", js::text("bold grow")), ("text", js::get(words.clone(), js::text("online.heading")))]), js::list(vec![])), js::el(js::text("span"), js::object(vec![("class", js::text("online-count")), ("text", js::get(here.clone(), js::text("count")))]), js::list(vec![]))])), js::el(js::text("p"), js::object(vec![("class", js::text("online-note")), ("text", js::get(words.clone(), js::text("online.note")))]), js::list(vec![])), js::map(js::get(here.clone(), js::text("groups")), |given100_: Value, unused1_: Value| -> Value {
-    let from101_ = given100_.clone();
-    let heading = js::get(from101_.clone(), js::text("heading"));
-    let names = js::get(from101_.clone(), js::text("names"));
+fn online(given103_: Value) -> Value {
+  let from104_ = given103_.clone();
+  let words = js::get(from104_.clone(), js::text("words"));
+  let here = js::get(from104_.clone(), js::text("online"));
+  return js::el(js::text("section"), js::object(vec![("class", js::text("online"))]), js::list(vec![js::el(js::text("div"), js::object(vec![("class", js::text("online-title"))]), js::list(vec![icon(js::get(ICONS(), js::text("people"))), js::el(js::text("h2"), js::object(vec![("class", js::text("bold grow")), ("text", js::get(words.clone(), js::text("online.heading")))]), js::list(vec![])), js::el(js::text("span"), js::object(vec![("class", js::text("online-count")), ("text", js::get(here.clone(), js::text("count")))]), js::list(vec![]))])), js::el(js::text("p"), js::object(vec![("class", js::text("online-note")), ("text", js::get(words.clone(), js::text("online.note")))]), js::list(vec![])), js::map(js::get(here.clone(), js::text("groups")), |given105_: Value, unused1_: Value| -> Value {
+    let from106_ = given105_.clone();
+    let heading = js::get(from106_.clone(), js::text("heading"));
+    let names = js::get(from106_.clone(), js::text("names"));
     return js::el(js::text("div"), js::object(vec![("class", js::text("online-group"))]), js::list(vec![js::el(js::text("p"), js::object(vec![("class", js::text("muted small")), ("text", heading.clone())]), js::list(vec![])), js::el(js::text("div"), js::object(vec![("class", js::text("online-names"))]), js::list(vec![js::map(names.clone(), |name: Value, unused1_: Value| -> Value {
       return js::el(js::text("button"), js::object(vec![("class", js::text("online-name")), ("text", name.clone()), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openLink")), ("with", js::list(vec![js::glue(js::list(vec![js::text("/users/"), name.clone()]))]))])]))]))]), js::list(vec![]));
     })]))]));
   }), js::both(js::get(here.clone(), js::text("more")), || js::el(js::text("p"), js::object(vec![("class", js::text("muted small")), ("text", js::get(here.clone(), js::text("more")))]), js::list(vec![])))]));
 }
 
-fn footer(given102_: Value) -> Value {
-  let from103_ = given102_.clone();
-  let words = js::get(from103_.clone(), js::text("words"));
-  return js::el(js::text("div"), js::object(vec![("class", js::text("footer"))]), js::list(vec![js::el(js::text("p"), js::object(vec![("class", js::text("center")), ("text", js::get(words.clone(), js::text("shell.footer")))]), js::list(vec![])), js::el(js::text("div"), js::object(vec![("class", js::text("footer-links"))]), js::list(vec![js::map(FOOTER(), |given104_: Value, unused1_: Value| -> Value {
-    let from105_ = given104_.clone();
-    let letter = js::get(from105_.clone(), js::text("icon"));
-    let word = js::get(from105_.clone(), js::text("word"));
-    let href = js::get(from105_.clone(), js::text("href"));
+fn footer(given107_: Value) -> Value {
+  let from108_ = given107_.clone();
+  let words = js::get(from108_.clone(), js::text("words"));
+  return js::el(js::text("div"), js::object(vec![("class", js::text("footer"))]), js::list(vec![js::el(js::text("p"), js::object(vec![("class", js::text("center")), ("text", js::get(words.clone(), js::text("shell.footer")))]), js::list(vec![])), js::el(js::text("div"), js::object(vec![("class", js::text("footer-links"))]), js::list(vec![js::map(FOOTER(), |given109_: Value, unused1_: Value| -> Value {
+    let from110_ = given109_.clone();
+    let letter = js::get(from110_.clone(), js::text("icon"));
+    let word = js::get(from110_.clone(), js::text("word"));
+    let href = js::get(from110_.clone(), js::text("href"));
     return js::el(js::text("button"), js::object(vec![("class", js::text("footer-link")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openLink")), ("with", js::list(vec![href.clone()]))])]))]))]), js::list(vec![countIcon(letter.clone()), js::el(js::text("span"), js::object(vec![("class", js::text("footer-word")), ("text", js::get(words.clone(), word.clone()))]), js::list(vec![]))]));
   })]))]));
 }
 
-fn boardOf(given106_: Value) -> Value {
-  let from107_ = given106_.clone();
-  let boards = js::get(from107_.clone(), js::text("boards"));
-  let board = js::get(from107_.clone(), js::text("board"));
-  return js::find(boards.clone(), |given108_: Value, unused1_: Value| -> Value {
-    let from109_ = given108_.clone();
-    let id = js::get(from109_.clone(), js::text("id"));
+fn boardOf(given111_: Value) -> Value {
+  let from112_ = given111_.clone();
+  let boards = js::get(from112_.clone(), js::text("boards"));
+  let board = js::get(from112_.clone(), js::text("board"));
+  return js::find(boards.clone(), |given113_: Value, unused1_: Value| -> Value {
+    let from114_ = given113_.clone();
+    let id = js::get(from114_.clone(), js::text("id"));
     return js::same(id.clone(), board.clone());
   });
 }
 
-fn newPost(given110_: Value, look: Value) -> Value {
-  let from111_ = given110_.clone();
-  let words = js::get(from111_.clone(), js::text("words"));
-  let me = js::get(from111_.clone(), js::text("me"));
-  let board = js::get(from111_.clone(), js::text("board"));
+fn newPost(given115_: Value, look: Value) -> Value {
+  let from116_ = given115_.clone();
+  let words = js::get(from116_.clone(), js::text("words"));
+  let me = js::get(from116_.clone(), js::text("me"));
+  let board = js::get(from116_.clone(), js::text("board"));
   return js::both(me.clone(), || js::el(js::text("button"), js::object(vec![("class", js::glue(js::list(vec![js::text("button primary "), look.clone()]))), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("startPost")), ("with", js::list(vec![]))])]))]))]), js::list(vec![countIcon((if js::same(board.clone(), js::text("suggestions")).truthy() { js::get(ICONS(), js::text("lightbulb")) } else { js::get(ICONS(), js::text("pen")) })), js::get(words.clone(), (if js::same(board.clone(), js::text("suggestions")).truthy() { js::text("composer.shareSuggestion") } else { js::text("composer.startConversation") }))])));
 }
 
-fn happened(given112_: Value) -> Value {
-  let from113_ = given112_.clone();
-  let said = js::get(from113_.clone(), js::text("said"));
-  let trouble = js::get(from113_.clone(), js::text("trouble"));
+fn happened(given117_: Value) -> Value {
+  let from118_ = given117_.clone();
+  let said = js::get(from118_.clone(), js::text("said"));
+  let trouble = js::get(from118_.clone(), js::text("trouble"));
   return js::list(vec![js::both(said.clone(), || note(js::get(ICONS(), js::text("check")), said.clone(), js::text(""))), js::both(trouble.clone(), || note(js::get(ICONS(), js::text("warning")), trouble.clone(), js::text("note-red")))]);
 }
 
@@ -805,9 +850,9 @@ fn listName(state: Value) -> Value {
 }
 
 fn content(state: Value) -> Value {
-  let from114_ = state.clone();
-  let board = js::get(from114_.clone(), js::text("board"));
-  let wide = js::get(from114_.clone(), js::text("wide"));
+  let from119_ = state.clone();
+  let board = js::get(from119_.clone(), js::text("board"));
+  let wide = js::get(from119_.clone(), js::text("wide"));
   if js::get(state.clone(), js::text("thread")).truthy() {
     return js::el(js::text("div"), js::object(vec![("class", js::text("column"))]), js::list(vec![happened(state.clone()), page(state.clone()), footer(state.clone())]));
   }
@@ -818,9 +863,9 @@ fn content(state: Value) -> Value {
     return js::el(js::text("div"), js::object(vec![("class", js::text("column"))]), js::list(vec![happened(state.clone()), js::both(wide.clone(), || bellTitle(state.clone(), js::text("heading"))), notices(state.clone()), footer(state.clone())]));
   }
   let here = boardOf(state.clone());
-  let from115_ = listName(state.clone());
-  let letter = js::get(from115_.clone(), js::text("letter"));
-  let label = js::get(from115_.clone(), js::text("label"));
+  let from120_ = listName(state.clone());
+  let letter = js::get(from120_.clone(), js::text("letter"));
+  let label = js::get(from120_.clone(), js::text("label"));
   let own = js::either(js::get(state.clone(), js::text("mine")), || js::get(state.clone(), js::text("saved")));
   return js::el(js::text("div"), js::object(vec![("class", js::text("column"))]), js::list(vec![happened(state.clone()), js::both(here.clone(), || note(boardIcon(js::get(here.clone(), js::text("id"))), js::get(here.clone(), js::text("blurb")), js::text(""))), js::both(js::both(js::not(here.clone()), || js::not(own.clone())), || js::el(js::text("div"), js::object(vec![("class", js::text("opening"))]), js::list(vec![introduction(state.clone()), js::both(wide.clone(), || door(state.clone()))]))), js::both(js::not(wide.clone()), || newPost(state.clone(), js::text(""))), js::el(js::text("div"), js::object(vec![("class", js::text("list-top"))]), js::list(vec![inRow(heading(letter.clone(), label.clone(), (if wide.clone().truthy() { js::text("heading") } else { js::text("pile-title") }))), js::both(js::both(js::not(own.clone()), || js::different(board.clone(), js::text("suggestions"))), || views(state.clone()))])), posts_(state.clone()), footer(state.clone())]));
 }
@@ -829,10 +874,10 @@ fn sideItem(letter: Value, label: Value, picked: Value, href: Value) -> Value {
   return js::el(js::text("button"), js::object(vec![("class", (if picked.clone().truthy() { js::text("side-item side-picked") } else { js::text("side-item") })), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openLink")), ("with", js::list(vec![href.clone()]))])]))]))]), js::list(vec![js::el(js::text("span"), js::object(vec![("class", js::text("icon side-icon")), ("text", letter.clone())]), js::list(vec![])), js::el(js::text("span"), js::object(vec![("class", js::text("grow")), ("text", label.clone())]), js::list(vec![]))]));
 }
 
-fn sideBell(given116_: Value, picked: Value) -> Value {
-  let from117_ = given116_.clone();
-  let words = js::get(from117_.clone(), js::text("words"));
-  let unread = js::get(from117_.clone(), js::text("unread"));
+fn sideBell(given121_: Value, picked: Value) -> Value {
+  let from122_ = given121_.clone();
+  let words = js::get(from122_.clone(), js::text("words"));
+  let unread = js::get(from122_.clone(), js::text("unread"));
   return js::el(js::text("button"), js::object(vec![("class", (if picked.clone().truthy() { js::text("side-item side-picked") } else { js::text("side-item") })), ("aria-label", (if unread.clone().truthy() { js::get(unread.clone(), js::text("label")) } else { js::get(words.clone(), js::text("bell.label")) })), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openLink")), ("with", js::list(vec![BELL()]))])]))]))]), js::list(vec![js::el(js::text("span"), js::object(vec![("class", js::text("icon side-icon")), ("text", js::get(ICONS(), js::text("bell")))]), js::list(vec![])), js::el(js::text("span"), js::object(vec![("class", js::text("grow")), ("text", js::get(words.clone(), js::text("shell.alertsShort")))]), js::list(vec![])), js::both(unread.clone(), || js::el(js::text("span"), js::object(vec![("class", js::text("badge")), ("text", js::get(unread.clone(), js::text("count")))]), js::list(vec![])))]));
 }
 
@@ -840,62 +885,62 @@ fn scrap(id: Value, index: Value) -> Value {
   return js::el(js::text("div"), js::object(vec![("class", js::glue(js::list(vec![js::text("scrap "), js::get(SCRAPS(), js::remainder(index.clone(), js::get(SCRAPS(), js::text("length"))))])))]), js::list(vec![js::el(js::text("span"), js::object(vec![("class", js::text("icon scrap-icon")), ("text", boardIcon(id.clone()))]), js::list(vec![]))]));
 }
 
-fn sideBoard(given118_: Value, index: Value, picked: Value) -> Value {
-  let from119_ = given118_.clone();
-  let id = js::get(from119_.clone(), js::text("id"));
-  let label = js::get(from119_.clone(), js::text("label"));
-  let blurb = js::get(from119_.clone(), js::text("blurb"));
+fn sideBoard(given123_: Value, index: Value, picked: Value) -> Value {
+  let from124_ = given123_.clone();
+  let id = js::get(from124_.clone(), js::text("id"));
+  let label = js::get(from124_.clone(), js::text("label"));
+  let blurb = js::get(from124_.clone(), js::text("blurb"));
   return js::el(js::text("button"), js::object(vec![("class", (if picked.clone().truthy() { js::text("side-item side-picked") } else { js::text("side-item") })), ("title", blurb.clone()), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openBoard")), ("with", js::list(vec![id.clone()]))])]))]))]), js::list(vec![scrap(id.clone(), index.clone()), js::el(js::text("span"), js::object(vec![("class", js::text("grow")), ("text", label.clone())]), js::list(vec![]))]));
 }
 
-fn brand(given120_: Value) -> Value {
-  let from121_ = given120_.clone();
-  let words = js::get(from121_.clone(), js::text("words"));
+fn brand(given125_: Value) -> Value {
+  let from126_ = given125_.clone();
+  let words = js::get(from126_.clone(), js::text("words"));
   return js::el(js::text("button"), js::object(vec![("class", js::text("brand")), ("aria-label", js::glue(js::list(vec![js::get(words.clone(), js::text("shell.brand")), js::text(", "), js::get(words.clone(), js::text("forums.title"))]))), ("title", js::get(words.clone(), js::text("forums.title"))), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("showForums")), ("with", js::list(vec![]))])]))]))]), js::list(vec![js::el(js::text("div"), js::object(vec![("class", js::text("brand-mark"))]), js::list(vec![js::el(js::text("span"), js::object(vec![("class", js::text("brand-letter")), ("text", js::get(ICONS(), js::text("mark")))]), js::list(vec![]))])), js::el(js::text("span"), js::object(vec![("class", js::text("grow")), ("text", js::get(words.clone(), js::text("shell.brand")))]), js::list(vec![])), js::el(js::text("span"), js::object(vec![("class", js::text("icon muted")), ("text", js::get(ICONS(), js::text("down")))]), js::list(vec![]))]));
 }
 
-fn theme(given122_: Value) -> Value {
-  let from123_ = given122_.clone();
-  let words = js::get(from123_.clone(), js::text("words"));
-  let dark = js::get(from123_.clone(), js::text("dark"));
+fn theme(given127_: Value) -> Value {
+  let from128_ = given127_.clone();
+  let words = js::get(from128_.clone(), js::text("words"));
+  let dark = js::get(from128_.clone(), js::text("dark"));
   let name = js::get(words.clone(), (if dark.clone().truthy() { js::text("theme.switchToLight") } else { js::text("theme.switchToDark") }));
   return js::el(js::text("button"), js::object(vec![("class", js::text("button secondary icon-button")), ("aria-label", name.clone()), ("title", name.clone()), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("switchTheme")), ("with", js::list(vec![]))])]))]))]), js::list(vec![icon((if dark.clone().truthy() { js::get(ICONS(), js::text("moon")) } else { js::get(ICONS(), js::text("sun")) }))]));
 }
 
 fn sidebar(state: Value) -> Value {
-  let from124_ = state.clone();
-  let words = js::get(from124_.clone(), js::text("words"));
-  let boards = js::get(from124_.clone(), js::text("boards"));
-  let board = js::get(from124_.clone(), js::text("board"));
-  let search = js::get(from124_.clone(), js::text("search"));
-  let thread = js::get(from124_.clone(), js::text("thread"));
-  let room = js::get(from124_.clone(), js::text("room"));
-  let can = js::get(from124_.clone(), js::text("can"));
-  let mine = js::get(from124_.clone(), js::text("mine"));
-  let saved = js::get(from124_.clone(), js::text("saved"));
-  let me = js::get(from124_.clone(), js::text("me"));
-  let menu = js::get(from124_.clone(), js::text("menu"));
-  let bell = js::get(from124_.clone(), js::text("bell"));
+  let from129_ = state.clone();
+  let words = js::get(from129_.clone(), js::text("words"));
+  let boards = js::get(from129_.clone(), js::text("boards"));
+  let board = js::get(from129_.clone(), js::text("board"));
+  let search = js::get(from129_.clone(), js::text("search"));
+  let thread = js::get(from129_.clone(), js::text("thread"));
+  let room = js::get(from129_.clone(), js::text("room"));
+  let can = js::get(from129_.clone(), js::text("can"));
+  let mine = js::get(from129_.clone(), js::text("mine"));
+  let saved = js::get(from129_.clone(), js::text("saved"));
+  let me = js::get(from129_.clone(), js::text("me"));
+  let menu = js::get(from129_.clone(), js::text("menu"));
+  let bell = js::get(from129_.clone(), js::text("bell"));
   let inFront = js::both(js::both(js::not(search.clone()), || js::not(bell.clone())), || js::either(js::same(room.clone(), js::text("three")), || js::not(thread.clone())));
   return js::el(js::text("div"), js::object(vec![("class", js::text("side"))]), js::list(vec![js::el(js::text("div"), js::object(vec![("class", js::text("side-top"))]), js::list(vec![brand(state.clone()), findBox(state.clone()), newPost(state.clone(), js::text(""))])), js::el(js::text("nav"), js::object(vec![("class", js::text("side-list")), ("aria-label", js::get(words.clone(), js::text("nav.browse")))]), js::list(vec![sideItem(js::get(ICONS(), js::text("home")), js::get(words.clone(), js::text("feed.recentActivity")), js::both(js::both(js::both(inFront.clone(), || js::same(board.clone(), js::nothing())), || js::not(mine.clone())), || js::not(saved.clone())), HOME()), js::both(js::get(can.clone(), js::text("mine")), || sideItem(js::get(ICONS(), js::text("list")), js::get(words.clone(), js::text("shell.myPosts")), js::both(inFront.clone(), || mine.clone()), js::text("/mine"))), js::both(js::both(me.clone(), || js::get(can.clone(), js::text("saved"))), || sideItem(js::get(ICONS(), js::text("bookmarks")), js::get(words.clone(), js::text("nav.savedPosts")), js::both(inFront.clone(), || saved.clone()), SAVED())), js::both(js::get(can.clone(), js::text("alerts")), || sideBell(state.clone(), js::both(bell.clone(), || js::either(js::same(room.clone(), js::text("three")), || js::not(thread.clone()))))), js::both(js::more(js::get(boards.clone(), js::text("length")), js::number(0.0)), || js::el(js::text("p"), js::object(vec![("class", js::text("side-title")), ("text", js::get(words.clone(), js::text("nav.boards")))]), js::list(vec![]))), js::map(boards.clone(), |one: Value, index: Value| -> Value {
     return sideBoard(one.clone(), index.clone(), js::both(inFront.clone(), || js::same(board.clone(), js::get(one.clone(), js::text("id")))));
-  }), js::both(js::more(js::get(places(state.clone()), js::text("length")), js::number(0.0)), || js::el(js::text("p"), js::object(vec![("class", js::text("side-title")), ("text", js::get(words.clone(), js::text("nav.browse")))]), js::list(vec![]))), js::map(places(state.clone()), |given125_: Value, unused1_: Value| -> Value {
-    let from126_ = given125_.clone();
-    let letter = js::get(from126_.clone(), js::text("icon"));
-    let word = js::get(from126_.clone(), js::text("word"));
-    let href = js::get(from126_.clone(), js::text("href"));
+  }), js::both(js::more(js::get(places(state.clone()), js::text("length")), js::number(0.0)), || js::el(js::text("p"), js::object(vec![("class", js::text("side-title")), ("text", js::get(words.clone(), js::text("nav.browse")))]), js::list(vec![]))), js::map(places(state.clone()), |given130_: Value, unused1_: Value| -> Value {
+    let from131_ = given130_.clone();
+    let letter = js::get(from131_.clone(), js::text("icon"));
+    let word = js::get(from131_.clone(), js::text("word"));
+    let href = js::get(from131_.clone(), js::text("href"));
     return sideItem(letter.clone(), js::get(words.clone(), word.clone()), js::no(), href.clone());
   }), js::both(js::get(state.clone(), js::text("online")), || js::el(js::text("div"), js::object(vec![("class", js::text("side-online"))]), js::list(vec![online(state.clone())])))])), js::el(js::text("div"), js::object(vec![("class", js::text("side-foot"))]), js::list(vec![(if me.clone().truthy() { js::el(js::text("button"), js::object(vec![("class", (if js::same(menu.clone(), js::text("me")).truthy() { js::text("side-item side-picked grow") } else { js::text("side-item grow") })), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("toggleMenu")), ("with", js::list(vec![js::text("me")]))])]))]))]), js::list(vec![avatar(me.clone(), js::text("avatar-slip")), js::el(js::text("span"), js::object(vec![("class", js::text("slip-name")), ("text", js::get(me.clone(), js::text("name")))]), js::list(vec![])), icon(js::get(ICONS(), js::text("up")))])) } else { js::el(js::text("button"), js::object(vec![("class", js::text("button primary grow")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openLink")), ("with", js::list(vec![SIGN_IN()]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("signIn"))), js::get(words.clone(), js::text("common.signIn"))])) }), js::both(js::not(me.clone()), || theme(state.clone())), js::both(js::not(me.clone()), || js::el(js::text("button"), js::object(vec![("class", js::text("button quiet icon-button")), ("aria-label", js::get(words.clone(), js::text("language.label"))), ("title", js::get(words.clone(), js::text("language.label"))), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("toggleMenu")), ("with", js::list(vec![js::text("language")]))])]))]))]), js::list(vec![icon(js::get(ICONS(), js::text("languages")))])))]))]));
 }
 
 fn pile(state: Value) -> Value {
-  let from127_ = state.clone();
-  let board = js::get(from127_.clone(), js::text("board"));
-  let search = js::get(from127_.clone(), js::text("search"));
+  let from132_ = state.clone();
+  let board = js::get(from132_.clone(), js::text("board"));
+  let search = js::get(from132_.clone(), js::text("search"));
   let here = boardOf(state.clone());
-  let from128_ = listName(state.clone());
-  let letter = js::get(from128_.clone(), js::text("letter"));
-  let label = js::get(from128_.clone(), js::text("label"));
+  let from133_ = listName(state.clone());
+  let letter = js::get(from133_.clone(), js::text("letter"));
+  let label = js::get(from133_.clone(), js::text("label"));
   if search.clone().truthy() {
     return js::el(js::text("div"), js::object(vec![("class", js::text("pile"))]), js::list(vec![js::el(js::text("div"), js::object(vec![("class", js::text("pile-list")), ("data-place", js::get(state.clone(), js::text("listPlace")))]), js::list(vec![results(state.clone())]))]));
   }
@@ -906,9 +951,9 @@ fn pile(state: Value) -> Value {
 }
 
 fn desk(state: Value) -> Value {
-  let from129_ = state.clone();
-  let thread = js::get(from129_.clone(), js::text("thread"));
-  let room = js::get(from129_.clone(), js::text("room"));
+  let from134_ = state.clone();
+  let thread = js::get(from134_.clone(), js::text("thread"));
+  let room = js::get(from134_.clone(), js::text("room"));
   if js::same(room.clone(), js::text("two")).truthy() {
     return js::el(js::text("div"), js::object(vec![("class", js::text("desk"))]), js::list(vec![sidebar(state.clone()), js::el(js::text("main"), js::object(vec![("class", js::text("page")), ("data-place", (if thread.clone().truthy() { js::get(state.clone(), js::text("pagePlace")) } else { js::get(state.clone(), js::text("listPlace")) }))]), js::list(vec![content(state.clone())]))]));
   }
@@ -916,12 +961,12 @@ fn desk(state: Value) -> Value {
 }
 
 fn phoneTop(state: Value) -> Value {
-  let from130_ = state.clone();
-  let words = js::get(from130_.clone(), js::text("words"));
-  let thread = js::get(from130_.clone(), js::text("thread"));
-  let search = js::get(from130_.clone(), js::text("search"));
-  let rightToLeft = js::get(from130_.clone(), js::text("rightToLeft"));
-  let bell = js::get(from130_.clone(), js::text("bell"));
+  let from135_ = state.clone();
+  let words = js::get(from135_.clone(), js::text("words"));
+  let thread = js::get(from135_.clone(), js::text("thread"));
+  let search = js::get(from135_.clone(), js::text("search"));
+  let rightToLeft = js::get(from135_.clone(), js::text("rightToLeft"));
+  let bell = js::get(from135_.clone(), js::text("bell"));
   if js::both(js::both(js::not(thread.clone()), || js::not(search.clone())), || js::not(bell.clone())).truthy() {
     return js::el(js::text("header"), js::object(vec![("class", js::text("phone-top"))]), js::list(vec![brand(state.clone()), js::el(js::text("div"), js::object(vec![("class", js::text("grow"))]), js::list(vec![])), js::el(js::text("button"), js::object(vec![("class", js::text("top-button")), ("aria-label", js::get(words.clone(), js::text("shell.search"))), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("startSearch")), ("with", js::list(vec![]))])]))]))]), js::list(vec![js::el(js::text("span"), js::object(vec![("class", js::text("icon top-icon")), ("text", js::get(ICONS(), js::text("magnifier")))]), js::list(vec![]))]))]));
   }
@@ -932,17 +977,17 @@ fn chip(letter: Value, label: Value, picked: Value, id: Value) -> Value {
   return js::el(js::text("button"), js::object(vec![("class", (if picked.clone().truthy() { js::text("tab picked") } else { js::text("tab") })), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openBoard")), ("with", js::list(vec![id.clone()]))])]))]))]), js::list(vec![countIcon(letter.clone()), label.clone()]));
 }
 
-fn strip(given131_: Value) -> Value {
-  let from132_ = given131_.clone();
-  let words = js::get(from132_.clone(), js::text("words"));
-  let boards = js::get(from132_.clone(), js::text("boards"));
-  let board = js::get(from132_.clone(), js::text("board"));
-  let mine = js::get(from132_.clone(), js::text("mine"));
-  let saved = js::get(from132_.clone(), js::text("saved"));
-  return js::el(js::text("nav"), js::object(vec![("class", js::text("strip")), ("data-place", js::text("boards")), ("aria-label", js::get(words.clone(), js::text("nav.boards")))]), js::list(vec![chip(js::get(ICONS(), js::text("activity")), js::get(words.clone(), js::text("feed.recentActivity")), js::both(js::both(js::same(board.clone(), js::nothing()), || js::not(mine.clone())), || js::not(saved.clone())), js::nothing()), js::map(boards.clone(), |given133_: Value, unused1_: Value| -> Value {
-    let from134_ = given133_.clone();
-    let id = js::get(from134_.clone(), js::text("id"));
-    let label = js::get(from134_.clone(), js::text("label"));
+fn strip(given136_: Value) -> Value {
+  let from137_ = given136_.clone();
+  let words = js::get(from137_.clone(), js::text("words"));
+  let boards = js::get(from137_.clone(), js::text("boards"));
+  let board = js::get(from137_.clone(), js::text("board"));
+  let mine = js::get(from137_.clone(), js::text("mine"));
+  let saved = js::get(from137_.clone(), js::text("saved"));
+  return js::el(js::text("nav"), js::object(vec![("class", js::text("strip")), ("data-place", js::text("boards")), ("aria-label", js::get(words.clone(), js::text("nav.boards")))]), js::list(vec![chip(js::get(ICONS(), js::text("activity")), js::get(words.clone(), js::text("feed.recentActivity")), js::both(js::both(js::same(board.clone(), js::nothing()), || js::not(mine.clone())), || js::not(saved.clone())), js::nothing()), js::map(boards.clone(), |given138_: Value, unused1_: Value| -> Value {
+    let from139_ = given138_.clone();
+    let id = js::get(from139_.clone(), js::text("id"));
+    let label = js::get(from139_.clone(), js::text("label"));
     return chip(boardIcon(id.clone()), label.clone(), js::same(id.clone(), board.clone()), id.clone());
   })]));
 }
@@ -955,27 +1000,27 @@ fn barMenu(letter: Value, label: Value, open: Value, name: Value) -> Value {
   return js::el(js::text("button"), js::object(vec![("class", js::text("bar-item")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("toggleMenu")), ("with", js::list(vec![name.clone()]))])]))]))]), js::list(vec![js::el(js::text("div"), js::object(vec![("class", (if open.clone().truthy() { js::text("bar-mark bar-mark-picked") } else { js::text("bar-mark") }))]), js::list(vec![])), js::el(js::text("span"), js::object(vec![("class", js::text("icon bar-icon")), ("text", letter.clone())]), js::list(vec![])), label.clone()]));
 }
 
-fn barBell(given135_: Value) -> Value {
-  let from136_ = given135_.clone();
-  let words = js::get(from136_.clone(), js::text("words"));
-  let unread = js::get(from136_.clone(), js::text("unread"));
-  let bell = js::get(from136_.clone(), js::text("bell"));
-  let thread = js::get(from136_.clone(), js::text("thread"));
+fn barBell(given140_: Value) -> Value {
+  let from141_ = given140_.clone();
+  let words = js::get(from141_.clone(), js::text("words"));
+  let unread = js::get(from141_.clone(), js::text("unread"));
+  let bell = js::get(from141_.clone(), js::text("bell"));
+  let thread = js::get(from141_.clone(), js::text("thread"));
   return js::el(js::text("button"), js::object(vec![("class", (if js::both(bell.clone(), || js::not(thread.clone())).truthy() { js::text("bar-item bar-picked") } else { js::text("bar-item") })), ("aria-label", (if unread.clone().truthy() { js::get(unread.clone(), js::text("label")) } else { js::get(words.clone(), js::text("bell.label")) })), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openLink")), ("with", js::list(vec![BELL()]))])]))]))]), js::list(vec![js::el(js::text("div"), js::object(vec![("class", (if js::both(bell.clone(), || js::not(thread.clone())).truthy() { js::text("bar-mark bar-mark-picked") } else { js::text("bar-mark") }))]), js::list(vec![])), js::el(js::text("div"), js::object(vec![("class", js::text("bar-bell"))]), js::list(vec![js::el(js::text("span"), js::object(vec![("class", js::text("icon bar-icon")), ("text", js::get(ICONS(), js::text("bell")))]), js::list(vec![])), js::both(unread.clone(), || js::el(js::text("span"), js::object(vec![("class", js::text("badge")), ("text", js::get(unread.clone(), js::text("count")))]), js::list(vec![])))])), js::get(words.clone(), js::text("shell.alertsShort"))]));
 }
 
 fn bar(state: Value) -> Value {
-  let from137_ = state.clone();
-  let words = js::get(from137_.clone(), js::text("words"));
-  let board = js::get(from137_.clone(), js::text("board"));
-  let thread = js::get(from137_.clone(), js::text("thread"));
-  let search = js::get(from137_.clone(), js::text("search"));
-  let menu = js::get(from137_.clone(), js::text("menu"));
-  let can = js::get(from137_.clone(), js::text("can"));
-  let me = js::get(from137_.clone(), js::text("me"));
-  let mine = js::get(from137_.clone(), js::text("mine"));
-  let saved = js::get(from137_.clone(), js::text("saved"));
-  let bell = js::get(from137_.clone(), js::text("bell"));
+  let from142_ = state.clone();
+  let words = js::get(from142_.clone(), js::text("words"));
+  let board = js::get(from142_.clone(), js::text("board"));
+  let thread = js::get(from142_.clone(), js::text("thread"));
+  let search = js::get(from142_.clone(), js::text("search"));
+  let menu = js::get(from142_.clone(), js::text("menu"));
+  let can = js::get(from142_.clone(), js::text("can"));
+  let me = js::get(from142_.clone(), js::text("me"));
+  let mine = js::get(from142_.clone(), js::text("mine"));
+  let saved = js::get(from142_.clone(), js::text("saved"));
+  let bell = js::get(from142_.clone(), js::text("bell"));
   return js::el(js::text("nav"), js::object(vec![("class", js::text("bar")), ("aria-label", js::get(words.clone(), js::text("shell.mobileNav")))]), js::list(vec![barItem(js::get(ICONS(), js::text("home")), js::get(words.clone(), js::text("shell.home")), js::both(js::both(js::both(js::both(js::both(js::same(board.clone(), js::nothing()), || js::not(mine.clone())), || js::not(saved.clone())), || js::not(thread.clone())), || js::not(search.clone())), || js::not(bell.clone())), HOME()), js::el(js::text("button"), js::object(vec![("class", (if search.clone().truthy() { js::text("bar-item bar-picked") } else { js::text("bar-item") })), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("startSearch")), ("with", js::list(vec![]))])]))]))]), js::list(vec![js::el(js::text("div"), js::object(vec![("class", (if search.clone().truthy() { js::text("bar-mark bar-mark-picked") } else { js::text("bar-mark") }))]), js::list(vec![])), js::el(js::text("span"), js::object(vec![("class", js::text("icon bar-icon")), ("text", js::get(ICONS(), js::text("magnifier")))]), js::list(vec![])), js::get(words.clone(), js::text("shell.search"))])), js::both(js::get(can.clone(), js::text("alerts")), || barBell(state.clone())), (if me.clone().truthy() { barMenu(js::get(ICONS(), js::text("person")), js::el(js::text("span"), js::object(vec![("class", js::text("bar-name")), ("text", js::get(me.clone(), js::text("name")))]), js::list(vec![])), js::same(menu.clone(), js::text("me")), js::text("me")) } else { barItem(js::get(ICONS(), js::text("person")), js::get(words.clone(), js::text("shell.signIn")), js::no(), SIGN_IN()) }), barMenu(js::get(ICONS(), js::text("dots")), js::get(words.clone(), js::text("nav.more")), js::same(menu.clone(), js::text("more")), js::text("more"))]));
 }
 
@@ -991,53 +1036,53 @@ fn heldMark(held: Value, letter: Value, label: Value, name: Value, on: Value) ->
   return js::el(js::text("button"), js::object(vec![("class", js::text("menu-item")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("mark")), ("with", js::list(vec![js::get(held.clone(), js::text("id")), name.clone(), js::not(on.clone())]))])]))]))]), js::list(vec![icon(letter.clone()), label.clone()]));
 }
 
-fn heldItems(given138_: Value) -> Value {
-  let from139_ = given138_.clone();
-  let words = js::get(from139_.clone(), js::text("words"));
-  let held = js::get(from139_.clone(), js::text("held"));
-  let room = js::get(from139_.clone(), js::text("room"));
-  return js::list(vec![js::both(js::not(js::get(held.clone(), js::text("open"))), || (if js::both(js::same(room.clone(), js::text("three")), || js::not(js::get(held.clone(), js::text("reply")))).truthy() { js::el(js::text("button"), js::object(vec![("class", js::text("menu-item")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("pick")), ("with", js::list(vec![js::get(held.clone(), js::text("id"))]))])]))]))]), js::list(vec![icon(js::get(ICONS(), js::text("open"))), js::get(words.clone(), js::text("render.openPost"))])) } else { menuLink(js::get(ICONS(), js::text("open")), js::get(words.clone(), js::text("render.openPost")), js::get(held.clone(), js::text("href"))) })), js::el(js::text("button"), js::object(vec![("class", js::text("menu-item")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("copyLink")), ("with", js::list(vec![js::get(held.clone(), js::text("id"))]))])]))]))]), js::list(vec![icon(js::get(ICONS(), js::text("link"))), js::get(words.clone(), (if js::get(held.clone(), js::text("reply")).truthy() { js::text("render.copyReplyLink") } else { js::text("render.copyLink") }))])), js::both(js::get(held.clone(), js::text("share")), || js::el(js::text("button"), js::object(vec![("class", js::text("menu-item")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("share")), ("with", js::list(vec![js::get(held.clone(), js::text("id"))]))])]))]))]), js::list(vec![icon(js::get(ICONS(), js::text("share"))), js::get(words.clone(), js::text("share.button"))]))), js::both(js::get(held.clone(), js::text("quotes")), || js::el(js::text("button"), js::object(vec![("class", js::text("menu-item")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("quote")), ("with", js::list(vec![js::get(held.clone(), js::text("id"))]))])]))]))]), js::list(vec![icon(js::get(ICONS(), js::text("quoting"))), js::get(words.clone(), js::text("render.quote"))]))), js::both(js::different(js::get(held.clone(), js::text("saved")), js::nothing()), || heldMark(held.clone(), (if js::get(held.clone(), js::text("saved")).truthy() { js::get(ICONS(), js::text("bookmarks")) } else { js::get(ICONS(), js::text("bookmark")) }), js::get(words.clone(), (if js::get(held.clone(), js::text("saved")).truthy() { js::text("render.unsavePost") } else { js::text("render.savePost") })), js::text("save"), js::get(held.clone(), js::text("saved")))), js::both(js::different(js::get(held.clone(), js::text("follows")), js::nothing()), || heldMark(held.clone(), (if js::get(held.clone(), js::text("follows")).truthy() { js::get(ICONS(), js::text("quietBell")) } else { js::get(ICONS(), js::text("bell")) }), js::get(words.clone(), (if js::get(held.clone(), js::text("follows")).truthy() { js::text("render.unsubscribe") } else { js::text("render.subscribe") })), js::text("follow"), js::get(held.clone(), js::text("follows")))), js::both(js::different(js::get(held.clone(), js::text("muted")), js::nothing()), || heldMark(held.clone(), js::get(ICONS(), js::text("mute")), js::get(words.clone(), (if js::get(held.clone(), js::text("muted")).truthy() { js::text("render.unmuteThread") } else { js::text("render.muteThread") })), js::text("mute"), js::get(held.clone(), js::text("muted")))), js::both(js::get(held.clone(), js::text("edits")), || js::el(js::text("button"), js::object(vec![("class", js::text("menu-item")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("edit")), ("with", js::list(vec![js::get(held.clone(), js::text("id"))]))])]))]))]), js::list(vec![icon(js::get(ICONS(), js::text("pen"))), js::get(words.clone(), js::text("render.editPost"))]))), js::both(js::get(held.clone(), js::text("deletes")), || js::el(js::text("button"), js::object(vec![("class", js::text("menu-item")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("delete")), ("with", js::list(vec![js::get(held.clone(), js::text("id"))]))])]))]))]), js::list(vec![icon(js::get(ICONS(), js::text("trash"))), js::get(words.clone(), (if js::get(held.clone(), js::text("reply")).truthy() { js::text("render.deleteReply") } else { js::text("render.deleteThread") }))]))), js::both(js::get(held.clone(), js::text("reports")), || js::el(js::text("button"), js::object(vec![("class", js::text("menu-item")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("report")), ("with", js::list(vec![js::get(held.clone(), js::text("id"))]))])]))]))]), js::list(vec![icon(js::get(ICONS(), js::text("flag"))), js::get(words.clone(), js::text("render.reportPost"))]))), js::both(js::get(held.clone(), js::text("profile")), || menuLink(js::get(ICONS(), js::text("person")), js::glue(js::list(vec![js::get(words.clone(), js::text("userCard.viewProfile")), js::text(" ("), js::get(held.clone(), js::text("name")), js::text(")")])), js::get(held.clone(), js::text("profile"))))]);
+fn heldItems(given143_: Value) -> Value {
+  let from144_ = given143_.clone();
+  let words = js::get(from144_.clone(), js::text("words"));
+  let held = js::get(from144_.clone(), js::text("held"));
+  let room = js::get(from144_.clone(), js::text("room"));
+  return js::list(vec![js::both(js::not(js::get(held.clone(), js::text("open"))), || (if js::both(js::same(room.clone(), js::text("three")), || js::not(js::get(held.clone(), js::text("reply")))).truthy() { js::el(js::text("button"), js::object(vec![("class", js::text("menu-item")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("pick")), ("with", js::list(vec![js::get(held.clone(), js::text("id"))]))])]))]))]), js::list(vec![icon(js::get(ICONS(), js::text("open"))), js::get(words.clone(), js::text("render.openPost"))])) } else { menuLink(js::get(ICONS(), js::text("open")), js::get(words.clone(), js::text("render.openPost")), js::get(held.clone(), js::text("href"))) })), js::el(js::text("button"), js::object(vec![("class", js::text("menu-item")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("copyLink")), ("with", js::list(vec![js::get(held.clone(), js::text("id"))]))])]))]))]), js::list(vec![icon(js::get(ICONS(), js::text("link"))), js::get(words.clone(), (if js::get(held.clone(), js::text("reply")).truthy() { js::text("render.copyReplyLink") } else { js::text("render.copyLink") }))])), js::both(js::get(held.clone(), js::text("share")), || js::el(js::text("button"), js::object(vec![("class", js::text("menu-item")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("share")), ("with", js::list(vec![js::get(held.clone(), js::text("id"))]))])]))]))]), js::list(vec![icon(js::get(ICONS(), js::text("share"))), js::get(words.clone(), js::text("share.button"))]))), js::both(js::get(held.clone(), js::text("quotes")), || js::el(js::text("button"), js::object(vec![("class", js::text("menu-item")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("quote")), ("with", js::list(vec![js::get(held.clone(), js::text("id"))]))])]))]))]), js::list(vec![icon(js::get(ICONS(), js::text("quoting"))), js::get(words.clone(), js::text("render.quote"))]))), js::both(js::get(held.clone(), js::text("words")), || js::el(js::text("button"), js::object(vec![("class", js::text("menu-item")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openPart")), ("with", js::list(vec![js::get(held.clone(), js::text("id"))]))])]))]))]), js::list(vec![icon(js::get(ICONS(), js::text("marker"))), js::get(words.clone(), js::text("part.title"))]))), js::both(js::different(js::get(held.clone(), js::text("saved")), js::nothing()), || heldMark(held.clone(), (if js::get(held.clone(), js::text("saved")).truthy() { js::get(ICONS(), js::text("bookmarks")) } else { js::get(ICONS(), js::text("bookmark")) }), js::get(words.clone(), (if js::get(held.clone(), js::text("saved")).truthy() { js::text("render.unsavePost") } else { js::text("render.savePost") })), js::text("save"), js::get(held.clone(), js::text("saved")))), js::both(js::different(js::get(held.clone(), js::text("follows")), js::nothing()), || heldMark(held.clone(), (if js::get(held.clone(), js::text("follows")).truthy() { js::get(ICONS(), js::text("quietBell")) } else { js::get(ICONS(), js::text("bell")) }), js::get(words.clone(), (if js::get(held.clone(), js::text("follows")).truthy() { js::text("render.unsubscribe") } else { js::text("render.subscribe") })), js::text("follow"), js::get(held.clone(), js::text("follows")))), js::both(js::different(js::get(held.clone(), js::text("muted")), js::nothing()), || heldMark(held.clone(), js::get(ICONS(), js::text("mute")), js::get(words.clone(), (if js::get(held.clone(), js::text("muted")).truthy() { js::text("render.unmuteThread") } else { js::text("render.muteThread") })), js::text("mute"), js::get(held.clone(), js::text("muted")))), js::both(js::get(held.clone(), js::text("edits")), || js::el(js::text("button"), js::object(vec![("class", js::text("menu-item")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("edit")), ("with", js::list(vec![js::get(held.clone(), js::text("id"))]))])]))]))]), js::list(vec![icon(js::get(ICONS(), js::text("pen"))), js::get(words.clone(), js::text("render.editPost"))]))), js::both(js::get(held.clone(), js::text("deletes")), || js::el(js::text("button"), js::object(vec![("class", js::text("menu-item")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("delete")), ("with", js::list(vec![js::get(held.clone(), js::text("id"))]))])]))]))]), js::list(vec![icon(js::get(ICONS(), js::text("trash"))), js::get(words.clone(), (if js::get(held.clone(), js::text("reply")).truthy() { js::text("render.deleteReply") } else { js::text("render.deleteThread") }))]))), js::both(js::get(held.clone(), js::text("reports")), || js::el(js::text("button"), js::object(vec![("class", js::text("menu-item")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("report")), ("with", js::list(vec![js::get(held.clone(), js::text("id"))]))])]))]))]), js::list(vec![icon(js::get(ICONS(), js::text("flag"))), js::get(words.clone(), js::text("render.reportPost"))]))), js::both(js::get(held.clone(), js::text("profile")), || menuLink(js::get(ICONS(), js::text("person")), js::glue(js::list(vec![js::get(words.clone(), js::text("userCard.viewProfile")), js::text(" ("), js::get(held.clone(), js::text("name")), js::text(")")])), js::get(held.clone(), js::text("profile"))))]);
 }
 
-fn languages(given140_: Value) -> Value {
-  let from141_ = given140_.clone();
-  let all = js::get(from141_.clone(), js::text("languages"));
-  let language = js::get(from141_.clone(), js::text("language"));
-  return js::map(all.clone(), |given142_: Value, unused1_: Value| -> Value {
-    let from143_ = given142_.clone();
-    let code = js::get(from143_.clone(), js::text("code"));
-    let name = js::get(from143_.clone(), js::text("name"));
+fn languages(given145_: Value) -> Value {
+  let from146_ = given145_.clone();
+  let all = js::get(from146_.clone(), js::text("languages"));
+  let language = js::get(from146_.clone(), js::text("language"));
+  return js::map(all.clone(), |given147_: Value, unused1_: Value| -> Value {
+    let from148_ = given147_.clone();
+    let code = js::get(from148_.clone(), js::text("code"));
+    let name = js::get(from148_.clone(), js::text("name"));
     return js::el(js::text("button"), js::object(vec![("class", (if js::same(code.clone(), language.clone()).truthy() { js::text("menu-item picked") } else { js::text("menu-item") })), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("setLanguage")), ("with", js::list(vec![code.clone()]))])]))]))]), js::list(vec![js::el(js::text("span"), js::object(vec![("class", js::text("icon side-icon")), ("text", (if js::same(code.clone(), language.clone()).truthy() { js::get(ICONS(), js::text("check")) } else { js::text("") }))]), js::list(vec![])), name.clone()]));
   });
 }
 
-fn settings(given144_: Value) -> Value {
-  let from145_ = given144_.clone();
-  let words = js::get(from145_.clone(), js::text("words"));
-  let dark = js::get(from145_.clone(), js::text("dark"));
+fn settings(given149_: Value) -> Value {
+  let from150_ = given149_.clone();
+  let words = js::get(from150_.clone(), js::text("words"));
+  let dark = js::get(from150_.clone(), js::text("dark"));
   return js::list(vec![js::el(js::text("button"), js::object(vec![("class", js::text("menu-item")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("switchTheme")), ("with", js::list(vec![]))])]))]))]), js::list(vec![icon((if dark.clone().truthy() { js::get(ICONS(), js::text("moon")) } else { js::get(ICONS(), js::text("sun")) })), js::get(words.clone(), (if dark.clone().truthy() { js::text("theme.switchToLight") } else { js::text("theme.switchToDark") }))])), js::el(js::text("button"), js::object(vec![("class", js::text("menu-item")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("toggleMenu")), ("with", js::list(vec![js::text("language")]))])]))]))]), js::list(vec![icon(js::get(ICONS(), js::text("languages"))), js::get(words.clone(), js::text("language.label"))]))]);
 }
 
 fn more(state: Value) -> Value {
-  let from146_ = state.clone();
-  let words = js::get(from146_.clone(), js::text("words"));
-  let can = js::get(from146_.clone(), js::text("can"));
-  return js::list(vec![js::el(js::text("button"), js::object(vec![("class", js::text("menu-item")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("showForums")), ("with", js::list(vec![]))])]))]))]), js::list(vec![icon(js::get(ICONS(), js::text("globe"))), js::get(words.clone(), js::text("forums.title"))])), js::both(js::get(can.clone(), js::text("mine")), || menuLink(js::get(ICONS(), js::text("list")), js::get(words.clone(), js::text("shell.myPosts")), js::text("/mine"))), js::both(js::both(js::get(state.clone(), js::text("me")), || js::get(can.clone(), js::text("saved"))), || menuLink(js::get(ICONS(), js::text("bookmarks")), js::get(words.clone(), js::text("nav.savedPosts")), SAVED())), js::map(places(state.clone()), |given147_: Value, unused1_: Value| -> Value {
-    let from148_ = given147_.clone();
-    let letter = js::get(from148_.clone(), js::text("icon"));
-    let word = js::get(from148_.clone(), js::text("word"));
-    let href = js::get(from148_.clone(), js::text("href"));
+  let from151_ = state.clone();
+  let words = js::get(from151_.clone(), js::text("words"));
+  let can = js::get(from151_.clone(), js::text("can"));
+  return js::list(vec![js::el(js::text("button"), js::object(vec![("class", js::text("menu-item")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("showForums")), ("with", js::list(vec![]))])]))]))]), js::list(vec![icon(js::get(ICONS(), js::text("globe"))), js::get(words.clone(), js::text("forums.title"))])), js::both(js::get(can.clone(), js::text("mine")), || menuLink(js::get(ICONS(), js::text("list")), js::get(words.clone(), js::text("shell.myPosts")), js::text("/mine"))), js::both(js::both(js::get(state.clone(), js::text("me")), || js::get(can.clone(), js::text("saved"))), || menuLink(js::get(ICONS(), js::text("bookmarks")), js::get(words.clone(), js::text("nav.savedPosts")), SAVED())), js::map(places(state.clone()), |given152_: Value, unused1_: Value| -> Value {
+    let from153_ = given152_.clone();
+    let letter = js::get(from153_.clone(), js::text("icon"));
+    let word = js::get(from153_.clone(), js::text("word"));
+    let href = js::get(from153_.clone(), js::text("href"));
     return menuLink(letter.clone(), js::get(words.clone(), word.clone()), href.clone());
   }), settings(state.clone()), js::both(js::get(state.clone(), js::text("online")), || online(state.clone()))]);
 }
 
-fn own(given149_: Value) -> Value {
-  let from150_ = given149_.clone();
-  let words = js::get(from150_.clone(), js::text("words"));
-  let me = js::get(from150_.clone(), js::text("me"));
-  let can = js::get(from150_.clone(), js::text("can"));
-  let wide = js::get(from150_.clone(), js::text("wide"));
-  let dark = js::get(from150_.clone(), js::text("dark"));
+fn own(given154_: Value) -> Value {
+  let from155_ = given154_.clone();
+  let words = js::get(from155_.clone(), js::text("words"));
+  let me = js::get(from155_.clone(), js::text("me"));
+  let can = js::get(from155_.clone(), js::text("can"));
+  let wide = js::get(from155_.clone(), js::text("wide"));
+  let dark = js::get(from155_.clone(), js::text("dark"));
   return js::list(vec![menuLink(js::get(ICONS(), js::text("person")), js::get(words.clone(), js::text("userCard.viewProfile")), js::get(me.clone(), js::text("href"))), js::both(js::get(can.clone(), js::text("mine")), || menuLink(js::get(ICONS(), js::text("list")), js::get(words.clone(), js::text("shell.myPosts")), js::text("/mine"))), js::both(js::get(can.clone(), js::text("saved")), || menuLink(js::get(ICONS(), js::text("bookmarks")), js::get(words.clone(), js::text("nav.savedPosts")), SAVED())), js::both(wide.clone(), || settings(js::object(vec![("words", words.clone()), ("dark", dark.clone())]))), js::el(js::text("button"), js::object(vec![("class", js::text("menu-item")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("signOut")), ("with", js::list(vec![]))])]))]))]), js::list(vec![icon(js::get(ICONS(), js::text("logout"))), js::get(words.clone(), js::text("common.signOut"))]))]);
 }
 
@@ -1050,12 +1095,12 @@ fn sideMenu(title: Value, items: Value) -> Value {
 }
 
 fn menus(state: Value) -> Value {
-  let from151_ = state.clone();
-  let words = js::get(from151_.clone(), js::text("words"));
-  let menu = js::get(from151_.clone(), js::text("menu"));
-  let held = js::get(from151_.clone(), js::text("held"));
-  let wide = js::get(from151_.clone(), js::text("wide"));
-  let me = js::get(from151_.clone(), js::text("me"));
+  let from156_ = state.clone();
+  let words = js::get(from156_.clone(), js::text("words"));
+  let menu = js::get(from156_.clone(), js::text("menu"));
+  let held = js::get(from156_.clone(), js::text("held"));
+  let wide = js::get(from156_.clone(), js::text("wide"));
+  let me = js::get(from156_.clone(), js::text("me"));
   if js::not(wide.clone()).truthy() {
     if held.clone().truthy() {
       return sheet(js::get(ICONS(), js::text("dots")), js::fallback(js::get(held.clone(), js::text("name")), || js::get(words.clone(), js::text("threadActions.more"))), heldItems(state.clone()));
@@ -1077,17 +1122,17 @@ fn menus(state: Value) -> Value {
   return js::both(js::same(menu.clone(), js::text("language")), || sideMenu(js::get(words.clone(), js::text("language.label")), languages(state.clone())));
 }
 
-fn warning(given152_: Value) -> Value {
-  let from153_ = given152_.clone();
-  let words = js::get(from153_.clone(), js::text("words"));
-  let leaving = js::get(from153_.clone(), js::text("leaving"));
+fn warning(given157_: Value) -> Value {
+  let from158_ = given157_.clone();
+  let words = js::get(from158_.clone(), js::text("words"));
+  let leaving = js::get(from158_.clone(), js::text("leaving"));
   return js::el(js::text("div"), js::object(vec![("class", js::text("cover"))]), js::list(vec![js::el(js::text("section"), js::object(vec![("class", js::text("panel warning")), ("aria-label", js::get(words.clone(), js::text("safety.linkWarningTitle")))]), js::list(vec![heading(js::get(ICONS(), js::text("warning")), js::get(words.clone(), js::text("safety.linkWarningTitle")), js::text("panel-title")), js::el(js::text("p"), js::object(vec![("text", js::get(words.clone(), js::text("safety.linkWarningBody")))]), js::list(vec![])), js::el(js::text("div"), js::object(vec![("class", js::text("code-block"))]), js::list(vec![js::el(js::text("p"), js::object(vec![("class", js::text("code bold")), ("text", leaving.clone())]), js::list(vec![]))])), js::el(js::text("div"), js::object(vec![("class", js::text("buttons"))]), js::list(vec![js::el(js::text("button"), js::object(vec![("class", js::text("button primary")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("goBack")), ("with", js::list(vec![]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("back"))), js::get(words.clone(), js::text("safety.linkWarningBack"))])), js::el(js::text("button"), js::object(vec![("class", js::text("button danger")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("goOn")), ("with", js::list(vec![]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("warning"))), js::get(words.clone(), js::text("safety.linkWarningContinue"))]))]))]))]));
 }
 
-fn lightbox(given154_: Value) -> Value {
-  let from155_ = given154_.clone();
-  let words = js::get(from155_.clone(), js::text("words"));
-  let picture = js::get(from155_.clone(), js::text("picture"));
+fn lightbox(given159_: Value) -> Value {
+  let from160_ = given159_.clone();
+  let words = js::get(from160_.clone(), js::text("words"));
+  let picture = js::get(from160_.clone(), js::text("picture"));
   return js::el(js::text("div"), js::object(vec![("class", js::text("cover"))]), js::list(vec![js::el(js::text("img"), js::object(vec![("class", js::text("cover-picture")), ("src", picture.clone()), ("alt", js::get(words.clone(), js::text("shell.lightbox"))), ("data-fit", js::text("whole"))]), js::list(vec![])), js::el(js::text("button"), js::object(vec![("class", js::text("button secondary")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("goBack")), ("with", js::list(vec![]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("cross"))), js::get(words.clone(), js::text("common.close"))]))]));
 }
 
@@ -1095,49 +1140,49 @@ fn MORE_KEYS() -> Value {
   return js::list(vec![js::object(vec![("keys", js::list(vec![js::text("Ctrl / ⌘"), js::text("1 – 8")])), ("word", js::text("nav.boards"))]), js::object(vec![("keys", js::list(vec![js::text("↑"), js::text("↓")])), ("word", js::text("feed.postsTitle"))]), js::object(vec![("keys", js::list(vec![js::text("Ctrl / ⌘"), js::text("N")])), ("word", js::text("composer.startConversation"))]), js::object(vec![("keys", js::list(vec![js::text("Ctrl / ⌘"), js::text("F")])), ("word", js::text("shell.search"))]), js::object(vec![("keys", js::list(vec![js::text("F5")])), ("word", js::text("app.reload"))]), js::object(vec![("keys", js::list(vec![js::text("Alt"), js::text("←")])), ("word", js::text("common.back"))]), js::object(vec![("keys", js::list(vec![js::text("Ctrl / ⌘"), js::text("W")])), ("word", js::text("common.close"))])]);
 }
 
-fn shortcuts(given156_: Value) -> Value {
-  let from157_ = given156_.clone();
-  let words = js::get(from157_.clone(), js::text("words"));
-  let help = js::get(from157_.clone(), js::text("help"));
-  let keysOn = js::get(from157_.clone(), js::text("keysOn"));
-  return js::el(js::text("div"), js::object(vec![("class", js::text("cover"))]), js::list(vec![js::el(js::text("section"), js::object(vec![("class", js::text("panel warning")), ("aria-label", js::get(words.clone(), js::text("shortcuts.title")))]), js::list(vec![heading(js::get(ICONS(), js::text("keyboard")), js::get(words.clone(), js::text("shortcuts.title")), js::text("panel-title")), js::map(help.clone(), |given158_: Value, unused1_: Value| -> Value {
-    let from159_ = given158_.clone();
-    let key = js::get(from159_.clone(), js::text("key"));
-    let text = js::get(from159_.clone(), js::text("text"));
+fn shortcuts(given161_: Value) -> Value {
+  let from162_ = given161_.clone();
+  let words = js::get(from162_.clone(), js::text("words"));
+  let help = js::get(from162_.clone(), js::text("help"));
+  let keysOn = js::get(from162_.clone(), js::text("keysOn"));
+  return js::el(js::text("div"), js::object(vec![("class", js::text("cover"))]), js::list(vec![js::el(js::text("section"), js::object(vec![("class", js::text("panel warning")), ("aria-label", js::get(words.clone(), js::text("shortcuts.title")))]), js::list(vec![heading(js::get(ICONS(), js::text("keyboard")), js::get(words.clone(), js::text("shortcuts.title")), js::text("panel-title")), js::map(help.clone(), |given163_: Value, unused1_: Value| -> Value {
+    let from164_ = given163_.clone();
+    let key = js::get(from164_.clone(), js::text("key"));
+    let text = js::get(from164_.clone(), js::text("text"));
     return js::el(js::text("div"), js::object(vec![("class", js::text("views"))]), js::list(vec![js::both(key.clone(), || js::el(js::text("span"), js::object(vec![("class", js::text("key")), ("text", key.clone())]), js::list(vec![]))), js::el(js::text("span"), js::object(vec![("text", text.clone())]), js::list(vec![]))]));
-  }), js::map(MORE_KEYS(), |given160_: Value, unused1_: Value| -> Value {
-    let from161_ = given160_.clone();
-    let keys = js::get(from161_.clone(), js::text("keys"));
-    let word = js::get(from161_.clone(), js::text("word"));
+  }), js::map(MORE_KEYS(), |given165_: Value, unused1_: Value| -> Value {
+    let from166_ = given165_.clone();
+    let keys = js::get(from166_.clone(), js::text("keys"));
+    let word = js::get(from166_.clone(), js::text("word"));
     return js::el(js::text("div"), js::object(vec![("class", js::text("views"))]), js::list(vec![js::map(keys.clone(), |key: Value, unused1_: Value| -> Value {
       return js::el(js::text("span"), js::object(vec![("class", js::text("key")), ("text", key.clone())]), js::list(vec![]));
     }), js::el(js::text("span"), js::object(vec![("text", js::get(words.clone(), word.clone()))]), js::list(vec![]))]));
   }), js::el(js::text("button"), js::object(vec![("class", js::text("check")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("switchKeys")), ("with", js::list(vec![]))])]))]))]), js::list(vec![js::el(js::text("div"), js::object(vec![("class", (if keysOn.clone().truthy() { js::text("check-box check-on") } else { js::text("check-box") }))]), js::list(vec![js::both(keysOn.clone(), || icon(js::get(ICONS(), js::text("check"))))])), js::get(words.clone(), js::text("ux.keysToggle"))])), js::el(js::text("button"), js::object(vec![("class", js::text("button secondary")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("goBack")), ("with", js::list(vec![]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("cross"))), js::get(words.clone(), js::text("common.close"))]))]))]));
 }
 
-fn forum(given162_: Value, words: Value) -> Value {
-  let from163_ = given162_.clone();
-  let origin = js::get(from163_.clone(), js::text("origin"));
-  let name = js::get(from163_.clone(), js::text("name"));
-  let about = js::get(from163_.clone(), js::text("about"));
-  let open = js::get(from163_.clone(), js::text("open"));
-  let removable = js::get(from163_.clone(), js::text("removable"));
+fn forum(given167_: Value, words: Value) -> Value {
+  let from168_ = given167_.clone();
+  let origin = js::get(from168_.clone(), js::text("origin"));
+  let name = js::get(from168_.clone(), js::text("name"));
+  let about = js::get(from168_.clone(), js::text("about"));
+  let open = js::get(from168_.clone(), js::text("open"));
+  let removable = js::get(from168_.clone(), js::text("removable"));
   return js::el(js::text("div"), js::object(vec![("class", js::text("forum-row"))]), js::list(vec![js::el(js::text("button"), js::object(vec![("class", (if open.clone().truthy() { js::text("menu-item picked grow") } else { js::text("menu-item grow") })), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openForum")), ("with", js::list(vec![origin.clone()]))])]))]))]), js::list(vec![icon((if open.clone().truthy() { js::get(ICONS(), js::text("check")) } else { js::get(ICONS(), js::text("globe")) })), js::el(js::text("div"), js::object(vec![("class", js::text("found-text"))]), js::list(vec![js::el(js::text("span"), js::object(vec![("class", js::text("bold")), ("text", name.clone())]), js::list(vec![])), js::both(about.clone(), || js::el(js::text("span"), js::object(vec![("class", js::text("forum-about")), ("text", about.clone())]), js::list(vec![])))]))])), js::both(removable.clone(), || js::el(js::text("button"), js::object(vec![("class", js::text("button quiet small-button")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("removeForum")), ("with", js::list(vec![origin.clone()]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("cross"))), js::get(words.clone(), js::text("forums.remove"))])))]));
 }
 
-fn forumList(given164_: Value) -> Value {
-  let from165_ = given164_.clone();
-  let words = js::get(from165_.clone(), js::text("words"));
-  let forums = js::get(from165_.clone(), js::text("forums"));
-  let wide = js::get(from165_.clone(), js::text("wide"));
+fn forumList(given169_: Value) -> Value {
+  let from170_ = given169_.clone();
+  let words = js::get(from170_.clone(), js::text("words"));
+  let forums = js::get(from170_.clone(), js::text("forums"));
+  let wide = js::get(from170_.clone(), js::text("wide"));
   return js::el(js::text("div"), js::object(vec![("class", (if wide.clone().truthy() { js::text("forums forums-wide") } else { js::text("forums") }))]), js::list(vec![js::map(js::get(forums.clone(), js::text("all")), |one: Value, unused1_: Value| -> Value {
     return forum(one.clone(), words.clone());
   }), js::el(js::text("p"), js::object(vec![("class", js::text("muted small")), ("text", js::get(words.clone(), js::text("forums.about")))]), js::list(vec![])), js::el(js::text("div"), js::object(vec![("class", js::text("search"))]), js::list(vec![js::el(js::text("input"), js::object(vec![("class", js::text("box grow")), ("name", js::text("address")), ("type", js::text("text")), ("aria-label", js::get(words.clone(), js::text("forums.address"))), ("placeholder", js::get(words.clone(), js::text("forums.address"))), ("maxlength", js::number(200.0)), ("value", js::get(forums.clone(), js::text("address"))), ("on", js::object(vec![("input", js::list(vec![js::object(vec![("do", js::text("typed")), ("with", js::list(vec![js::text("address")]))])])), ("enter", js::list(vec![js::object(vec![("do", js::text("addForum")), ("with", js::list(vec![]))])]))]))]), js::list(vec![]))])), js::both(js::get(forums.clone(), js::text("trouble")), || note(js::get(ICONS(), js::text("warning")), js::get(forums.clone(), js::text("trouble")), js::text("note-red"))), js::el(js::text("div"), js::object(vec![("class", js::text("buttons"))]), js::list(vec![js::el(js::text("button"), js::object(vec![("class", js::text("button primary")), ("disabled", js::get(forums.clone(), js::text("checking"))), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("addForum")), ("with", js::list(vec![]))])]))]))]), js::list(vec![countIcon((if js::get(forums.clone(), js::text("checking")).truthy() { js::get(ICONS(), js::text("loader")) } else { js::get(ICONS(), js::text("globe")) })), js::get(words.clone(), (if js::get(forums.clone(), js::text("checking")).truthy() { js::text("common.loading") } else { js::text("forums.add") }))])), js::el(js::text("button"), js::object(vec![("class", js::text("button quiet")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("goBack")), ("with", js::list(vec![]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("cross"))), js::get(words.clone(), js::text("common.close"))]))]))]));
 }
 
-fn onTop(letter: Value, title: Value, inside: Value, given166_: Value) -> Value {
-  let from167_ = given166_.clone();
-  let wide = js::get(from167_.clone(), js::text("wide"));
+fn onTop(letter: Value, title: Value, inside: Value, given171_: Value) -> Value {
+  let from172_ = given171_.clone();
+  let wide = js::get(from172_.clone(), js::text("wide"));
   return (if wide.clone().truthy() { js::el(js::text("div"), js::object(vec![("class", js::text("cover"))]), js::list(vec![js::el(js::text("section"), js::object(vec![("class", js::text("panel warning")), ("aria-label", title.clone())]), js::list(vec![heading(letter.clone(), title.clone(), js::text("panel-title")), inside.clone()]))])) } else { sheet(letter.clone(), title.clone(), inside.clone()) });
 }
 
@@ -1149,32 +1194,32 @@ fn field(name: Value, label: Value, type_: Value, value: Value) -> Value {
   return js::el(js::text("div"), js::object(vec![("class", js::text("filter"))]), js::list(vec![js::el(js::text("span"), js::object(vec![("class", js::text("bold")), ("text", label.clone())]), js::list(vec![])), js::el(js::text("input"), js::object(vec![("class", js::text("box")), ("name", name.clone()), ("type", type_.clone()), ("aria-label", label.clone()), ("maxlength", js::number(200.0)), ("value", value.clone()), ("on", js::object(vec![("input", js::list(vec![js::object(vec![("do", js::text("typed")), ("with", js::list(vec![name.clone()]))])])), ("enter", js::list(vec![js::object(vec![("do", js::text("signIn")), ("with", js::list(vec![]))])]))]))]), js::list(vec![]))]));
 }
 
-fn signingIn(given168_: Value) -> Value {
-  let from169_ = given168_.clone();
-  let words = js::get(from169_.clone(), js::text("words"));
-  let from170_ = js::get(from169_.clone(), js::text("door"));
-  let code = js::get(from170_.clone(), js::text("code"));
-  let typed = js::get(from170_.clone(), js::text("typed"));
-  let busy = js::get(from170_.clone(), js::text("busy"));
-  let trouble = js::get(from170_.clone(), js::text("trouble"));
-  let wide = js::get(from169_.clone(), js::text("wide"));
+fn signingIn(given173_: Value) -> Value {
+  let from174_ = given173_.clone();
+  let words = js::get(from174_.clone(), js::text("words"));
+  let from175_ = js::get(from174_.clone(), js::text("door"));
+  let code = js::get(from175_.clone(), js::text("code"));
+  let typed = js::get(from175_.clone(), js::text("typed"));
+  let busy = js::get(from175_.clone(), js::text("busy"));
+  let trouble = js::get(from175_.clone(), js::text("trouble"));
+  let wide = js::get(from174_.clone(), js::text("wide"));
   return js::el(js::text("div"), js::object(vec![("class", (if wide.clone().truthy() { js::text("forums forums-wide") } else { js::text("forums") }))]), js::list(vec![js::el(js::text("p"), js::object(vec![("class", js::text("muted")), ("text", js::get(words.clone(), (if code.clone().truthy() { js::text("errors.codeRequired") } else { js::text("auth.signInBody") })))]), js::list(vec![])), js::both(js::not(code.clone()), || field(js::text("username"), js::get(words.clone(), js::text("auth.username")), js::text("text"), js::get(typed.clone(), js::text("username")))), js::both(js::not(code.clone()), || field(js::text("password"), js::get(words.clone(), js::text("auth.password")), js::text("password"), js::get(typed.clone(), js::text("password")))), js::both(code.clone(), || field(js::text("code"), js::get(words.clone(), js::text("twofa.codeOrBackup")), js::text("text"), js::get(typed.clone(), js::text("code")))), js::both(trouble.clone(), || note(js::get(ICONS(), js::text("warning")), trouble.clone(), js::text("note-red"))), js::el(js::text("div"), js::object(vec![("class", js::text("buttons"))]), js::list(vec![js::el(js::text("button"), js::object(vec![("class", js::text("button primary")), ("disabled", busy.clone()), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("signIn")), ("with", js::list(vec![]))])]))]))]), js::list(vec![countIcon((if busy.clone().truthy() { js::get(ICONS(), js::text("loader")) } else { js::get(ICONS(), js::text("signIn")) })), js::get(words.clone(), (if busy.clone().truthy() { js::text("common.loading") } else { js::text("common.signIn") }))])), closeButton(js::get(words.clone(), js::text("common.close")))])), js::both(js::not(code.clone()), || js::el(js::text("div"), js::object(vec![("class", js::text("buttons"))]), js::list(vec![js::el(js::text("button"), js::object(vec![("class", js::text("button quiet small-button")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openOutside")), ("with", js::list(vec![SIGN_IN()]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("newPerson"))), js::get(words.clone(), js::text("auth.signUpTitle"))])), js::el(js::text("button"), js::object(vec![("class", js::text("button quiet small-button")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("openOutside")), ("with", js::list(vec![SIGN_IN()]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("key"))), js::get(words.clone(), js::text("auth.forgotLink"))]))])))]));
 }
 
 fn writingPost(state: Value) -> Value {
-  let from171_ = state.clone();
-  let words = js::get(from171_.clone(), js::text("words"));
-  let writing = js::get(from171_.clone(), js::text("writing"));
-  let wide = js::get(from171_.clone(), js::text("wide"));
-  let asked = js::get(from171_.clone(), js::text("asked"));
+  let from176_ = state.clone();
+  let words = js::get(from176_.clone(), js::text("words"));
+  let writing = js::get(from176_.clone(), js::text("writing"));
+  let wide = js::get(from176_.clone(), js::text("wide"));
+  let asked = js::get(from176_.clone(), js::text("asked"));
   if asked.clone().truthy() {
     return js::el(js::text("div"), js::object(vec![("class", (if wide.clone().truthy() { js::text("forums forums-wide") } else { js::text("forums") }))]), js::list(vec![questions(state.clone()), js::el(js::text("div"), js::object(vec![("class", js::text("buttons"))]), js::list(vec![closeButton(js::get(words.clone(), js::text("common.close")))]))]));
   }
-  return js::el(js::text("div"), js::object(vec![("class", (if wide.clone().truthy() { js::text("forums writer") } else { js::text("forums") }))]), js::list(vec![js::both(js::more(js::get(js::get(writing.clone(), js::text("boards")), js::text("length")), js::number(0.0)), || js::el(js::text("div"), js::object(vec![("class", js::text("filter"))]), js::list(vec![js::el(js::text("span"), js::object(vec![("class", js::text("bold")), ("text", js::get(words.clone(), js::text("composer.category")))]), js::list(vec![])), js::el(js::text("nav"), js::object(vec![("class", js::text("views")), ("aria-label", js::get(words.clone(), js::text("composer.category")))]), js::list(vec![js::map(js::get(writing.clone(), js::text("boards")), |given172_: Value, unused1_: Value| -> Value {
-    let from173_ = given172_.clone();
-    let id = js::get(from173_.clone(), js::text("id"));
-    let label = js::get(from173_.clone(), js::text("label"));
-    let picked = js::get(from173_.clone(), js::text("picked"));
+  return js::el(js::text("div"), js::object(vec![("class", (if wide.clone().truthy() { js::text("forums writer") } else { js::text("forums") }))]), js::list(vec![js::both(js::more(js::get(js::get(writing.clone(), js::text("boards")), js::text("length")), js::number(0.0)), || js::el(js::text("div"), js::object(vec![("class", js::text("filter"))]), js::list(vec![js::el(js::text("span"), js::object(vec![("class", js::text("bold")), ("text", js::get(words.clone(), js::text("composer.category")))]), js::list(vec![])), js::el(js::text("nav"), js::object(vec![("class", js::text("views")), ("aria-label", js::get(words.clone(), js::text("composer.category")))]), js::list(vec![js::map(js::get(writing.clone(), js::text("boards")), |given177_: Value, unused1_: Value| -> Value {
+    let from178_ = given177_.clone();
+    let id = js::get(from178_.clone(), js::text("id"));
+    let label = js::get(from178_.clone(), js::text("label"));
+    let picked = js::get(from178_.clone(), js::text("picked"));
     return js::el(js::text("button"), js::object(vec![("class", (if picked.clone().truthy() { js::text("view picked") } else { js::text("view") })), ("aria-pressed", picked.clone()), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("pickBoard")), ("with", js::list(vec![id.clone()]))])]))]))]), js::list(vec![countIcon(boardIcon(id.clone())), label.clone()]));
   })]))]))), writeBox(writing.clone(), js::get(words.clone(), js::text("feed.composerLabel")), state.clone()), js::el(js::text("div"), js::object(vec![("class", js::text("buttons"))]), js::list(vec![sendButton(writing.clone(), js::get(ICONS(), js::text("pen")), js::get(words.clone(), js::text("feed.postMessage")), words.clone()), closeButton(js::get(words.clone(), js::text("common.close")))]))]));
 }
@@ -1187,26 +1232,26 @@ fn pollLine(name: Value, label: Value, value: Value, most: Value) -> Value {
   return js::el(js::text("input"), js::object(vec![("class", js::text("box")), ("name", name.clone()), ("type", js::text("text")), ("aria-label", label.clone()), ("placeholder", label.clone()), ("maxlength", most.clone()), ("value", value.clone()), ("on", js::object(vec![("input", js::list(vec![js::object(vec![("do", js::text("typed")), ("with", js::list(vec![name.clone()]))])])), ("enter", js::list(vec![js::object(vec![("do", js::text("addPoll")), ("with", js::list(vec![]))])]))]))]), js::list(vec![]));
 }
 
-fn pollWindow(given174_: Value) -> Value {
-  let from175_ = given174_.clone();
-  let words = js::get(from175_.clone(), js::text("words"));
-  let form = js::get(from175_.clone(), js::text("pollForm"));
-  let wide = js::get(from175_.clone(), js::text("wide"));
+fn pollWindow(given179_: Value) -> Value {
+  let from180_ = given179_.clone();
+  let words = js::get(from180_.clone(), js::text("words"));
+  let form = js::get(from180_.clone(), js::text("pollForm"));
+  let wide = js::get(from180_.clone(), js::text("wide"));
   return js::el(js::text("div"), js::object(vec![("class", (if wide.clone().truthy() { js::text("forums forums-wide") } else { js::text("forums") }))]), js::list(vec![js::el(js::text("p"), js::object(vec![("class", js::text("muted")), ("text", js::get(words.clone(), js::text("shell.pollIntro")))]), js::list(vec![])), js::el(js::text("div"), js::object(vec![("class", js::text("filter"))]), js::list(vec![js::el(js::text("span"), js::object(vec![("class", js::text("bold")), ("text", js::get(words.clone(), js::text("shell.pollQuestion")))]), js::list(vec![])), pollLine(js::text("poll-question"), js::get(words.clone(), js::text("shell.pollPlaceholder")), js::get(form.clone(), js::text("question")), js::number(200.0))])), js::el(js::text("div"), js::object(vec![("class", js::text("filter"))]), js::list(vec![js::map(js::get(form.clone(), js::text("options")), |one: Value, index: Value| -> Value {
     return pollLine(js::get(one.clone(), js::text("name")), js::get(words.clone(), js::get(POLL_OPTIONS(), index.clone())), js::get(one.clone(), js::text("text")), js::number(80.0));
-  }), js::el(js::text("p"), js::object(vec![("class", js::text("muted small")), ("text", js::get(words.clone(), js::text("shell.pollOptionsNote")))]), js::list(vec![]))])), js::both(js::get(form.clone(), js::text("twice")), || note(js::get(ICONS(), js::text("warning")), js::get(words.clone(), js::text("composer.pollDuplicate")), js::text("note-red"))), js::both(js::get(form.clone(), js::text("deadline")), || js::el(js::text("div"), js::object(vec![("class", js::text("filter"))]), js::list(vec![js::el(js::text("span"), js::object(vec![("class", js::text("bold")), ("text", js::get(words.clone(), js::text("polls.deadlineLabel")))]), js::list(vec![])), js::el(js::text("nav"), js::object(vec![("class", js::text("views")), ("aria-label", js::get(words.clone(), js::text("polls.deadlineLabel")))]), js::list(vec![js::map(DEADLINES(), |given176_: Value, unused1_: Value| -> Value {
-    let from177_ = given176_.clone();
-    let seconds = js::get(from177_.clone(), js::text("seconds"));
-    let word = js::get(from177_.clone(), js::text("word"));
+  }), js::el(js::text("p"), js::object(vec![("class", js::text("muted small")), ("text", js::get(words.clone(), js::text("shell.pollOptionsNote")))]), js::list(vec![]))])), js::both(js::get(form.clone(), js::text("twice")), || note(js::get(ICONS(), js::text("warning")), js::get(words.clone(), js::text("composer.pollDuplicate")), js::text("note-red"))), js::both(js::get(form.clone(), js::text("deadline")), || js::el(js::text("div"), js::object(vec![("class", js::text("filter"))]), js::list(vec![js::el(js::text("span"), js::object(vec![("class", js::text("bold")), ("text", js::get(words.clone(), js::text("polls.deadlineLabel")))]), js::list(vec![])), js::el(js::text("nav"), js::object(vec![("class", js::text("views")), ("aria-label", js::get(words.clone(), js::text("polls.deadlineLabel")))]), js::list(vec![js::map(DEADLINES(), |given181_: Value, unused1_: Value| -> Value {
+    let from182_ = given181_.clone();
+    let seconds = js::get(from182_.clone(), js::text("seconds"));
+    let word = js::get(from182_.clone(), js::text("word"));
     return js::el(js::text("button"), js::object(vec![("class", (if js::same(js::get(form.clone(), js::text("closes")), seconds.clone()).truthy() { js::text("view picked") } else { js::text("view") })), ("aria-pressed", js::same(js::get(form.clone(), js::text("closes")), seconds.clone())), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("pollCloses")), ("with", js::list(vec![seconds.clone()]))])]))]))]), js::list(vec![countIcon((if js::same(seconds.clone(), js::number(0.0)).truthy() { js::get(ICONS(), js::text("cross")) } else { js::get(ICONS(), js::text("clock")) })), js::get(words.clone(), word.clone())]));
   })]))]))), js::el(js::text("div"), js::object(vec![("class", js::text("filter"))]), js::list(vec![js::el(js::text("span"), js::object(vec![("class", js::text("bold")), ("text", js::get(words.clone(), js::text("composer.pollPreview")))]), js::list(vec![])), (if js::both(js::same(js::get(js::get(form.clone(), js::text("preview")), js::text("question")), js::text("")), || js::same(js::get(js::get(js::get(form.clone(), js::text("preview")), js::text("options")), js::text("length")), js::number(0.0))).truthy() { js::el(js::text("p"), js::object(vec![("class", js::text("muted")), ("text", js::get(words.clone(), js::text("composer.pollPreviewEmpty")))]), js::list(vec![])) } else { pollPreview(js::get(form.clone(), js::text("preview"))) })])), js::both(js::both(js::get(form.clone(), js::text("trouble")), || js::not(js::get(form.clone(), js::text("twice")))), || note(js::get(ICONS(), js::text("warning")), js::get(words.clone(), js::get(form.clone(), js::text("trouble"))), js::text("note-red"))), js::el(js::text("div"), js::object(vec![("class", js::text("buttons"))]), js::list(vec![js::el(js::text("button"), js::object(vec![("class", js::text("button primary")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("addPoll")), ("with", js::list(vec![]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("poll"))), js::get(words.clone(), js::text("shell.pollAdd"))])), closeButton(js::get(words.clone(), js::text("common.cancel")))]))]));
 }
 
-fn gif(given178_: Value, words: Value) -> Value {
-  let from179_ = given178_.clone();
-  let id = js::get(from179_.clone(), js::text("id"));
-  let src = js::get(from179_.clone(), js::text("src"));
-  let picked = js::get(from179_.clone(), js::text("picked"));
+fn gif(given183_: Value, words: Value) -> Value {
+  let from184_ = given183_.clone();
+  let id = js::get(from184_.clone(), js::text("id"));
+  let src = js::get(from184_.clone(), js::text("src"));
+  let picked = js::get(from184_.clone(), js::text("picked"));
   return js::el(js::text("button"), js::object(vec![("class", (if picked.clone().truthy() { js::text("gif gif-picked") } else { js::text("gif") })), ("aria-pressed", picked.clone()), ("aria-label", js::get(words.clone(), js::text("composer.libraryImage"))), ("title", js::get(words.clone(), js::text("composer.useImage"))), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("pickGif")), ("with", js::list(vec![id.clone()]))])]))]))]), js::list(vec![js::el(js::text("img"), js::object(vec![("class", js::text("gif-picture")), ("src", src.clone()), ("alt", js::text(""))]), js::list(vec![])), js::both(picked.clone(), || js::el(js::text("div"), js::object(vec![("class", js::text("check-box check-on gif-check"))]), js::list(vec![icon(js::get(ICONS(), js::text("check")))])))]));
 }
 
@@ -1216,35 +1261,95 @@ fn gifs(all: Value, words: Value) -> Value {
   })]));
 }
 
-fn galleryPictures(given180_: Value) -> Value {
-  let from181_ = given180_.clone();
-  let words = js::get(from181_.clone(), js::text("words"));
-  let gallery = js::get(from181_.clone(), js::text("gallery"));
+fn galleryPictures(given185_: Value) -> Value {
+  let from186_ = given185_.clone();
+  let words = js::get(from186_.clone(), js::text("words"));
+  let gallery = js::get(from186_.clone(), js::text("gallery"));
   return js::list(vec![js::both(js::more(js::get(js::get(gallery.clone(), js::text("recent")), js::text("length")), js::number(0.0)), || js::el(js::text("div"), js::object(vec![("class", js::text("filter"))]), js::list(vec![js::el(js::text("div"), js::object(vec![("class", js::text("box-title"))]), js::list(vec![countIcon(js::get(ICONS(), js::text("history"))), js::get(words.clone(), js::text("shell.galleryRecent"))])), gifs(js::get(gallery.clone(), js::text("recent")), words.clone())]))), js::el(js::text("nav"), js::object(vec![("class", js::text("views")), ("aria-label", js::get(words.clone(), js::text("shell.gallerySort")))]), js::list(vec![js::el(js::text("button"), js::object(vec![("class", (if js::get(gallery.clone(), js::text("popular")).truthy() { js::text("view") } else { js::text("view picked") })), ("aria-pressed", js::not(js::get(gallery.clone(), js::text("popular")))), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("sortGallery")), ("with", js::list(vec![js::text("newest")]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("clock"))), js::get(words.clone(), js::text("shell.gallerySortNewest"))])), js::el(js::text("button"), js::object(vec![("class", (if js::get(gallery.clone(), js::text("popular")).truthy() { js::text("view picked") } else { js::text("view") })), ("aria-pressed", js::get(gallery.clone(), js::text("popular"))), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("sortGallery")), ("with", js::list(vec![js::text("popular")]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("people"))), js::get(words.clone(), js::text("shell.gallerySortPopular"))]))])), gifs(js::get(gallery.clone(), js::text("rest")), words.clone()), js::both(js::get(gallery.clone(), js::text("more")), || js::el(js::text("button"), js::object(vec![("class", js::text("button quiet")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("moreGifs")), ("with", js::list(vec![]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("down"))), js::get(words.clone(), js::text("longPost.showMore"))])))]);
 }
 
 fn galleryWindow(state: Value) -> Value {
-  let from182_ = state.clone();
-  let words = js::get(from182_.clone(), js::text("words"));
-  let gallery = js::get(from182_.clone(), js::text("gallery"));
-  let wide = js::get(from182_.clone(), js::text("wide"));
+  let from187_ = state.clone();
+  let words = js::get(from187_.clone(), js::text("words"));
+  let gallery = js::get(from187_.clone(), js::text("gallery"));
+  let wide = js::get(from187_.clone(), js::text("wide"));
   let empty = js::both(js::same(js::get(js::get(gallery.clone(), js::text("recent")), js::text("length")), js::number(0.0)), || js::same(js::get(js::get(gallery.clone(), js::text("rest")), js::text("length")), js::number(0.0)));
   return js::el(js::text("div"), js::object(vec![("class", (if wide.clone().truthy() { js::text("forums forums-wide") } else { js::text("forums") }))]), js::list(vec![js::el(js::text("p"), js::object(vec![("class", js::text("muted")), ("text", js::get(words.clone(), js::text("shell.galleryNote")))]), js::list(vec![])), js::el(js::text("div"), js::object(vec![("class", js::text("buttons"))]), js::list(vec![js::el(js::text("button"), js::object(vec![("class", js::text("button secondary")), ("disabled", js::get(gallery.clone(), js::text("sending"))), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("addToGallery")), ("with", js::list(vec![]))])]))]))]), js::list(vec![countIcon((if js::get(gallery.clone(), js::text("sending")).truthy() { js::get(ICONS(), js::text("loader")) } else { js::get(ICONS(), js::text("upload")) })), js::get(words.clone(), js::text("shell.galleryUpload"))])), js::el(js::text("span"), js::object(vec![("class", js::text("muted small")), ("text", js::get(words.clone(), js::text("shell.galleryFormats")))]), js::list(vec![]))])), js::both(js::get(gallery.clone(), js::text("said")), || note(js::get(ICONS(), js::text("check")), js::get(gallery.clone(), js::text("said")), js::text(""))), js::both(js::same(js::get(gallery.clone(), js::text("status")), js::text("loading")), || nothing(js::get(ICONS(), js::text("loader")), js::get(words.clone(), js::text("common.loading")))), js::both(js::same(js::get(gallery.clone(), js::text("status")), js::text("failed")), || note(js::get(ICONS(), js::text("warning")), js::get(gallery.clone(), js::text("message")), js::text("note-red"))), js::both(js::same(js::get(gallery.clone(), js::text("status")), js::text("ready")), || (if empty.clone().truthy() { nothing(js::get(ICONS(), js::text("images")), js::get(words.clone(), js::text("traditions.galleryEmpty"))) } else { galleryPictures(state.clone()) })), js::both(js::get(gallery.clone(), js::text("trouble")), || note(js::get(ICONS(), js::text("warning")), js::get(gallery.clone(), js::text("trouble")), js::text("note-red"))), js::el(js::text("div"), js::object(vec![("class", js::text("buttons"))]), js::list(vec![js::el(js::text("button"), js::object(vec![("class", js::text("button primary")), ("disabled", js::not(js::get(gallery.clone(), js::text("any")))), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("insertGifs")), ("with", js::list(vec![]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("check"))), js::get(words.clone(), js::text("shell.galleryInsert"))])), closeButton(js::get(words.clone(), js::text("common.close")))]))]));
 }
 
-fn shareWindow(given183_: Value) -> Value {
-  let from184_ = given183_.clone();
-  let words = js::get(from184_.clone(), js::text("words"));
-  let sharing = js::get(from184_.clone(), js::text("sharing"));
-  let copied = js::get(from184_.clone(), js::text("copied"));
-  let wide = js::get(from184_.clone(), js::text("wide"));
+fn emojiWindow(given188_: Value) -> Value {
+  let from189_ = given188_.clone();
+  let words = js::get(from189_.clone(), js::text("words"));
+  let picker = js::get(from189_.clone(), js::text("picker"));
+  let wide = js::get(from189_.clone(), js::text("wide"));
+  return js::el(js::text("div"), js::object(vec![("class", (if wide.clone().truthy() { js::text("forums forums-wide") } else { js::text("forums") }))]), js::list(vec![js::el(js::text("input"), js::object(vec![("class", js::text("box")), ("name", js::text("emoji")), ("type", js::text("search")), ("aria-label", js::get(words.clone(), js::text("emojiPicker.search"))), ("placeholder", js::get(words.clone(), js::text("emojiPicker.search"))), ("maxlength", js::number(100.0)), ("value", js::get(picker.clone(), js::text("wanted"))), ("on", js::object(vec![("input", js::list(vec![js::object(vec![("do", js::text("typed")), ("with", js::list(vec![js::text("emoji")]))])])), ("enter", js::list(vec![js::object(vec![("do", js::text("pickEmoji")), ("with", js::list(vec![(if js::more(js::get(js::get(picker.clone(), js::text("emoji")), js::text("length")), js::number(0.0)).truthy() { js::get(js::get(js::get(picker.clone(), js::text("emoji")), js::number(0.0)), js::text("id")) } else { js::text("") })]))])]))]))]), js::list(vec![])), js::el(js::text("nav"), js::object(vec![("class", js::text("emoji-row")), ("aria-label", js::get(words.clone(), js::text("emojiPicker.title")))]), js::list(vec![js::map(js::get(picker.clone(), js::text("groups")), |given190_: Value, unused1_: Value| -> Value {
+    let from191_ = given190_.clone();
+    let id = js::get(from191_.clone(), js::text("id"));
+    let sign = js::get(from191_.clone(), js::text("sign"));
+    let picked = js::get(from191_.clone(), js::text("picked"));
+    return js::el(js::text("button"), js::object(vec![("class", (if picked.clone().truthy() { js::text("emoji picked") } else { js::text("emoji") })), ("aria-pressed", picked.clone()), ("aria-label", js::get(words.clone(), js::get(EMOJI_GROUPS(), id.clone()))), ("title", js::get(words.clone(), js::get(EMOJI_GROUPS(), id.clone()))), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("emojiGroup")), ("with", js::list(vec![id.clone()]))])]))]))]), js::list(vec![js::fallback(sign.clone(), || icon(js::get(ICONS(), js::text("history"))))]));
+  })])), js::el(js::text("div"), js::object(vec![("class", js::text("box-title"))]), js::list(vec![js::get(words.clone(), js::get(EMOJI_GROUPS(), js::get(picker.clone(), js::text("group"))))])), js::both(js::get(picker.clone(), js::text("searching")), || js::el(js::text("p"), js::object(vec![("class", js::text("muted small")), ("text", js::get(picker.clone(), js::text("found")))]), js::list(vec![]))), js::el(js::text("div"), js::object(vec![("class", js::text("emoji-row"))]), js::list(vec![js::map(js::get(picker.clone(), js::text("emoji")), |given192_: Value, unused1_: Value| -> Value {
+    let from193_ = given192_.clone();
+    let id = js::get(from193_.clone(), js::text("id"));
+    let text = js::get(from193_.clone(), js::text("text"));
+    let name = js::get(from193_.clone(), js::text("name"));
+    return js::el(js::text("button"), js::object(vec![("class", js::text("emoji")), ("aria-label", name.clone()), ("title", name.clone()), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("pickEmoji")), ("with", js::list(vec![id.clone()]))])]))]))]), js::list(vec![text.clone()]));
+  })])), js::both(js::get(picker.clone(), js::text("more")), || js::el(js::text("button"), js::object(vec![("class", js::text("button quiet")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("moreEmoji")), ("with", js::list(vec![]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("down"))), js::get(words.clone(), js::text("longPost.showMore"))]))), js::el(js::text("div"), js::object(vec![("class", js::text("filter"))]), js::list(vec![js::el(js::text("span"), js::object(vec![("class", js::text("bold")), ("text", js::get(words.clone(), js::text("emojiPicker.tone")))]), js::list(vec![])), js::el(js::text("nav"), js::object(vec![("class", js::text("emoji-row")), ("aria-label", js::get(words.clone(), js::text("emojiPicker.tone")))]), js::list(vec![js::map(js::get(picker.clone(), js::text("tones")), |given194_: Value, unused1_: Value| -> Value {
+    let from195_ = given194_.clone();
+    let id = js::get(from195_.clone(), js::text("id"));
+    let text = js::get(from195_.clone(), js::text("text"));
+    let picked = js::get(from195_.clone(), js::text("picked"));
+    return js::el(js::text("button"), js::object(vec![("class", (if picked.clone().truthy() { js::text("emoji picked") } else { js::text("emoji") })), ("aria-pressed", picked.clone()), ("aria-label", (if js::same(id.clone(), js::number(0.0)).truthy() { js::get(words.clone(), js::text("emojiPicker.toneDefault")) } else { js::glue(js::list(vec![js::get(words.clone(), js::text("emojiPicker.tone")), js::text(" "), id.clone()])) })), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("skinTone")), ("with", js::list(vec![id.clone()]))])]))]))]), js::list(vec![text.clone()]));
+  })]))])), js::el(js::text("div"), js::object(vec![("class", js::text("buttons"))]), js::list(vec![closeButton(js::get(words.clone(), js::text("common.close")))]))]));
+}
+
+fn savedWindow(given196_: Value) -> Value {
+  let from197_ = given196_.clone();
+  let words = js::get(from197_.clone(), js::text("words"));
+  let saved = js::get(from197_.clone(), js::text("savedReplies"));
+  let wide = js::get(from197_.clone(), js::text("wide"));
+  return js::el(js::text("div"), js::object(vec![("class", (if wide.clone().truthy() { js::text("forums forums-wide") } else { js::text("forums") }))]), js::list(vec![js::el(js::text("input"), js::object(vec![("class", js::text("box")), ("name", js::text("saved")), ("type", js::text("search")), ("aria-label", js::get(words.clone(), js::text("cannedReplies.search"))), ("placeholder", js::get(words.clone(), js::text("cannedReplies.search"))), ("maxlength", js::number(100.0)), ("value", js::get(saved.clone(), js::text("wanted"))), ("on", js::object(vec![("input", js::list(vec![js::object(vec![("do", js::text("typed")), ("with", js::list(vec![js::text("saved")]))])]))]))]), js::list(vec![])), js::both(js::same(js::get(saved.clone(), js::text("status")), js::text("loading")), || nothing(js::get(ICONS(), js::text("loader")), js::get(words.clone(), js::text("common.loading")))), js::both(js::same(js::get(saved.clone(), js::text("status")), js::text("failed")), || note(js::get(ICONS(), js::text("warning")), js::get(saved.clone(), js::text("message")), js::text("note-red"))), js::both(js::same(js::get(saved.clone(), js::text("status")), js::text("ready")), || (if js::more(js::get(js::get(saved.clone(), js::text("replies")), js::text("length")), js::number(0.0)).truthy() { js::map(js::get(saved.clone(), js::text("replies")), |given198_: Value, unused1_: Value| -> Value {
+    let from199_ = given198_.clone();
+    let id = js::get(from199_.clone(), js::text("id"));
+    let title = js::get(from199_.clone(), js::text("title"));
+    let text = js::get(from199_.clone(), js::text("text"));
+    return js::el(js::text("button"), js::object(vec![("class", js::text("found")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("pickSaved")), ("with", js::list(vec![id.clone()]))])]))]))]), js::list(vec![icon(js::get(ICONS(), js::text("clipboard"))), js::el(js::text("div"), js::object(vec![("class", js::text("found-text grow"))]), js::list(vec![js::el(js::text("span"), js::object(vec![("class", js::text("found-title")), ("text", title.clone())]), js::list(vec![])), js::el(js::text("span"), js::object(vec![("class", js::text("muted small")), ("text", text.clone())]), js::list(vec![]))]))]));
+  }) } else { nothing(js::get(ICONS(), js::text("clipboard")), js::get(saved.clone(), js::text("nothing"))) })), js::el(js::text("div"), js::object(vec![("class", js::text("buttons"))]), js::list(vec![closeButton(js::get(words.clone(), js::text("common.close")))]))]));
+}
+
+fn pollTimes(given200_: Value) -> Value {
+  let from201_ = given200_.clone();
+  let words = js::get(from201_.clone(), js::text("words"));
+  let wide = js::get(from201_.clone(), js::text("wide"));
+  return js::el(js::text("div"), js::object(vec![("class", (if wide.clone().truthy() { js::text("forums forums-wide") } else { js::text("forums") }))]), js::list(vec![js::el(js::text("div"), js::object(vec![("class", js::text("filter"))]), js::list(vec![js::map(DEADLINES(), |given202_: Value, unused1_: Value| -> Value {
+    let from203_ = given202_.clone();
+    let seconds = js::get(from203_.clone(), js::text("seconds"));
+    let word = js::get(from203_.clone(), js::text("word"));
+    return js::el(js::text("button"), js::object(vec![("class", js::text("menu-item")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("pollTime")), ("with", js::list(vec![seconds.clone()]))])]))]))]), js::list(vec![icon((if js::same(seconds.clone(), js::number(0.0)).truthy() { js::get(ICONS(), js::text("cross")) } else { js::get(ICONS(), js::text("clock")) })), js::get(words.clone(), word.clone())]));
+  })])), js::el(js::text("div"), js::object(vec![("class", js::text("buttons"))]), js::list(vec![closeButton(js::get(words.clone(), js::text("common.cancel")))]))]));
+}
+
+fn partWindow(given204_: Value) -> Value {
+  let from205_ = given204_.clone();
+  let words = js::get(from205_.clone(), js::text("words"));
+  let part = js::get(from205_.clone(), js::text("part"));
+  let wide = js::get(from205_.clone(), js::text("wide"));
+  return js::el(js::text("div"), js::object(vec![("class", (if wide.clone().truthy() { js::text("forums forums-wide") } else { js::text("forums") }))]), js::list(vec![js::el(js::text("p"), js::object(vec![("class", js::text("muted")), ("text", js::get(words.clone(), js::text("part.note")))]), js::list(vec![])), js::el(js::text("textarea"), js::object(vec![("class", js::text("box write-box")), ("name", js::text("part")), ("readonly", js::yes()), ("aria-label", js::get(words.clone(), js::text("part.title"))), ("value", js::get(part.clone(), js::text("text"))), ("on", js::object(vec![("select", js::list(vec![js::object(vec![("do", js::text("pickedPart")), ("with", js::list(vec![]))])]))]))]), js::list(vec![])), js::el(js::text("div"), js::object(vec![("class", js::text("buttons"))]), js::list(vec![js::both(js::get(part.clone(), js::text("quotes")), || js::el(js::text("button"), js::object(vec![("class", js::text("button primary")), ("disabled", js::not(js::get(part.clone(), js::text("any")))), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("quotePart")), ("with", js::list(vec![]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("quoting"))), js::get(words.clone(), js::text("render.quote"))]))), js::el(js::text("button"), js::object(vec![("class", js::text("button secondary")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("copyPart")), ("with", js::list(vec![]))])]))]))]), js::list(vec![countIcon((if js::get(part.clone(), js::text("copied")).truthy() { js::get(ICONS(), js::text("check")) } else { js::get(ICONS(), js::text("copy")) })), js::get(words.clone(), (if js::get(part.clone(), js::text("copied")).truthy() { js::text("takeItDown.packetCopied") } else { js::text("takeItDown.packetCopy") }))])), closeButton(js::get(words.clone(), js::text("common.close")))]))]));
+}
+
+fn shareWindow(given206_: Value) -> Value {
+  let from207_ = given206_.clone();
+  let words = js::get(from207_.clone(), js::text("words"));
+  let sharing = js::get(from207_.clone(), js::text("sharing"));
+  let copied = js::get(from207_.clone(), js::text("copied"));
+  let wide = js::get(from207_.clone(), js::text("wide"));
   return js::el(js::text("div"), js::object(vec![("class", (if wide.clone().truthy() { js::text("forums forums-wide") } else { js::text("forums") }))]), js::list(vec![js::el(js::text("div"), js::object(vec![("class", js::text("filter"))]), js::list(vec![js::el(js::text("button"), js::object(vec![("class", js::text("menu-item")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("copyLink")), ("with", js::list(vec![js::get(sharing.clone(), js::text("id"))]))])]))]))]), js::list(vec![icon((if js::same(copied.clone(), js::get(sharing.clone(), js::text("id"))).truthy() { js::get(ICONS(), js::text("check")) } else { js::get(ICONS(), js::text("link")) })), js::get(words.clone(), (if js::same(copied.clone(), js::get(sharing.clone(), js::text("id"))).truthy() { js::text("render.linkCopied") } else { js::text("render.copyLink") }))])), js::map(js::get(sharing.clone(), js::text("services")), |one: Value, unused1_: Value| -> Value {
     return js::el(js::text("button"), js::object(vec![("class", js::text("menu-item")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("shareOn")), ("with", js::list(vec![js::get(one.clone(), js::text("name"))]))])]))]))]), js::list(vec![icon(js::get(ICONS(), js::text("open"))), js::get(one.clone(), js::text("label"))]));
   })])), js::el(js::text("div"), js::object(vec![("class", js::text("filter"))]), js::list(vec![js::el(js::text("span"), js::object(vec![("class", js::text("bold")), ("text", js::get(words.clone(), js::text("share.mastodonInstance")))]), js::list(vec![])), js::el(js::text("div"), js::object(vec![("class", js::text("search"))]), js::list(vec![js::el(js::text("input"), js::object(vec![("class", js::text("box grow")), ("name", js::text("mastodon")), ("type", js::text("text")), ("aria-label", js::get(words.clone(), js::text("share.mastodonInstance"))), ("placeholder", js::text("mastodon.social")), ("maxlength", js::number(253.0)), ("value", js::get(sharing.clone(), js::text("mastodon"))), ("on", js::object(vec![("input", js::list(vec![js::object(vec![("do", js::text("typed")), ("with", js::list(vec![js::text("mastodon")]))])])), ("enter", js::list(vec![js::object(vec![("do", js::text("saveMastodon")), ("with", js::list(vec![]))])]))]))]), js::list(vec![])), js::el(js::text("button"), js::object(vec![("class", js::text("button quiet")), ("on", js::object(vec![("click", js::list(vec![js::object(vec![("do", js::text("saveMastodon")), ("with", js::list(vec![]))])]))]))]), js::list(vec![countIcon(js::get(ICONS(), js::text("check"))), js::get(words.clone(), js::text("share.mastodonSave"))]))])), js::both(js::get(sharing.clone(), js::text("wrong")), || note(js::get(ICONS(), js::text("warning")), js::get(words.clone(), js::text("share.mastodonInvalid")), js::text("note-red")))])), js::el(js::text("div"), js::object(vec![("class", js::text("buttons"))]), js::list(vec![closeButton(js::get(words.clone(), js::text("common.close")))]))]));
 }
 
 pub fn posts(state: Value) -> Value {
-  return js::el(js::text("div"), js::object(vec![("class", js::text("screen")), ("dir", (if js::get(state.clone(), js::text("rightToLeft")).truthy() { js::text("rtl") } else { js::text("ltr") }))]), js::list(vec![js::both(js::get(state.clone(), js::text("announcement")), || js::el(js::text("p"), js::object(vec![("class", js::text("announcement")), ("text", js::get(state.clone(), js::text("announcement")))]), js::list(vec![]))), (if js::get(state.clone(), js::text("wide")).truthy() { desk(state.clone()) } else { phone(state.clone()) }), menus(state.clone()), js::both(js::get(state.clone(), js::text("leaving")), || warning(state.clone())), js::both(js::get(state.clone(), js::text("forums")), || onTop(js::get(ICONS(), js::text("globe")), js::get(js::get(state.clone(), js::text("words")), js::text("forums.title")), forumList(state.clone()), state.clone())), js::both(js::get(state.clone(), js::text("writing")), || writer((if js::get(js::get(state.clone(), js::text("writing")), js::text("idea")).truthy() { js::get(ICONS(), js::text("lightbulb")) } else { js::get(ICONS(), js::text("pen")) }), js::get(js::get(state.clone(), js::text("words")), (if js::get(js::get(state.clone(), js::text("writing")), js::text("idea")).truthy() { js::text("composer.shareSuggestion") } else { js::text("composer.startConversation") })), state.clone())), js::both(js::get(state.clone(), js::text("about")), || onTop((if js::get(js::get(state.clone(), js::text("about")), js::text("report")).truthy() { js::get(ICONS(), js::text("flag")) } else { js::get(ICONS(), js::text("pen")) }), js::get(js::get(state.clone(), js::text("words")), (if js::get(js::get(state.clone(), js::text("about")), js::text("report")).truthy() { js::text("reports.titlePost") } else { js::text("render.editPost") })), writingAbout(state.clone()), state.clone())), js::both(js::get(state.clone(), js::text("pollForm")), || onTop(js::get(ICONS(), js::text("poll")), js::get(js::get(state.clone(), js::text("words")), js::text("shell.pollTitle")), pollWindow(state.clone()), state.clone())), js::both(js::get(state.clone(), js::text("gallery")), || onTop(js::get(ICONS(), js::text("images")), js::get(js::get(state.clone(), js::text("words")), js::text("shell.galleryTitle")), galleryWindow(state.clone()), state.clone())), js::both(js::get(state.clone(), js::text("sharing")), || onTop(js::get(ICONS(), js::text("share")), js::get(js::get(state.clone(), js::text("words")), js::text("share.menuLabel")), shareWindow(state.clone()), state.clone())), js::both(js::get(state.clone(), js::text("asking")), || question(state.clone())), js::both(js::get(state.clone(), js::text("door")), || onTop(js::get(ICONS(), js::text("signIn")), js::get(js::get(state.clone(), js::text("words")), (if js::get(js::get(state.clone(), js::text("door")), js::text("code")).truthy() { js::text("auth.totpTitle") } else { js::text("common.signIn") })), signingIn(state.clone()), state.clone())), js::both(js::get(state.clone(), js::text("help")), || shortcuts(state.clone())), js::both(js::get(state.clone(), js::text("picture")), || lightbox(state.clone()))]));
+  return js::el(js::text("div"), js::object(vec![("class", js::text("screen")), ("dir", (if js::get(state.clone(), js::text("rightToLeft")).truthy() { js::text("rtl") } else { js::text("ltr") }))]), js::list(vec![js::both(js::get(state.clone(), js::text("announcement")), || js::el(js::text("p"), js::object(vec![("class", js::text("announcement")), ("text", js::get(state.clone(), js::text("announcement")))]), js::list(vec![]))), (if js::get(state.clone(), js::text("wide")).truthy() { desk(state.clone()) } else { phone(state.clone()) }), menus(state.clone()), js::both(js::get(state.clone(), js::text("leaving")), || warning(state.clone())), js::both(js::get(state.clone(), js::text("forums")), || onTop(js::get(ICONS(), js::text("globe")), js::get(js::get(state.clone(), js::text("words")), js::text("forums.title")), forumList(state.clone()), state.clone())), js::both(js::get(state.clone(), js::text("writing")), || writer((if js::get(js::get(state.clone(), js::text("writing")), js::text("idea")).truthy() { js::get(ICONS(), js::text("lightbulb")) } else { js::get(ICONS(), js::text("pen")) }), js::get(js::get(state.clone(), js::text("words")), (if js::get(js::get(state.clone(), js::text("writing")), js::text("idea")).truthy() { js::text("composer.shareSuggestion") } else { js::text("composer.startConversation") })), state.clone())), js::both(js::get(state.clone(), js::text("about")), || onTop((if js::get(js::get(state.clone(), js::text("about")), js::text("report")).truthy() { js::get(ICONS(), js::text("flag")) } else { js::get(ICONS(), js::text("pen")) }), js::get(js::get(state.clone(), js::text("words")), (if js::get(js::get(state.clone(), js::text("about")), js::text("report")).truthy() { js::text("reports.titlePost") } else { js::text("render.editPost") })), writingAbout(state.clone()), state.clone())), js::both(js::get(state.clone(), js::text("pollForm")), || onTop(js::get(ICONS(), js::text("poll")), js::get(js::get(state.clone(), js::text("words")), js::text("shell.pollTitle")), pollWindow(state.clone()), state.clone())), js::both(js::get(state.clone(), js::text("gallery")), || onTop(js::get(ICONS(), js::text("images")), js::get(js::get(state.clone(), js::text("words")), js::text("shell.galleryTitle")), galleryWindow(state.clone()), state.clone())), js::both(js::get(state.clone(), js::text("sharing")), || onTop(js::get(ICONS(), js::text("share")), js::get(js::get(state.clone(), js::text("words")), js::text("share.menuLabel")), shareWindow(state.clone()), state.clone())), js::both(js::get(state.clone(), js::text("picker")), || onTop(js::get(ICONS(), js::text("smile")), js::get(js::get(state.clone(), js::text("words")), js::text("emojiPicker.title")), emojiWindow(state.clone()), state.clone())), js::both(js::get(state.clone(), js::text("savedReplies")), || onTop(js::get(ICONS(), js::text("clipboard")), js::get(js::get(state.clone(), js::text("words")), js::text("modules.label.cannedReplies")), savedWindow(state.clone()), state.clone())), js::both(js::get(state.clone(), js::text("pollTime")), || onTop(js::get(ICONS(), js::text("clock")), js::get(js::get(state.clone(), js::text("words")), js::text("polls.deadlineLabel")), pollTimes(state.clone()), state.clone())), js::both(js::get(state.clone(), js::text("part")), || onTop(js::get(ICONS(), js::text("marker")), js::get(js::get(state.clone(), js::text("words")), js::text("part.title")), partWindow(state.clone()), state.clone())), js::both(js::get(state.clone(), js::text("asking")), || question(state.clone())), js::both(js::get(state.clone(), js::text("door")), || onTop(js::get(ICONS(), js::text("signIn")), js::get(js::get(state.clone(), js::text("words")), (if js::get(js::get(state.clone(), js::text("door")), js::text("code")).truthy() { js::text("auth.totpTitle") } else { js::text("common.signIn") })), signingIn(state.clone()), state.clone())), js::both(js::get(state.clone(), js::text("help")), || shortcuts(state.clone())), js::both(js::get(state.clone(), js::text("picture")), || lightbox(state.clone()))]));
 }
 
 pub static STYLES: &[Rule] = &[
@@ -1321,6 +1426,7 @@ pub static STYLES: &[Rule] = &[
   Rule { class: "panel-narrow", when: "", style: Style { gap: Some(16.0), padding_top: Some(16.8), padding_right: Some(16.8), padding_bottom: Some(16.8), padding_left: Some(16.8), ..Style::NONE } },
   Rule { class: "panel-wide", when: "", style: Style { gap: Some(12.8), align: Some("stretch"), ..Style::NONE } },
   Rule { class: "tools", when: "", style: Style { row: Some(true), wrap: Some(true), gap: Some(4.8), ..Style::NONE } },
+  Rule { class: "tools-touch", when: "", style: Style { row: Some(true), gap: Some(8.0), padding_top: Some(0.0), padding_right: Some(4.8), padding_bottom: Some(5.6), padding_left: Some(0.0), swipe: Some(true), ..Style::NONE } },
   Rule { class: "tool", when: "", style: Style { padding_top: Some(0.0), padding_right: Some(0.0), padding_bottom: Some(0.0), padding_left: Some(0.0), width: Some(36.8), min_height: Some(36.8), ..Style::NONE } },
   Rule { class: "tool-touch", when: "", style: Style { width: Some(44.0), min_height: Some(44.0), ..Style::NONE } },
   Rule { class: "tool-words", when: "", style: Style { padding_top: Some(0.0), padding_right: Some(11.2), padding_bottom: Some(0.0), padding_left: Some(11.2), min_height: Some(36.8), font_size: Some(14.4), ..Style::NONE } },
@@ -1339,6 +1445,14 @@ pub static STYLES: &[Rule] = &[
   Rule { class: "gif", when: "focus", style: Style { outline_width: Some(3.0), outline_color: Some((0x0758c9ff, 0x8ab6ffff)), ..Style::NONE } },
   Rule { class: "gif-picture", when: "", style: Style { width: Some(96.0), height: Some(96.0), radius_top_left: Some(6.4), radius_top_right: Some(6.4), radius_bottom_right: Some(6.4), radius_bottom_left: Some(6.4), ..Style::NONE } },
   Rule { class: "gif-check", when: "", style: Style { floats: Some(true), top: Some(4.0), right: Some(4.0), ..Style::NONE } },
+  Rule { class: "emoji-row", when: "", style: Style { row: Some(true), wrap: Some(true), gap: Some(3.2), ..Style::NONE } },
+  Rule { class: "emoji", when: "", style: Style { row: Some(true), width: Some(44.0), height: Some(44.0), align: Some("center"), justify: Some("center"), radius_top_left: Some(8.0), radius_top_right: Some(8.0), radius_bottom_right: Some(8.0), radius_bottom_left: Some(8.0), font_size: Some(24.0), line_height: Some(1.0), ..Style::NONE } },
+  Rule { class: "emoji", when: "hover", style: Style { background: Some((0xe9d9a7ff, 0x31404fff)), ..Style::NONE } },
+  Rule { class: "emoji", when: "focus", style: Style { outline_width: Some(3.0), outline_color: Some((0x0758c9ff, 0x8ab6ffff)), ..Style::NONE } },
+  Rule { class: "aside", when: "", style: Style { row: Some(false), gap: Some(8.0), align: Some("start"), ..Style::NONE } },
+  Rule { class: "behind", when: "", style: Style { row: Some(false), gap: Some(4.0), padding_top: Some(10.4), padding_right: Some(13.6), padding_bottom: Some(10.4), padding_left: Some(13.6), align: Some("start"), background: Some((0xfffdf8ff, 0x232f40ff)), border_color: Some((0xcbbd9fff, 0x3d4d61ff)), border_width: Some(1.5), radius_top_left: Some(7.2), radius_top_right: Some(10.4), radius_bottom_right: Some(6.4), radius_bottom_left: Some(8.8), dashed: Some(false), ..Style::NONE } },
+  Rule { class: "behind", when: "hover", style: Style { background: Some((0xe9d9a7ff, 0x31404fff)), ..Style::NONE } },
+  Rule { class: "behind", when: "focus", style: Style { outline_width: Some(3.0), outline_color: Some((0x0758c9ff, 0x8ab6ffff)), ..Style::NONE } },
   Rule { class: "write-box", when: "", style: Style { min_height: Some(112.0), justify: Some("start"), ..Style::NONE } },
   Rule { class: "too-long", when: "", style: Style { color: Some((0x842f27ff, 0xf4b0a4ff)), weight: Some(700.0), ..Style::NONE } },
   Rule { class: "answering", when: "", style: Style { row: Some(true), gap: Some(8.0), align: Some("center"), ..Style::NONE } },

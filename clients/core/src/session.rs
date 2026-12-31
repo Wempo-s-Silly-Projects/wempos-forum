@@ -332,6 +332,22 @@ impl ForumClient {
                 url.query_pairs_mut().append_pair("q", wanted);
                 Answer::Names(list(self.get(url).await?["users"].take()))
             }
+            Ask::SavedReplies => {
+                Answer::SavedReplies(self.get(self.url("/api/canned-replies")?).await?)
+            }
+            Ask::Templates => {
+                let mut body = self.get(self.url("/api/board-templates")?).await?;
+                Answer::Templates(body["templates"].take())
+            }
+            Ask::Hint(post) => {
+                let url = self.url(&format!("/api/composer-messages?postId={post}"))?;
+                Answer::Hint(self.get(url).await?)
+            }
+            Ask::Preview(address) => {
+                let mut url = self.url("/api/link-preview")?;
+                url.query_pairs_mut().append_pair("url", address);
+                Answer::Preview(self.get(url).await?)
+            }
             Ask::Change(change) => Answer::Changed(self.change(change).await?),
             Ask::Suggested(id) => {
                 let mut body = self

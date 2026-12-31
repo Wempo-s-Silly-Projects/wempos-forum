@@ -433,6 +433,13 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 ItsWempo"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
 
+# The website's emoji list for the native apps (clients/core/emoji.js): the names come from Unicode's.
+[[annotations]]
+path = "clients/core/src/emoji.json"
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 ItsWempo", "2026 Unicode, Inc."]
+SPDX-License-Identifier = "AGPL-3.0-or-later AND Unicode-3.0"
+
 # Our own drawings for the native apps: the crown and the W on the badge.
 [[annotations]]
 path = ["clients/screens/art/*", "clients/fonts/*.svg"]

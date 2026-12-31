@@ -368,7 +368,8 @@ class Screen(
       given = value
       val answers = underway.indexOf(value)
       if (answers >= 0) repeat(answers + 1) { underway.removeFirst() }
-      else if (value != typed.text) typed = TextFieldValue(value, TextRange(value.length))
+      // The last word is the screen's, also when its own idea crossed with a letter.
+      if ((answers < 0 || underway.isEmpty()) && value != typed.text) typed = TextFieldValue(value, TextRange(value.length))
     }
     val cursor = remember { FocusRequester() }
     val called = places.box != null && places.box == props.field("name").asText()
@@ -399,15 +400,17 @@ class Screen(
       typed,
       { next ->
         val changed = next.text != typed.text
+        val moved = next.selection != typed.selection
         if (next.text.length <= most || next.text.length < typed.text.length) {
           typed = next
           if (changed) {
             underway.addLast(next.text)
             say("input")
           }
+          if (moved) run(piece.field("on").field("select").items(), Value.Text(next.text.substring(next.selection.min, next.selection.max)))
         }
       },
-      look.focusRequester(cursor), enabled = !props.field("disabled").truthy(), textStyle = words.style, singleLine = one,
+      look.focusRequester(cursor), enabled = !props.field("disabled").truthy(), readOnly = props.field("readonly").truthy(), textStyle = words.style, singleLine = one,
       keyboardOptions = KeyboardOptions(
         keyboardType = when (type) { "password" -> KeyboardType.Password; "email" -> KeyboardType.Email; "number" -> KeyboardType.Number; else -> KeyboardType.Text },
         imeAction = if (!one) ImeAction.Default else if (type == "search") ImeAction.Search else ImeAction.Done,

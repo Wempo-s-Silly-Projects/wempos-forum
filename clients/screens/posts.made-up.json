@@ -6,8 +6,8 @@
     "app-build": "5.3XTENDED@1a2b3c4",
     "site-name": "Demo forum",
     "site-modules-off": "about",
-    "site-modules-on": "hashtags,featured-link,discourse-cakeday,suggested-topics",
-    "site-settings": "{\"global_notice\": \"snack night is on friday, bring snacks\", \"topic_views_heat_low\": 20, \"topic_views_heat_medium\": 100, \"topic_views_heat_high\": 500, \"topic_post_like_heat_low\": 0.5, \"topic_post_like_heat_medium\": 1, \"topic_post_like_heat_high\": 2}"
+    "site-modules-on": "hashtags,featured-link,discourse-cakeday,suggested-topics,composer-messages,topic-templates,discourse-templates",
+    "site-settings": "{\"canned_replies_groups\": \"members\", \"global_notice\": \"snack night is on friday, bring snacks\", \"topic_views_heat_low\": 20, \"topic_views_heat_medium\": 100, \"topic_views_heat_high\": 500, \"topic_post_like_heat_low\": 0.5, \"topic_post_like_heat_medium\": 1, \"topic_post_like_heat_high\": 2}"
   },
   "online": [
     {
@@ -48,7 +48,7 @@
   "posts": [
     {
       "id": 1,
-      "body": "# welcome!\n\nthis is a **demo**, so *nothing* here is ~~real~~ serious. say hi to @mossgoblin42 and read https://wempos-forum.com/rules first.\n\n- be nice\n- bring snacks\n1. post something\n2. come back tomorrow\n\n> somebody asked what this place is\n\n```js\nconst snacks = 3;\n```\n\nuse `:3` when you mean it\n\nhave fun looking around!",
+      "body": "# welcome!\n\nthis is a **demo**, so *nothing* here is ~~real~~ serious. say hi to @mossgoblin42 and read https://wempos-forum.com/rules first.\n\n- be nice\n- bring snacks\n1. post something\n2. come back tomorrow\n\n> somebody asked what this place is\n\n[look at this list](https://snacks.example/soup)\n\n```js\nconst snacks = 3;\n```\n\nuse `:3` when you mean it\n\nhave fun looking around!",
       "board": "updates",
       "visibility": "public",
       "suggestionStatus": null,
@@ -113,7 +113,7 @@
         }
       ],
       "poll": {
-        "question": "soup or sandwich?",
+        "canManage": true, "question": "soup or sandwich?",
         "totalVotes": 3,
         "closed": false,
         "closesAt": "2026-12-31T02:30:00.000Z",
@@ -250,7 +250,7 @@
     "attachments": [],
     "replyCount": 3,
     "poll": {
-      "question": "soup or sandwich?",
+      "question": "soup or sandwich?", "canManage": true,
       "totalVotes": 3,
       "closed": false,
       "closesAt": "2026-12-31T02:30:00.000Z",
@@ -699,5 +699,15 @@
     { "id": "wave", "url": "/api/gifs/wave", "useCount": 9 },
     { "id": "sleep", "url": "/api/gifs/sleep", "useCount": 0 }
   ],
-  "names": [{ "username": "mossgoblin42" }, { "username": "sleepy_cactus" }]
+  "names": [{ "username": "mossgoblin42" }, { "username": "sleepy_cactus" }],
+  "saved": {
+    "replies": [
+      { "id": "0a1b2c3d4e5f", "title": "be nice", "body": "hey, keep it friendly please. **snacks** are for everyone." },
+      { "id": "5f4e3d2c1b0a", "title": "wrong board", "body": "this fits better in games, so I moved it there :3" }
+    ],
+    "canManage": false
+  },
+  "templates": { "general": "what's on your mind:\n\nwhich snack goes with it:", "help": "what broke:" },
+  "hint": { "message": { "id": "dominating_topic" } },
+  "preview": { "ok": true, "preview": { "url": "https://snacks.example/soup", "title": "soup, ranked", "description": "every soup there is, from fine to very good.", "siteName": "Snacks", "host": "snacks.example" } }
 }

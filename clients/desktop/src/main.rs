@@ -25,6 +25,8 @@
 //! WEMPO_FORUM=http://localhost:8787 opens that forum first, and
 //! WEMPO_THEME=dark or light doesn't ask the computer which one it uses.
 
+#[cfg(target_os = "linux")]
+mod emoji;
 mod motion;
 mod screens;
 
@@ -36,6 +38,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
+#[cfg(target_os = "linux")]
+use gpui::FontFallbacks;
 use gpui::{
     div, point, prelude::*, px, size, App, Bounds, ClipboardEntry, ClipboardItem, Context,
     ExternalPaths, FocusHandle, FontWeight, Image, ImageFormat, ImageSource, KeyDownEvent,
@@ -745,11 +749,15 @@ impl Render for Forum {
                 if held.control || held.platform || (event.is_held && !steady) {
                     return;
                 }
-                if typing.is_some() {
+                if let Some(name) = typing {
                     if key.key == "escape" {
                         // Names that are still on their way don't come any more.
                         this.act("mentionKey", &[Value::Text("escape".into())], window, cx);
                         window.focus(&this.focus, cx);
+                        // A small window goes away with its box.
+                        if matches!(name.as_str(), "emoji" | "saved" | "part") {
+                            this.act("close", &[], window, cx);
+                        }
                     }
                     return;
                 }
@@ -774,10 +782,24 @@ impl Render for Forum {
             .flex()
             .flex_col()
             .font_family(self.font)
+            .map(with_emoji)
             .font_weight(FontWeight::NORMAL)
             .when(right_to_left, |look| look.text_right())
             .children(made)
     }
+}
+
+/// Emoji come from the emoji font, also where another one has them without colors.
+#[cfg(target_os = "linux")]
+fn with_emoji<E: Styled>(mut look: E) -> E {
+    let fonts = FontFallbacks::from_fonts(vec![emoji::FAMILY.to_owned()]);
+    look.text_style().font_fallbacks = Some(fonts);
+    look
+}
+
+#[cfg(not(target_os = "linux"))]
+fn with_emoji<E: Styled>(look: E) -> E {
+    look
 }
 
 /// Puts the cursor in a text box. One that only comes with the next drawing
@@ -821,7 +843,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     gpui_platform::application().run(move |cx: &mut App| {
         wempiler_gpui::init(cx);
         cx.set_reduce_motion(motion::less());
-        if let Err(error) = cx.text_system().add_fonts(FONTS.map(Into::into).to_vec()) {
+        let mut fonts = FONTS.map(Into::into).to_vec();
+        #[cfg(target_os = "linux")]
+        fonts.extend(emoji::font().map(Into::into));
+        if let Err(error) = cx.text_system().add_fonts(fonts) {
             eprintln!("the forum's own font didn't load, using another one: {error}");
         }
         let options = WindowOptions {
