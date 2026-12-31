@@ -468,7 +468,7 @@ export async function handleRemovalEmail(message, env, _ctx, makeMail = cloudfla
   const origin = configuredOrigin(env.SITE_ORIGIN);
   const form = `${origin || `https://${message.to.split("@")[1] ?? ""}`}/take-it-down`;
   try {
-    if (!(await isClockReady(env))) throw new Error("migration 0180 is missing");
+    if (!(await isClockReady(env))) throw new Error("the removal clock is off");
     const mail = parseRemovalEmail(await readStart(message.raw));
     const filing = await filingOf(mail, message.from.trim(), origin);
     const { known, full } = await intake(env, filing, nowSeconds());

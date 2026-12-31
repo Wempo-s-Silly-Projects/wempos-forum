@@ -40,13 +40,13 @@ function migrateWithoutClock(database) {
   for (const name of later) database.database.exec(readFileSync(new URL(name, MIGRATIONS), "utf8"));
 }
 
-/** A test env on the full schema; env.sqlite is the database itself. `clock: false` leaves migration 0180 out. */
+/** A test env on the full schema with the clock switched on; env.sqlite is the database itself. `clock: false` leaves migration 0180 out. */
 export function makeEnv(extra = {}, { clock = true } = {}) {
   const env = testEnv();
   if (clock) env.FORUM_DB.migrate();
   else migrateWithoutClock(env.FORUM_DB);
   forgetOwnerConfig();
-  return Object.assign(env, { sqlite: env.FORUM_DB.database }, extra);
+  return Object.assign(env, { sqlite: env.FORUM_DB.database, REMOVAL_CLOCK: "on" }, extra);
 }
 
 export function seedUser(sqlite, { username, role = "member", facts = true }) {

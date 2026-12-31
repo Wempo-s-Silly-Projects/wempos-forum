@@ -414,7 +414,7 @@ const answer = routesFrom([
   ...REMOVAL_PACKET_ROUTES, ...REMOVAL_PEOPLE_ROUTES, ...REMOVAL_DRILL_ROUTES,
 ]);
 
-/** Comes before handleTakeItDownRoutes, which has the plain list and decisions for a database without migration 0180. */
+/** Comes before handleTakeItDownRoutes, which has the plain list and decisions for a forum where the removal clock is off. */
 export async function handleRemovalDeskRoutes(request, env, url, path, method, ctx) {
   if (!/^\/api\/admin\/(?:take-it-down|removal-)/.test(path) || !(await isClockReady(env))) return null;
   return answer(request, env, url, path, method, ctx);

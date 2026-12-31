@@ -243,6 +243,11 @@ routes = [
 
 [env.beta.vars]
 SITE_ORIGIN = "https://beta.wempos-forum.com"
+# The 48-hour removal clock (api/removal-clock.js), off when not set. The live
+# site only gets this line after an adult has looked at its open requests:
+# those get a full day from the first alert before anything is hidden. Before
+# taking it away again, decide the open requests: posts it hid stay hidden.
+REMOVAL_CLOCK = "on"
 # Unannounced removal drills (api/removal-drill.js). Beta only, never production.
 REMOVAL_DRILLS = "on"
 ADMIN_ORIGIN = "https://admin.beta.wempos-forum.com"

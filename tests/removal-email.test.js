@@ -265,7 +265,7 @@ test("a failed answer keeps the request, a failed filing makes the mail server t
   assert.equal(filed(env).length, 1);
   assert.deepEqual(broken.result.rejected, []);
   assert.equal(broken.logged, "removal email answer failed TypeError");
-  const down = { SITE_ORIGIN: ORIGIN, FORUM_DB: { prepare: () => { throw new RangeError("sam@example.com"); } } };
+  const down = { SITE_ORIGIN: ORIGIN, REMOVAL_CLOCK: "on", FORUM_DB: { prepare: () => { throw new RangeError("sam@example.com"); } } };
   const failed = await quietly(() => assert.rejects(send(down), /^Error: removal email not filed$/));
   assert.equal(failed.logged, "removal email failed RangeError");
 });

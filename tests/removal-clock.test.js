@@ -27,8 +27,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { makeEnv } from "./helpers/removal.js";
 import { call, forgeSession, seedPost, seedUser } from "./helpers/removal.js";
 import { fakeBucket, png as smallPng, sha } from "./helpers/media.js";
-import { ALERT_HOURS, alertDue, alertWords, fileRemovalRequest, hideWaiting, nextAlertAt, readPlaces, runRemovalClock } from "../api/removal-clock.js";
-import { deletePictureStatements, pictureWork, pruneOrphanPrints, readPicture, revokeStatements, scaledShape } from "../api/image-copies.js";
+import { ALERT_HOURS, alertDue, alertWords, fileRemovalRequest, hideWaiting, nextAlertAt, readPlaces, runPictureSearch, runRemovalClock } from "../api/removal-clock.js";
+import { SCALE_TIMEOUT_MS, deletePictureStatements, pictureWork, pruneOrphanPrints, readPicture, revokeStatements, scaledShape } from "../api/image-copies.js";
 import { makePrint, sealPrint } from "../api/core/image-print.js";
 import { db as forumDb } from "../api/core/db.js";
 import { clockHolderId } from "../api/core/holds.js";
@@ -634,7 +634,7 @@ const fromBeforeTheClock = (env, post, createdAt) => Number(env.sqlite.prepare(
     "VALUES (?, '', 'self', 1, 'Sam', 'sam@example.com', ?, ?, ?, ?)",
 ).run(`/posts/${post}`, createdAt, createdAt + 48 * HOUR, createdAt, createdAt + 24 * HOUR).lastInsertRowid);
 
-test("requests from before the clock ring first, and nothing is hidden for 12 hours", async () => {
+test("requests from before the clock ring first, and each gets a full day from that alert", async () => {
   const { env, mails, owner, member } = await setup();
   const [old, recent, answered] = [linkPost(env, member.id), linkPost(env, member.id), linkPost(env, member.id)];
   fromBeforeTheClock(env, old, START - 240 * HOUR);
@@ -645,12 +645,10 @@ test("requests from before the clock ring first, and nothing is hidden for 12 ho
   await runRemovalClock(env, START);
   assert.equal(mails.length, 1, "one alert for all of them");
   assert.equal((await act(env, owner, declined, "decline")).status, 200);
-  await runRemovalClock(env, START + 12 * HOUR - 60);
+  await runRemovalClock(env, START + 24 * HOUR - 60);
   assert.deepEqual([old, recent, answered].map((post) => visibility(env, post)), ["public", "public", "public"]);
-  await runRemovalClock(env, START + 12 * HOUR);
-  assert.deepEqual([old, recent, answered].map((post) => visibility(env, post)), ["hidden", "public", "public"]);
-  await runRemovalClock(env, START + 22 * HOUR);
-  assert.equal(visibility(env, recent), "hidden", "24 hours after it was made");
+  await runRemovalClock(env, START + 24 * HOUR);
+  assert.deepEqual([old, recent, answered].map((post) => visibility(env, post)), ["hidden", "hidden", "public"]);
 });
 
 test("a request the older form filed after the migration gets a clock too", async () => {
@@ -660,6 +658,81 @@ test("a request the older form filed after the migration gets a clock too", asyn
   env.sqlite.prepare("UPDATE ncii_requests SET next_alert_at = NULL, hide_after = NULL WHERE id = ?").run(id);
   await runRemovalClock(env, START + 60);
   assert.equal(mails.length, 1);
-  await runRemovalClock(env, START + 24 * HOUR);
+  await runRemovalClock(env, START + 60 + 24 * HOUR);
   assert.equal(visibility(env, post), "hidden");
+});
+
+// ---- the picture service (IMAGES) is missing, broken or silent -------------
+
+const answering = (output) => { const chain = { transform: () => chain, output }; return { input: () => chain }; };
+const SERVICES = [
+  ["missing", undefined],
+  ["throwing", { input: () => { throw new Error("binding error"); } }],
+  ["out of free uses", answering(async () => { throw new Error("9422: quota"); })],
+  ["sending nonsense", answering(async () => ({ response: () => new Response("nope") }))],
+  ["never answering", answering(() => new Promise(() => {}))],
+];
+const pngHeader = () => {
+  const header = Buffer.alloc(33);
+  Buffer.from("89504e470d0a1a0a0000000d49484452", "hex").copy(header);
+  header.writeUInt32BE(200, 16); header.writeUInt32BE(150, 20);
+  return header;
+};
+async function withPicture(IMAGES) {
+  const world = await setup();
+  const { env, member } = world;
+  Object.assign(env, { IMAGES });
+  const [post, copy] = [1, 2].map((n) => {
+    const id = seedPost(env.sqlite, { authorId: member.id, body: "x" });
+    attach(env, n, id, member.id, hash("a"));
+    env.sqlite.prepare("INSERT INTO attachment_chunks (attachment_id, kind, seq, data) VALUES (?, 'approved', 0, ?)").run(uuid(n), pngHeader());
+    return id;
+  });
+  return { ...world, post, copy };
+}
+// Lets a silent service run into the time limit without waiting for it.
+const hurry = (t) => {
+  const real = globalThis.setTimeout;
+  t.mock.method(globalThis, "setTimeout", (run, ms, ...rest) => real(run, ms === SCALE_TIMEOUT_MS ? 1 : ms, ...rest));
+};
+
+for (const [name, service] of SERVICES) {
+  test(`picture service ${name}: a request is still filed, alerted, hidden at 24 hours and removed with its copies`, async (t) => {
+    hurry(t);
+    t.mock.method(console, "warn", () => {});
+    const { env, mails, owner, post, copy } = await withPicture(service);
+    const { id } = await fileRemovalRequest(env, null, filing(`/posts/${post}`), START);
+    assert.equal(mails.length, 1);
+    await runPictureSearch(env, START + 60);
+    await runRemovalClock(env, START + 24 * HOUR);
+    assert.equal(visibility(env, post), "hidden");
+    assert.equal(revoked(env, hash("a")), 1);
+    assert.equal((await act(env, owner, id, "remove", { postIds: [post] })).status, 200);
+    assert.equal(value(env, "SELECT status FROM ncii_requests WHERE id = ?", id), "removed");
+    assert.equal(value(env, "SELECT COUNT(*) FROM attachments WHERE hash = ?", hash("a")), 0, `post ${copy}'s copy too`);
+  });
+
+  test(`picture service ${name}: a removal in the first minute works too`, async (t) => {
+    hurry(t);
+    t.mock.method(console, "warn", () => {});
+    const { env, owner, post } = await withPicture(service);
+    const { id } = await fileRemovalRequest(env, null, filing(`/posts/${post}`), START);
+    assert.equal((await act(env, owner, id, "remove", { postIds: [post] })).status, 200);
+    assert.equal(value(env, "SELECT COUNT(*) FROM attachments WHERE hash = ?", hash("a")), 0);
+  });
+}
+
+test("without the picture service nothing leaves the waiting line, and a reported picture that failed gets new tries", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  const { env, post } = await withPicture(undefined);
+  const waiting = () => Number(value(env, "SELECT COUNT(*) FROM print_queue WHERE image_key = ?", hash("a")));
+  assert.equal(await pictureWork(env, START), null);
+  assert.equal(waiting(), 1);
+  let broken = true;
+  Object.assign(env, { IMAGES: answering(async () => { if (broken) throw new Error("down"); return { response: () => new Response(pixels(1)) }; }) });
+  for (let hour = 1; hour < 5; hour += 1) await pictureWork(env, START + hour * HOUR);
+  assert.equal(value(env, "SELECT state FROM image_prints WHERE image_key = ?", hash("a")), "failed");
+  await fileRemovalRequest(env, null, filing(`/posts/${post}`), START + 6 * HOUR);
+  broken = false;
+  assert.equal(await pictureWork(env, START + 6 * HOUR), "done");
 });

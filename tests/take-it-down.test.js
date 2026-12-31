@@ -105,14 +105,12 @@ test("removing checks the post numbers before it touches anything", async () => 
   assert.equal(f.one("SELECT visibility FROM posts WHERE id = 10").visibility, "public");
 });
 
-test("two decisions at once: only the first one counts, the other hears that", async () => {
+test("two decisions at once: the second one hears that it's decided", async () => {
   const f = await setup();
   const id = await f.ask();
-  const late = [];
-  justBefore(f.env, "UPDATE ncii_requests", async () => { late.push((await f.owner(`admin/take-it-down/${id}/decline`, "POST", {})).status); });
-  assert.equal((await f.owner(`admin/take-it-down/${id}/remove`, "POST", {})).status, 200);
-  assert.deepEqual(late, [409]);
-  assert.equal(f.one("SELECT status FROM ncii_requests").status, "removed");
+  justBefore(f.env, "UPDATE ncii_requests", () => f.owner(`admin/take-it-down/${id}/decline`, "POST", {}));
+  assert.equal((await f.owner(`admin/take-it-down/${id}/remove`, "POST", {})).status, 409);
+  assert.equal(f.one("SELECT status FROM ncii_requests").status, "declined");
   assert.equal((await f.owner(`admin/take-it-down/${id}/decline`, "POST", {})).status, 404);
 });
 

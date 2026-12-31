@@ -51,6 +51,8 @@ const PIECE_BYTES = 750_000; // hex doubles it; D1 caps one value at 2 MB
 const MAX_PICTURE_BYTES = 10 * 1024 * 1024;
 export const MAX_PRINT_TRIES = 3;
 const RETRY_SECONDS = 10 * 60;
+// A picture service that never answers mustn't hold up a removal.
+export const SCALE_TIMEOUT_MS = 5000;
 const QUOTA_RETRY_SECONDS = 6 * 60 * 60;
 // About 0.5 ms each to compare (hidden exam, 2026-12-26), so half the budget.
 export const SCAN_BATCH = 10;
@@ -152,13 +154,27 @@ export function scaledShape(pixels, width, height) {
   return null;
 }
 
-async function scaledPixels(images, bytes) {
-  const size = imageDimensions(bytes);
-  if (!size) throw new Error("couldn't read the picture's size");
+async function askImages(images, bytes) {
   const result = await images.input(new Blob([bytes]).stream())
     .transform({ width: PRINT_SIZE, height: PRINT_SIZE, fit: "scale-down" })
     .output({ format: "rgba", anim: false });
-  const rgba = new Uint8Array(await result.response().arrayBuffer());
+  return result.response().arrayBuffer();
+}
+
+async function inTime(work, ms) {
+  let timer;
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("the picture service didn't answer in time")), ms); });
+  try {
+    return await Promise.race([work, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function scaledPixels(images, bytes) {
+  const size = imageDimensions(bytes);
+  if (!size) throw new Error("couldn't read the picture's size");
+  const rgba = new Uint8Array(await inTime(askImages(images, bytes), SCALE_TIMEOUT_MS));
   const shape = scaledShape(rgba.length / 4, size.width, size.height);
   if (!shape) throw new Error("unexpected scaled size");
   return { rgba, ...shape };
@@ -178,7 +194,7 @@ function savePrintStatements(db, key, state, print, now) {
 export async function fingerprint(env, key, now = nowSeconds()) {
   const db = forumDb(env);
   const bytes = await readPicture(env, key);
-  if (!bytes || !env.IMAGES) {
+  if (!bytes) {
     await db.prepare("DELETE FROM print_queue WHERE image_key = ?").bind(key).run();
     return "gone";
   }
@@ -290,10 +306,11 @@ export function targetStatements(db, requestId, keys, now) {
       "INSERT OR IGNORE INTO removal_targets (request_id, image_key, print, created_at) " +
         "SELECT ?1, value, (SELECT p.sealed FROM image_prints p WHERE p.image_key = value), ?3 FROM json_each(?2)",
     ).bind(requestId, list, now),
-    // Library GIFs and old pictures may never have been queued.
+    // Library GIFs and old pictures may never have been queued, and one that
+    // failed while the picture service was down gets new tries.
     db.prepare(
       "INSERT OR IGNORE INTO print_queue (image_key) SELECT value FROM json_each(?) " +
-        "WHERE NOT EXISTS (SELECT 1 FROM image_prints p WHERE p.image_key = value)",
+        "WHERE NOT EXISTS (SELECT 1 FROM image_prints p WHERE p.image_key = value AND p.state <> 'failed')",
     ).bind(list),
   ];
 }

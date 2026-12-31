@@ -94,8 +94,8 @@ async function ask(request, env, ctx) {
   return json({ id: Number(row.id), dueAt: isoTime(row.due_at) }, 201);
 }
 
-// With migration 0180 the list and the decisions below are api/removal-desk.js's,
-// which comes first. Without it, these still do the job.
+// While the removal clock runs, the list and the decisions below are
+// api/removal-desk.js's, which comes first. Without it, these do the job.
 // ---- the owner's list ------------------------------------------------------
 
 async function list(request, env) {

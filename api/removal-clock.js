@@ -46,21 +46,18 @@ const MINUTE = 60;
 const HOUR = 60 * MINUTE;
 export const TAKE_IT_DOWN_DEADLINE_SECONDS = 48 * HOUR;
 export const SAFETY_HIDE_SECONDS = 24 * HOUR;
-// People get at least this long after the first alert before the clock hides
-// anything, so requests from before the clock aren't hidden the minute it starts.
-export const HIDE_AFTER_FIRST_ALERT = 12 * HOUR;
 export const MAX_REMOVE_POSTS = 20;
 // Label-only notification; the client says it in their language.
 export const OWNER_NOTICE_LABEL = "takeitdown:new";
 export const REMINDER_LABEL = "takeitdown:waiting";
 
-// ---- before migration 0180 -------------------------------------------------
+// ---- the switch, and before migration 0180 --------------------------------
 
 // Databases seen with the tables. A database never loses them again.
 const ready = new WeakSet();
 
-/** Are the clock's tables there? Until migration 0180 is applied, the form and the owner's list work the old way (api/take-it-down.js). */
-export async function isClockReady(env) {
+/** Are the clock's tables there? What the clock hid stays hidden when it's switched off, so that question asks this and not isClockReady. */
+export async function hasClockTables(env) {
   if (ready.has(env.FORUM_DB)) return true;
   try {
     await forumDb(env).prepare("SELECT drill FROM ncii_requests WHERE 0 LIMIT 1").first();
@@ -71,6 +68,13 @@ export async function isClockReady(env) {
     return false;
   }
 }
+
+/**
+ * Does the clock run here? Only with REMOVAL_CLOCK = "on" and migration 0180;
+ * otherwise the form and the owner's list work the old way (api/take-it-down.js).
+ * An adult reads the open requests before switching it on.
+ */
+export const isClockReady = async (env) => env.REMOVAL_CLOCK === "on" && hasClockTables(env);
 
 // ---- filing ----------------------------------------------------------------
 
@@ -233,10 +237,12 @@ async function claimDue(db, now) {
   };
   const claimed = await db.prepare(
     "UPDATE ncii_requests SET next_alert_at = c.value ->> 'next', alert_step = alert_step + 1, " +
+      // A full day from the first alert, also for requests older than the clock:
+      // nothing is hidden the minute it's switched on. due_at stays the law's.
       // MAX with a NULL is NULL: one that is never hidden by itself stays that way.
       "hide_after = CASE alert_step WHEN 0 THEN MAX(hide_after, ?) ELSE hide_after END FROM json_each(?) c " +
       "WHERE ncii_requests.id = c.value ->> 'id' AND next_alert_at = c.value ->> 'at' RETURNING ncii_requests.id AS id",
-  ).bind(now + HIDE_AFTER_FIRST_ALERT, JSON.stringify(results.map((row) => ({ id: row.id, at: row.next_alert_at, next: next(row) })))).all();
+  ).bind(now + SAFETY_HIDE_SECONDS, JSON.stringify(results.map((row) => ({ id: row.id, at: row.next_alert_at, next: next(row) })))).all();
   const ours = new Set((claimed.results ?? []).map((row) => Number(row.id)));
   return results.filter((row) => wanted(row) && ours.has(Number(row.id))).map((row) => ({
     id: Number(row.id), open: row.status === "open", dueAt: Number(row.due_at), held: row.held_at !== null, step: Number(row.alert_step),
@@ -257,7 +263,7 @@ function logStatements(db, due, people, results, now) {
   ];
 }
 
-// A request the older form filed once the tables were there has no clock yet.
+// A request filed while the clock was off has no clock yet.
 export const startMissingClocks = (env, now = nowSeconds()) => forumDb(env).prepare(
   "UPDATE ncii_requests SET next_alert_at = ?1, hide_after = CASE missing WHEN '' THEN created_at + ?2 END " +
     "WHERE status = 'open' AND next_alert_at IS NULL AND alert_step = 0",

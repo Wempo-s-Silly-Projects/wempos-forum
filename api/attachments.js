@@ -41,7 +41,7 @@ import { mediaBucket } from "./core/media-store.js";
 import { isStaffViewer } from "./core/roles.js";
 import { canViewPost, publicChainSql } from "./core/visibility.js";
 import { gifBytes } from "./gif-media.js";
-import { isClockReady } from "./removal-clock.js";
+import { hasClockTables } from "./removal-clock.js";
 
 const QUEUE_LIMIT = 100;
 const FOREVER = "public, max-age=31536000, immutable";
@@ -51,7 +51,7 @@ const FOREVER = "public, max-age=31536000, immutable";
 /** Was this picture removed under a TAKE IT DOWN request, or hidden by one that waits for a decision? */
 export async function isTakenDownHash(env, hash) {
   if (typeof hash !== "string" || !hash) return false;
-  const hidden = await isClockReady(env)
+  const hidden = await hasClockTables(env)
     ? "UNION ALL SELECT 1 FROM removal_targets WHERE image_key = ?1 AND revoked = 1 UNION ALL SELECT 1 FROM removal_suspects WHERE image_key = ?1 AND revoked = 1 "
     : "";
   return Boolean(await db(env).prepare(`SELECT 1 FROM ncii_hashes WHERE hash = ?1 ${hidden}LIMIT 1`).bind(hash).first());
