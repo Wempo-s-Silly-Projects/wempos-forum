@@ -534,4 +534,5 @@ import claim <job:int=jobId> <member:=sourceId> | POST /api/admin/import/claim-l
 ~ POST /api/automod/action | for the moderation program the owner runs
 ~ POST /api/relay/* | for Wempo's Blog
 ~ POST /mcp | for AI apps
+~ POST /ap/* | for other fediverse servers
 ~ POST /a2a | for AI apps

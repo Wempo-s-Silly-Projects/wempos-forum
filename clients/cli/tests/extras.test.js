@@ -46,6 +46,8 @@ test("what's copied from the website is still the same", () => {
   for (const [ours, theirs] of [["emoji-data", "write/emoji-data"], ["shortcodes", "shared/shortcodes"], ["locales", "shared/locales"], ["top-menu", "shared/top-menu"]]) {
     assert.equal(read(`../src/${ours}.js`), read(`../../../public/js/${theirs}.js`), `copy public/js/${theirs}.js to clients/cli/src/`);
   }
+  const cleaner = (path) => /function startsWith\([^]*?\nexport function sanitizeImage\(bytes\) \{[^]*?\n\}\n/.exec(read(path))[0];
+  assert.equal(cleaner("../src/pictures.js"), cleaner("../../../api/core/images.js"), "copy what takes the notes out of pictures from api/core/images.js to clients/cli/src/pictures.js");
   for (const text of ["HI THERE. I AM HERE", "HELLO @ANN SEE https://X.COM/ABC `CODE` OK", "NO", "привет КАК ДЕЛА ТАМ ВСЕ", "你好你好你好你好你好你好"]) {
     assert.equal(isShouting(text), caps.isShouting(text), text);
     assert.equal(sentenceCase(text), caps.sentenceCase(text), text);

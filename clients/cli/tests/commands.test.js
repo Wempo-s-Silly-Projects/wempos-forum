@@ -62,12 +62,9 @@ test("everything the website can read has a command, or a reason why not", () =>
   assert.deepEqual(READS.filter((path) => !NOT_READ.test(path) && !isKnown("GET", path)), [], HOW_TO_ADD);
 });
 
-// The list of writes leaves these out, because their module starts switched off.
-const NOT_LISTED = /^\/api\/(?:admin|me)\/fediverse/;
-
 // The ones that read are asked for real in forum.test.js.
 test("no command changes something at an address the forum doesn't have", () => {
-  const gone = known.filter(({ method, path, fits }) => method !== "GET" && !NOT_LISTED.test(path) && !actions.some((one) => one.method === method && fits.test(one.path)));
+  const gone = known.filter(({ method, fits }) => method !== "GET" && !actions.some((one) => one.method === method && fits.test(one.path)));
   assert.deepEqual(gone.map(({ method, path }) => `${method} ${path}`), []);
 });
 
