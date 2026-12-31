@@ -188,7 +188,7 @@ test("the commands: tools, play, --jq, --curl, and your own", { skip }, async (t
   await forum.owner("admin/modules", "PUT", { id: "embeds", enabled: true });
   forum.post(500, 3, { body: "https://youtu.be/dQw4w9WgXcQ?t=30\n\n/files/song.mp3" });
   forum.post(501, 3, { body: "just words" });
-  const { path, got } = standIns(t, { mpv: "", jq: "echo picked" });
+  const { path, got } = standIns(t, { mpv: "", fzf: "", jq: "echo picked" });
   const me = computer(site);
   t.after(() => me.remove());
   const run = (typed) => me.run(typed, { env: { PATH: path } });
