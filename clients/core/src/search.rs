@@ -225,15 +225,11 @@ impl Search {
         };
         let by_date = choices("search.sinceLabel", &SINCE, self.since, true);
         let sorted = choices("search.sortLabel", &SORT, self.sort, false);
+        // The forum never says who started the conversation.
         let replies = list("replies").map(|replies| {
             let replies = replies.iter().map(|reply| {
-                let key = if reply["parent"].is_object() {
-                    "feed.replyThreadByParent"
-                } else {
-                    "feed.replyThreadBySomeone"
-                };
                 let body = mask_spoilers(reply["body"].as_str().unwrap_or_default());
-                json!({ "where": say(key), "parts": marked(&body, &[&self.query]), "href": format!("/posts/{}", reply["threadId"]) })
+                json!({ "where": say("feed.replyThreadBySomeone"), "parts": marked(&body, &[&self.query]), "href": format!("/posts/{}", reply["threadId"]) })
             });
             replies.collect::<Vec<_>>()
         });
