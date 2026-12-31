@@ -323,14 +323,13 @@ async function main(args) {
   if (env !== undefined && env !== "beta") throw new Error("--env knows only beta; leave it out for production");
   const site = SITES[accounts ? "accounts" : env === "beta" ? "beta" : "production"];
   if (examine) return printChecks(await doctor(cloudflareOptions(site, root))) ? 0 : 1;
-  const why = directReason(git(root, "log", "-1", "--format=%B"));
-  if (practice) {
-    if (!accounts) buildAnubis(root);
-    return await dryRun(site, root, why);
+  if (!practice) {
+    requireIntent(process.env, site.beta, byHand, site.branch);
+    await requireWayIn(site.origin);
   }
-  requireIntent(process.env, site.beta, byHand, site.branch);
-  await requireWayIn(site.origin);
   if (!accounts) buildAnubis(root);
+  const why = directReason(git(root, "log", "-1", "--format=%B"));
+  if (practice) return await dryRun(site, root, why);
   if (why) return await releaseDirect(site, root, cloudflareOptions(site, root), why);
   const report = await release(site, root, cloudflareOptions(site, root));
   print(summary(report));
