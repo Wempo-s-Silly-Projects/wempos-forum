@@ -19,6 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 import assert from "node:assert/strict";
+import { createHmac, pbkdf2Sync } from "node:crypto";
 import { test } from "node:test";
 import { handleAccountsV2Routes } from "../api/accounts-v2.js";
 import { handleAccountSecurityRoutes } from "../api/account-security.js";
@@ -55,6 +56,12 @@ async function signedIn(env) {
 }
 
 const rejects = (promise, status) => assert.rejects(promise, (e) => e instanceof HttpError && e.status === status);
+
+test("a stored password took 100,000 rounds, with the pepper in it", async () => {
+  const { salt, hash } = await hashPassword(OLD, PEPPER);
+  const peppered = createHmac("sha256", PEPPER).update(OLD).digest();
+  assert.equal(hash, pbkdf2Sync(peppered, Buffer.from(salt, "hex"), 100_000, 32, "sha256").toString("hex"));
+});
 
 test("accounts v2 upgrade: checks both passwords, signs other sessions out, is one-way", async () => {
   const { env, run, one } = await forum();

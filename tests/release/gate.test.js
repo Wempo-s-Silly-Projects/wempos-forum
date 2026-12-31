@@ -18,33 +18,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// scripts/release/gate.js against real throwaway git repositories.
+// scripts/release/gate.js against real throwaway git repositories. What it says
+// about wrangler's settings is in gate-config.test.js.
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { askLiveCommit, createGate, formatGate, isGreen } from "../../scripts/release/gate.js";
-import { createGit } from "../../scripts/release/gate/git.js";
-import { CONFIG, fakeClock, fakeGitHub, GREEN, makeRepo } from "./gate-fixtures.js";
-
-const TABLE = "CREATE TABLE posts (id INTEGER PRIMARY KEY, body TEXT);\n";
-const START = { "wrangler.toml": CONFIG, "migrations/0001_a.sql": TABLE, ".gitignore": "/public/js/vendor/*\n*.tmp\n", "public/a.txt": "a" };
-
-function setup(t) {
-  const repo = makeRepo(t);
-  return { repo, live: repo.commit(START) };
-}
-
-function run({ repo, live }, commit, options = {}, env = {}) {
-  const gate = createGate(options, { fetch: fakeGitHub(() => GREEN), clock: fakeClock(), env });
-  return gate({ app: "forum", root: repo.root, commit, liveCommit: live });
-}
-
-function assertStops(results, name, detail) {
-  const stopped = results.filter(({ ok }) => !ok);
-  assert.deepEqual(stopped.map((result) => result.name), [name], formatGate(results));
-  assert.match(stopped[0]?.detail ?? "", detail);
-}
+import { askLiveCommit, formatGate, isGreen } from "../../scripts/release/gate.js";
+import { createGit, readAt } from "../../scripts/release/gate/git.js";
+import { assertStops, run, setup, TABLE } from "./gate-setup.js";
 
 test("a clean fast-forward with additions only is green", async (t) => {
   const state = setup(t);
@@ -113,58 +95,6 @@ test("the vendor cache may be there, another commit may not", async (t) => {
   assertStops(await run(state, state.live), "checkout", /the checkout is at/);
 });
 
-const CONFIG_CASES = [
-  ["another worker", 'name = "wempos-forum"\n', 'name = "other"\n', "same worker", /top-level name/],
-  ["another route", '"wempos-forum.com", c', '"www.wempos-forum.com", c', "same worker", /top-level routes/],
-  ["another database", '"prod-id"', '"new-id"', "same worker", /top-level d1/],
-  ["an empty version", 'VERSION = "6.0 Alpha 3"\n\n[[d1', 'VERSION = " "\n\n[[d1', "release settings", /VERSION is empty/],
-  ["maintenance mode", "[vars]\n", '[vars]\nMAINTENANCE_MODE = "on"\n', "release settings", /MAINTENANCE_MODE/],
-  ["every script through the Worker", "[vars]\n", '[assets]\nrun_worker_first = true\n\n[vars]\n', "release settings", /run_worker_first/],
-  ["a route list without the scripts", "[vars]\n", '[assets]\nrun_worker_first = ["/*", "!/fonts/*"]\n\n[vars]\n', "release settings", /run_worker_first/],
-  ["maintenance mode set to off", "[vars]\n", '[vars]\nMAINTENANCE_MODE = "off"\n', "release settings", /MAINTENANCE_MODE/],
-];
-for (const [what, from, to, name, detail] of CONFIG_CASES) {
-  test(`wrangler.toml with ${what} stops`, async (t) => {
-    const state = setup(t);
-    assert.ok(CONFIG.includes(from));
-    assertStops(await run(state, state.repo.commit({ "wrangler.toml": CONFIG.replace(from, to) })), name, detail);
-  });
-}
-
-test("an acknowledged change passes, but only that one", async (t) => {
-  const state = setup(t);
-  const commit = state.repo.commit({ "wrangler.toml": CONFIG.replace('"prod-id"', '"new-id"') });
-  assert.ok(isGreen(await run(state, commit, { acknowledge: ["d1"] })));
-  assertStops(await run(state, commit, { acknowledge: ["name"] }), "same worker", /top-level d1/);
-});
-
-test("beta's settings on top stop even when acknowledged", async (t) => {
-  const state = setup(t);
-  const commit = state.repo.commit({ "wrangler.toml": CONFIG.replace('"prod-id"', '"beta-id"') });
-  assertStops(await run(state, commit, { acknowledge: ["d1"] }), "release settings", /\[env\.beta\]'s database/);
-});
-
-test("a wrangler.toml that doesn't parse stops", async (t) => {
-  const state = setup(t);
-  const results = await run(state, state.repo.commit({ "wrangler.toml": "name = \n[[" }));
-  assert.equal(isGreen(results), false);
-  assert.equal(results.find(({ name }) => name === "release settings")?.ok, false);
-});
-
-test("whatever makes wrangler read another config stops", async (t) => {
-  const state = setup(t);
-  assertStops(await run(state, state.live, {}, { CLOUDFLARE_ENV: "beta" }), "release settings", /CLOUDFLARE_ENV/);
-  const ignoring = state.repo.commit({ ".gitignore": ".env\n.wrangler/\n" });
-  writeFileSync(join(state.repo.root, ".env"), "SECRET_THING=hunter2\nCLOUDFLARE_ENV=beta\n");
-  const results = await run(state, ignoring);
-  assertStops(results, "release settings", /set in \.env/);
-  assert.doesNotMatch(formatGate(results), /hunter2/);
-  writeFileSync(join(state.repo.root, ".env"), "");
-  mkdirSync(join(state.repo.root, ".wrangler/deploy"), { recursive: true });
-  writeFileSync(join(state.repo.root, ".wrangler/deploy/config.json"), "{}");
-  assertStops(await run(state, ignoring), "release settings", /would be used instead/);
-});
-
 test("shipped migrations can't change, vanish or be renamed", async (t) => {
   const state = setup(t);
   const edited = state.repo.commit({ "migrations/0001_a.sql": `${TABLE}-- a note\n` });
@@ -197,4 +127,22 @@ test("the live commit comes from /api/version, and anything unclear stops", asyn
   await assert.rejects(askLiveCommit("forum", git, answer({ commit: "abcdef12" })), /names no commit/);
   await assert.rejects(askLiveCommit("forum", git, answer({}, 503)), /503; pass --live/);
   await assert.rejects(askLiveCommit("forum", git, () => Promise.reject(new Error("offline"))), /didn't answer/);
+});
+
+test("a full SHA's files are read once, a failed read or a name again", async () => {
+  const asked = [];
+  let broken = true;
+  const git = (args) => {
+    asked.push(args.join(" "));
+    return Promise.resolve(broken ? { status: 1, stdout: "", stderr: "no" } : { status: 0, stdout: "text", stderr: "" });
+  };
+  const sha = "a".repeat(40);
+  await assert.rejects(readAt(git, sha, "a.txt"), /failed/);
+  broken = false;
+  assert.deepEqual([await readAt(git, sha, "a.txt"), await readAt(git, sha, "a.txt")], ["text", "text"]);
+  assert.equal(asked.length, 2);
+  await readAt(git, sha, "b.txt");
+  await readAt(git, "HEAD", "a.txt");
+  await readAt(git, "HEAD", "a.txt");
+  assert.equal(asked.length, 5);
 });

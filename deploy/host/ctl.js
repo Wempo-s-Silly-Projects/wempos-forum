@@ -26,7 +26,6 @@ import { chmodSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { OwnerError, headline, makeBackup, restoreBackup, tableFingerprints, verifyBackup } from "./backup.js";
 import { loadConfig, parseEnvFile, readEnvFile, textIfThere } from "./config.js";
-import { importD1 } from "./import-d1.js";
 import { applyMigrations } from "./migrate.js";
 import { SqliteD1 } from "./sqlite-d1.js";
 
@@ -105,6 +104,8 @@ function migrate() {
 
 async function importExport(file) {
   try {
+    // Only here: it brings in half the forum, and no other command needs that.
+    const { importD1 } = await import("./import-d1.js");
     const report = await importD1(file, DATA, APP, say);
     say(`imported ${report.users} users and ${report.posts} posts (${report.tables} tables, ${report.migrations} new migrations, ${report.indexed} posts in search). The files it replaced are in ${report.keptIn}`);
   } catch (error) {

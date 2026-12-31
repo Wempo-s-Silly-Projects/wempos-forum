@@ -20,6 +20,9 @@ The live version is shown at <https://wempos-forum.com/api/version>.
   anybody sees it, and the old one comes back by itself if the site breaks.
   `GET /api/version/schema` says which migrations the database has. How it
   works is in `docs/release-train.md`.
+- `node scripts/check.js` checks a change by running only the tests it can
+  break. It remembers what every test read when it last passed, and runs
+  everything it isn't sure about.
 
 ### Changed
 
@@ -46,6 +49,8 @@ The live version is shown at <https://wempos-forum.com/api/version>.
   was always somebody else's call, so the form could only fail.
 - `/users`, `/top`, `/filter` and `/pub/...` say "page not found" while their
   feature is off, not "something went wrong".
+- Setting a second timer on a post right after the first one works. The time
+  you picked got wiped if the list of timers was still loading.
 - The "remove banner" button on the site banner's own post no longer says
   "make banner" when the post loads faster than the banner does.
 - Going invisible takes you off the who's online list at once again. With the
