@@ -150,7 +150,7 @@ impl Forum {
                     About::Card => self.made_up["people"]["card"].clone(),
                 }),
                 Ask::SignIn { .. } => Answer::Code(Secret("made up".into())),
-                Ask::Code { .. } | Ask::SignOut => continue,
+                Ask::Code { .. } | Ask::Appeal(_) | Ask::SignOut => continue,
                 Ask::Change(change) => Answer::Changed(match change {
                     Change::Write { .. } => json!({ "id": 18 }),
                     Change::Setting(setting) if setting.path == "/api/me/totp/setup" => {
@@ -416,6 +416,20 @@ fn main() -> Outcome<()> {
             desk,
         )?,
     );
+    let mut banned = forum.after(
+        "en",
+        &[
+            ("openLink", json!(["/signin"])),
+            typed("username", "sleepy_cactus"),
+        ],
+        phone,
+    )?;
+    banned["door"]["ban"] = json!({
+        "reason": "posted soup in every board", "case": "case K7. mention it if you appeal!",
+        "until": "you're back in 2d 3h 4m", "text": "", "count": "0 / 1000",
+        "wantsCode": true, "sent": false, "can": true,
+    });
+    states.insert("banned".into(), banned);
     let member = Forum {
         page: forum.page.clone(),
         made_up: forum.made_up.clone(),

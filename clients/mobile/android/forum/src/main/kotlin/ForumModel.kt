@@ -176,7 +176,8 @@ class ForumModel(app: Application) : AndroidViewModel(app) {
       override fun share(title: String, address: String) { window.post { shared = title to address } }
       override fun picture(address: String, picture: ByteArray) {
         val drawn = Pictures.read(picture) ?: return
-        window.post { pictures.put(address, drawn) }
+        val moves = picture.takeIf(Pictures::moves)
+        window.post { pictures.put(address, drawn, moves) }
       }
       override fun chime(sound: ByteArray, rate: UInt) { window.post { play(sound, rate.toInt()) } }
       override fun save(name: String, path: String) { window.post { saving = name to path } }
@@ -205,6 +206,7 @@ class ForumModel(app: Application) : AndroidViewModel(app) {
   fun act(name: String, with: List<Value>) = forum.act(name, Value.List(with).toJson())
   fun look(dark: Boolean, width: Int) = forum.look(dark, width.toFloat())
   fun picture(address: String): ImageBitmap? = pictures.at(address)
+  fun moving(address: String): ByteArray? = pictures.moving(address)
 
   /** The picker opens. */
   fun picks() {

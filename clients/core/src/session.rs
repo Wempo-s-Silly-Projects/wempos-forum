@@ -335,6 +335,7 @@ impl ForumClient {
             Ask::Code { challenge, code } => {
                 Answer::Member(Some(self.send_code(&challenge.0, &code.0).await?))
             }
+            Ask::Appeal(appeal) => Answer::Appeal(self.appeal(&appeal.body()).await?),
             Ask::SignOut => {
                 self.sign_out().await?;
                 Answer::Member(None)

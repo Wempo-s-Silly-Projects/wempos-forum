@@ -127,6 +127,27 @@ class ForumOnAForum {
     screen.waitUntil(PATIENCE_MS) { screen.onAllNodes(hasSetTextAction() and hasContentDescription("password")).fetchSemanticsNodes().isEmpty() }
   }
 
+  /** TEST_BANNED is a member who is banned, has the same password and didn't appeal yet. */
+  @Test fun aBannedMemberHearsWhyAndAppeals() {
+    val banned = System.getenv("TEST_BANNED")
+    assumeTrue("TEST_BANNED isn't set", banned != null)
+    ActivityScenario.launch(ForumActivity::class.java).use {
+      waitFor("plants?")
+      tap("sign in")
+      waitFor("password")
+      box("username").performTextInput(banned!!)
+      box("password").performTextInput(PASSWORD)
+      tap("sign in")
+      waitFor("you're banned!")
+      waitFor("you're back in")
+      picture("120-banned")
+      box("why should this ban be lifted?").performScrollTo().performTextInput("the soup was very good though")
+      screen.onAllNodesWithText("appeal this ban").onLast().performScrollTo().performClick()
+      waitFor("got your appeal!")
+      picture("121-appealed")
+    }
+  }
+
   @Test fun signsInRepliesAndStaysSignedIn() {
     val said = "hi from a phone ${System.currentTimeMillis()}"
     ActivityScenario.launch(ForumActivity::class.java).use {

@@ -99,6 +99,9 @@ it("signing in, and what a member gets", () => {
   const looks = (tree, name) => find(tree, ({ props }) => props.class?.split(" ").includes(name));
   assert.deepEqual(boxes(drawn.door), [["username", "text"], ["password", "password"]]);
   assert.ok(boxes(drawn.code).some(([name]) => name === "code") && !boxes(drawn.code).some(([name]) => name === "password"), "one step at a time");
+  assert.deepEqual(boxes(drawn.banned), [["username", "text"], ["password", "password"], ["code", "text"], ["appeal", undefined]]);
+  assert.match(said.banned, /posted soup in every board.*K7.*2d 3h 4m/s);
+  assert.doesNotMatch(said.banned, /come join|forgot/, "not the sign-in as well");
   assert.match(said.member, /my posts.*sign out/s);
   assert.doesNotMatch(said.member, /come join the conversation/);
   assert.equal(looks(drawn.member, "chosen").length, 1, "your like looks different");

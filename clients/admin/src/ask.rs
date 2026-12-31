@@ -118,6 +118,11 @@ impl From<ForumError> for Trouble {
                 text,
                 ..Self::default()
             },
+            banned @ ForumError::Banned(_) => Self {
+                status: 403,
+                text: banned.message(),
+                ..Self::default()
+            },
             other => Self {
                 text: other.message(),
                 ..Self::default()

@@ -29,6 +29,9 @@ pub enum ForumError {
     /// The forum answered with a status and a message to show.
     #[error("{0}: {1}")]
     Http(u16, String),
+    /// The account is banned: the forum's whole answer, with why and until when.
+    #[error("{}", self.message())]
+    Banned(Box<serde_json::Value>),
     /// The network itself failed: DNS, TLS, timeouts, connection refused.
     #[error("the forum didn't answer: {0}")]
     Network(String),
@@ -52,6 +55,7 @@ impl ForumError {
     pub fn message(&self) -> String {
         match self {
             Self::Http(_, text) => text.clone(),
+            Self::Banned(answer) => answer["error"].as_str().unwrap_or_default().to_owned(),
             other => other.to_string(),
         }
     }

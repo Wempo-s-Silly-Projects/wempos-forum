@@ -91,14 +91,17 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
@@ -178,6 +181,8 @@ class Screen(
   private val dark: Boolean,
   private val fonts: Map<String, FontFamily>,
   private val picture: (String) -> ImageBitmap?,
+  /** The file behind an address whose picture moves. */
+  private val moving: (String) -> ByteArray? = { null },
   /** For a picture of the screen: nothing moves, everything is where it ends up. */
   private val still: Boolean = false,
   private val places: Places = Places(),
@@ -188,6 +193,8 @@ class Screen(
     const val WAVE_LETTER_MS = 30L
     const val WAVE_MS = 600L
     const val RISE_MS = 280
+    /** Dots of a picture that moves; more would fill the memory. */
+    const val MOVING_MOST = 1024
   }
 
   /** What a piece takes over from the ones around it: how text looks, and the part it scrolls in. */
@@ -431,14 +438,33 @@ class Screen(
     )
   }
 
-  /** A picture fills its box; what sticks out is cut off, or with `data-fit: "whole"` it stays whole. */
+  /**
+   * A picture fills its box; what sticks out is cut off, or with `data-fit: "whole"` it stays whole. Where nothing may move,
+   * one with a name for it in `data-gif` has a button that plays it.
+   */
   @Composable
   private fun Picture(piece: Value, look: Modifier, style: Style) {
     val props = piece.field("props")
     val image = props.field("src").asText()?.let(picture) ?: return Box(look) {}
     val sized = style.width != null && style.height != null
     val fit = if (props.field("data-fit").asText() == "whole" || !sized) ContentScale.Fit else ContentScale.Crop
-    Image(image, props.field("alt").asText()?.ifEmpty { null }, look, contentScale = fit)
+    val alt = props.field("alt").asText()?.ifEmpty { null }
+    val movie = props.field("src").asText()?.takeIf { !still }?.let(moving) ?: return Image(image, alt, look, contentScale = fit)
+    val moves = mayMove()
+    var plays by remember(movie, moves) { mutableStateOf(moves) }
+    // Far down a long page they'd all move at once, so only the ones in view do.
+    var seen by remember { mutableStateOf(false) }
+    val whole = Size(image.width.toFloat(), image.height.toFloat())
+    val painter = (if (plays && seen) movingPainter(movie, MOVING_MOST, whole) else null) ?: remember(image) { BitmapPainter(image) }
+    val watched = Modifier.onGloballyPositioned { seen = !it.boundsInWindow().isEmpty }
+    val button = props.field("data-gif").asText()?.takeIf { !moves } ?: return Image(painter, alt, watched.then(look), contentScale = fit)
+    Box(look, propagateMinConstraints = true) {
+      Image(painter, alt, watched, contentScale = fit)
+      Box(Modifier.matchParentSize(), contentAlignment = Alignment.BottomStart) {
+        val badge = Modifier.padding(8.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xE624364A)).clickable { plays = !plays }
+        BasicText("GIF", badge.semantics { contentDescription = button; selected = plays }.padding(horizontal = 14.dp, vertical = 14.dp), style = TextStyle(color = Color.White, fontWeight = FontWeight.Bold))
+      }
+    }
   }
 
   @OptIn(ExperimentalLayoutApi::class)

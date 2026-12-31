@@ -373,7 +373,7 @@ impl App {
                 name: value("name").trim().to_owned(),
                 password: value("password"),
             })],
-            Kind::Browser => return self.to_browser(),
+            Kind::Browser => return self.open_browser(),
             Kind::Code { challenge } => {
                 vec![Step::Ask(Ask::Code {
                     challenge: challenge.clone(),
@@ -676,7 +676,7 @@ impl App {
     }
 
     /// The forum's own page to sign in, with a new secret for every try.
-    fn to_browser(&mut self) -> Vec<Step> {
+    fn open_browser(&mut self) -> Vec<Step> {
         self.trouble_gone();
         let asker = Asker {
             app: "admin",
