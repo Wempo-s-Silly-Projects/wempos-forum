@@ -144,9 +144,9 @@ function onClick(event) {
   return true;
 }
 
-/** Signing in or up brings a guest back here. A post has to be there first (post-opened). */
+/** Signing in or up brings a guest back here. A post has to be there first (post-opened), and so does a board. */
 function afterPage() {
-  if (!state.user && state.page?.name !== "post") rememberPlace(location.pathname);
+  if (!state.user && !["post", "not-found"].includes(state.page?.name)) rememberPlace(location.pathname);
 }
 
 export default { modules, onStart, onSession, onSignOut, onClick, afterPage };

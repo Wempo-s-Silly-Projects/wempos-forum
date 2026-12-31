@@ -367,7 +367,9 @@ class Walk {
 
   /** What stands in the way after pressing the button: the browser's own bubble, or null when it was sent. */
   bubble = (form) => this.page.evaluate((index) => {
-    const bad = document.forms[index]?.querySelector("input:invalid, select:invalid, textarea:invalid");
+    const form = document.forms[index];
+    // They may be on the next page already, where another form has that place.
+    const bad = form?.querySelector("input[type=password], input[name=password]") && form.querySelector("input:invalid, select:invalid, textarea:invalid");
     if (!bad) return null;
     const { customError, valueMissing, tooShort } = bad.validity;
     return { name: bad.name, text: bad.validationMessage, isOwn: customError, isClear: customError || valueMissing || tooShort || Boolean(bad.title) };

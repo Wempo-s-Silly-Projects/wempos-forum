@@ -69,6 +69,8 @@ test("an old invite link to the sign-in page still ends up at the sign-up form",
 });
 
 test("where a newcomer can't write, they end up where they can", async () => {
-  const { joined, posted, walls } = await visit(newcomer("news-reader", { from: "/c/updates" }), { tag: unique("n").slice(-6) });
-  assert.deepEqual({ joined, posted }, { joined: true, posted: true }, walls.join(", "));
+  for (const from of ["/c/updates", "/c/no-such-board"]) {
+    const { joined, posted, walls } = await visit(newcomer("lost", { from }), { tag: unique("n").slice(-6) });
+    assert.deepEqual({ from, joined, posted }, { from, joined: true, posted: true }, walls.join(", "));
+  }
 });

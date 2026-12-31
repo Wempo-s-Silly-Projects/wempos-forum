@@ -113,7 +113,9 @@ async function home(page) {
   else main.append(tabs);
   main.append(heading({ icon: "activity", text: t("feed.recentActivity") }, 2), viewChips("/", view, menu), postList(feed.posts));
   if (feed.nextBefore) main.append(olderPosts("feed.loadOlderPosts", feed, { view: view === "new" ? view : null }));
-  if (user) main.append(homeEnd(user));
+  if (!user) return;
+  main.append(homeEnd(user));
+  startWriting(main.querySelector("#post-create-new-body"));
 }
 
 // ---- A board

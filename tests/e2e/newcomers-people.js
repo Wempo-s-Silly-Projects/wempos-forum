@@ -152,7 +152,7 @@ export function firstSet(now = new Date()) {
     newcomer("far-away", { net: "far", language: "sw", english: true }),
     newcomer("from-a-post", { from: "post", device: "phone" }),
     newcomer("from-a-board", { from: "/c/game-dev", device: "desktop" }),
-    ...["reply", "locked", "missing", "/c/updates", "/c/polls", "/c/general", "/c/suggestions", "/c/showcase", "/rules", "/top", "/users", "/users/wempo_owner"]
+    ...["reply", "locked", "missing", "/c/no-such-board", "/c/updates", "/c/polls", "/c/general", "/c/suggestions", "/c/showcase", "/rules", "/top", "/users", "/users/wempo_owner"]
       .map((from) => newcomer(`from-${from.replaceAll("/", "")}`, { from })),
     newcomer("from-a-post-small", { from: "post", device: "small phone" }),
     newcomer("from-a-post-desktop", { from: "post", device: "desktop" }),
