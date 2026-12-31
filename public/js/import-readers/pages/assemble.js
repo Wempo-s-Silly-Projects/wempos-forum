@@ -25,9 +25,10 @@
 // second reads the texts of the posts that may come, and nothing else. Emails
 // are thrown out here, before anything is handed on.
 import { attachmentParts, Batcher, DEFAULT_BATCH_SIZE, guestId, markupMissing, MemberBook, TopicOrderer } from "../common.js";
+import { BACKUP_FILE_PREFIX } from "../discourse.js";
 import { closedBoardItem, closedPostItem } from "../privacy.js";
 import { bodyToMarkup } from "./body.js";
-import { DateBook, readZone, zoneFromClock } from "./dates.js";
+import { DateBook, isSameZone, readZone, zoneFromClock } from "./dates.js";
 import { GenericReader } from "./engines/generic.js";
 import { ENGINES } from "./engines/index.js";
 import { parseHtml } from "./html-tree.js";
@@ -91,7 +92,7 @@ class Facts {
   names = new Map(); // author id -> { name, at }
   zones = []; // what visitors' pages say; a member's page has that member's zone
   memberZones = [];
-  siteName = "";
+  siteNames = new Map();
   counts = { pages: 0, topicPages: 0, boardPages: 0, signedIn: 0, broken: 0, otherSite: 0, unread: 0 };
 
   board({ id, name, parentId, topicCount, postCount }, at) {
@@ -263,6 +264,15 @@ export function decide(all, answers) {
   return coverage(all);
 }
 
+/** Words a theme puts where the forum's name goes. */
+const NO_NAME = /^(?:home|index|index page|board index|forums?|forum index|main page|portal|community)\b[\s\p{P}\p{S}]*$|^powered by /iu;
+
+/** The name most pages give. A single page may have a theme's word there. */
+export function siteNameOf(names) {
+  const said = [...names].filter(([name]) => !NO_NAME.test(name));
+  return said.length === 0 ? "" : said.reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+}
+
 function takePage(all, read, page, save) {
   const facts = { ...read, board: boardWithId(read.board), parents: read.parents?.map(boardWithId), boards: read.boards?.map(boardWithId) };
   const { counts } = all;
@@ -271,7 +281,8 @@ function takePage(all, read, page, save) {
   counts.pages += 1;
   if (facts.broken) counts.broken += 1;
   if (member) counts.signedIn += 1;
-  all.siteName ||= facts.siteName ?? "";
+  const site = clean(facts.siteName);
+  if (site !== "") all.siteNames.set(site, (all.siteNames.get(site) ?? 0) + 1);
   if (facts.closed && !member) all.view.refused(facts.closed.what, facts.closed.id, page.at);
   if (facts.board) {
     const above = facts.parents?.at(-1);
@@ -320,10 +331,10 @@ function settle(all, { leaveOut = {}, keepTakenDown = false, zone = null }) {
   all.askedNames = names;
   // A page that names no zone gets the one the others have, or the owner's word.
   const usual = { true: zone ?? mostCommon(all.memberZones), false: zone ?? mostCommon(all.zones) };
-  for (const one of [...all.posts.values(), ...all.names.values()]) one.zone = one.ownZone ?? usual[one.member === true];
+  for (const one of [...all.posts.values(), ...all.names.values()]) one.zone = !one.ownZone || isSameZone(zone, one.ownZone, one.pageAt) ? usual[one.member === true] : one.ownZone;
   for (const post of all.posts.values()) {
     const read = all.dates.read(post.rawAt, post.pageAt, post.zone);
-    Object.assign(post, { at: read?.at ?? null, unit: read?.unit, zoneSure: read?.exact === true && isSureZone(post.zone, read.at, post.pageAt), dateUnsure: read?.unsure === true, noZone: read?.exact === false });
+    Object.assign(post, { at: read?.at ?? null, unit: read?.unit, zoneSure: read?.exact === true && (post.rawAt.unix !== undefined || isSureZone(post.zone, read.at, post.pageAt)), dateUnsure: read?.unsure === true, noZone: read?.exact === false });
     all.topics.get(post.topicId)?.posts.set(post.id, post);
     const { id, name = "", guest } = post.author ?? {};
     post.authorId = id || (!guest && idOf.get(name)) || guestId(clean(name));
@@ -382,6 +393,7 @@ const WHY = {
 class Second {
   constructor(all, options) {
     this.all = all;
+    this.takeFile = options.takeFile ?? (() => false);
     this.out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
     this.members = new MemberBook();
     this.orderer = new TopicOrderer();
@@ -454,8 +466,12 @@ class Second {
     const files = (post.attachments ?? []).map((file) => ({
       id: String(file.id ?? file.url), filename: clean(file.name) || "file", size: 0, mime: file.image ? "image/jpeg" : "", url: file.url,
     }));
-    const { images, missing } = attachmentParts(files, id, place);
-    const shown = { ...made, remoteImages: made.remoteImages.map((url) => clean(url)), embeds: made.embeds.map((url) => clean(url)) };
+    const { takeFile } = this;
+    const { images: attached, missing } = attachmentParts(files, id, place);
+    // A picture in the text was often on another site. It comes when its file was saved along with the page.
+    const inText = [...new Set(made.remoteImages)].filter((url) => takeFile(url) && !attached.some((image) => image.url === url));
+    const images = [...attached.map((image) => (takeFile(image.url) ? { ...image, url: BACKUP_FILE_PREFIX + image.url } : image)), ...inText.map(savedPicture)];
+    const shown = { ...made, remoteImages: made.remoteImages.filter((url) => !inText.includes(url)).map((url) => clean(url)), embeds: made.embeds.map((url) => clean(url)) };
     [...missing, ...markupMissing(shown, id, place)].forEach((item) => out.missing(item));
     if (made.hiddenParts > 0) out.missing({ kind: "other", reason: "private_place", sourceId: id, place, detail: `${HIDDEN_PART_DETAIL}: ${made.hiddenParts}` });
     const isFirst = topic.start === id;
@@ -484,7 +500,13 @@ class Second {
   }
 }
 
-/** The second round: batches for readForum(). */
+/** A picture from the text whose file was saved with the page. Its bytes say what it is, later. */
+const savedPicture = (url) => ({
+  sourceId: url, url: BACKUP_FILE_PREFIX + url, filename: clean(url.split(/[?#]/)[0].split("/").at(-1)) || "picture", size: 0, contentType: "image/jpeg",
+});
+
+/** The second round: batches for readForum(). `options.takeFile(url)` says
+ *  whether that picture's file is there, and that it's wanted then. */
 export async function* rescuedBatches(open, all, options = {}) {
   const second = new Second(all, options);
   second.listMissing();
@@ -514,14 +536,14 @@ export async function* rescuedBatches(open, all, options = {}) {
 
 /** Counts for the owner's page. */
 export function coverage(all) {
-  const sum = { topics: 0, topicsListed: all.topics.size, posts: 0, promised: 0, closed: 0, waiting: 0, takenDown: 0, asked: 0, fromMemberPages: 0, topicsNeverSaved: 0, datesUnsure: 0, datesNoZone: 0 };
+  const sum = { topics: 0, topicsListed: all.topics.size, posts: 0, promised: 0, closed: 0, waiting: 0, takenDown: 0, asked: 0, fromMemberPages: 0, topicsNeverSaved: 0, datesUnsure: 0, datesNoZone: 0, datesHourOff: 0 };
   for (const topic of all.topics.values()) {
     const coming = topic.order.filter(({ why }) => why === null);
     sum.posts += coming.length;
     if (coming.length > 0) sum.topics += 1;
     if (topic.order.length === 0) sum.topicsNeverSaved += 1;
     sum.promised += Math.max(topic.postCount, topic.order.length);
-    for (const { why, dateUnsure, noZone, member } of topic.order) {
+    for (const { why, dateUnsure, noZone, zoneSure, at, member } of topic.order) {
       if (why === null && member) sum.fromMemberPages += 1;
       if (why === "closed") sum.closed += 1;
       if (why === "not-shown") sum.waiting += 1;
@@ -529,7 +551,8 @@ export function coverage(all) {
       if (why === "asked") sum.asked += 1;
       if (why === null && dateUnsure) sum.datesUnsure += 1;
       if (why === null && noZone) sum.datesNoZone += 1;
+      else if (why === null && at !== null && !zoneSure) sum.datesHourOff += 1; // in the other half of the year
     }
   }
-  return { ...sum, engine: all.engine, siteName: clean(all.siteName), ask: boardsToAsk(all), ...all.counts };
+  return { ...sum, engine: all.engine, siteName: siteNameOf(all.siteNames), ask: boardsToAsk(all), ...all.counts };
 }

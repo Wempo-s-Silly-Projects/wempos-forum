@@ -24,7 +24,7 @@
 import { readForum } from "../pack-forum.js";
 import { sendForum } from "../upload-run.js";
 import { coverage, decide, rescuedBatches, surveyPages } from "./assemble.js";
-import { openSaved } from "./sources.js";
+import { openSaved, openSavedMedia, savedMediaIn } from "./sources.js";
 
 /** Nothing in there looked like a forum. */
 export class NoForumError extends Error {
@@ -34,13 +34,22 @@ export class NoForumError extends Error {
 /** The files a person picked, as `open`. */
 export const pagesOf = (files) => () => openSaved(files);
 
+/** The pictures among those files, as `request.media`. */
+export const mediaOf = (files) => ({ look: () => savedMediaIn(files), open: (wanted) => openSavedMedia(files, wanted) });
+
+/** The saved pictures the way a backup's files come. */
+async function* pictureFiles(media, wanted) {
+  for await (const { url, bytes } of media.open(wanted)) yield { name: url, size: bytes.length, body: [bytes] };
+}
+
 /** Several files are one import: their sizes together tell it from another. */
 export const sizeOf = (files) => [...files].reduce((sum, { size }) => sum + size, 0);
 
 /**
  * `open()` gives the pages, from the first one each time: { url, html, at }.
  * `request` is { communityName, oldSiteUrl, consent, fileBytes, packedId?,
- * answers?, choose(found), approve(summary) }.
+ * answers?, media?, choose(found), approve(summary) }. `media` is mediaOf() of
+ * the same files; without it every picture is fetched from its old address.
  *
  * choose() gets coverage() after the first look: what comes, what doesn't,
  * `ask` (boards no page shows were open to visitors) and `datesNoZone`. It
@@ -55,7 +64,12 @@ export async function runRescue(open, request, io, onProgress = () => {}) {
   const answers = await request.choose(first);
   if (!answers) return null;
   const found = decide(all, answers);
-  const forum = await readForum(rescuedBatches(open, all, { ...answers, onProgress }));
-  const sent = await sendForum(forum, { ...request, source: "pages", engine: all.engine }, io, onProgress);
+  const { media } = request;
+  const wanted = new Set();
+  const hasFile = media ? await media.look() : null;
+  const takeFile = (url) => Boolean(hasFile?.(url) && wanted.add(url));
+  const forum = await readForum(rescuedBatches(open, all, { ...answers, onProgress, takeFile }));
+  const entries = wanted.size > 0 ? () => pictureFiles(media, wanted) : undefined;
+  const sent = await sendForum(forum, { ...request, source: "pages", engine: all.engine }, io, onProgress, entries);
   return { ...sent, found };
 }

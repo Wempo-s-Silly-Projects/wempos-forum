@@ -20,7 +20,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { coverage, dropDoubles, rescuedBatches, surveyPages } from "../public/js/import-readers/pages/assemble.js";
+import { coverage, dropDoubles, siteNameOf, rescuedBatches, surveyPages } from "../public/js/import-readers/pages/assemble.js";
 import { openSaved } from "../public/js/import-readers/pages/sources.js";
 import { demoFiles } from "./helpers/teapot-talk.js";
 
@@ -93,4 +93,9 @@ test("a print page's posts, which have no ids and may be numbered otherwise, don
   const topic = { posts: new Map([post("70", 1, 10), post("72", 3, 30), post("7n1", 1, 10, byNumber), post("7n2", 2, 30, byNumber), post("7n4", 4, 45, byNumber)]) };
   dropDoubles(topic);
   assert.deepEqual([...topic.posts.keys()], ["70", "72", "7n4"]);
+});
+
+test("the forum's name is what most pages say, not a theme's word for its front page", () => {
+  assert.equal(siteNameOf(new Map([["Home", 9], ["Home .:.", 4], ["Lab Two ~ Index", 1], ["Lab Two", 3]])), "Lab Two");
+  assert.equal(siteNameOf(new Map([["Powered by SMF 1.1.10", 5]])), "");
 });

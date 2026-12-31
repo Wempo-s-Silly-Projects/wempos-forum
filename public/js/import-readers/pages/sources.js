@@ -648,32 +648,50 @@ const pictureKey = (url) => url.replace(/^https?:/i, "").replace(/#.*$/, "");
 /** "Topic_files/photo.jpg": where a browser puts a saved page's pictures. */
 const besidePage = (path) => /([^/]+_files\/[^/]+)$/.exec(path)?.[1] ?? null;
 
-/** The pictures of `wanted` (addresses) that are in `files`, each once:
- *  { url, type, bytes }. */
-export async function* openSavedMedia(files, wanted, { onBytes, onSkip } = {}) {
-  const run = new Run({ onBytes, onSkip });
-  const left = new Map();
-  for (const url of wanted) {
-    const beside = besidePage(fileNameIn(url));
-    for (const key of [pictureKey(url), ...(beside ? [beside] : [])]) if (!left.has(key)) left.set(key, url);
-  }
-  const done = new Set();
+/** The names one picture goes by, from its address or from its file in the archive. */
+const namesFor = (url) => [pictureKey(url), besidePage(fileNameIn(url))].filter(Boolean);
+function namesOf(item) {
+  const address = item.url || addressFromPath(item.path);
+  return [pictureKey(unwrapWayback(address)?.url ?? address), item.path === null ? null : besidePage(item.path)].filter(Boolean);
+}
+
+/** Every picture in `files`: { names, type, bytes }. What isn't one by its first bytes is passed over. */
+async function* picturesIn(files, run, isWanted) {
   for await (const item of itemsOf(files, run)) {
-    if (done.size === wanted.size) return;
     if (item.status !== 200 || item.revisit) continue;
-    const address = item.url || addressFromPath(item.path);
-    const key = pictureKey(unwrapWayback(address)?.url ?? address);
-    const url = left.get(key) ?? (item.path === null ? undefined : left.get(besidePage(item.path)));
-    if (url === undefined || done.has(url)) continue;
+    const names = namesOf(item);
+    if (!isWanted(names)) continue;
     try {
       const bytes = await item.read(PICTURE_MAX_BYTES);
       const type = pictureType(bytes);
-      if (!type) continue;
-      done.add(url);
-      yield { url, type, bytes };
+      if (type) yield { names, type, bytes };
     } catch (error) {
       run.skip(error, item);
     }
+  }
+}
+
+/** Which pictures were saved along with the pages: a function that says so for an address. */
+export async function savedMediaIn(files, { onBytes, onSkip } = {}) {
+  const have = new Set();
+  const isNew = (names) => names.some((name) => !have.has(name));
+  for await (const { names } of picturesIn(files, new Run({ onBytes, onSkip }), isNew)) for (const name of names) have.add(name);
+  return (url) => namesFor(url).some((name) => have.has(name));
+}
+
+/** The pictures of `wanted` (addresses) that are in `files`, each once:
+ *  { url, type, bytes }. */
+export async function* openSavedMedia(files, wanted, { onBytes, onSkip } = {}) {
+  const left = new Map();
+  for (const url of wanted) for (const name of namesFor(url)) if (!left.has(name)) left.set(name, url);
+  const done = new Set();
+  const wantedBy = (names) => left.get(names.find((name) => left.has(name)));
+  const isWanted = (names) => { const url = wantedBy(names); return url !== undefined && !done.has(url); };
+  for await (const { names, type, bytes } of picturesIn(files, new Run({ onBytes, onSkip }), isWanted)) {
+    const url = wantedBy(names);
+    done.add(url);
+    yield { url, type, bytes };
+    if (done.size === wanted.size) return;
   }
 }
 

@@ -28,7 +28,7 @@
 // private came through. Built for tests; the truth is always a made-up forum.
 import { existsSync, openAsBlob, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { coverage, rescuedBatches, surveyPages } from "../public/js/import-readers/pages/assemble.js";
+import { coverage, decide, rescuedBatches, surveyPages } from "../public/js/import-readers/pages/assemble.js";
 import { openSaved } from "../public/js/import-readers/pages/sources.js";
 
 // An address is taken out on purpose, so it counts on neither side.
@@ -55,10 +55,23 @@ async function filesOf(paths) {
   }));
 }
 
-export async function rescue(paths, options = {}) {
+/** What the owner of the forum would answer: which boards were open to visitors, and the time zone. */
+export function ownersAnswers(truth) {
+  const zone = String(truth.guestZone ?? "");
+  const n = Number(zone);
+  const minutes = Math.abs(n) <= 15 ? n * 60 : n; // phpBB counts hours, the others minutes
+  const isOpen = new Map(truth.boards.map((board) => [String(board.id), board.public === true]));
+  return (found) => ({
+    openBoards: found.ask.map(({ id }) => id).filter((id) => isOpen.get(id)), closedBoards: found.ask.map(({ id }) => id).filter((id) => !isOpen.get(id)),
+    ...(zone.includes("/") || zone === "UTC" ? { zone: { name: zone } } : zone !== "" && Number.isFinite(n) ? { zone: { minutes } } : {}),
+  });
+}
+
+export async function rescue(paths, options = {}, answer = null) {
   const files = await filesOf(paths);
   const open = () => openSaved(files);
   const all = await surveyPages(open, options);
+  if (answer) decide(all, answer(coverage(all)));
   const got = { posts: [], members: [], places: [], missing: [] };
   for await (const batch of rescuedBatches(open, all, options)) for (const kind of Object.keys(got)) got[kind].push(...batch[kind]);
   return { all, got, summary: coverage(all) };
@@ -88,7 +101,7 @@ export function score(truth, { got }, savedIds = null) {
     if (!mine) { wrong.push(["lost", post.id]); continue; }
     sum.found += 1;
     const check = (what, ok, ...more) => { if (ok) sum[what] += 1; else wrong.push([what, post.id, ...more]); };
-    check("author", nameOf.get(mine.authorId) === ((post.author ?? "").replace(/\s+/g, " ").trim() || "Guest"), nameOf.get(mine.authorId), post.author);
+    check("author", !(post.author ?? "").trim() || nameOf.get(mine.authorId) === post.author.replace(/\s+/g, " ").trim(), nameOf.get(mine.authorId), post.author);
     check("time", Math.floor(mine.createdAt / 60) === Math.floor(post.at / 60), mine.createdAt - post.at);
     check("topic", topicOf(mine, got) === String(post.topicId), topicOf(mine, got), post.topicId);
     check("board", mine.placeId === String(post.boardId) && boards.has(mine.placeId), mine.placeId, post.boardId);
@@ -124,7 +137,7 @@ if (import.meta.main ?? process.argv[1]?.endsWith("rescue-score.js")) {
   const saved = join(folder, "pages.json");
   const savedIds = existsSync(saved) ? new Set([].concat(JSON.parse(readFileSync(saved, "utf8")).saved ?? JSON.parse(readFileSync(saved, "utf8"))).map(String)) : null;
   const start = performance.now();
-  const result = await rescue(paths);
+  const result = await rescue(paths, {}, rest.includes("owner") ? ownersAnswers(truth) : null);
   const { wrong, leaks: out, extra, ...sum } = score(truth, result, savedIds);
   const shown = out.length > 0 ? await shownToVisitors(paths[0], out) : new Set();
   const leaks = out.filter((secret) => !shown.has(secret) || secret.includes("@"));

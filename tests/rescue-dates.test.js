@@ -21,7 +21,7 @@
 // Reading the dates forum software prints, in the languages forums speak.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DateBook, readZone, zoneFromClock } from "../public/js/import-readers/pages/dates.js";
+import { DateBook, isSameZone, readZone, zoneFromClock } from "../public/js/import-readers/pages/dates.js";
 
 const utc = (...parts) => {
   const [y, m, d, ...time] = parts;
@@ -391,4 +391,11 @@ test("random instants, printed 50 and more ways, read back", () => {
 test("vBulletin's German zone, WEZ +1, is GMT +1", () => {
   assert.deepEqual(readZone("Alle Zeitangaben in WEZ +1. Es ist jetzt 10:11 ."), { minutes: 60 });
   assert.deepEqual(readZone("Alle Zeitangaben in WEZ."), { minutes: 0 });
+});
+
+test("a bare UTC-5 is New York in winter, and not in summer", () => {
+  const newYork = { name: "America/New_York" };
+  assert.equal(isSameZone(newYork, { minutes: -300 }, Date.UTC(2010, 0, 5) / 1000), true);
+  assert.equal(isSameZone(newYork, { minutes: -300 }, Date.UTC(2010, 6, 5) / 1000), false);
+  assert.equal(isSameZone(null, { minutes: -300 }, 1), false);
 });

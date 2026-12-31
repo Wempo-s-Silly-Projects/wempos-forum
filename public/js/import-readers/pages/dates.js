@@ -779,6 +779,10 @@ const LETTER_ZONES = {
   MESZ: 120, EET: 120, EEST: 180, JST: 540, KST: 540, AEST: 600, AEDT: 660, NZST: 720, NZDT: 780,
 };
 
+/** The owner names a real zone, and the page's bare "UTC+1" is that zone on the day of the save. */
+export const isSameZone = (named, offset, pageAt) =>
+  named?.name !== undefined && offset?.minutes !== undefined && Boolean(pageAt) && (toLocal(pageAt, usable(named)) - pageAt) / 60 === offset.minutes;
+
 /** The zone named in "All times are UTC + 1 hour [ DST ]" and its like: { minutes } | { name } | null. */
 export function readZone(text) {
   if (typeof text !== "string") return null;
