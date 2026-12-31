@@ -38,6 +38,7 @@ export const PAGES_NEVER_SAVED_DETAIL = "pages of this topic were never saved";
 export const TAKEN_DOWN_DETAIL = "taken down on the old forum before the last save";
 export const ASKED_DETAIL = "left out because the person asked";
 export const NO_DATE_DETAIL = "the page doesn't say when";
+const HIDDEN_PART_DETAIL = "parts only some members could read";
 const UNSORTED = "unsorted";
 const SURE = 0.5;
 const NEWS_NAME = /announce|news|updates/i;
@@ -111,7 +112,7 @@ class Facts {
 
   /** What a page says about a topic. The newest page wins on title, board and state. */
   aboutTopic({ id, title, boardId, page, pages, postCount, pinned, locked, poll, movedTo }, at) {
-    if (!id || (movedTo && movedTo !== id)) return null;
+    if (!id || (movedTo !== undefined && movedTo !== id)) return null; // "" = moved, nobody says where
     const topic = this.topic(id);
     const when = at ?? 0;
     if (when >= topic.at) {
@@ -255,6 +256,8 @@ function takePage(all, facts, page, save) {
   }
   (facts.parents ?? []).forEach((parent, i, row) => all.board({ ...parent, ...(i > 0 ? { parentId: row[i - 1].id } : {}) }, page.at));
   for (const board of facts.boards ?? []) if (!board.link) all.board(board, page.at);
+  // A moderator's page shows deleted topics and ones that wait for approval.
+  for (const one of [facts.topic, ...(facts.topics ?? [])]) if (one?.deleted || one?.memberOnly) all.view.refused("topic", one.id, page.at);
   for (const listed of facts.topics ?? []) all.aboutTopic({ ...listed, boardId: listed.boardId ?? facts.board?.id }, page.at);
   if (facts.kind === "board") counts.boardPages += 1;
   if (facts.kind === "topic" && facts.topic?.id) {
@@ -396,6 +399,7 @@ class Second {
     const { images, missing } = attachmentParts(files, id, place);
     const shown = { ...made, remoteImages: made.remoteImages.map((url) => clean(url)), embeds: made.embeds.map((url) => clean(url)) };
     [...missing, ...markupMissing(shown, id, place)].forEach((item) => out.missing(item));
+    if (made.hiddenParts > 0) out.missing({ kind: "other", reason: "private_place", sourceId: id, place, detail: `${HIDDEN_PART_DETAIL}: ${made.hiddenParts}` });
     const isFirst = topic.start === id;
     const body = this.scrub(made.text);
     if (body === "" && images.length === 0 && !isFirst) {
@@ -450,14 +454,15 @@ export async function* rescuedBatches(open, all, options = {}) {
 
 /** Counts for the owner's page. */
 export function coverage(all) {
-  const sum = { topics: 0, topicsListed: all.topics.size, posts: 0, promised: 0, closed: 0, waiting: 0, takenDown: 0, asked: 0, topicsNeverSaved: 0, datesUnsure: 0 };
+  const sum = { topics: 0, topicsListed: all.topics.size, posts: 0, promised: 0, closed: 0, waiting: 0, takenDown: 0, asked: 0, fromMemberPages: 0, topicsNeverSaved: 0, datesUnsure: 0 };
   for (const topic of all.topics.values()) {
     const coming = topic.order.filter(({ why }) => why === null);
     sum.posts += coming.length;
     if (coming.length > 0) sum.topics += 1;
     if (topic.order.length === 0) sum.topicsNeverSaved += 1;
     sum.promised += Math.max(topic.postCount, topic.order.length);
-    for (const { why, dateUnsure } of topic.order) {
+    for (const { why, dateUnsure, member } of topic.order) {
+      if (why === null && member) sum.fromMemberPages += 1;
       if (why === "closed") sum.closed += 1;
       if (why === "not-shown") sum.waiting += 1;
       if (why === "taken-down") sum.takenDown += 1;
