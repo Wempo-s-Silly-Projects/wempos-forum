@@ -43,6 +43,8 @@ The live version is shown at <https://wempos-forum.com/api/version>.
   or a hidden profile shows at once everywhere. Posts in an unlisted thread
   don't count anymore.
 - Who's online can be up to two minutes old.
+- Kid accounts and members who hide their profile aren't on the leaderboard
+  anymore, same as on the member list.
 
 ### Removed
 

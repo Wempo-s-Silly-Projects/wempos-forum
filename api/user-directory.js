@@ -26,15 +26,9 @@
 //
 // The numbers come from member-counts.js. They're ranked in blocks of ten pages
 // that visitors share, and who may be seen is asked again for every visitor.
-import { viewerBlockFilterSql } from "./core/blocks.js";
-import { db, rows } from "./core/db.js";
 import { HttpError, json, rateLimit } from "./core/http.js";
-import { NOT_KID_SQL } from "./core/kid-limits.js";
-import { hiddenProfileSql } from "./core/post-flags.js";
 import { viewerOrGuest } from "./core/profile-gate.js";
-import { isStaffViewer } from "./core/roles.js";
-import { ACTIVE_BAN_SQL } from "./core/visibility.js";
-import { DID_SOMETHING, PERIOD_SECONDS, TOP_MEMBERS, askMemberCounts } from "./member-counts.js";
+import { DID_SOMETHING, PERIOD_SECONDS, TOP_MEMBERS, askMemberCounts, membersShownTo } from "./member-counts.js";
 
 const DIRECTORY_PATH = "/api/user-directory";
 export const PAGE_SIZE = 50;
@@ -87,18 +81,6 @@ function rankedBlock(request, env, { order, period, name }, block) {
   });
 }
 
-/** Who of these this viewer may see: a map from id to the member's row. */
-async function visibleMembers(env, viewer, ids) {
-  const hidden = hiddenProfileSql("u.id");
-  const blocks = viewerBlockFilterSql(viewer, "u.id");
-  const profiles = isStaffViewer(viewer) ? "" : ` AND (u.id = ? OR NOT ${hidden})`;
-  const found = await rows(db(env).prepare(
-    "SELECT u.id, u.username, u.username_key, u.created_at FROM users u WHERE u.id IN (SELECT value FROM json_each(?)) " +
-      `AND u.role IN ('member', 'moderator', 'admin') AND NOT ${ACTIVE_BAN_SQL("u.id")} AND ${NOT_KID_SQL("u")}${profiles}${blocks}`,
-  ).bind(JSON.stringify(ids), ...(profiles ? [viewer?.id ?? 0] : []), ...(blocks ? [viewer.id, viewer.id] : [])));
-  return new Map(found.map((row) => [Number(row.id), row]));
-}
-
 const toMember = ({ numbers, row }) => ({
   id: Number(row.id), username: String(row.username),
   posts: Number(numbers.threads), replies: Number(numbers.replies),
@@ -116,7 +98,7 @@ async function readDirectory(request, env, query, viewer) {
   const block = Math.floor(query.page / PAGES_PER_BLOCK);
   const ranked = await rankedBlock(request, env, query, block);
   const inBlock = ranked.slice(0, BLOCK_SIZE);
-  const visible = await visibleMembers(env, viewer, inBlock.map(({ uid }) => Number(uid)));
+  const visible = await membersShownTo(env, viewer, inBlock.map(({ uid }) => Number(uid)));
   const members = inBlock.map((numbers) => ({ numbers, row: visible.get(Number(numbers.uid)) }))
     .filter(({ row }) => row).sort(compare(query.order)).map(toMember);
   const start = (query.page % PAGES_PER_BLOCK) * PAGE_SIZE;
