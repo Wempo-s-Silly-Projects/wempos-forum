@@ -21,14 +21,14 @@
 // `pnpm icons`: fills SVGKit (public/js/core/icons.js) from Iconify. For every
 // row of SVGKIT_SOURCES (scripts/svgkit-lucide.js) it copies the icon from
 // its pinned @iconify-json/<set> package to public/icons/svgkit/<name>.svg, and
-// rewrites the generated blocks in public/styles.css (one .svgkit-<name> mask
-// rule each) and REUSE.toml (one licence entry per set), plus the catalogue and
+// rewrites the generated blocks in public/styles.css (one rule per icon) and REUSE.toml (one licence entry per set), plus the catalogue and
 // licence manifest docs/svgkit-icons.md. `pnpm icons --check` changes nothing
 // and exits 1 when any of it is stale; tests/iconify-icons.test.js runs it too.
 //
-// The SVGs are committed, so deploys need no build step and the browser only
-// ever loads same-origin files (CSP img-src 'self'; no Iconify API, no CDN,
-// nothing about members leaves the forum).
+// The pictures themselves are in styles.css, so a page full of icons downloads
+// none (tests/e2e/phone-speed.phone.js counts). The SVGs are what they're made
+// from. Everything is committed: deploys need no build step, and there's no
+// Iconify API and no CDN, so nothing about members leaves the forum.
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -37,9 +37,8 @@ import { ICONIFY_SETS, SVGKIT_NAME, SVGKIT_SOURCES, iconifyParts } from "./svgki
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const ICON_DIR = "public/icons/svgkit";
-// Our own icons as files, and the older hand-copied Lucide ones: together with
-// SVGKit's they are every name `el("button", { icon: "..." })` can take.
-const DRAWN_DIR = "public/icons/drawn";
+// The older hand-copied Lucide ones. With SVGKit's and our own (DRAWN) they are
+// every name `el("button", { icon: "..." })` can take.
 const COPIED_DIR = "public/icons/lucide";
 export const CATALOGUE = "docs/svgkit-icons.md";
 const CSS_FILE = "public/styles.css";
@@ -98,22 +97,32 @@ export function svgkitRows(sources = SVGKIT_SOURCES) {
   return Object.entries(sources).flatMap(([category, group]) => Object.entries(group).map(([name, id]) => ({ name, id, category })));
 }
 
-const maskRule = (selector, path) => {
-  const url = "/" + path.replace(/^public\//, "");
-  return `${selector} { -webkit-mask-image: url("${url}"); mask-image: url("${url}"); }`;
-};
+// Parts that always have the same icon, by its rule's first selector.
+const ALWAYS = Object.freeze({
+  ".svgkit-inbox": ".empty-state::before",
+  ".svgkit-hourglass": ".slow-mode-note::before, .post-timer-note::before",
+  ".svgkit-info": ".post-notice::before, .legal-draft::before",
+  ".svgkit-type": ".caps-guard::before",
+  ".svgkit-history": ".draft-notice::before",
+  ".svgkit-wifi-off": ".offline-note::before",
+  ".vicon-lock": ".thread-lock-note::before",
+  ".vicon-reply": ".parent-context::before",
+  '[data-icon="lightbulb"]::before': ".board-hint::before, .composer-message::before, .post-keys-hint::before",
+});
+const CREDIT = "/* .svgkit and .vicon: Lucide Icons and Contributors, ISC; some from Feather by Cole Bemis, MIT (/icons/lucide/LICENSE). The others: ItsWempo, AGPL-3.0-or-later. */";
+
+const inAddress = (svg) => svg.trim().replace(/\s+/g, " ").replaceAll('"', "'").replace(/[<>#%]/g, encodeURIComponent);
+const rule = (selectors, svg) => `${[...selectors, ALWAYS[selectors[0]]].filter(Boolean).join(", ")} { --icon: url("data:image/svg+xml,${inAddress(svg)}"); }`;
 const beforeWords = (name) => `[data-icon="${name}"]::before`;
 
-/** Our own icons as SVG files, with the same line as SVGKit's. */
-export const drawnFiles = (drawn = DRAWN) => new Map(Object.entries(drawn).map(([name, paths]) => [`${DRAWN_DIR}/${name}.svg`,
-  `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">${paths.map((d) => `<path d="${d}"/>`).join("")}</g></svg>\n`]));
+/** Our own icons as pictures, with the same line as SVGKit's. */
+const drawnSvg = (paths) => `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">${paths.map((d) => `<path d="${d}"/>`).join("")}</g></svg>`;
 
-const iconName = (path) => path.slice(path.lastIndexOf("/") + 1, -".svg".length);
-/** The rules for the names SVGKit doesn't have. Ours win where a copied one has the same name. */
-export function houseRules(drawn, copied) {
-  const ours = drawn.map(iconName);
-  return [...drawn, ...copied.filter((path) => !ours.includes(iconName(path)))].sort().map((path) => maskRule(beforeWords(iconName(path)), path)).join("\n");
-}
+/** The rules for the icons SVGKit doesn't have. Ours win where a copied one has the same name. copied: [name, svg] pairs. */
+export const houseRules = (drawn, copied) => [
+  ...Object.entries(drawn).map(([name, paths]) => rule([beforeWords(name)], drawnSvg(paths))),
+  ...copied.map(([name, svg]) => rule([`.vicon-${name}`, ...(Object.hasOwn(drawn, name) ? [] : [beforeWords(name)])], svg)),
+].join("\n");
 
 const iconPath = (name) => `${ICON_DIR}/${name}.svg`;
 
@@ -138,7 +147,7 @@ export function buildIconify(rows, loadSet) {
     bySet.set(set, [...(bySet.get(set) ?? []), iconPath(name)]);
   }
   const names = rows.map((row) => row.name).sort();
-  const css = names.map((name) => maskRule(`.svgkit-${name}, ${beforeWords(name)}`, iconPath(name))).join("\n");
+  const css = names.map((name) => rule([`.svgkit-${name}`, beforeWords(name)], files.get(iconPath(name)) ?? "")).join("\n");
   const reuse = [...bySet.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([set, paths]) => {
     const info = sets.get(set)?.info ?? {};
     return [
@@ -213,12 +222,12 @@ const listSvgs = (folder) => {
   if (!existsSync(dir)) return [];
   return readdirSync(dir).filter((entry) => entry.endsWith(".svg")).map((entry) => `${folder}/${entry}`);
 };
-const listGenerated = () => [...listSvgs(ICON_DIR), ...listSvgs(DRAWN_DIR)];
+const listGenerated = () => listSvgs(ICON_DIR);
+const copiedIcons = () => listSvgs(COPIED_DIR).sort().map((path) => [path.slice(COPIED_DIR.length + 1, -".svg".length), readFileSync(join(ROOT, path), "utf8")]);
 
 function defaultBuild() {
   const build = buildIconify(svgkitRows(), loadInstalledSet);
-  const drawn = drawnFiles();
-  return { ...build, files: new Map([...build.files, ...drawn]), css: `${build.css}\n${houseRules([...drawn.keys()], listSvgs(COPIED_DIR))}` };
+  return { ...build, css: [CREDIT, build.css, houseRules(DRAWN, copiedIcons())].join("\n") };
 }
 
 // Every stale path, or [] when the committed output matches the table.
