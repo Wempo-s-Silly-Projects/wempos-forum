@@ -23,6 +23,7 @@
 // is drawn by show.js. With --json you always get the answer as it came.
 import { aboutBoard, BOARDS } from "./boards.js";
 import { recall, remember } from "./keep.js";
+import { DESK_PAGES, NUMBER_PAGES } from "./desk.js";
 import { Oops } from "./oops.js";
 import { cleanText, highlight } from "./text.js";
 import { inYourLanguage, languageName } from "./translate.js";
@@ -235,6 +236,8 @@ const offered = ({ words }, { offer }) => [offer
 
 /** What an answer looks like when it has a page of its own: lines, by "METHOD path". */
 const PAGES = {
+  ...DESK_PAGES,
+  ...NUMBER_PAGES,
   "GET /api/users/{name}": (cli, who) => profile(cli, who),
   "GET /api/session": you,
   "GET /api/me/security": security,

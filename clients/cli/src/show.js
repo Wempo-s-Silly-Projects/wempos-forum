@@ -23,6 +23,7 @@
 import { stripVTControlCharacters } from "node:util";
 import { maskSpoilers } from "./markdown-core.js";
 import { NOT_TEXT, bold as boldLook, cleanText, dim as dimLook, drawText, tint, wrap } from "./text.js";
+import { icon } from "./tools.js";
 import { makeWords } from "./words.js";
 
 /** JSON with what a terminal could take as an order written as \u..., so it stays the same JSON but does nothing to a terminal. */
@@ -79,9 +80,10 @@ function folded(lines, id) {
   return [...kept, `... there's more: post ${id}`];
 }
 
-/** `looks`: with bold, colours and a post's own markup. `me`: the id of who's looking. `site`: makes links to click. `isExact`: whole dates. */
-export function makeShow({ now, spoilers = false, looks = false, me, words = ENGLISH, site, isExact = false }) {
+/** `looks`: with bold, colours and a post's own markup. `me`: the id of who's looking. `site`: makes links to click. `isExact`: whole dates. `hasIcons`: with Nerd Font icons. */
+export function makeShow({ now, spoilers = false, looks = false, me, words = ENGLISH, site, isExact = false, hasIcons = false }) {
   const [bold, dim] = looks ? [boldLook, dimLook] : [same, same];
+  const image = (name) => icon(name, hasIcons);
   const text = (value) => cleanText(spoilers ? value : maskSpoilers(String(value)));
   const ago = (value) => relativeTime(value, now, words, isExact);
   const say = (key, english) => text(words.say(`render.${key}`, english));
@@ -118,10 +120,10 @@ export function makeShow({ now, spoilers = false, looks = false, me, words = ENG
       value.isAnswer && text(words.say("solved.answer", "the answer")),
       by.id !== undefined && by.id === starter && say("threadAuthor", "author"), by.id !== undefined && by.id === me && say("you", "you"),
       by.role !== "member" && by.role && text(by.role), by.isNew && (words.isEnglish ? "new here" : say("newMember", "new here")), by.cakeday && "cake day 🍰", by.earlyV2 && "early v2", isObject(value.parent) && `reply to #${text(value.parent.id)}`,
-      value.board && text(value.board), value.createdAt && ago(value.createdAt), value.editedAt && (words.isEnglish ? "edited" : say("edited", "edited")),
-      likes && label("like", likes, "like", "likes"), value.dislikeCount && label("dislike", value.dislikeCount, "dislike", "dislikes"),
-      replies && count("counts.replies", replies, "reply", "replies"), value.viewCount && label("views", value.viewCount, "view", "views"), isYou, value.suggestionStatus && say(value.suggestionStatus, value.suggestionStatus),
-      ...["pinned", "locked", "unlisted", "hidden", "solved"].filter((key) => value[key] === true || value[`${key}At`]).map((key) => (key === "pinned" ? say(key, key) : key)),
+      value.board && image("board") + text(value.board), value.createdAt && ago(value.createdAt), value.editedAt && (words.isEnglish ? "edited" : say("edited", "edited")),
+      likes && image("like") + label("like", likes, "like", "likes"), value.dislikeCount && image("dislike") + label("dislike", value.dislikeCount, "dislike", "dislikes"),
+      replies && image("reply") + count("counts.replies", replies, "reply", "replies"), value.viewCount && image("views") + label("views", value.viewCount, "view", "views"), isYou, value.suggestionStatus && say(value.suggestionStatus, value.suggestionStatus),
+      ...["pinned", "locked", "unlisted", "hidden", "solved"].filter((key) => value[key] === true || value[`${key}At`]).map((key) => image(key) + (key === "pinned" ? say(key, key) : key)),
       value.slowModeSeconds && `slow mode ${text(value.slowModeSeconds)}s`,
       value.visibility && value.visibility !== "public" && text(value.visibility),
     ].filter(Boolean);
@@ -132,7 +134,7 @@ export function makeShow({ now, spoilers = false, looks = false, me, words = ENG
       ...(value.tags?.length && isObject(value.tags[0]) ? [`  tags: ${value.tags.map(({ slug }) => `#${text(slug)}`).join(" ")}`] : []),
       ...(value.translatedFrom ? [dim(`  ${text(words.say("autoTranslate.translatedByAi", "translated by AI from {language}", { language: value.translatedFrom }))} · the original: post ${text(value.id)} --original`)] : []),
       ...(value.featuredLink ? [`  link: ${text(value.featuredLink)}`] : []),
-      ...indented((value.attachments ?? []).map((one) => `[picture ${text(one.id ?? one.url ?? "")}]${one.awaiting ? ` ${say("imageAwaitingReview", "image awaiting review")}` : ""}`)),
+      ...indented((value.attachments ?? []).map((one) => `${image("picture")}[picture ${text(one.id ?? one.url ?? "")}]${one.awaiting ? ` ${say("imageAwaitingReview", "image awaiting review")}` : ""}`)),
       ...(isObject(value.poll) ? indented(poll(value.poll)) : []),
       ...(value.latestReplies ?? []).slice(0, 3).map((reply) => dim(`  > ${text(reply.authorUsername)}: ${text(reply.snippet).replace(/\s+/g, " ")}`)),
       ...(Array.isArray(value.replies) && value.replies.length ? ["", ...list(value.replies, deep + 1, by.id)] : []),

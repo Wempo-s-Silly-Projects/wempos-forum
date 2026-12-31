@@ -10,7 +10,7 @@ wf post 12
 wf reply 12 "same here"
 ```
 
-You need Node 22.18 or newer. It has no dependencies.
+You need Node 22.18 or newer. It has no dependencies, but it gets better with [some programs you may already have](#better-with-friends).
 
 ## What it does
 
@@ -28,9 +28,24 @@ With every command:
 - `--json` gives you the raw answer, for scripts
 - `--yes` skips the "sure?"
 - `--spoilers` shows ||spoilers||
+- `--exact` gives whole dates, and `--original` posts in the language they were written in
+- `--jq '.posts[].body'` takes a bit out of the answer (needs jq), and `--curl` prints a read as a curl command, without your sign-in
 - `--site https://...` uses another forum (or set `WEMPOS_FORUM_SITE`)
 
-For a long post, leave the text out and your own editor opens (`$EDITOR`). Or pipe it in: `cat post.md | wf post new -`.
+For a long post, leave the text out and your own editor opens (`$EDITOR`). Or pipe it in: `cat post.md | wf post new -`. What you wrote stays as a draft when something goes wrong, the same draft the website has.
+
+A few more nice ones:
+
+```sh
+wf home                          # the front page. wf tour shows you around
+wf https://wempos-forum.com/posts/12   # a link to the forum works as a command
+wf post code 12                  # the code in a post, on your clipboard too
+wf post tick 12 2                # tick a box in your own checklist
+wf emoji find heart              # find an emoji
+wf language es                   # the website's words in your language, and posts translated to it
+wf offline                       # posts you read are kept, and replies wait until you have a line again
+wf desk                          # what's waiting, if you're an admin
+```
 
 ## The full screen one
 
@@ -46,6 +61,38 @@ wf watch 12                      # tell me when somebody replies
 
 Colours only show in a terminal. Piped output is the plain text, and `NO_COLOR=1` turns them off.
 
+## Better with friends
+
+If you have these, the forum uses them. It works without any of them, and never installs one.
+
+| Program | What it does here |
+| --- | --- |
+| [fzf](https://github.com/junegunn/fzf) | `wf pick`: find a post by typing, with the post (and its picture) next to the list. Also when you leave the number out, like `wf like` |
+| [gum](https://github.com/charmbracelet/gum) | the same without the pane, nicer yes or no questions, and a box to write in when you have no `$EDITOR` |
+| [chafa](https://hpjansson.org/chafa/), icat (Kitty, Ghostty) or imgcat (iTerm2, WezTerm) | pictures, right under the post |
+| [mpv](https://mpv.io), [VLC](https://www.videolan.org) or [tplay](https://github.com/maxcurzi/tplay) | `wf play 12`: the YouTube links, videos and sounds the website has a player for (YouTube needs yt-dlp) |
+| [bat](https://github.com/sharkdp/bat) | colours for `post code` and `--json` |
+| [jq](https://jqlang.org) | `--jq` |
+| a [Nerd Font](https://www.nerdfonts.com) | little icons: `wf tools set icons on` |
+
+```sh
+wf tools                                  # what you have, and what's used for what
+wf tools set player vlc                   # picker, pictures, player, colours or ask. "off" and "auto" work too
+wf tools set mpv-options -- --mute=yes    # options for one program. "none" takes them away
+```
+
+It's kept in `~/.config/wempos-forum/tools.json`. For one time only there's `WEMPOS_FORUM_PLAYER=vlc` and so on.
+
+You can add commands too: put a program in `~/.config/wempos-forum/commands` and its name is a command. It gets what you type after it, and the forum's address in `WEMPOS_FORUM_SITE`. In `wf pick` it gets the post's number. Only programs you put there yourself ever run, and never on their own.
+
+```sh
+#!/bin/sh
+# ~/.config/wempos-forum/commands/words: how long is a post?
+wf post "$1" --jq .body | wc -w
+```
+
+What people post is never part of a command: these programs start without a shell, get cleaned texts, and only pictures that really are pictures.
+
 ## Signing in
 
 ```sh
@@ -53,6 +100,8 @@ wf signin
 ```
 
 **Right now this only works on forums that let apps in.** wempos-forum.com checks people with a captcha only a browser can do, so there you can read but not sign in yet. A forum that uses the ALTCHA captcha is fine: the app solves that one itself.
+
+If the forum has API keys switched on, you can make one on the website and use that: `wf signin --key`. It can do what you let it do there, and nothing more.
 
 Your password is never saved. What's saved is the same session cookie a browser would keep, in `~/.config/wempos-forum/sessions.json`, and only you can read that file. `wf signout` ends it.
 
@@ -80,7 +129,7 @@ PS1='$(wempos_forum_unread)'"$PS1"   # shows how many notifications wait, if you
 
 ## The Rust version
 
-There's an experimental one that does the same things, minus the full screen mode, formatted text, the live connection (it looks every two minutes) and tab completion. It shares your sign-in with this one.
+There's an experimental one that does the same things, minus the full screen mode, formatted text, translated posts, the other programs, the live connection (it looks every two minutes) and tab completion. It shares your sign-in with this one.
 
 ```sh
 git clone https://github.com/Wempo-s-Silly-Projects/wempos-forum
@@ -98,6 +147,8 @@ node clients/cli/tests/server.js            # a little forum on your computer, t
 ```
 
 `versions.txt` says which version of the forum brought what. A new address goes in there too. To try the app on a real old version: `node clients/cli/tests/old-forum.js v5.30.0` (needs the whole git history).
+
+When this program breaks, it tells the forum you're on what broke, without anything you wrote or who you are. `DO_NOT_TRACK=1` turns that off.
 
 ## Licence
 

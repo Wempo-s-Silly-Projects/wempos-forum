@@ -27,6 +27,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 import { Oops } from "./oops.js";
+import { confirmWith, writerHere } from "./tools.js";
 
 const { stdin, stderr } = process;
 export const isAtKeyboard = () => Boolean(stdin.isTTY && stderr.isTTY);
@@ -76,6 +77,8 @@ export async function askSecret(question, { isTwice = false } = {}) {
 
 export async function askSure(question) {
   if (!isAtKeyboard()) throw new Oops(`${question} add --yes if you're sure.`);
+  const said = confirmWith(question);
+  if (said !== undefined) return said;
   return /^y(?:es)?$/i.test((await askLine(`${question} [y/N]`)).trim());
 }
 
@@ -99,11 +102,20 @@ export async function askLongText(name, { fromPipe = false, start = "" } = {}) {
     piped = "";
     return start + text.replace(/\n$/, "");
   }
-  const editor = process.env.VISUAL || process.env.EDITOR || (process.platform === "win32" ? "notepad" : "vi");
+  const chosen = process.env.VISUAL || process.env.EDITOR;
+  // gum's box is for something new: what's there already needs a real editor.
+  const box = chosen || start ? null : writerHere();
+  const editor = chosen || (process.platform === "win32" ? "notepad" : "vi");
   const folder = mkdtempSync(join(tmpdir(), "wempos-forum-"));
   const file = join(folder, `${name}.md`);
   writeFileSync(file, start, { mode: 0o600 });
   draft = { folder, file };
+  if (box) {
+    const { status, stdout, error } = spawnSync(box.file, box.args, { stdio: ["inherit", "pipe", "inherit"], encoding: "utf8" });
+    if (error || status !== 0) throw new Oops(status === 130 || status === 1 ? "okay, stopped." : "gum didn't work. do without it: tools set ask off");
+    writeFileSync(file, stdout, { mode: 0o600 });
+    return stdout.replace(/\n$/, "");
+  }
   // $EDITOR may hold options, like "code --wait".
   const [program, ...options] = editor.split(" ").filter(Boolean);
   const { status, error } = spawnSync(program, [...options, file], { stdio: "inherit" });

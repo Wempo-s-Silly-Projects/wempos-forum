@@ -36,6 +36,10 @@ tips off | SELF | no welcome tips any more
 tips on | SELF | show them again
 tour | SELF | a quick tour
 browse | SELF | the forum, full screen (Node only)
+pick [board] | SELF GET /api/posts | find a post by typing and do something with it, with fzf or gum (Node only)
+play <post:post> [number:int] | SELF GET /api/posts/{post} | play the videos and sounds in a post, with mpv, vlc or tplay (Node only)
+tools | SELF | the programs on this computer the forum works with, and which it uses (Node only)
+tools set <name> <value> | SELF | pick one: picker, pictures, player, colours, ask or icons. or give a program options of its own, like: tools set mpv-options -- --mute=yes (Node only)
 watch [post] | SELF GET /api/me/notifications GET /api/live | tell you when something new happens, or when somebody replies to a post
 offline | SELF POST /api/posts/still-visible | posts you can read without a line, and replies that wait for one
 offline send | SELF | send the waiting ones again now
@@ -147,8 +151,8 @@ publish <post:post> <slug> | PUT /api/published-pages?post={post} | give a post 
 unpublish <post:post> | DELETE /api/published-pages?post={post} | take that page away
 published <post:post> | GET /api/published-pages | whether a post has a page
 timers <post:post> | GET /api/post-timers | when a post locks or opens by itself
-picture <id> --out | SAVE /api/attachments/{id} | save a post's picture
-gif <id> --out | SAVE /api/gifs/{id} | save a GIF
+picture <id> --out | SAVE /api/attachments/{id} | show a post's picture, or save it
+gif <id> --out | SAVE /api/gifs/{id} | show a GIF, or save it
 
 ## People
 member <name> | GET /api/users/{name} | a profile
@@ -157,7 +161,7 @@ member summary <name> | GET /api/user-summary/{name} | their likes, best posts a
 member posts <member:who> | GET /api/users/{member}/threads | their posts
 member about <name> | GET /api/user-fields/u/{name} | their about me
 member css <member:who> --out | SAVE /api/users/{member}/profile.css | their profile's CSS
-avatar <member:who> --out | SAVE /api/avatars/{member} | save their picture
+avatar <member:who> --out | SAVE /api/avatars/{member} | show their picture, or save it
 wall <member:who> | GET /api/users/{member}/wall | their wall
 wall write <member:who> [body:text] | POST /api/users/{member}/wall | write on a wall
 wall pin <id:int> | POST /api/wall/{id}/pin | pin something on your wall
@@ -228,7 +232,7 @@ emoji groups [group] | SELF | every emoji of a group, like: emoji groups food
 emoji tone <tone> | SELF | your skin tone, 0 (none) to 5
 emoji new <name> <image:file> | POST /api/emoji | send in an emoji
 emoji delete <id:int> | !DELETE /api/emoji/{id} | delete one of yours
-emoji picture <id:int> --out | SAVE /api/emoji/i/{id} | save an emoji's picture
+emoji picture <id:int> --out | SAVE /api/emoji/i/{id} | show an emoji's picture, or save it
 experiments | GET /api/experiments | the experiments you're in
 experiment vote <name> <vote:up|down> | POST /api/experiments/{name}/vote | say if you like one
 

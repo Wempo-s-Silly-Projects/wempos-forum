@@ -38,10 +38,12 @@ import { Oops } from "./oops.js";
 import { aboveList, boards, desk, fuller, hideBanner, markFound, pageOf, switches } from "./pages.js";
 import { quoteLine, sharePage } from "./pass-on.js";
 import { sanitizeImage } from "./pictures.js";
+import { canPick, hasPictures, pickBoard, pickCommand, pickPost, playPost, showPictures } from "./look.js";
 import { makeShow, relativeTime, safeJson } from "./show.js";
 import { parseBlocks } from "./markdown-core.js";
 import { checklistMarks, tick } from "./markup.js";
-import { bold, cleanText, fitLine } from "./text.js";
+import { bold, cleanText, dim, fitLine } from "./text.js";
+import { coloured, hasIcons, jq, ownCommands, runOwn, showPicture, toolsCommand } from "./tools.js";
 import { languageOf, modelLanguage } from "./translate.js";
 import { buildRequest, readPost, readValue } from "./values.js";
 import { cameWith, missingSince, readVersions } from "./versions.js";
@@ -76,18 +78,22 @@ const nowSeconds = () => Math.floor(Date.now() / 1000);
 
 /** Takes the options every command has out of what was typed. */
 export function globalOptions(typed) {
-  const found = { json: false, yes: false, spoilers: false, exact: false, original: false, help: false, version: false, site: undefined };
+  const found = { json: false, yes: false, spoilers: false, exact: false, original: false, curl: false, help: false, version: false, site: undefined, jq: undefined };
   const rest = [];
   const short = { "-y": "yes", "-h": "help" };
   for (let index = 0; index < typed.length; index += 1) {
     const word = typed[index];
     if (word === "--") return { ...found, rest: [...rest, ...typed.slice(index)] };
-    const name = short[word] ?? (/^--(?:json|yes|spoilers|exact|original|help|version)$/.test(word) ? word.slice(2) : null);
+    const name = short[word] ?? (/^--(?:json|yes|spoilers|exact|original|curl|help|version)$/.test(word) ? word.slice(2) : null);
+    const [, named, given] = /^--(site|jq)(?:=(.*))?$/s.exec(word) ?? [];
     if (name) found[name] = true;
-    else if (word === "--site") { index += 1; found.site = typed[index]; } else if (word.startsWith("--site=")) found.site = word.slice(7);
-    else rest.push(word);
+    else if (named) {
+      if (given === undefined) index += 1;
+      found[named] = given ?? typed[index];
+      if (found[named] === undefined) throw new Oops(`--${named} needs a value.`);
+    } else rest.push(word);
   }
-  return { ...found, rest };
+  return { ...found, json: found.json || found.jq !== undefined, rest };
 }
 
 /** An answer without the token that lets writes through: nobody needs to see it. */
@@ -114,11 +120,11 @@ function openPage(site, path) {
 }
 
 export class Cli {
-  constructor({ site, json = false, yes = false, spoilers = false, exact = false, original = false }) {
+  constructor({ site, json = false, yes = false, spoilers = false, exact = false, original = false, curl = false, jq: filter }) {
     this.catalogue = readCatalogue();
     this.versions = readVersions();
     this.site = site;
-    this.options = { json, yes, spoilers, exact, original };
+    this.options = { json, yes, spoilers, exact, original, curl, jq: filter };
     this.forum = new Forum(site, { kept: readKept()[site], keep: (change) => keepSession(site, change), version });
   }
 
@@ -177,6 +183,7 @@ export class Cli {
   }
   get #looks() { return Boolean(process.stdout.isTTY) && !process.env.NO_COLOR; }
   bold(text) { return this.#looks ? bold(text) : text; }
+  dim(text) { return this.#looks ? dim(text) : text; }
   get words() { return this.forum.words; }
   async get(path) { return (await this.forum.ask({ method: "GET", path })).body; }
 
@@ -287,12 +294,20 @@ export class Cli {
   }
 
   show(value, starter) {
-    return this.options.json ? say(safeJson(value)) : this.#sayLines(this.lines(value, starter));
+    return this.options.json ? this.#sayJson(value) : this.#sayLines(this.lines(value, starter));
+  }
+
+  /** The answer as it came, or what your jq filter made of it. */
+  #sayJson(value) {
+    const json = safeJson(value);
+    if (this.options.jq === undefined) return say((this.#looks && coloured(json, "json")) || json);
+    const found = jq(this.options.jq, json);
+    return say(process.stdout.isTTY ? cleanText(found) : found);
   }
 
   /** An answer as lines. `starter` is the id of who began the post it's under. */
   lines(value, starter) {
-    return makeShow({ now: nowSeconds(), spoilers: this.options.spoilers, looks: this.#looks, me: this.forum.me, words: this.words, site: this.site, isExact: this.options.exact })(value, starter);
+    return makeShow({ now: nowSeconds(), spoilers: this.options.spoilers, looks: this.#looks, me: this.forum.me, words: this.words, site: this.site, isExact: this.options.exact, hasIcons: this.#looks && hasIcons() })(value, starter);
   }
 
   /** What somebody wrote as plain text, spoilers covered. */
@@ -302,9 +317,19 @@ export class Cli {
   async #showPage(command, wanted, answer) {
     if (this.options.json) return this.show(answer);
     const page = await pageOf(this, command, answer, wanted);
+    if (command.path === POST && command.method === "GET" && process.stdout.isTTY && hasPictures(answer)) return this.#withPictures(await fuller(this, command, wanted, answer));
     const lines = page ?? this.lines(await fuller(this, command, wanted, answer));
     const all = [...await aboveList(this, command, wanted), ...(this.#looks ? markFound(command, wanted, lines) : lines)];
     return this.#sayLines(all);
+  }
+
+  /** A post, its pictures, and then its replies. */
+  async #withPictures(full) {
+    const own = this.lines({ ...full, replies: [], repliesNextBefore: null });
+    const rest = this.lines(full).slice(own.length);
+    this.#sayLines(own);
+    await showPictures(this, full);
+    if (rest.length) this.#sayLines(rest);
   }
 
   async session() {
@@ -390,6 +415,7 @@ export class Cli {
     const reply = await this.forum.ask({ ...buildRequest(command, values, {}), accept: "*/*" });
     if (values.out === "-") return void process.stdout.write(reply.bytes);
     const type = (reply.headers.get("Content-Type") ?? "").split(";")[0];
+    if (!values.out && process.stdout.isTTY && type.startsWith("image/") && await showPicture(reply.bytes)) return whisper("save it with: --out <file>");
     const named = /filename="?([^";]+)"?/.exec(reply.headers.get("Content-Disposition") ?? "")?.[1];
     const plain = `${command.words.join("-")}${Object.entries(raw).map(([name, value]) => (name === "out" ? "" : `-${value}`)).join("")}`;
     // The forum's name for it is only a name, never a folder to go to.
@@ -468,8 +494,9 @@ export class Cli {
     const block = blocks[which - 1];
     if (!block) throw new Oops(blocks.length ? `that post has ${blocks.length} code ${blocks.length === 1 ? "block" : "blocks"}.` : "that post has no code.");
     const text = block.text.join("\n");
-    say(process.stdout.isTTY ? cleanText(text) : text);
-    copy(cleanText(text));
+    const clean = cleanText(text);
+    say((this.#looks && coloured(clean, block.info?.split(/\s/)[0])) || (process.stdout.isTTY ? clean : text));
+    copy(clean);
   }
 
   /** One of the legal pages here, or on the website when this forum is older than that. */
@@ -507,11 +534,24 @@ export class Cli {
     else if (await askSure(`${hint} ${cleanText(this.words.say("boardHint.move", "move it there"))}?`)) values.board = better;
   }
 
+  /** What was typed, or when that's nothing, the post or board you pick from a list. */
+  async #picked(command, typed) {
+    const [first] = command.args;
+    const isPost = first?.type === "post";
+    if (typed.length || !first?.isRequired || first.isOption || !(isPost || first.name === "board") || !canPick(this)) return typed;
+    if (command.method !== "SELF") await this.check(command.method, command.path);
+    const found = isPost ? await pickPost(this, { title: command.words.join(" ") }) : await pickBoard(this);
+    return found ? [String(found)] : null;
+  }
+
   async #run(given) {
     const typed = this.#fromLink(given);
     const command = findCommand(this.catalogue.commands, typed);
+    if (!command && Object.hasOwn(ownCommands(), typed[0] ?? "")) return runOwn(typed[0], typed.slice(1), this.site);
     if (!command) throw new Oops(`there's no "${typed.join(" ")}". see what there is with: help`);
-    const inputs = typed.slice(command.words.length);
+    const inputs = await this.#picked(command, typed.slice(command.words.length));
+    if (!inputs) return undefined;
+    if (this.options.curl && command.method !== "GET") throw new Oops("--curl is only for commands that read something.");
     if (command.method === "SELF") return this.#self(command, sortInputs(command, inputs));
     if (command.method === "WEB") return openPage(this.site, command.path);
     if (!this.options.json) await this.loadWords();
@@ -538,6 +578,7 @@ export class Cli {
     const request = { ...buildRequest(command, values, await this.#fixed(command)), key: randomUUID() };
     // "today" ends at midnight where you are.
     if (command.path === "/api/me/status" && request.json) request.json = { ...request.json, tzOffset: new Date().getTimezoneOffset() };
+    if (this.options.curl) return say(`curl --fail '${new URL(request.path, this.site).href.replaceAll("'", "%27")}'`);
     const { me } = this.forum;
     let reply;
     try {
@@ -566,10 +607,11 @@ export class Cli {
       offline: async () => offline(this, what, raw.number && await readValue({ type: "int", name: "number" }, raw.number)),
       forums: () => this.#forums(command.words[1], raw.address), signin: () => (raw.key ? this.#useKey() : this.#signIn(raw.username)), signout: () => this.#signOut(), help: () => this.#showHelp(raw.words),
       watch: () => this.#watch(raw.post), quote: () => this.#quote(raw), share: () => this.#share(command, raw), open: () => openPage(this.site, /^#?\d+$/.test(raw.page ?? "") ? `/posts/${readPost(raw.page, this.site)}` : raw.page ?? "/"),
-      api: () => this.#api(raw), browse: async () => (await import("./browse.js")).browse(this),
+      api: () => this.#api(raw), pick: () => pickCommand(this, raw.board), tools: () => toolsCommand(this, what, raw),
+      play: async () => playPost(this, readPost(raw.post, this.site), raw.number && await readValue({ type: "int", name: "number" }, raw.number)), browse: async () => (await import("./browse.js")).browse(this),
       completion: () => say(readFileSync(new URL("../bash/wempos-forum.bash", import.meta.url), "utf8").replace("@COMMANDS@", () => this.catalogue.commands.map(({ usage }) => usage.replaceAll("'", "")).join("\n"))),
     };
-    if (!this.options.json && !["completion", "signout", "forums", "update"].includes(name)) await this.loadWords();
+    if (!this.options.json && !["completion", "signout", "forums", "update", "tools"].includes(name)) await this.loadWords();
     return does[name]();
   }
 
@@ -647,7 +689,11 @@ export class Cli {
     const wanted = words.toLowerCase().split(" ").filter(Boolean);
     const here = this.catalogue.commands.filter(({ method, path }) => !path.startsWith("/api/") || this.has(method, path));
     const found = here.map((command) => this.#fitting(command)).filter(({ usage, help, section }) => wanted.every((word) => `${usage} ${help} ${section}`.toLowerCase().includes(word)));
-    if (!found.length && this.catalogue.commands.some(({ words: [first] }) => first === wanted[0])) throw new Oops(`this forum runs ${this.#knownVersion}, and that one doesn't have it.`);
+    if (!found.length && this.catalogue.commands.some(({ words: [first] }) => first === wanted[0])) {
+      // "help desk timer 1 close": the start of it is a command.
+      const isOlder = !this.catalogue.commands.some((one) => here.includes(one) && one.words[0] === wanted[0]);
+      throw new Oops(isOlder ? `this forum runs ${this.#knownVersion}, and that one doesn't have it.` : `nothing about "${words}". fewer words may do: help ${wanted[0]}`);
+    }
     if (!found.length) throw new Oops(`nothing about "${words}". try one word, or just: help`);
     const isShort = !wanted.length;
     if (isShort) say("wempos-forum: the forum, but in your terminal\n\nthe start of every command. for more about one: help <word>");
@@ -659,7 +705,7 @@ export class Cli {
     }
     const hidden = this.catalogue.commands.length - here.length;
     if (hidden) say(`\nthis forum runs ${this.#knownVersion}, so ${hidden} newer commands aren't here.`);
-    say("\nwith every command: --json (the raw answer), --yes (don't ask if I'm sure), --spoilers (show them), --exact (whole dates), --original (not translated), --site <address>");
+    say("\nwith every command: --json (the raw answer), --yes (don't ask if I'm sure), --spoilers (show them), --exact (whole dates), --original (not translated), --jq <filter> (a bit of the answer), --curl (a read as a curl command), --site <address>");
   }
 
   async #api({ method, path, body }) {

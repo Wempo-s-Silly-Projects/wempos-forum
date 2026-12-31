@@ -23,6 +23,7 @@ import { emitKeypressEvents } from "node:readline";
 import { stripVTControlCharacters } from "node:util";
 import { askLine } from "./ask.js";
 import { homeViews, rememberSearch, searches, todaysCard } from "./extras.js";
+import { canPick, pickPost, playPost, showPictures } from "./look.js";
 import { readOffline } from "./offline.js";
 import { Oops } from "./oops.js";
 import { relativeTime } from "./show.js";
@@ -61,6 +62,8 @@ Anywhere (in a post, for the reply that's marked)
   c, o                 copy the link, open it in your browser
   x                    show or cover spoilers
   /                    search
+  F                    find a post by typing (with fzf or gum)
+  i, p                 look at its pictures, play its videos
   H                    the front page: the hello, and today's tips
   u                    your notifications
   :                    any command
@@ -335,6 +338,16 @@ export async function browse(cli) {
       const typed = (await askLine("command:")).match(/"[^"]*"|\S+/g)?.map((word) => word.replace(/^"|"$/g, "")) ?? [];
       if (typed.length && typed[0] !== "browse") await cli.run(typed);
     }),
+    F: async () => {
+      if (!canPick(cli)) throw new Oops("that needs fzf or gum.");
+      let id;
+      await outside(async () => { id = await pickPost(cli, { board: BOARDS[board] || undefined }); }, { waits: false });
+      if (id) await openPost(id);
+    },
+    i: () => items()[view.at] && outside(async () => {
+      if (!await showPictures(cli, items()[view.at])) stdout.write("no pictures to show there. a program for it may be missing: tools\n");
+    }),
+    p: () => current() && outside(() => playPost(cli, current())),
     q: () => finish.resolve(),
   };
 

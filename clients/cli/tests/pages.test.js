@@ -25,6 +25,8 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { modelLanguage as siteLanguage } from "../../../public/js/shared/translate-languages.js";
 import { BOARDS, betterBoard } from "../src/boards.js";
+import { readCatalogue } from "../src/commands.js";
+import { DESK_PAGES, NUMBER_PAGES } from "../src/desk.js";
 import { SOCIALS, badgeFor } from "../src/pages.js";
 import { sanitizeImage } from "../src/pictures.js";
 import { languageOf, modelLanguage } from "../src/translate.js";
@@ -251,4 +253,31 @@ test("a post in another language is translated, and says so", async (t) => {
   const asked = seen.length;
   assert.match(await ok("post", "20"), /hola a todos/);
   assert.ok(!seen.slice(asked).some(({ path }) => path.includes("translation")));
+});
+
+test("every page of the desk and of the numbers says something readable", async (t) => {
+  const { ok, forum, signIn } = await setup(t);
+  const { modules } = (await forum.owner("admin/modules")).body;
+  for (const { id } of modules) await forum.owner("admin/modules", "PUT", { id, enabled: true });
+  forum.post(30, 4, { body: "buy my \u001b[31mstuff" });
+  await signIn("Ann");
+  await ok("report", "30", "spam");
+  await ok("signout");
+  await asOwner(ok);
+  const { commands } = readCatalogue();
+  const inputs = { name: "Bob", member: "Bob", username: "Bob" };
+  for (const address of [...Object.keys(DESK_PAGES), ...Object.keys(NUMBER_PAGES)]) {
+    const [method, path] = address.split(" ");
+    if (method !== "GET") continue;
+    const command = commands.find((one) => one.method === "GET" && one.path === path);
+    assert.ok(command, `${address} has a command`);
+    const said = await ok(...command.words, ...command.args.filter(({ isRequired }) => isRequired).map(({ name }) => inputs[name] ?? "1"));
+    assert.ok(said.trim(), address);
+    assert.doesNotMatch(said, /undefined|NaN|\[object/, address);
+    assert.ok(!said.includes("\u001b"), address);
+  }
+  const reports = await ok("desk", "reports");
+  assert.match(reports, /^#1 spam · by Ann · just now\n {2}post 30 by Bob: buy my \[31mstuff\n {2}desk reports solve 1 dismiss · desk reports solve 1 hide_post · desk reports claim 1$/m);
+  await ok("desk", "reports", "claim", "1");
+  assert.match(await ok("desk", "reports"), /Olu is on it/);
 });
