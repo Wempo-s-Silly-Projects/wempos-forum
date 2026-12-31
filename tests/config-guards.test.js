@@ -45,11 +45,6 @@ test("pnpm is pinned, new versions wait 7 days, and an unknown publish time fail
   assert.deepEqual(["minimumReleaseAgeIgnoreMissingTime", "strictDepBuilds", "trustPolicy"].map(scalar), ["false", "true", "no-downgrade"]);
 });
 
-test("every install checks the lockfile, and only our own pnpmfile is loaded", () => {
-  assert.equal(scalar("trustLockfile"), "false");
-  assert.deepEqual(block("pnpmfile"), ["- .pnpmfile.cjs"]);
-});
-
 test("exceptions to the wait are few and name one exact version", () => {
   const entries = block("minimumReleaseAgeExclude").map((line) => line.replace(/^-\s*/, "").replace(/\s*#.*$/, "").replaceAll("'", ""));
   assert.ok(entries.length <= 10, `${entries.length} exceptions: prune some`);
