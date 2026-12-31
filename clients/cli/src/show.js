@@ -106,14 +106,16 @@ export function makeShow({ now, spoilers = false, looks = false, me, words = ENG
   ];
 
   const isOutside = (value) => isObject(value) && isObject(value.actor) && typeof value.apId === "string" && typeof value.text === "string";
+  // On one line, so nobody can make up more of the forum's lines.
+  const onOneLine = (value) => text(value).split(/\s+/).filter(Boolean).join(" ");
   /** A post from another fediverse server. Always plain text, like on the website. */
   const outside = (value) => [
-    `${bold(`outside #${text(value.id)} ${text(value.actor.name)} (@${text(value.actor.handle)})`)}${dim([
+    `${bold(`outside #${text(value.id)} ${onOneLine(value.actor.name)} (@${onOneLine(value.actor.handle)})`)}${dim([
       "", value.board && text(value.board), value.createdAt && ago(value.createdAt), value.status && value.status !== "visible" && text(value.status),
       value.replies && `${many(value.replies, "answer", "answers")}: outside answers ${text(value.id)}`,
     ].filter((part, index) => part || !index).join(" · "))}`,
-    ...indented([...(value.title ? [text(value.title)] : []), ...text(value.text).split("\n")]),
-    `  link: ${text(value.apId)}`,
+    ...indented([...(value.title ? [onOneLine(value.title)] : []), ...text(value.text).split("\n")]),
+    `  link: ${onOneLine(value.apId)}`,
   ];
   const isPost = (value) => isOutside(value) || (isObject(value) && value.id !== undefined && (typeof value.body === "string" || typeof value.excerpt === "string"));
   const post = (value, deep, starter, isListed = false) => {

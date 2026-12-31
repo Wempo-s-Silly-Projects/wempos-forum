@@ -326,7 +326,7 @@ export class Cli {
 
   /** A post, its pictures, and then its replies. */
   async #withPictures(full) {
-    const own = this.lines({ ...full, replies: [], repliesNextBefore: null });
+    const own = this.lines({ ...full, replies: [], repliesNextBefore: null, outside: null });
     const rest = this.lines(full).slice(own.length);
     this.#sayLines(own);
     await showPictures(this, full);

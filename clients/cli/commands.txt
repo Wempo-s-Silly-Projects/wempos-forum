@@ -455,16 +455,18 @@ desk outside unblock <id:int> | DELETE /api/admin/fediverse/blocks/{id} | unbloc
 desk outside followers [board] | GET /api/admin/fediverse/followers | who follows the boards from outside
 desk outside followers remove <id:int> | !DELETE /api/admin/fediverse/followers/{id} | remove one
 
-## Desk: only the owner
-desk outside recall | !POST /api/admin/fediverse/recall | take every post back from other servers, for good
+## Desk: the owner and second responders
 desk takedowns --skip:int | GET /api/admin/take-it-down | take it down requests, soonest deadline first
 desk takedowns remove <request:int> <posts:ints=postIds> | !POST /api/admin/take-it-down/{request}/remove | remove the picture everywhere
 desk takedowns decline <request:int> | !POST /api/admin/take-it-down/{request}/decline | it isn't one
 desk takedowns mine <request:int> | POST /api/admin/take-it-down/{request}/ack | you're on it, which quiets the alerts
+desk responders test | POST /api/admin/removal-responders/test | send yourself a test alert
+
+## Desk: only the owner
+desk outside recall | !POST /api/admin/fediverse/recall | take every post back from other servers, for good
 desk takedowns packet <request:int> | GET /api/admin/take-it-down/{request}/packet | a draft report for the CyberTipline. it isn't sent by itself
 desk responders add <username> <email> | POST /api/admin/removal-responders | somebody else who gets the alerts and can decide
 desk responders remove <member:who> | !DELETE /api/admin/removal-responders/{member} | they don't any more
-desk responders test | POST /api/admin/removal-responders/test | send yourself a test alert
 desk drills | GET /api/admin/removal-drills | how the removal drills went
 desk drills start | !POST /api/admin/removal-drills | start one now
 desk holds | GET /api/admin/legal-holds | legal holds

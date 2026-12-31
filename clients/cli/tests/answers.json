@@ -28,6 +28,8 @@
       { "id": 5, "apId": "https://m.example/1", "actor": { "id": "https://m.example/u/z", "handle": "zed@m.example", "name": "Zed\u001b" }, "board": "general", "title": "hi", "text": "one **two**\nthree", "createdAt": "2027-01-15T05:00:00.000Z", "replies": 1, "status": "pending" }
     ] },
     "lines": ["outside #5 Zed (@zed@m.example) · general · 3h ago · pending · 1 answer: outside answers 5", "  hi", "  one **two**", "  three", "  link: https://m.example/1"] },
+  { "name": "no lines made up by another server", "answer": { "id": 5, "apId": "https://m.example/\n#2 x", "actor": { "handle": "z@m\n", "name": "Zed\n\n#1 👑 Wempo" }, "title": "a\n#3 b", "text": "c" },
+    "lines": ["outside #5 Zed #1 👑 Wempo (@z@m)", "  a #3 b", "  c", "  link: https://m.example/ #2 x"] },
   { "name": "a Polytoria world on a post", "answer": { "id": 1, "body": "a", "attachments": [{ "id": "ab", "mime": "application/x-poly-world" }] }, "lines": ["#1", "  a", "  [Polytoria world ab]"] },
   { "name": "a report as its text", "answer": { "text": "DRAFT\n\nnot sent", "fields": { "a": 1 } }, "lines": ["DRAFT", "", "not sent"] },
   { "name": "more pages", "answer": { "rows": [{ "id": 1, "excerpt": "hi" }], "hasMore": true, "page": 0 }, "lines": ["#1", "  hi", "", "there's more: --page 1"] },

@@ -319,6 +319,12 @@ impl Show<'_> {
         lines
     }
 
+    /// So nobody can make up more of the forum's lines.
+    fn on_one_line(&self, value: &Value) -> String {
+        let text = self.text(value);
+        text.split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
     /// A post from another fediverse server. Always plain text, like on the website.
     fn outside(&self, post: &Value) -> Vec<String> {
         let id = self.text(&post["id"]);
@@ -340,16 +346,16 @@ impl Show<'_> {
         }
         let title = format!(
             "outside #{id} {} (@{})",
-            self.text(&by["name"]),
-            self.text(&by["handle"])
+            self.on_one_line(&by["name"]),
+            self.on_one_line(&by["handle"])
         );
         let mut lines = vec![self.look(1, title) + &self.look(2, facts)];
         if !is_empty(&post["title"]) {
-            lines.push(format!("  {}", self.text(&post["title"])));
+            lines.push(format!("  {}", self.on_one_line(&post["title"])));
         }
         let written = self.text(&post["text"]);
         lines.extend(indented(written.split('\n').map(String::from).collect()));
-        lines.push(format!("  link: {}", self.text(&post["apId"])));
+        lines.push(format!("  link: {}", self.on_one_line(&post["apId"])));
         lines
     }
 
@@ -504,10 +510,7 @@ impl Show<'_> {
                 format!(
                     "  > {}: {}",
                     self.text(&reply["authorUsername"]),
-                    self.text(&reply["snippet"])
-                        .split_whitespace()
-                        .collect::<Vec<_>>()
-                        .join(" ")
+                    self.on_one_line(&reply["snippet"])
                 ),
             ));
         }
