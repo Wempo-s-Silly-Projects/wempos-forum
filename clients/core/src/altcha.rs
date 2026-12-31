@@ -38,6 +38,8 @@ use crate::error::ForumError;
 
 /// More than this and it's not a captcha, it's a bitcoin mine.
 const MOST_TRIES: u64 = 20_000_000;
+/// The forum's has 24 letters. A huge one makes every try slow.
+const LONGEST_SALT: usize = 1000;
 
 /// The fields the server HMACs and the answer must echo back, in the wire
 /// format Altcha established.
@@ -98,6 +100,9 @@ impl Challenge {
             return Err(ForumError::Altcha(
                 "challenge target isn't 64 hex chars".into(),
             ));
+        }
+        if self.salt.len() > LONGEST_SALT {
+            return Err(ForumError::Altcha("the salt is too long".into()));
         }
         Ok(self)
     }
