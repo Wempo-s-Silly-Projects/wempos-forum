@@ -523,6 +523,7 @@ import claim <job:int=jobId> <member:=sourceId> | POST /api/admin/import/claim-l
 ~ POST /api/admin/import/upload/* | the browser reads the old forum's files
 ~ PUT /api/admin/import/upload/chunk | the browser reads the old forum's files
 ~ GET /api/admin/import/packed/missing | the admin page puts the pieces together
+~ POST /api/admin/import/crawl/* | the import page asks for each page and reads it
 ~ POST /api/admin/import/packed/* | the browser or pnpm import:run packs the backup
 ~ PUT /api/admin/import/packed/* | the browser or pnpm import:run packs the backup
 ~ POST /api/me/push/subscriptions | only a browser can get push messages

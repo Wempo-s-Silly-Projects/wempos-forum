@@ -77,6 +77,8 @@ function fakeForum(boards, { robots = null, special = {} } = {}) {
   };
   forum.fetch = async (input, init = {}) => {
     const url = new URL(String(input?.url ?? input));
+    // A self-hosted forum looks up first whether the old forum is on the public internet.
+    if (url.hostname === "cloudflare-dns.com") return Response.json({ Status: 0, Answer: [{ type: 1, data: "93.184.216.34" }] });
     forum.asked.push(url.href);
     forum.headers.push(new Headers(init.headers));
     assert.equal(init.redirect, "manual", "redirects are never followed blindly");
@@ -633,7 +635,7 @@ test("the day's budget, a removed code and a human check stop it with their own 
   w.forum.sign = sign;
   await w.ask("verify");
   const { fetch } = w.forum;
-  t.mock.method(globalThis, "fetch", async (...args) => { await fetch(...args); return html("human?", { status: 403, headers: { "cf-mitigated": "challenge" } }); });
+  t.mock.method(globalThis, "fetch", async (...args) => { const usual = await fetch(...args); return String(args[0]).includes("dns-query") ? usual : html("human?", { status: 403, headers: { "cf-mitigated": "challenge" } }); });
   await assert.rejects(collect(state, w), (error) => error.code === "guard");
   assert.deepEqual(state.failed, []);
 });

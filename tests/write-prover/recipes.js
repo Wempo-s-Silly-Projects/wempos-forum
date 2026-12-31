@@ -527,7 +527,7 @@ export const RECIPES = {
   "POST /api/admin/import/discord/start": plain({ token: BOT_TOKEN, guildId: GUILD, consent: { ownerOfServer: true, membersTold: true, noPrivate: true } }),
   "POST /api/admin/import/nodebb/start": { ...plain({ address: "https://old.example", consent: importConsent }), web: () => ({ siteTitle: "old place" }) },
   "POST /api/admin/import/crawl/start": plain({ address: "https://old.example/forum/", consent: importConsent }),
-  "POST /api/admin/import/crawl/verify": { ...crawling({}, { provenAt: 0 }), web: () => CRAWL_CODE },
+  "POST /api/admin/import/crawl/verify": { ...crawling({}, { provenAt: 0 }), web: () => `<meta name=WemposForumRescue content=${CRAWL_CODE}>` },
   "POST /api/admin/import/crawl/pages": { ...crawling({ urls: ["https://old.example/forum/viewtopic.php?t=1"], engine: "phpbb" }), web: () => "a page" },
   "POST /api/admin/import/go": importing("scanned"),
   "POST /api/admin/import/pause": importing("importing"),
