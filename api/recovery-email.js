@@ -29,6 +29,7 @@
 //   inbox must not strip the stronger factors.
 // - A kid account can't add one: the only address it has is the parent's
 //   (docs/kid-accounts.md). One that's already there can still be removed.
+//   Their reset links and the notice after a reset go to the parent.
 // - A new password, however it's set, clears every link still waiting.
 // - A capped send answers exactly like a real one. Nobody else, staff
 //   included, ever sees the address.
@@ -36,13 +37,15 @@ import { assertStaffTwoFactor, requireCsrf, requireSignedInRead, requireUser } f
 import { randomToken, sha256Hex } from "./core/crypto.js";
 import { db, nowSeconds, rows, scalar, wroteRow } from "./core/db.js";
 import { HttpError, json, rateLimit, readJson } from "./core/http.js";
-import { assertNotKidAccount, isKidAccount } from "./core/kid-limits.js";
+import { assertNotKidAccount, isKidAccount, NOT_KID_SQL } from "./core/kid-limits.js";
 import { mailConfigured, sendMail } from "./core/mailer.js";
 import { assertPasswordPolicy } from "./core/password-policy.js";
 import { hashPassword, isValidPassword, verifyPassword } from "./core/passwords.js";
 import { noticeMail, resetMail, verifyMail } from "./core/recovery-mails.js";
 import { publicRole } from "./core/roles.js";
 import { revealTotpSecret } from "./core/totp-secret-box.js";
+import { kidResetLetter, kidResetDoneLetter } from "./kids/letters.js";
+import { openEmail, userRow } from "./kids/sealed-email.js";
 import { siteName } from "./branding.js";
 import { codeAnswer, verifyCodeAnswer } from "./twofa.js";
 
@@ -273,13 +276,34 @@ async function confirmEmail(request, env, ctx) {
 }
 
 async function findResetTargets(env, identity) {
-  const select = "SELECT u.id, u.username, e.email FROM account_emails e JOIN users u ON u.id = e.user_id WHERE ";
+  const select = "SELECT u.id, u.username, e.email FROM account_emails e JOIN users u ON u.id = e.user_id WHERE " + `${NOT_KID_SQL("u")} AND `;
   if (!identity.includes("@")) return rows(db(env).prepare(select + "u.username_key = ? LIMIT 1").bind(identity.toLowerCase()));
   const email = normalizeEmail(identity);
   return email ? rows(db(env).prepare(select + "e.email = ? ORDER BY u.id LIMIT ?").bind(email, MAX_ACCOUNTS_PER_ADDRESS)) : [];
 }
 
+/** The parent's address when this is a kid account, or null. It's sealed, so it can only be found by the kid's username. */
+async function parentEmail(env, userId) {
+  const kid = await db(env).prepare("SELECT parent_email FROM kid_accounts WHERE user_id = ?").bind(userId).first();
+  return kid ? openEmail(env, userRow(userId), kid.parent_email) : null;
+}
+
+async function sendKidResetLink(env, origin, username) {
+  const kid = await db(env).prepare("SELECT u.id, u.username FROM users u JOIN kid_accounts k ON k.user_id = u.id WHERE u.username_key = ?")
+    .bind(username.toLowerCase()).first();
+  if (!kid) return false;
+  const userId = Number(kid.id);
+  const to = await parentEmail(env, userId);
+  const send = to && (await reserveSend(env, userId, "reset"));
+  if (send) {
+    const link = `${origin}/signin#reset=${await mintToken(env, userId, "reset")}`;
+    await sendReserved(env, [send], to, kidResetLetter({ site: await siteName(env), username: kid.username, link }));
+  }
+  return true;
+}
+
 async function sendResetLinks(env, origin, identity) {
+  if (await sendKidResetLink(env, origin, identity)) return;
   const targets = [];
   for (const target of await findResetTargets(env, identity)) {
     const send = await reserveSend(env, Number(target.id), "reset");
@@ -300,6 +324,13 @@ async function forgotPassword(request, env, url, ctx) {
   await rateLimit(request, env, "login", "forgot:" + identity.toLowerCase());
   await afterReply(ctx, sendResetLinks(env, url.origin, identity));
   return privateJson({ ok: true });
+}
+
+async function tellAboutReset(env, { userId, username, email }) {
+  const parent = await parentEmail(env, userId);
+  if (!parent) return email ? sendNotice(env, { userId, to: String(email), username, notice: "reset" }) : undefined;
+  const send = await reserveSend(env, userId, "notice");
+  if (send) await sendReserved(env, [send], parent, kidResetDoneLetter({ site: await siteName(env), username }));
 }
 
 async function resetPassword(request, env, ctx) {
@@ -328,7 +359,7 @@ async function resetPassword(request, env, ctx) {
     db(env).prepare("DELETE FROM ownership_offers WHERE from_id = ?").bind(userId),
   ]);
   if (!wroteRow(changed)) throw linkInvalid();
-  if (member.email) await afterReply(ctx, sendNotice(env, { userId, to: String(member.email), username: member.username, notice: "reset" }));
+  await afterReply(ctx, tellAboutReset(env, { userId, username: String(member.username), email: member.email }));
   return privateJson({ reset: true });
 }
 
