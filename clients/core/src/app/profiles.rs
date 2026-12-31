@@ -28,6 +28,7 @@ use super::{About, Answer, App, Ask, Asking, Page, Room, Step, Window};
 use crate::card::{chips, member, moment, plain_links};
 use crate::error::ForumError;
 use crate::feed::Status;
+use crate::markup::Markup;
 use crate::member::Change;
 use crate::profile::{
     badge, day_of, fields, is_cakeday, next_badge, post_row, social_links, summary, with_mention,
@@ -559,6 +560,10 @@ impl App {
                 hashtags: self.site.opted_in("hashtags"),
                 board: Some(&board_name),
                 opened: opened.map_or(&[], Vec::as_slice),
+                markup: Markup::of(&self.site),
+                words: Some(words),
+                pressed: self.pressed.get(&-id),
+                copied: self.copied_code.as_deref(),
             };
             let role = json!({ "role": author["role"] });
             let (ago, full) = moment(&note["createdAt"], words, window.now);

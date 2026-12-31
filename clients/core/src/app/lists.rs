@@ -27,10 +27,13 @@ use serde_json::{json, Value};
 use super::extras::Over;
 use super::{Answer, App, Ask, Asking, Page, Room, Step, Window};
 use crate::error::ForumError;
-use crate::feed::Own;
-use crate::lists::{is_tag, Kind, List, ListRequest};
+use crate::feed::{Own, Status};
+use crate::lists::{is_tag, Kind, List, ListRequest, LEGAL};
+use crate::markup::Markup;
 use crate::member::Change;
+use crate::more::is_slug;
 use crate::search::Search;
+use crate::text::{read, Reading};
 use crate::thread::id_of;
 
 const MOST_SEARCHES: usize = 8;
@@ -38,6 +41,13 @@ const SEARCH_MOST: usize = 100;
 const NAME_MOST: usize = 40;
 /// The menu with the last searches.
 const RECENT: &str = "recent";
+/// Posts count from 1 and notes on a profile below zero, so up here it's free
+/// for the pages with only text. A screen can still count this far exactly.
+const TEXT_PAGES: i64 = 1 << 50;
+
+fn text_id(page: &List) -> i64 {
+    TEXT_PAGES + i64::try_from(page.turn).unwrap_or_default()
+}
 
 /// A folder while it gets a name.
 #[derive(Default)]
@@ -52,6 +62,9 @@ pub(super) struct Naming {
 fn is_folder_name(name: &str) -> bool {
     (1..=NAME_MOST).contains(&name.chars().count()) && !name.chars().any(char::is_control)
 }
+
+/// What runs this, when the forum doesn't say.
+const SOURCE: &str = "https://github.com/Wempo-s-Silly-Projects/wempos-forum";
 
 impl App {
     // ---- What somebody looked for
@@ -104,7 +117,20 @@ impl App {
             "/top" => Kind::Top,
             "/filter" => Kind::Filter,
             "/users" => Kind::Members,
+            "/rules" => Kind::Rules,
+            "/about" => Kind::About,
             _ => {
+                let legal = path.strip_prefix('/').filter(|page| {
+                    let mut known = LEGAL.iter();
+                    known.any(|(name, _)| name == page)
+                });
+                if let Some(page) = legal {
+                    return Some((Kind::Legal, page));
+                }
+                let slug = path.strip_prefix("/pub/").filter(|slug| is_slug(slug));
+                if let Some(slug) = slug {
+                    return Some((Kind::Published, slug));
+                }
                 let slug = path.strip_prefix("/tag/").filter(|slug| is_tag(slug))?;
                 return Some((Kind::Tag, slug));
             }
@@ -124,6 +150,13 @@ impl App {
             Kind::Top => ("GET /api/top-lists", Some("top-lists")),
             Kind::Filter => ("GET /api/list-filter", Some("list-filter")),
             Kind::Members => ("GET /api/user-directory", Some("user-directory")),
+            Kind::Rules => ("GET /api/rules", None),
+            Kind::About if !self.site.is_on("about") => return false,
+            Kind::About => ("GET /api/about", None),
+            Kind::Published => ("GET /api/published-pages/{page}", Some("page-publishing")),
+            // No version says it has these: a forum without them answers 404,
+            // and then the website shows the page.
+            Kind::Legal => return true,
         };
         self.server().has(address) && module.is_none_or(|module| self.site.opted_in(module))
     }
@@ -145,12 +178,16 @@ impl App {
         page.has_points = self.site.opted_in("discourse-gamification")
             && self.server().takes("GET /api/leaderboard", "period");
         let request = page.start();
-        // Another order or period is the same page.
-        let is_same = |page: &Page| matches!(page, Page::List(page) if page.kind == kind);
+        // Another order or period is the same page; another text isn't.
+        let is_same = |page: &Page| {
+            matches!(page, Page::List(page) if page.kind == kind
+                && (!kind.is_text() || page.wanted == wanted))
+        };
         self.pages.retain(|page| !is_same(page));
         self.pages.push(Page::List(Box::new(page)));
+        let read = self.reading_place(Room::Phone);
         Some(vec![
-            Step::Top(self.list_place(Room::Phone)),
+            Step::Top(read.unwrap_or_else(|| self.list_place(Room::Phone))),
             Step::Ask(Ask::List(request)),
         ])
     }
@@ -162,19 +199,31 @@ impl App {
         })
     }
 
+    /// The one with things to pick from, also while the rules are open.
+    fn list_beside(&mut self) -> Option<&mut List> {
+        self.open_lists().find(|page| !page.kind.is_text())
+    }
+
     pub(super) fn receive_list(
         &mut self,
         request: &ListRequest,
         answer: Result<Answer, ForumError>,
-    ) {
+    ) -> Vec<Step> {
         let mut answer = answer.and_then(|answer| match answer {
             Answer::List(found) if found.is_object() => Ok(found),
             _ => Err(ForumError::Json("not a list".into())),
         });
         let has_hashtags = self.site.opted_in("hashtags");
         let page = self.open_lists().find(|page| page.turn == request.turn);
-        let Some(page) = page else { return };
+        let Some(page) = page else { return vec![] };
         let is_missing = matches!(answer, Err(ForumError::Http(404, _)));
+        if page.kind == Kind::Legal && is_missing {
+            let (address, turn) = (page.address(), page.turn);
+            let is_it = |page: &Page| matches!(page, Page::List(page) if page.turn == turn);
+            self.pages.retain(|page| !is_it(page));
+            let address = self.origin.join(&address).ok();
+            return address.map(Step::Browse).into_iter().collect();
+        }
         if page.kind == Kind::Tag && is_missing && has_hashtags {
             // A word nobody made a tag of is only an empty page.
             let label = format!("#{}", page.wanted);
@@ -183,6 +232,26 @@ impl App {
         if let Some(trouble) = page.receive(request, answer) {
             self.trouble = Some(trouble);
         }
+        vec![]
+    }
+
+    /// The rules and the other pages with something to read.
+    fn show_text(&self, page: &List) -> Value {
+        let words = &self.words;
+        let board_name = |slug: &str| crate::card::board_label(slug, words);
+        page.text_page(words, |body| {
+            let reading = Reading {
+                hashtags: self.site.opted_in("hashtags"),
+                board: Some(&board_name),
+                opened: self.spoilers.get(&text_id(page)).map_or(&[], Vec::as_slice),
+                markup: Markup::of(&self.site),
+                words: Some(words),
+                pressed: self.pressed.get(&text_id(page)),
+                copied: self.copied_code.as_deref(),
+                ..Reading::default()
+            };
+            read(body, reading)
+        })
     }
 
     // ---- Folders for saved posts
@@ -322,9 +391,12 @@ impl App {
                 }
                 return Some(vec![Step::Keep, Step::Focus("search".into())]);
             }
-            ("closeList", ..) => self.pages.retain(|page| !matches!(page, Page::List(_))),
+            ("closeList", ..) => {
+                let is_it = |page: &Page| matches!(page, Page::List(_)) && !page.is_read();
+                self.pages.retain(|page| !is_it(page));
+            }
             ("findInList", ..) => {
-                let address = self.open_lists().next().map(|page| page.typed_address());
+                let address = self.list_beside().map(|page| page.typed_address());
                 return Some(address.map_or_else(Vec::new, |address| self.follow(&address)));
             }
             ("newFolder" | "renameFolder", ..) if self.has_folders() => {
@@ -371,7 +443,7 @@ impl App {
             ("folder", Some(Over::Folder(naming))) => naming.name = text,
             ("in-saved", _) => self.feed.filter = text,
             ("in-list", _) => {
-                if let Some(page) = self.open_lists().next() {
+                if let Some(page) = self.list_beside() {
                     page.typed = text;
                 }
             }
@@ -379,9 +451,42 @@ impl App {
         }
     }
 
-    pub(super) fn show_lists(&self, window: &Window) -> [(&'static str, Value); 5] {
+    /// The links at the bottom, like public/js/core/shell.js: the owner can
+    /// change the first ones, and an empty one is left out. The law wants the
+    /// last two on every page.
+    fn footer(&self) -> Value {
+        let owners = |setting, usual: &'static str| self.site.changed(setting).unwrap_or(usual);
+        let source = Some(self.site.fact("source-url")).filter(|url| url.starts_with("https://"));
+        let links = [
+            ("source", source.unwrap_or(SOURCE)),
+            ("terms", owners("tos_url", "/terms")),
+            ("privacy", owners("privacy_policy_url", "/privacy")),
+            ("faq", owners("faq_url", "")),
+            ("copyright", "/copyright"),
+            ("takeDown", "/take-it-down"),
+        ];
+        let links = links
+            .into_iter()
+            .filter(|(_, href)| !href.trim().is_empty());
+        links
+            .map(|(name, href)| json!({ "name": name, "href": href.trim() }))
+            .collect()
+    }
+
+    pub(super) fn show_lists(&self, window: &Window) -> [(&'static str, Value); 7] {
         let mut list = match self.aside(window.room) {
             Some(Page::List(page)) => page.view(&self.words, self.has_list("/users")),
+            _ => Value::Null,
+        };
+        let reader = match self.reading(window.room) {
+            Some(Page::List(page)) => {
+                let mut reader = page.view(&self.words, false);
+                if page.status == Status::Ready {
+                    reader["text"] = self.show_text(page);
+                    reader["text"]["id"] = text_id(page).into();
+                }
+                reader
+            }
             _ => Value::Null,
         };
         // A board has the same color here as among the boards.
@@ -411,6 +516,8 @@ impl App {
         let recent = Some(self.searches()).filter(|all| !all.is_empty() && self.wanted.is_empty());
         [
             ("listed", list),
+            ("reader", reader),
+            ("links", self.footer()),
             ("naming", naming),
             ("shelf", shelf),
             (
@@ -448,7 +555,7 @@ impl App {
 
 #[cfg(test)]
 mod tests {
-    use super::super::tests::{act, app, member as sign_in, post, WINDOW};
+    use super::super::tests::{act, app, member as sign_in, post, with_posts, BIG, WINDOW};
     use super::*;
     use crate::feed::FeedPage;
     use crate::site::Site;
@@ -457,6 +564,7 @@ mod tests {
         let mut app = app();
         let page = format!(
             "<meta name=\"app-build\" content=\"5.3XTENDED@1\">\
+             <meta name=\"site-modules-off\" content=\"\">\
              <meta name=\"site-modules-on\" content=\"{on}\">"
         );
         app.receive(&Ask::Site, Ok(Answer::Site(Site::read(&page))));
@@ -718,5 +826,120 @@ mod tests {
         assert_eq!(app.nothing_saved(), "feed.savedSearchNone");
         go(&mut app, "/bookmarks");
         assert_eq!(app.feed.filter, "", "a list starts without a search");
+    }
+
+    #[test]
+    fn the_rules_and_the_other_pages_to_read_open_in_the_app() {
+        let mut app = with_posts(&[5]);
+        let steps = act(&mut app, "openLink", json!(["/rules"]));
+        let ask = steps.iter().find_map(|step| match step {
+            Step::Ask(ask @ Ask::List(request)) => {
+                assert_eq!(request.address(), "/api/rules");
+                Some(ask.clone())
+            }
+            _ => None,
+        });
+        let ask = ask.expect("a question");
+        let rules = json!({ "rules": "be **nice**", "updatedAt": "2026-12-30T10:00:00.000Z" });
+        app.receive(&ask, Ok(Answer::List(rules)));
+        let reader = app.view(&WINDOW)["reader"].clone();
+        assert_eq!(reader["title"], "forum rules");
+        assert_eq!(reader["text"]["blocks"][0]["lines"][0][1]["text"], "nice");
+        assert!(reader["text"]["updated"]
+            .as_str()
+            .is_some_and(|day| day.contains("2026")));
+        assert!(reader["empty"].is_null());
+        let beside = app.view(&BIG);
+        assert_eq!(beside["posts"][0]["id"], 5, "the list stays beside it");
+        assert_eq!(beside["reader"]["kind"], "rules");
+
+        let steps = act(&mut app, "openLink", json!(["/terms"]));
+        let Some(Step::Ask(ask)) = steps.last().cloned() else {
+            panic!("no question");
+        };
+        // An older forum only has the page.
+        let steps = app.receive(&ask, Err(ForumError::Http(404, "no".into())));
+        assert!(matches!(&steps[..], [Step::Browse(url)] if url.path() == "/terms"));
+        assert_eq!(app.view(&WINDOW)["reader"]["kind"], "rules", "back there");
+        let steps = act(&mut app, "openLink", json!(["/take-it-down"]));
+        assert!(
+            matches!(&steps[..], [Step::Browse(_)]),
+            "that one has a form"
+        );
+    }
+
+    #[test]
+    fn the_page_about_the_forum_says_who_runs_it() {
+        let mut app = with_posts(&[5]);
+        let steps = act(&mut app, "openLink", json!(["/about"]));
+        assert!(
+            matches!(&steps[..], [Step::Browse(_)]),
+            "not known to be on"
+        );
+        let mut app = forum("");
+        let steps = act(&mut app, "openLink", json!(["/about"]));
+        let Some(Step::Ask(ask)) = steps.last().cloned() else {
+            panic!("no question");
+        };
+        let found = json!({
+            "name": "Moss", "description": " hi ", "staff": [{ "username": "Wempo", "role": "owner" }],
+            "stats": { "topics": 1200, "topicsWeek": 3, "replies": 4, "repliesWeek": 0, "members": 9 },
+        });
+        app.receive(&ask, Ok(Answer::List(found)));
+        let reader = app.view(&WINDOW)["reader"].clone();
+        assert_eq!(reader["title"], "about Moss");
+        let blocks = &reader["text"]["blocks"];
+        assert_eq!(blocks[0]["lines"][0][0]["text"], "hi");
+        assert_eq!(blocks[2]["lines"][0][0]["href"], "/users/Wempo");
+        assert!(blocks[4].to_string().contains("(3 this week)"));
+    }
+
+    #[test]
+    fn the_owner_picks_where_the_links_at_the_bottom_go() {
+        let mut app = with_posts(&[5]);
+        let hrefs = |app: &App| -> Vec<String> {
+            let view = app.view(&WINDOW);
+            let links = view["links"].as_array().expect("links").iter();
+            links
+                .map(|link| link["href"].as_str().unwrap_or_default().to_owned())
+                .collect()
+        };
+        assert_eq!(hrefs(&app)[..3], [SOURCE, "/terms", "/privacy"]);
+        let page = "<meta name=\"source-url\" content=\"https://moss.example/code\">\
+            <meta name=\"site-settings\" content=\"{&quot;tos_url&quot;:&quot;&quot;,&quot;faq_url&quot;:&quot;https://moss.example/faq&quot;}\">";
+        app.receive(&Ask::Site, Ok(Answer::Site(Site::read(page))));
+        assert_eq!(
+            hrefs(&app),
+            [
+                "https://moss.example/code",
+                "/privacy",
+                "https://moss.example/faq",
+                "/copyright",
+                "/take-it-down"
+            ]
+        );
+    }
+
+    #[test]
+    fn the_list_beside_the_rules_keeps_working() {
+        let mut app = forum("list-filter");
+        go(&mut app, "/filter");
+        let rules = asked_list(&go(&mut app, "/rules"));
+        let found = json!({ "rules": "||one||" });
+        app.receive(&rules, Ok(Answer::List(found)));
+        act(&mut app, "typed", json!(["in-list", "by:moss"]));
+        assert_eq!(app.view(&BIG)["listed"]["find"]["text"], "by:moss");
+        let steps = act(&mut app, "findInList", json!([]));
+        assert!(matches!(asked_list(&steps), Ask::List(list) if list.address().contains("moss")));
+        let id = app.view(&BIG)["reader"]["text"]["id"].clone();
+        act(&mut app, "pressIn", json!([id, "x"]));
+        go(&mut app, "/terms");
+        let ids: Vec<i64> = app.open_lists().map(|page| text_id(page)).collect();
+        let pressed = ids.iter().filter(|id| app.pressed.contains_key(id));
+        assert_eq!((ids.len(), pressed.count()), (3, 1), "each has its own");
+
+        let mut app = with_posts(&[5]);
+        act(&mut app, "openLink", json!(["/rules"]));
+        assert!(matches!(app.reload_list()[0], Step::Ask(Ask::Posts(_))));
     }
 }

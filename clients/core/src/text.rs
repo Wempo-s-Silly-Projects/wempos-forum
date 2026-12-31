@@ -24,19 +24,26 @@
 //! `clients/core/text.native.js` holds the two against each other. Screens get
 //! the result as data and never see a marker.
 
+use std::collections::{HashMap, HashSet};
+
 use serde_json::{json, Value};
+
+use crate::code::code_block;
+use crate::markup::{extras, nicer, read_date, split_details, take_footnotes, Extra, Markup, Part};
+use crate::words::Words;
 
 pub const SPOILER_MASK: &str = "\u{2592}\u{2592}\u{2592}";
 const ELLIPSIS: char = '\u{2026}';
 const LONG_CHARACTERS: usize = 900;
 const LONG_LINES: usize = 14;
+const MAX_FOOTNOTES: usize = 50;
 
 /// JavaScript's idea of white space, which also has the byte order mark in it
 /// and doesn't have U+0085.
 pub(crate) fn is_space(char: char) -> bool {
     char == '\u{feff}' || (char.is_whitespace() && char != '\u{85}')
 }
-fn trim(text: &str) -> &str {
+pub(crate) fn trim(text: &str) -> &str {
     text.trim_matches(is_space)
 }
 
@@ -582,80 +589,275 @@ pub struct Reading<'a> {
     pub board: Option<BoardName<'a>>,
     /// The spoilers the reader opened, counted from the top of the text.
     pub opened: &'a [usize],
+    pub markup: Markup,
+    /// For dates and what a box is called.
+    pub words: Option<&'a Words>,
+    /// The boxes, footnotes and trees the reader opened or closed, by their name.
+    pub pressed: Option<&'a HashSet<String>>,
+    /// The code that was just copied.
+    pub copied: Option<&'a str>,
 }
 
 /// The text as data for a screen: `[{ kind, level, info, lines }]`, each line a
-/// list of `{ type, text, href, spoiler, open }`.
+/// list of `{ type, text, href, spoiler, open }`. A "details" block has blocks
+/// of its own.
 pub fn read(body: &str, reading: Reading) -> Value {
-    let mut spoiler = 0;
-    let mut parts = |text: &str| -> Value {
-        tokenize(text, reading.hashtags)
-            .into_iter()
-            .map(|token| match (token.kind, &token.href) {
-                (Kind::Spoiler, _) => {
-                    let number = spoiler;
-                    spoiler += 1;
-                    let open = reading.opened.contains(&number);
-                    let text = if open {
-                        token.text
-                    } else {
-                        covered(&token.text)
-                    };
-                    json!({ "type": "spoiler", "text": text, "spoiler": number, "open": open })
-                }
-                (Kind::Hashtag, Some(href)) => {
-                    // "#help" is the board, "#help::tag" and any other name a tag.
-                    let slug = href.trim_start_matches("/tag/");
-                    let forced = token.text.ends_with("::tag");
-                    let board = reading
-                        .board
-                        .filter(|_| !forced)
-                        .and_then(|name| name(slug));
-                    let (text, href) = match board {
-                        Some(name) => (format!("#{name}"), format!("/c/{slug}")),
-                        None => (
-                            token.text.trim_end_matches("::tag").to_owned(),
-                            href.clone(),
-                        ),
-                    };
-                    json!({ "type": "hashtag", "text": text, "href": href })
-                }
-                (Kind::Link, Some(href)) if reading.plain_links && !href.starts_with('/') => {
-                    let text = if token.text == *href {
-                        token.text
-                    } else {
-                        format!("{} ({href})", token.text)
-                    };
-                    json!({ "type": "text", "text": text })
-                }
-                (kind, Some(href)) => {
-                    json!({ "type": kind.name(), "text": token.text, "href": href })
-                }
-                (kind, None) => json!({ "type": kind.name(), "text": token.text }),
-            })
-            .collect()
+    read_with_boxes(body, reading).0
+}
+
+/// The same, and how many boxes of a checklist are in it.
+pub fn read_with_boxes(body: &str, reading: Reading) -> (Value, usize) {
+    let Markup {
+        details, footnotes, ..
+    } = reading.markup;
+    let (body, known) = if footnotes {
+        take_footnotes(body)
+    } else {
+        (body.to_owned(), HashMap::new())
     };
-    let blocks = scan(body);
-    blocks
-        .iter()
-        .map(|block| {
-            let kind = match block.kind {
-                BlockKind::Code => {
-                    let text = joined(&block.lines);
-                    return json!({ "kind": "code", "info": block.info, "text": text });
+    let parts = if details {
+        split_details(&body)
+    } else {
+        vec![Part::Text(body)]
+    };
+    let mut reader = Reader {
+        reading,
+        known,
+        ..Reader::default()
+    };
+    let mut blocks = reader.parts(&parts);
+    if !reader.notes.is_empty() {
+        // Inside a footnote there's no other footnote, box or date.
+        reader.reading.markup = Markup::default();
+        let notes = std::mem::take(&mut reader.notes);
+        let lines: Vec<Value> = notes.iter().map(|note| reader.line(note)).collect();
+        let label = reader.say("markup.footnotes", &[]);
+        blocks.push(json!({ "kind": "notes", "label": label, "lines": lines }));
+    }
+    (blocks.into(), reader.boxes)
+}
+
+#[derive(Default)]
+struct Reader<'a> {
+    reading: Reading<'a>,
+    /// What "[^id]" stands for, and the number it got.
+    known: HashMap<String, String>,
+    numbers: HashMap<String, usize>,
+    notes: Vec<String>,
+    // How many of each there were so far.
+    spoilers: usize,
+    boxes: usize,
+    marks: usize,
+    details: usize,
+    codes: usize,
+}
+
+impl Reader<'_> {
+    fn is_pressed(&self, name: &str) -> bool {
+        self.reading.pressed.is_some_and(|all| all.contains(name))
+    }
+
+    fn say(&self, key: &str, values: &[(&str, &str)]) -> String {
+        let words = self.reading.words;
+        words.map_or_else(String::new, |words| words.fill(key, values))
+    }
+
+    fn parts(&mut self, parts: &[Part]) -> Vec<Value> {
+        let mut blocks = Vec::new();
+        for part in parts {
+            match part {
+                Part::Text(text) => blocks.extend(scan(text).iter().map(|block| self.block(block))),
+                Part::Details {
+                    summary,
+                    open,
+                    parts,
+                } => {
+                    let name = format!("details-{}", self.details);
+                    self.details += 1;
+                    let open = *open != self.is_pressed(&name);
+                    // Read either way, so everything after it keeps its number.
+                    let mut inside = self.parts(parts);
+                    if !open {
+                        inside.clear();
+                    }
+                    let summary = if summary.is_empty() {
+                        self.say("markup.detailsSummary", &[])
+                    } else {
+                        summary.clone()
+                    };
+                    blocks.push(json!({
+                        "kind": "details", "text": summary, "name": name, "open": open, "blocks": inside,
+                    }));
                 }
-                BlockKind::Heading => "heading",
-                BlockKind::List => "list",
-                BlockKind::Quote => "quote",
-                BlockKind::Paragraph => "paragraph",
+            }
+        }
+        blocks
+    }
+
+    fn block(&mut self, block: &Block) -> Value {
+        let kind = match block.kind {
+            BlockKind::Code => {
+                let name = format!("code-{}", self.codes);
+                self.codes += 1;
+                let lines: Vec<&str> = block.lines.iter().map(|(line, _)| line.as_str()).collect();
+                let is_pressed = |name: &str| self.is_pressed(name);
+                let mut made = code_block(&block.info, &lines, &name, &is_pressed);
+                made["copied"] = (self.reading.copied == made["text"].as_str()).into();
+                return made;
+            }
+            BlockKind::Heading => "heading",
+            BlockKind::List => "list",
+            BlockKind::Quote => "quote",
+            BlockKind::Paragraph => "paragraph",
+        };
+        let lines: Vec<Value> = runs(block)
+            .into_iter()
+            .map(|run| self.line(&joined(run)))
+            .collect();
+        json!({ "kind": kind, "level": block.level, "lines": lines })
+    }
+
+    fn line(&mut self, text: &str) -> Value {
+        let mut parts = Vec::new();
+        for token in tokenize(text, self.reading.hashtags) {
+            match token.kind {
+                Kind::Text | Kind::Strong | Kind::Em | Kind::Del => self.words(&token, &mut parts),
+                _ => parts.push(self.token(token)),
+            }
+        }
+        parts.into()
+    }
+
+    /// Ordinary words, and the extra markup between them.
+    fn words(&mut self, token: &Token, parts: &mut Vec<Value>) {
+        let markup = self.reading.markup;
+        let kind = token.kind.name();
+        let plain = |text: &str| {
+            let text = if markup.typographer {
+                nicer(text)
+            } else {
+                text.to_owned()
             };
-            let lines: Vec<Value> = runs(block)
-                .into_iter()
-                .map(|run| parts(&joined(run)))
-                .collect();
-            json!({ "kind": kind, "level": block.level, "lines": lines })
+            json!({ "type": kind, "text": text })
+        };
+        let mut from = 0;
+        for (start, end, extra) in extras(&token.text, markup) {
+            let made = match extra {
+                Extra::Note(text) => self.note(None, text),
+                Extra::Ref(id) => match self.known.get(id).cloned() {
+                    Some(text) => self.note(Some(id), &text),
+                    None => vec![],
+                },
+                Extra::Date(date, attributes) => self.date(date, attributes).into_iter().collect(),
+                Extra::Check(mark) => vec![self.check(trim(mark))],
+            };
+            if made.is_empty() {
+                continue;
+            }
+            if start > from {
+                parts.push(plain(&token.text[from..start]));
+            }
+            parts.extend(made);
+            from = end;
+        }
+        if from < token.text.len() {
+            parts.push(plain(&token.text[from..]));
+        }
+    }
+
+    /// The number, and the footnote itself once it's pressed.
+    fn note(&mut self, id: Option<&str>, text: &str) -> Vec<Value> {
+        let number = match id.and_then(|id| self.numbers.get(id)) {
+            Some(number) => *number,
+            None if self.notes.len() >= MAX_FOOTNOTES => return vec![],
+            None => {
+                self.notes.push(text.to_owned());
+                let number = self.notes.len();
+                self.numbers.extend(id.map(|id| (id.to_owned(), number)));
+                number
+            }
+        };
+        let name = format!("note-{}", self.marks);
+        self.marks += 1;
+        let number = number.to_string();
+        let title = self.say("markup.footnoteLabel", &[("n", &number)]);
+        let open = self.is_pressed(&name);
+        let mut made =
+            vec![json!({ "type": "note", "text": number, "name": name, "title": title })];
+        if open {
+            made.push(json!({ "type": "aside", "text": format!(" ({})", one_line(text)) }));
+        }
+        made
+    }
+
+    fn date(&self, date: &str, attributes: &str) -> Option<Value> {
+        let words = self.reading.words?;
+        let typed = read_date(date, attributes)?;
+        let text = if typed.has_time {
+            words.full(typed.at)
+        } else {
+            words.on_day(typed.at)
+        };
+        let values = [("when", typed.raw.as_str()), ("zone", typed.zone.as_str())];
+        let title = words.fill("markup.localDateTitle", &values);
+        Some(json!({ "type": "date", "text": text, "title": title }))
+    }
+
+    /// [X] is ticked for good.
+    fn check(&mut self, mark: &str) -> Value {
+        let number = self.boxes;
+        self.boxes += 1;
+        let done = !mark.is_empty();
+        let key = if done {
+            "markup.checkDone"
+        } else {
+            "markup.checkTodo"
+        };
+        json!({
+            "type": "check", "text": "", "box": number, "done": done, "fixed": mark == "X", "title": self.say(key, &[]),
         })
-        .collect()
+    }
+
+    fn token(&mut self, token: Token) -> Value {
+        let reading = &self.reading;
+        match (token.kind, token.href) {
+            (Kind::Spoiler, _) => {
+                let number = self.spoilers;
+                self.spoilers += 1;
+                let open = reading.opened.contains(&number);
+                let text = if open {
+                    token.text
+                } else {
+                    covered(&token.text)
+                };
+                json!({ "type": "spoiler", "text": text, "spoiler": number, "open": open })
+            }
+            (Kind::Hashtag, Some(href)) => {
+                // "#help" is the board, "#help::tag" and any other name a tag.
+                let slug = href.trim_start_matches("/tag/");
+                let forced = token.text.ends_with("::tag");
+                let board = reading
+                    .board
+                    .filter(|_| !forced)
+                    .and_then(|name| name(slug));
+                let (text, href) = match board {
+                    Some(name) => (format!("#{name}"), format!("/c/{slug}")),
+                    None => (token.text.trim_end_matches("::tag").to_owned(), href),
+                };
+                json!({ "type": "hashtag", "text": text, "href": href })
+            }
+            (Kind::Link, Some(href)) if reading.plain_links && !href.starts_with('/') => {
+                let text = if token.text == href {
+                    token.text
+                } else {
+                    format!("{} ({href})", token.text)
+                };
+                json!({ "type": "text", "text": text })
+            }
+            (kind, Some(href)) => json!({ "type": kind.name(), "text": token.text, "href": href }),
+            (kind, None) => json!({ "type": kind.name(), "text": token.text }),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -743,5 +945,108 @@ mod tests {
             shown[4],
             json!({ "type": "hashtag", "text": "#Moss", "href": "/tag/moss" })
         );
+    }
+
+    const ALL: Markup = Markup {
+        details: true,
+        footnotes: true,
+        dates: true,
+        checklist: true,
+        typographer: true,
+    };
+
+    #[test]
+    fn a_details_box_opens_and_what_follows_keeps_its_number() {
+        let body = "a\n[details=\"more\"]\n||one|| [ ]\n[details open]\nin\n[/details]\n[/details]\n||two|| [x]";
+        let read = |pressed: &[&str], markup| {
+            let pressed: HashSet<String> = pressed.iter().map(|name| name.to_string()).collect();
+            let reading = Reading {
+                markup,
+                pressed: Some(&pressed),
+                ..Reading::default()
+            };
+            read_with_boxes(body, reading)
+        };
+        let (closed, boxes) = read(&[], ALL);
+        assert_eq!(boxes, 2);
+        assert_eq!(
+            closed[1],
+            json!({ "kind": "details", "text": "more", "name": "details-0", "open": false, "blocks": [] })
+        );
+        assert_eq!(closed[2]["lines"][0][0]["spoiler"], 1);
+        assert_eq!(closed[2]["lines"][0][2]["box"], 1);
+        let (open, _) = read(&["details-0"], ALL);
+        assert_eq!(open[1]["blocks"][1]["open"], true);
+        assert_eq!(
+            open[1]["blocks"][1]["blocks"][0]["lines"][0][0]["text"],
+            "in"
+        );
+        let (off, boxes) = read(&[], Markup::default());
+        assert_eq!((off.as_array().map(Vec::len), boxes), (Some(1), 0));
+    }
+
+    #[test]
+    fn footnotes_get_a_number_and_a_list() {
+        let body = "one[^a] two^[in line] again[^a] none[^b]\n[^a]: the #first ||one||";
+        let words = Words::new(["en"]);
+        let pressed = HashSet::from(["note-1".to_owned()]);
+        let made = read(
+            body,
+            Reading {
+                markup: ALL,
+                words: Some(&words),
+                pressed: Some(&pressed),
+                hashtags: true,
+                ..Reading::default()
+            },
+        );
+        let said: Vec<&str> = made[0]["lines"][0]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|part| part["text"].as_str())
+            .collect();
+        assert_eq!(
+            said,
+            [
+                "one",
+                "1",
+                " two",
+                "2",
+                " (in line)",
+                " again",
+                "1",
+                " none[^b]"
+            ]
+        );
+        assert_eq!(made[0]["lines"][0][1]["title"], "footnote 1");
+        assert_eq!(made[1]["kind"], "notes");
+        assert_eq!(made[1]["lines"][0][1]["href"], "/tag/first");
+        assert_eq!(made[1]["lines"][0][3]["type"], "spoiler");
+    }
+
+    #[test]
+    fn dates_boxes_and_quotes_are_drawn_between_the_words() {
+        let words = Words::new(["en"]);
+        let shown = parts(
+            "**[X] \"so\"** [date=2026-12-24] `[ ]` [date=2026-02-30] ...",
+            Reading {
+                markup: ALL,
+                words: Some(&words),
+                ..Reading::default()
+            },
+        );
+        assert_eq!(
+            shown[0],
+            json!({ "type": "check", "text": "", "box": 0, "done": true, "fixed": true, "title": "done" })
+        );
+        assert_eq!(
+            shown[1],
+            json!({ "type": "strong", "text": " \u{201c}so\u{201d}" })
+        );
+        assert_eq!(shown[3]["type"], "date");
+        assert_eq!(shown[3]["title"], "2026-12-24 (UTC)");
+        assert_eq!(shown[5]["type"], "code");
+        assert_eq!(shown[6]["text"], " [date=2026-02-30] \u{2026}");
     }
 }

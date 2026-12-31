@@ -56,6 +56,19 @@
   --heat-low: #7a5200;
   --heat-medium: #9a4313;
   --heat-high: #a11d1d;
+  --code-comment: #5c6670;
+  --code-punctuation: #4a5560;
+  --code-keyword: #86378b;
+  --code-string: #2c6a2c;
+  --code-number: #985000;
+  --code-function: #1d5d9b;
+  --code-class: #7a5200;
+  --code-operator: #7a4a2a;
+  --code-regex: #a8321f;
+  --code-deleted: #a3282b;
+  --code-inserted: #22672e;
+  --code-deleted-soft: #fbe3e1;
+  --code-inserted-soft: #e3f2e3;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -89,6 +102,19 @@
     --heat-low: #f0c674;
     --heat-medium: #f6a26b;
     --heat-high: #ff8f86;
+    --code-comment: #a4aeba;
+    --code-punctuation: #c8ccd4;
+    --code-keyword: #e3a6f0;
+    --code-string: #a8dc8f;
+    --code-number: #f5b77a;
+    --code-function: #8cc4ff;
+    --code-class: #f0d080;
+    --code-operator: #e0c0a0;
+    --code-regex: #ff9e8a;
+    --code-deleted: #ff9a9a;
+    --code-inserted: #9fe0a8;
+    --code-deleted-soft: #4a2a30;
+    --code-inserted-soft: #24432e;
   }
 }
 
@@ -285,8 +311,40 @@
 .text-mention { color: var(--link); font-weight: 700; }
 .spoiler { color: var(--ink); background: var(--ink); }
 .text-spoiler { background: var(--soft-green); }
-.code-block { padding: 0.65rem 0.85rem; background: var(--field); border: 1.5px solid var(--line); border-radius: 0.45rem 0.65rem 0.4rem 0.55rem; }
+.code-block { display: flex; flex-direction: column; padding: 0.65rem 0.85rem; background: var(--field); border: 1.5px solid var(--line); border-radius: 0.45rem 0.65rem 0.4rem 0.55rem; }
 .code { font-family: monospace; font-size: 0.9rem; }
+.code-top { display: flex; align-items: center; gap: 0.5rem; }
+.code-name { color: var(--muted); font-size: 0.8rem; font-weight: 700; }
+.code-line { display: flex; gap: 0.6rem; }
+.line-number { width: 2.2rem; color: var(--muted); font-family: monospace; font-size: 0.9rem; text-align: end; }
+.line-prompt { color: var(--green-title); font-family: monospace; font-size: 0.9rem; font-weight: 700; }
+.code-comment { color: var(--code-comment); font-style: italic; }
+.code-punctuation { color: var(--code-punctuation); }
+.code-keyword { color: var(--code-keyword); }
+.code-string { color: var(--code-string); }
+.code-number { color: var(--code-number); }
+.code-function { color: var(--code-function); }
+.code-class { color: var(--code-class); }
+.code-operator { color: var(--code-operator); }
+.code-regex { color: var(--code-regex); }
+.code-deleted { color: var(--code-deleted); background: var(--code-deleted-soft); }
+.code-inserted { color: var(--code-inserted); background: var(--code-inserted-soft); }
+.tree-row { display: flex; align-items: center; gap: 0.3rem; border-radius: 0.3rem; }
+.tree-row:hover { background: var(--quiet-hover); }
+.tree-row:focus-visible { outline: 3px solid var(--focus); }
+.tree-leaf { padding: 0 0 0 1.4rem; }
+.reading { display: flex; flex-direction: column; gap: 0.7rem; }
+.details { display: flex; flex-direction: column; background: var(--field); border: 1.5px solid var(--line); border-radius: 0.45rem 0.65rem 0.4rem 0.55rem; }
+.details-head { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0.35rem 0.85rem; font-weight: 700; text-align: start; }
+.details-head:hover { background: var(--quiet-hover); }
+.details-head:focus-visible { outline: 3px solid var(--focus); }
+.details-inside { display: flex; flex-direction: column; gap: 0.7rem; padding: 0.2rem 0.85rem 0.75rem; }
+.notes { display: flex; flex-direction: column; gap: 0.2rem; padding: 0.5rem 0 0; border-top: 1px solid var(--line); color: var(--muted); }
+.text-note { color: var(--link); background: var(--soft-green); font-size: 0.8rem; font-weight: 700; }
+.text-aside { color: var(--muted); font-size: 0.92rem; }
+.text-date { text-decoration: underline; }
+.tick { font-family: "Wempos Forum Icons"; color: var(--green-title); font-size: 1.25rem; font-weight: 400; }
+.tick-fixed { font-family: "Wempos Forum Icons"; color: var(--muted); font-size: 1.25rem; font-weight: 400; }
 .list { display: flex; flex-direction: column; gap: 0.2rem; padding: 0 0 0 0.8rem; }
 .list-item { display: flex; gap: 0.6rem; }
 .quote { display: flex; background: var(--soft-green); border-radius: 0 0.55rem 0.55rem 0; }

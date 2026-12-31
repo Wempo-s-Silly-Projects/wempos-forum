@@ -189,6 +189,10 @@ PUT /api/me/pronouns
 ## 5.30.0
 GET /api/admin/analytics
 
+## 5.34.0
+GET /feed.xml
+GET /c/{board}/feed.xml
+
 ## 5.35.1
 POST /api/me/invite
 

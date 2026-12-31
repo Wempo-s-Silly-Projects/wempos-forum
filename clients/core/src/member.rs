@@ -132,6 +132,11 @@ pub enum Change {
         post: i64,
         body: String,
     },
+    /// The same post with one box of its checklist ticked or not.
+    Tick {
+        post: i64,
+        body: String,
+    },
     Delete(i64),
     Report {
         post: i64,
@@ -246,7 +251,7 @@ impl Change {
                 let method = if *on { method } else { Method::DELETE };
                 (method, format!("/api/posts/{post}/{path}"), None)
             }
-            Self::Edit { post, body } => (
+            Self::Edit { post, body } | Self::Tick { post, body } => (
                 Method::PATCH,
                 format!("/api/posts/{post}"),
                 Some(json!({ "body": body })),

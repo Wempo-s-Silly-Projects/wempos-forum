@@ -31,9 +31,11 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTextExactly
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -287,7 +289,7 @@ class ForumOnAForum {
     ActivityScenario.launch(ForumActivity::class.java).use {
       waitFor("plants?")
       signIn("40-list", "41-door")
-      screen.onAllNodesWithText("mossgoblin42").onFirst().performScrollTo().performClick()
+      screen.onAllNodes(hasTextExactly("mossgoblin42") and hasClickAction()).onFirst().performScrollTo().performClick()
       waitFor("view profile")
       picture("42-card")
       tap("view profile")
@@ -391,6 +393,26 @@ class ForumOnAForum {
       waitFor("folder deleted.")
       screen.waitForIdle()
       screen.onAllNodesWithText(folder).assertCountEquals(0)
+    }
+  }
+
+  @Test fun readsWhatAPostCanHoldAndTheRules() {
+    ActivityScenario.launch(ForumActivity::class.java).use {
+      signIn("80-list", "81-door")
+      screen.onAllNodesWithText("packing for the trip", substring = true).onFirst().performScrollTo().performClick()
+      waitFor("a surprise")
+      picture("82-marked")
+      screen.onAllNodesWithText("a surprise").onFirst().performScrollTo().performClick()
+      picture("83-open")
+      screen.onAllNodesWithText("tree view").onFirst().performScrollTo().performClick()
+      waitFor("Array[2]")
+      picture("84-code")
+      toPage("rules")
+      waitFor("forum rules")
+      picture("85-rules")
+      screen.onAllNodesWithText("terms").onLast().performScrollTo().performClick()
+      waitFor("last updated")
+      picture("86-terms")
     }
   }
 

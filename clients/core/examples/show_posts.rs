@@ -76,8 +76,10 @@ impl Forum {
                 }
                 Ask::Folders => Answer::Folders(list("folders")),
                 Ask::List(_) => {
-                    let kind = app.view(&self.window)["listed"]["kind"].clone();
-                    let kind = kind.as_str().unwrap_or_default();
+                    let view = app.view(&self.window);
+                    let kind = view["reader"]["kind"].as_str();
+                    let kind = kind.or(view["listed"]["kind"].as_str());
+                    let kind = kind.unwrap_or_default();
                     Answer::List(self.made_up["lists"][kind].clone())
                 }
                 Ask::Tags(_) => Answer::Tags(list("tags").into()),
@@ -551,6 +553,9 @@ fn main() -> Outcome<()> {
             phone,
         ),
         ("members", "en", &[go("/users?order=joined")][..], desk),
+        ("rules", "en", &[go("/rules")][..], phone),
+        ("terms", "en", &[go("/terms")][..], big),
+        ("aboutForum", "ar", &[go("/about")][..], phone),
         ("recent", "en", &looked[..], phone),
         (
             "bigRecent",
@@ -577,7 +582,7 @@ fn main() -> Outcome<()> {
     }
 
     // A forum whose owner switched on everything there is for a post.
-    let all = "content=\"discourse-reactions,wiki-posts,bookmark-reminders,discourse-post-voting,discourse-solved,discourse-policy,page-publishing,pin-options,";
+    let all = "content=\"discourse-reactions,wiki-posts,bookmark-reminders,discourse-post-voting,discourse-solved,discourse-policy,page-publishing,pin-options,discourse-details,footnote,discourse-local-dates,checklist,";
     let name = "name=\"site-modules-on\" ";
     let mut made_up = forum.made_up.clone();
     made_up["thread"]["pinnedAt"] = json!("2026-12-01T00:00:00.000Z");
@@ -610,6 +615,23 @@ fn main() -> Outcome<()> {
         "guestAnswers".into(),
         guest.after("en", std::slice::from_ref(&open), desk)?,
     );
+
+    let mut marked = rich(member.me.clone());
+    marked.made_up["thread"]["body"] = marked.made_up["marked"].clone();
+    marked.made_up["thread"]["author"]["id"] = marked
+        .me
+        .as_ref()
+        .map_or(Value::Null, |me| me["id"].clone());
+    let press = |name: &str| ("pressIn", json!([2, name]));
+    let pressed = [
+        open.clone(),
+        press("note-0"),
+        press("details-1"),
+        press("code-2"),
+        press("code-2//snacks"),
+    ];
+    states.insert("marked".into(), marked.after("en", &pressed[..1], phone)?);
+    states.insert("bigMarked".into(), marked.after("en", &pressed, big)?);
 
     let own = ("openMenu", json!([3]));
     states.insert("own".into(), member.after("en", &[own], phone)?);

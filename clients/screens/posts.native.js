@@ -43,6 +43,6 @@ describe("the same post list in every language", { concurrency: true }, () => {
 });
 
 it("posts.example.json is what the app makes of posts.made-up.json", { skip: !isHere("cargo") && "cargo isn't installed" }, () => {
-  const made = execFileSync("cargo", ["run", "-q", "-p", "wempos-forum-core", "--example", "show_posts"], { cwd: join(HERE, ".."), input: readFileSync(join(HERE, "posts.made-up.json")) });
+  const made = execFileSync("cargo", ["run", "-q", "-p", "wempos-forum-core", "--example", "show_posts"], { cwd: join(HERE, ".."), input: readFileSync(join(HERE, "posts.made-up.json")), maxBuffer: 1 << 28 });
   assert.equal(readFileSync(join(HERE, "posts.example.json"), "utf8"), made.toString());
 });

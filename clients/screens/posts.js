@@ -46,7 +46,7 @@ const ICONS = {
   bold: "\ue1ab", italic: "\ue1ac", strike: "\ue1ad", textQuote: "\ue1ae", title: "\ue1af", codeBlock: "\ue1b0", eyeOff: "\ue190",
   paperclip: "\ue1b1", images: "\ue1b2", upload: "\ue1b3", quoting: "\ue135",
   copy: "\ue11e", smile: "\ue1b4", marker: "\ue1b5", clipboard: "\ue197", capitals: "\ue1a4", unlock: "\ue131",
-  folder: "\ue19a", plus: "\ue1a1", rising: "\ue1c0", answer: "\ue196",
+  folder: "\ue19a", plus: "\ue1a1", rising: "\ue1c0", answer: "\ue196", box: "\ue1c1", boxDone: "\ue1c2", tree: "\ue19e", rss: "\ue1c3",
 };
 const TAG_ICONS = [ICONS.globe, ICONS.palette, ICONS.tag, ICONS.image, ICONS.sparkles];
 const TAG_LOOKS = ["", "tag-red", "tag-yellow"];
@@ -69,18 +69,13 @@ const PLACES = [
 const BOARD_ICONS = { general: ICONS.chat, "game-dev": ICONS.puzzle, showcase: ICONS.palette, help: ICONS.question, suggestions: ICONS.lightbulb, updates: ICONS.megaphone, polls: ICONS.poll };
 const boardIcon = (id) => BOARD_ICONS[id] ?? ICONS.hash;
 const SCRAPS = ["scrap-green", "scrap-orange", "scrap-blue", "scrap-yellow", "scrap-red"];
-const FOOTER = [
-  { icon: ICONS.code, word: "shell.sourceCode", href: "https://github.com/Wempo-s-Silly-Projects/wempos-forum" },
-  { icon: ICONS.page, word: "shell.terms", href: "/terms" },
-  { icon: ICONS.shield, word: "shell.privacy", href: "/privacy" },
-  { icon: ICONS.scale, word: "shell.copyright", href: "/copyright" },
-  { icon: ICONS.flag, word: "shell.takeItDown", href: "/take-it-down" },
-];
+const FOOTER_ICONS = { source: ICONS.code, terms: ICONS.page, privacy: ICONS.shield, faq: ICONS.question, copyright: ICONS.scale, takeDown: ICONS.flag };
+const FOOTER_WORDS = { source: "shell.sourceCode", terms: "shell.terms", privacy: "shell.privacy", faq: "shell.faq", copyright: "shell.copyright", takeDown: "shell.takeItDown" };
 
 const icon = (letter) => el("span", { class: "icon", text: letter });
 /** The pages this forum has: an older one may lack some. */
 const places = ({ can }) => PLACES.filter(({ needs }) => can[needs]);
-const LIST_ICONS = { tags: ICONS.tag, tag: ICONS.tag, leaders: ICONS.trophy, top: ICONS.rising, filter: ICONS.funnel, members: ICONS.people };
+const LIST_ICONS = { tags: ICONS.tag, tag: ICONS.tag, leaders: ICONS.trophy, top: ICONS.rising, filter: ICONS.funnel, members: ICONS.people, rules: ICONS.scroll, about: ICONS.question, legal: ICONS.scale, published: ICONS.newspaper };
 const countIcon = (letter) => el("span", { class: "icon in-button", text: letter });
 /** A title over a part of the page. */
 const heading = (letter, text, look) => el("div", { class: "heading-row" }, el("span", { class: "icon heading-icon", text: letter }), el("h2", { class: look, text }));
@@ -95,7 +90,13 @@ const nothing = (letter, text) => el("div", { class: "empty" }, el("span", { cla
 function piece(post, part) {
   if (part.href) return el("span", { class: part.type === "link" ? "text-link" : "text-mention", text: part.text, on: { click: () => act.openLink(part.href) } });
   if (part.type === "spoiler" && !part.open) return el("span", { class: "spoiler", text: part.text, on: { click: () => act.showSpoiler(post.id, part.spoiler) } });
-  return el("span", { class: `text-${part.type}`, text: part.text });
+  if (part.type === "note") return el("span", { class: "text-note", text: ` ${part.text} `, title: part.title, on: { click: () => act.pressIn(post.id, part.name) } });
+  if (part.type === "check") {
+    const mark = part.done ? ICONS.boxDone : ICONS.box;
+    if (!post.ticks || part.fixed) return el("span", { class: "tick-fixed", text: mark, title: part.title });
+    return el("span", { class: "tick", text: mark, title: part.title, on: { click: () => act.tickBox(post.id, part.box, !part.done) } });
+  }
+  return el("span", { class: `text-${part.type}`, text: part.text, title: part.title });
 }
 
 const line = (post, parts, look) => el("p", { class: `words ${look}` }, parts.map((part) => piece(post, part)));
@@ -112,11 +113,49 @@ function behind(preview, words) {
     el("div", { class: "box-title" }, countIcon(ICONS.link), found.site), found.title && el("span", { class: "found-title", text: found.title }), found.about && el("p", { class: "small", text: found.about }));
 }
 
-function block(post, { kind, level, text, lines }) {
-  if (kind === "code") return el("div", { class: "code-block" }, el("p", { class: "words code" }, text));
+// ---- Code: public/js/text/code.js
+
+const coloured = ({ look, text }) => el("span", { class: `code-${look || "plain"}`, text });
+
+const codeLine = ({ number, parts }) => el("div", { class: "code-line" },
+  number && el("span", { class: number === "$" || number === " " ? "line-prompt" : "line-number", text: number }),
+  el("p", { class: "words code grow" }, parts.length ? parts.map((part) => coloured(part)) : " "));
+
+function treeRow(post, { key, look, text, space, name, open }) {
+  const said = [key && el("span", { class: "code-keyword", text: `${key}: ` }), el("span", { class: `code-${look}`, text })];
+  return el("div", { class: "code-line" },
+    el("div", { style: { width: space } }),
+    name ? el("button", { class: "tree-row", on: { click: () => act.pressIn(post.id, name) } }, countIcon(open ? ICONS.up : ICONS.down), el("p", { class: "code" }, said))
+      : el("p", { class: "words code tree-leaf grow" }, said));
+}
+
+function codeBlock(post, { info, text, lines, tree, copied }, words) {
+  const showsTree = tree && tree.open;
+  return el("div", { class: "code-block" },
+    el("div", { class: "code-top" },
+      el("span", { class: "code-name grow", text: info }),
+      tree && el("button", { class: `button quiet small-button ${showsTree ? "chosen" : ""}`, "aria-pressed": showsTree ? "true" : "false", on: { click: () => act.pressIn(post.id, tree.name) } }, countIcon(ICONS.tree), words["render.jsonTree"]),
+      el("button", { class: "button quiet small-button", on: { click: () => act.copyCode(text) } }, countIcon(copied ? ICONS.check : ICONS.copy), words[copied ? "render.codeCopied" : "render.copyCode"])),
+    showsTree ? tree.rows.map((row) => treeRow(post, row))
+      : lines ? lines.map((one) => codeLine(one)) : el("p", { class: "words code" }, text));
+}
+
+function details(post, { name, text, open, blocks }, words) {
+  return el("div", { class: "details" },
+    el("button", { class: "details-head", "aria-expanded": open ? "true" : "false", on: { click: () => act.pressIn(post.id, name) } }, countIcon(open ? ICONS.up : ICONS.down), el("span", { class: "grow", text })),
+    open && el("div", { class: "details-inside" }, blocks.map((one) => block(post, one, words))));
+}
+
+function block(post, one, words) {
+  const { kind, level, lines } = one;
+  if (kind === "code") return codeBlock(post, one, words);
+  if (kind === "details") return details(post, one, words);
   if (kind === "heading") return el("h3", { class: `words heading-${level > 2 ? 3 : level}` }, lines[0].map((part) => piece(post, part)));
   if (kind === "list") {
     return el("div", { class: "list" }, lines.map((parts) => el("div", { class: "list-item" }, el("span", { text: "•" }), line(post, parts, "grow"))));
+  }
+  if (kind === "notes") {
+    return el("div", { class: "notes", "aria-label": one.label }, lines.map((parts, index) => el("div", { class: "list-item" }, el("span", { class: "small", text: `${index + 1}.` }), line(post, parts, "small grow"))));
   }
   if (kind === "quote") {
     return el("div", { class: "quote" }, el("div", { class: "quote-strip" }), el("div", { class: "quote-text" }, lines.map((parts) => line(post, parts, ""))));
@@ -125,7 +164,7 @@ function block(post, { kind, level, text, lines }) {
 }
 
 function written(post, words) {
-  const blocks = post.blocks.map((one) => [block(post, one), one.preview && behind(one.preview, words)]);
+  const blocks = post.blocks.map((one) => [block(post, one, words), one.preview && behind(one.preview, words)]);
   if (!post.long) return el("div", { class: "written" }, blocks);
   return el("div", { class: "written" },
     el("div", { class: post.unfolded ? "written" : "written folded" }, blocks),
@@ -816,6 +855,24 @@ const listRows = ({ words, listed }) => [
   listed.hasMore && el("button", { class: "button secondary older", disabled: listed.loadingMore, on: { click: () => act.loadMore() } }, countIcon(ICONS.down), words[listed.loadingMore ? "common.loading" : "longPost.showMore"]),
 ];
 
+/** The rules, the legal pages, about, and a published post: public/js/read/text-views.js. */
+const readingPage = (text, words) => el("article", { class: "card reading" },
+  text.note && note(ICONS.warning, text.note, ""),
+  text.updated && el("p", { class: "muted small", text: text.updated }),
+  text.blocks.map((one) => block(text, one, words)),
+  text.post && el("div", { class: "buttons" }, el("button", { class: "button quiet", on: { click: () => act.openLink(text.post) } }, countIcon(ICONS.chat), words["publishedPage.discussion"])));
+
+/** The rules, the terms and the other pages there's only something to read on. */
+function readerPage(state) {
+  const { words, reader } = state;
+  return [
+    pageTop(state, LIST_ICONS[reader.kind], reader.title),
+    reader.status === "loading" && nothing(ICONS.loader, words["common.loading"]),
+    reader.status === "failed" && el("div", { class: "empty" }, el("span", { class: "icon empty-icon", text: ICONS.warning }), el("p", { class: "center", text: reader.message }), el("button", { class: "button secondary", on: { click: () => act.reload("post") } }, countIcon(ICONS.refresh), words["common.retry"])),
+    reader.empty ? nothing(LIST_ICONS[reader.kind], reader.empty) : reader.text && readingPage(reader.text, words),
+  ];
+}
+
 function listing(state) {
   const { words, listed } = state;
   return [
@@ -896,9 +953,10 @@ function online({ words, online: here }) {
     here.more && el("p", { class: "muted small", text: here.more }));
 }
 
-const footer = ({ words }) => el("div", { class: "footer" },
+const footer = ({ words, can, links }) => el("div", { class: "footer" },
   el("p", { class: "center", text: words["shell.footer"] }),
-  el("div", { class: "footer-links" }, FOOTER.map(({ icon: letter, word, href }) => el("button", { class: "footer-link", on: { click: () => act.openLink(href) } }, countIcon(letter), el("span", { class: "footer-word", text: words[word] })))));
+  el("div", { class: "footer-links" }, links.map(({ name, href }) => el("button", { class: "footer-link", on: { click: () => act.openLink(href) } }, countIcon(FOOTER_ICONS[name]), el("span", { class: "footer-word", text: words[FOOTER_WORDS[name]] }))),
+    can.feed && el("button", { class: "footer-link", title: words["render.copyLink"], on: { click: () => act.copyFeed() } }, countIcon(ICONS.rss), el("span", { class: "footer-word", text: "RSS" }))));
 
 const boardOf = ({ boards, board }) => boards.find(({ id }) => id === board);
 const newPost = ({ words, me, board }, look) => me && el("button", { class: `button primary ${look}`, on: { click: () => act.startPost() } },
@@ -917,6 +975,7 @@ function listName(state) {
 function content(state) {
   const { board, wide } = state;
   if (state.thread || state.profile) return el("div", { class: "column" }, happened(state), state.profile ? memberPage(state) : page(state), footer(state));
+  if (state.reader) return el("div", { class: "column" }, happened(state), readerPage(state), footer(state));
   if (state.search) return el("div", { class: "column" }, happened(state), !wide && [findBox(state), lately(state)], results(state), footer(state));
   if (state.listed) return el("div", { class: "column" }, happened(state), listing(state), footer(state));
   if (state.bell) return el("div", { class: "column" }, happened(state), wide && bellTitle(state, "heading"), notices(state), footer(state));
@@ -953,8 +1012,8 @@ function theme({ words, dark }) {
 }
 
 function sidebar(state) {
-  const { words, boards, board, search, room, can, mine, saved, me, menu, bell, listed } = state;
-  const list = room === "three" || !(state.thread || state.profile);
+  const { words, boards, board, search, room, can, mine, saved, me, menu, bell, listed, reader } = state;
+  const list = !reader && (room === "three" || !(state.thread || state.profile));
   const inFront = !search && !bell && !listed && list;
   return el("div", { class: "side" },
     el("div", { class: "side-top" }, brand(state), findBox(state), lately(state), newPost(state, "")),
@@ -966,7 +1025,7 @@ function sidebar(state) {
       boards.length > 0 && el("p", { class: "side-title", text: words["nav.boards"] }),
       boards.map((one, index) => sideBoard(one, index, inFront && board === one.id)),
       places(state).length > 0 && el("p", { class: "side-title", text: words["nav.browse"] }),
-      places(state).map(({ icon: letter, word, href, kind }) => sideItem(letter, words[word], Boolean(listed && list && listed.kind === kind), href)),
+      places(state).map(({ icon: letter, word, href, kind }) => sideItem(letter, words[word], reader ? reader.kind === kind : Boolean(listed && list && listed.kind === kind), href)),
       state.online && el("div", { class: "side-online" }, online(state))),
     el("div", { class: "side-foot" },
       me ? el("button", { class: menu === "me" ? "side-item side-picked grow" : "side-item grow", on: { click: () => act.toggleMenu("me") } }, avatar(me, "avatar-slip"), el("span", { class: "slip-name", text: me.name }), icon(ICONS.up))
@@ -990,26 +1049,26 @@ function pile(state) {
 }
 
 function desk(state) {
-  const { room, profile } = state;
-  const thread = state.thread || profile;
+  const { room, profile, reader } = state;
+  const thread = state.thread || profile || reader;
   if (room === "two") return el("div", { class: "desk" }, sidebar(state), el("main", { class: "page", "data-place": thread ? state.pagePlace : state.listPlace }, content(state)));
   return el("div", { class: "desk" }, sidebar(state), pile(state),
     el("main", { class: "page", "data-place": thread ? state.pagePlace : "welcome" }, el("div", { class: "column" }, happened(state),
-      profile ? memberPage(state) : thread ? page(state) : el("div", { class: "opening" }, introduction(state), door(state)), footer(state))));
+      reader ? readerPage(state) : profile ? memberPage(state) : thread ? page(state) : el("div", { class: "opening" }, introduction(state), door(state)), footer(state))));
 }
 
 // ---- The phone: a bar at both ends, and sheets from below
 
 function phoneTop(state) {
-  const { words, thread, search, rightToLeft, bell, profile, listed } = state;
-  if (!thread && !profile && !search && !bell && !listed) {
+  const { words, thread, search, rightToLeft, bell, profile, listed, reader } = state;
+  if (!thread && !profile && !reader && !search && !bell && !listed) {
     return el("header", { class: "phone-top" }, brand(state),
       el("div", { class: "grow" }),
       el("button", { class: "top-button", "aria-label": words["shell.search"], on: { click: () => act.startSearch() } }, el("span", { class: "icon top-icon", text: ICONS.magnifier })));
   }
   return el("header", { class: "phone-top" },
     el("button", { class: "top-button", "aria-label": words["common.back"], on: { click: () => act.back() } }, el("span", { class: "icon top-icon", text: rightToLeft ? ICONS.forward : ICONS.back })),
-    el("h2", { class: "phone-title grow", text: listed && !thread && !profile ? listed.title : words[profile ? "common.profile" : thread ? "post.conversationTitle" : bell ? "bell.label" : "shell.search"] }),
+    el("h2", { class: "phone-title grow", text: reader ? reader.title : listed && !thread && !profile ? listed.title : words[profile ? "common.profile" : thread ? "post.conversationTitle" : bell ? "bell.label" : "shell.search"] }),
     thread && thread.post && el("button", { class: "top-button", "aria-label": words["threadActions.more"], on: { click: () => act.openMenu(thread.post.id) } }, el("span", { class: "icon top-icon", text: ICONS.dots })));
 }
 
@@ -1025,7 +1084,7 @@ const barBell = ({ words, unread }, picked) => el("button", { class: picked ? "b
   el("div", { class: "bar-bell" }, el("span", { class: "icon bar-icon", text: ICONS.bell }), unread && el("span", { class: "badge", text: unread.count })), words["shell.alertsShort"]);
 const bar = (state) => {
   const { words, board, search, menu, can, me, mine, saved, bell } = state;
-  const list = !(state.thread || state.profile);
+  const list = !(state.thread || state.profile || state.reader);
   return el("nav", { class: "bar", "aria-label": words["shell.mobileNav"] },
   barItem(ICONS.home, words["shell.home"], board === null && !mine && !saved && list && !search && !bell && !state.listed, HOME),
   el("button", { class: search ? "bar-item bar-picked" : "bar-item", on: { click: () => act.startSearch() } }, el("div", { class: search ? "bar-mark bar-mark-picked" : "bar-mark" }), el("span", { class: "icon bar-icon", text: ICONS.magnifier }), words["shell.search"]),
@@ -1036,8 +1095,8 @@ const bar = (state) => {
 
 const phone = (state) => [
   phoneTop(state),
-  !state.thread && !state.profile && !state.search && !state.bell && !state.listed && state.boards.length > 0 && strip(state),
-  el("main", { class: "page page-narrow", "data-place": state.thread || state.profile ? state.pagePlace : state.listPlace }, content(state)),
+  !state.thread && !state.profile && !state.reader && !state.search && !state.bell && !state.listed && state.boards.length > 0 && strip(state),
+  el("main", { class: "page page-narrow", "data-place": state.thread || state.profile || state.reader ? state.pagePlace : state.listPlace }, content(state)),
   bar(state),
 ];
 

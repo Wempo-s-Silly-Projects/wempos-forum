@@ -40,6 +40,7 @@ use crate::feed::{Feed, FeedPage, FeedRequest, Own, Status};
 use crate::format;
 use crate::keys::Keys;
 use crate::lists::{is_tag, List, ListRequest};
+use crate::markup::tick;
 use crate::member::{is_staff, length, mark, react, vote, Change, Mark, Secret, Seen, To};
 use crate::more::ExtraRequest;
 use crate::picture::{Picture, Raw};
@@ -418,7 +419,11 @@ enum Page {
 impl Page {
     /// It opens beside the list, not instead of it.
     fn is_read(&self) -> bool {
-        matches!(self, Self::Post(_) | Self::Profile(_))
+        match self {
+            Self::Post(_) | Self::Profile(_) => true,
+            Self::List(page) => page.kind.is_text(),
+            _ => false,
+        }
     }
 }
 
@@ -509,6 +514,12 @@ pub struct App {
     online: Option<Vec<Value>>,
     unfolded: HashSet<i64>,
     spoilers: HashMap<i64, Vec<usize>>,
+    /// What's opened or closed inside a post: boxes, footnotes and trees.
+    pressed: HashMap<i64, HashSet<String>>,
+    /// The posts of yours a tick is on its way for.
+    ticking: HashSet<i64>,
+    /// The code that was just copied.
+    copied_code: Option<String>,
     edits: HashMap<i64, Value>,
     /// The one menu that is open.
     menu: Option<String>,
@@ -585,6 +596,9 @@ impl App {
             online: None,
             unfolded: HashSet::new(),
             spoilers: HashMap::new(),
+            pressed: HashMap::new(),
+            ticking: HashSet::new(),
+            copied_code: None,
             edits: HashMap::new(),
             menu: None,
             picture: None,
@@ -857,6 +871,7 @@ impl App {
         }
         self.mention = None;
         self.copied = None;
+        self.copied_code = None;
         self.trouble = None;
         self.said = None;
         let menu = self.menu.take();
@@ -1051,6 +1066,34 @@ impl App {
                     .extend(spoiler.map(|number| number as usize));
                 vec![]
             }
+            ("pressIn", _, Some(id)) => {
+                if let Some(name) = with.get(1).and_then(Value::as_str) {
+                    let pressed = self.pressed.entry(id).or_default();
+                    if !pressed.remove(name) {
+                        pressed.insert(name.to_owned());
+                    }
+                }
+                vec![]
+            }
+            ("tickBox", _, Some(id)) => {
+                let number = with.get(1).and_then(Value::as_f64);
+                let done = with.get(2) == Some(&Value::Bool(true));
+                self.tick_box(id, number, done)
+            }
+            // For a feed reader: the newest posts, or only the open board's.
+            ("copyFeed", ..) => {
+                let board = self.feed.board.as_deref().filter(|_| self.pages.is_empty());
+                let path = board.map_or("/feed.xml".into(), |id| format!("/c/{id}/feed.xml"));
+                self.said = Some(self.words.fill("render.linkCopied", &[]));
+                let link = self.origin.join(&path);
+                link.into_iter()
+                    .map(|link| Step::Copy(link.into()))
+                    .collect()
+            }
+            ("copyCode", Some(code), _) => {
+                self.copied_code = Some(code.to_owned());
+                vec![Step::Copy(code.to_owned())]
+            }
             ("toggleHistory", _, Some(id)) => {
                 if self.edits.remove(&id).is_some() {
                     vec![]
@@ -1140,7 +1183,7 @@ impl App {
         self.pages.iter().rev().take(count)
     }
 
-    /// What's open beside the list: a post or somebody's page.
+    /// What's open beside the list: a post, somebody's page or the rules.
     fn reading(&self, room: Room) -> Option<&Page> {
         self.seen(room).find(|page| page.is_read())
     }
@@ -1270,6 +1313,7 @@ impl App {
                     what: About::Profile,
                 }
             }
+            Some(Page::List(page)) => Ask::List(page.start()),
             _ => return vec![],
         };
         vec![Step::Ask(ask)]
@@ -1282,14 +1326,16 @@ impl App {
                     let asked = page.start().map(Ask::Search);
                     return asked.into_iter().map(Step::Ask).collect();
                 }
-                Page::List(page) => return vec![Step::Ask(Ask::List(page.start()))],
+                Page::List(page) if !page.kind.is_text() => {
+                    return vec![Step::Ask(Ask::List(page.start()))]
+                }
                 Page::Bell(bell) => {
                     if matches!(bell.status, Status::Failed(_)) {
                         bell.status = Status::Loading;
                     }
                     return vec![Step::Ask(Ask::Bell)];
                 }
-                Page::Post(_) | Page::Profile(_) => {}
+                Page::Post(_) | Page::Profile(_) | Page::List(_) => {}
             }
         }
         let mut steps = vec![Step::Ask(Ask::Posts(self.feed.reload()))];
@@ -1447,6 +1493,7 @@ impl App {
         match self.reading(room)? {
             Page::Post(page) => Some(self.post_place(page)),
             Page::Profile(page) => Some(self.profile_place(page)),
+            Page::List(page) => Some(format!("list-{}", page.turn)),
             _ => None,
         }
     }
@@ -1582,7 +1629,7 @@ impl App {
             }
             (Ask::Extra(asked), answer) => self.receive_extra(asked, answer),
             (Ask::TagChoices(post), answer) => self.receive_tag_choices(*post, answer),
-            (Ask::List(request), answer) => self.receive_list(request, answer),
+            (Ask::List(request), answer) => return self.receive_list(request, answer),
             (Ask::Folders, Ok(Answer::Folders(folders))) => self.folders = folders,
             (Ask::Posts(request), answer) => {
                 let page = answer.and_then(|answer| match answer {
@@ -1684,6 +1731,7 @@ impl App {
         self.edits.clear();
         self.unfolded.clear();
         self.spoilers.clear();
+        self.pressed.clear();
         let previews = &mut self.tools.previews;
         previews.retain(|_, preview| !matches!(preview, Preview::Failed));
     }
@@ -1779,6 +1827,7 @@ impl App {
         self.mention = None;
         self.sending.clear();
         self.changing.clear();
+        self.ticking.clear();
         self.tools = Toolbox::default();
         self.wanted.clear();
         self.folders.clear();
@@ -1946,7 +1995,8 @@ impl App {
 
     /// Opens the box to change one of the member's own posts.
     fn edit(&mut self, id: i64) -> Vec<Step> {
-        let Some(body) = self.body_of(id) else {
+        let body = self.body_of(id).filter(|_| !self.ticking.contains(&id));
+        let Some(body) = body else {
             return vec![];
         };
         self.body = body;
@@ -2192,6 +2242,40 @@ impl App {
         vec![Step::Keep, Step::Ask(Ask::Change(change))]
     }
 
+    /// A tick saves the whole text, like an edit does, so the same checks and
+    /// history apply.
+    fn tick_box(&mut self, post: i64, number: Option<f64>, done: bool) -> Vec<Step> {
+        let sending = self.sending.get(&format!("{EDIT}{post}"));
+        let is_changing = sending.is_some_and(|sending| sending.busy);
+        // The page in front is the last one.
+        let shown = self.copies(post).filter(|copy| copy["body"].is_string());
+        let Some(shown) = shown.last().map(|copy| copy.clone()) else {
+            return vec![];
+        };
+        if is_changing || !self.is_own(&shown) {
+            return vec![];
+        }
+        let body = self.body_of(post).unwrap_or_default();
+        if shown["body"] != body.as_str() {
+            // Pressed in an older text: that one must not be saved over the
+            // new one, and the box can be another one by now.
+            for copy in self.copies(post) {
+                copy["body"] = body.as_str().into();
+            }
+            return vec![];
+        }
+        let made = number.and_then(|number| tick(&body, number as usize, done));
+        let Some(body) = made.filter(|_| self.ticking.insert(post)) else {
+            return vec![];
+        };
+        vec![Step::Ask(Ask::Change(Change::Tick { post, body }))]
+    }
+
+    fn is_own(&self, post: &Value) -> bool {
+        let me = self.me.as_ref().map(id_of);
+        me.is_some() && post["author"]["id"].as_i64() == me
+    }
+
     /// The forum took it: the box closes, unless something new is in it by now.
     fn taken(&mut self, name: &str, body: &str, key: &str) -> Vec<Step> {
         self.sending.remove(name);
@@ -2275,6 +2359,20 @@ impl App {
                     }
                     Err(error) => self.not_sent(name, &error),
                 }
+            }
+            Change::Tick { post, body } => {
+                self.ticking.remove(post);
+                match answer {
+                    Ok(answer) => {
+                        self.edits.remove(post);
+                        for copy in self.copies(*post) {
+                            copy["body"] = json!(body);
+                            copy["editedAt"] = answer["editedAt"].clone();
+                        }
+                    }
+                    Err(error) => self.trouble = Some(error.message()),
+                }
+                vec![]
             }
             Change::Report { post, reason } => {
                 let name = format!("{REPORT}{post}");
@@ -2512,6 +2610,11 @@ impl App {
             now: window.now,
             unfolded: self.unfolded.contains(&id),
             opened: self.spoilers.get(&id).map_or(&[], Vec::as_slice),
+            pressed: self.pressed.get(&id),
+            copied: self.copied_code.as_deref(),
+            ticks: self.is_own(post)
+                && !self.ticking.contains(&id)
+                && self.server().has("PATCH /api/posts/{post}"),
             rank,
             history: self.edits.get(&id),
             starter,
@@ -2915,6 +3018,7 @@ impl App {
             "leaderboard": server.has("GET /api/leaderboard"),
             "rules": server.has("GET /api/rules"),
             "tags": server.has("GET /api/tags"),
+            "feed": server.has("GET /feed.xml"),
             "top": self.has_list("/top"),
             "filter": self.has_list("/filter"),
             "members": self.has_list("/users"),
@@ -3159,8 +3263,8 @@ mod tests {
             [Step::Top("post-5-0".into()), Step::Ask(Ask::Thread(5))]
         );
         assert_eq!(
-            browsed(&follow("/rules")),
-            Some("https://forum.example/rules")
+            browsed(&follow("/take-it-down")),
+            Some("https://forum.example/take-it-down")
         );
         assert_eq!(
             browsed(&follow("/c/nope")),
@@ -4114,6 +4218,40 @@ mod tests {
     }
 
     #[test]
+    fn a_tick_never_saves_an_older_text() {
+        let mut app = with_own_post();
+        for copy in app.copies(5) {
+            copy["body"] = json!("[ ] old");
+        }
+        let mut newer = post(5, &[]);
+        newer["body"] = json!("a new line\n[ ] new");
+        newer["editedAt"] = json!("2026-12-30T12:00:00Z");
+        newer["author"] = app.feed.posts[1]["author"].clone();
+        open(&mut app, "/posts/5", newer);
+        let ticked = Change::Tick {
+            post: 5,
+            body: "a new line\n[x] new".into(),
+        };
+        let steps = act(&mut app, "tickBox", json!([5, 0, true]));
+        assert_eq!(steps, [Step::Ask(Ask::Change(ticked))]);
+        assert_eq!(act(&mut app, "edit", json!([5])), [], "one after the other");
+        app.leave(None);
+        assert!(app.ticking.is_empty());
+
+        // The list is the newer one.
+        let mut app = with_own_post();
+        let mut older = post(5, &[]);
+        older["body"] = json!("[ ] old");
+        older["author"] = app.feed.posts[1]["author"].clone();
+        open(&mut app, "/posts/5", older);
+        app.feed.posts[1]["body"] = json!("[ ] first [ ] old");
+        app.feed.posts[1]["editedAt"] = json!("2026-12-30T12:00:00Z");
+        assert_eq!(act(&mut app, "tickBox", json!([5, 0, true])), []);
+        let shown = app.copies(5).last().expect("the page")["body"].clone();
+        assert_eq!(shown, "[ ] first [ ] old", "it shows what's there now");
+    }
+
+    #[test]
     fn a_change_that_fails_behind_your_back_is_said() {
         let mut app = with_own_post();
         act(&mut app, "edit", json!([5]));
@@ -4219,5 +4357,58 @@ mod tests {
         assert_eq!(app.view(&WINDOW)["mine"], true);
         act(&mut app, "openBoard", json!(["help"]));
         assert_eq!(app.view(&WINDOW)["mine"], false);
+    }
+
+    #[test]
+    fn a_box_on_your_own_post_is_ticked_like_an_edit() {
+        let mut app = with_posts(&[5]);
+        let page = "<meta name=\"site-modules-on\" content=\"checklist,footnote\">";
+        app.receive(&Ask::Site, Ok(Answer::Site(Site::read(page))));
+        member(&mut app);
+        let me = app.me.as_ref().map(id_of);
+        let list = json!({ "id": 5, "author": { "id": me, "username": "x" }, "body": "[ ] soup [x] tea", "replyCount": 0 });
+        open(&mut app, "/posts/5", post(5, &[]));
+        for copy in app.copies(5) {
+            *copy = list.clone();
+        }
+        let ticks = |app: &App| app.view(&WINDOW)["thread"]["post"]["ticks"].clone();
+        assert_eq!(ticks(&app), true);
+        assert_eq!(
+            act(&mut app, "tickBox", json!([5, 1, true])),
+            [],
+            "it is already"
+        );
+        let ask = Ask::Change(Change::Tick {
+            post: 5,
+            body: "[x] soup [x] tea".into(),
+        });
+        let steps = act(&mut app, "tickBox", json!([5, 0, true]));
+        assert_eq!(steps, [Step::Ask(ask.clone())]);
+        assert_eq!(ticks(&app), false, "one at a time");
+        assert_eq!(act(&mut app, "tickBox", json!([5, 1, false])), []);
+        app.receive(&ask, Ok(Answer::Changed(json!({ "id": 5 }))));
+        let shown = app.view(&WINDOW)["thread"]["post"].clone();
+        assert_eq!(shown["blocks"][0]["lines"][0][0]["done"], true);
+        assert_eq!(shown["ticks"], true);
+        for copy in app.copies(5) {
+            copy["author"]["id"] = json!(999);
+        }
+        assert_eq!(ticks(&app), false, "somebody else wrote it");
+        assert_eq!(act(&mut app, "tickBox", json!([5, 0, false])), []);
+        act(&mut app, "copyCode", json!(["let a"]));
+        assert_eq!(app.copied_code.as_deref(), Some("let a"));
+    }
+
+    #[test]
+    fn the_address_for_a_feed_reader_is_the_open_boards() {
+        let mut app = with_posts(&[5]);
+        let copied = |app: &mut App| match &act(app, "copyFeed", json!([]))[..] {
+            [Step::Copy(link)] => link.clone(),
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(copied(&mut app), "https://forum.example/feed.xml");
+        assert_eq!(app.view(&WINDOW)["can"]["feed"], true);
+        act(&mut app, "openLink", json!(["/c/help"]));
+        assert_eq!(copied(&mut app), "https://forum.example/c/help/feed.xml");
     }
 }

@@ -440,6 +440,13 @@ precedence = "override"
 SPDX-FileCopyrightText = ["2026 ItsWempo", "2026 Unicode, Inc."]
 SPDX-License-Identifier = "AGPL-3.0-or-later AND Unicode-3.0"
 
+# Prism's grammars as data for the native apps (clients/core/prism.js reads them from public/js/vendor/prism.js).
+[[annotations]]
+path = "clients/core/src/prism.json"
+precedence = "override"
+SPDX-FileCopyrightText = "Lea Verou and PrismJS contributors"
+SPDX-License-Identifier = "MIT"
+
 # Our own drawings for the native apps: the crown and the W on the badge.
 [[annotations]]
 path = ["clients/screens/art/*", "clients/fonts/*.svg"]

@@ -23,9 +23,10 @@
 //! addresses and words as `public/js/read/list-views.js`; where the website
 //! turns to a next page, more comes below what's here.
 
+use jiff::Timestamp;
 use serde_json::{json, Value};
 
-use crate::card::board_label;
+use crate::card::{board_label, filled};
 use crate::error::ForumError;
 use crate::feed::Status;
 use crate::profile::{day_of, excerpt};
@@ -73,7 +74,21 @@ pub enum Kind {
     Top,
     Filter,
     Members,
+    /// Pages with something to read. `wanted` says which of the legal ones, or
+    /// the name of a published post.
+    Rules,
+    About,
+    Legal,
+    Published,
 }
+
+/// The legal pages an app shows itself, and their titles. "take-it-down" has a
+/// form, so that one stays on the website.
+pub const LEGAL: [Choice; 3] = [
+    ("terms", "pages.termsTitle"),
+    ("privacy", "pages.privacyTitle"),
+    ("copyright", "pages.copyrightTitle"),
+];
 
 impl Kind {
     fn name(self) -> &'static str {
@@ -84,7 +99,18 @@ impl Kind {
             Self::Top => "top",
             Self::Filter => "filter",
             Self::Members => "members",
+            Self::Rules => "rules",
+            Self::About => "about",
+            Self::Legal => "legal",
+            Self::Published => "published",
         }
+    }
+
+    pub fn is_text(self) -> bool {
+        matches!(
+            self,
+            Self::Rules | Self::About | Self::Legal | Self::Published
+        )
     }
 
     fn periods(self) -> &'static [Choice] {
@@ -209,6 +235,10 @@ impl List {
         let asked = match self.kind {
             Kind::Tags => return "/tags".into(),
             Kind::Tag => return format!("/tag/{wanted}"),
+            Kind::Rules => return "/rules".into(),
+            Kind::About => return "/about".into(),
+            Kind::Legal => return format!("/{wanted}"),
+            Kind::Published => return format!("/pub/{wanted}"),
             Kind::Leaders => ("/leaderboard", vec![("period", period)]),
             Kind::Top => ("/top", vec![("period", period)]),
             Kind::Filter => ("/filter", vec![("q", wanted)]),
@@ -228,6 +258,10 @@ impl List {
         let whole = match self.kind {
             Kind::Tags => "/api/tags".into(),
             Kind::Tag => format!("/api/tags/{wanted}/posts"),
+            Kind::Rules => "/api/rules".into(),
+            Kind::About => "/api/about".into(),
+            Kind::Legal => format!("/api/legal/{wanted}"),
+            Kind::Published => format!("/api/published-pages/{wanted}"),
             // Without points there's only one board.
             Kind::Leaders if !self.has_points => "/api/leaderboard".into(),
             Kind::Leaders => address("/api/leaderboard", &[("period", self.period)]),
@@ -320,6 +354,7 @@ impl List {
                 let board = found.pointer_mut(&format!("/{board}/leaderboard"));
                 board.map(Value::take).unwrap_or_default()
             }
+            Kind::Rules | Kind::About | Kind::Legal | Kind::Published => Value::Null,
         };
         // Somebody can move to the next page in between.
         if let Value::Array(rows) = rows {
@@ -360,6 +395,21 @@ impl List {
             Kind::Top => "app.pageTop",
             Kind::Filter => "app.pageFilter",
             Kind::Members => "app.pageUsers",
+            Kind::Rules => "pages.rulesTitle",
+            Kind::About => {
+                let name = self.found["name"].as_str().unwrap_or_default();
+                return words.fill("about.title", &[("name", name)]);
+            }
+            Kind::Legal => {
+                let known = LEGAL.iter().find(|(name, _)| *name == self.wanted);
+                known.map_or(LEGAL[0].1, |(_, title)| title)
+            }
+            Kind::Published => {
+                let by = self.found["page"]["author"]["username"].as_str();
+                return by.map_or_else(String::new, |name| {
+                    words.fill("publishedPage.byline", &[("name", name)])
+                });
+            }
         };
         words.fill(key, &[])
     }
@@ -439,6 +489,87 @@ impl List {
         })
     }
 
+    /// A page to read. `read` makes blocks of what somebody wrote.
+    pub fn text_page(&self, words: &Words, read: impl Fn(&str) -> Value) -> Value {
+        let found = &self.found;
+        let say = |key: &str, values: &[(&str, &str)]| words.fill(key, values);
+        let own = |kind: &str, lines: Vec<Vec<Value>>| json!({ "kind": kind, "level": 2, "lines": lines });
+        let part = |text: String| json!({ "type": "text", "text": text });
+        let updated = |day: String| say("pages.rulesUpdated", &[("date", &day)]);
+        let body = |value: &Value| read(value.as_str().unwrap_or_default());
+        let (blocks, note, updated) = match self.kind {
+            Kind::Rules => {
+                let at = found["updatedAt"].as_str();
+                let at: Option<Timestamp> = at.and_then(|at| at.parse().ok());
+                let updated = at.map(|at| updated(words.full(at)));
+                (body(&found["rules"]), None, updated)
+            }
+            Kind::Legal => {
+                let day = format!(
+                    "{}T00:00:00Z",
+                    found["updated"].as_str().unwrap_or_default()
+                );
+                let day = day.parse().ok().map(|day| updated(words.on_day(day)));
+                let note = say("pages.legalDraft", &[]);
+                (body(&found["body"]), Some(note), day)
+            }
+            Kind::Published => (body(&found["page"]["body"]), None, None),
+            _ => {
+                let about = found["description"].as_str().unwrap_or_default().trim();
+                let staff = found["staff"].as_array().into_iter().flatten();
+                let staff = staff.filter_map(|one| {
+                    let name = one["username"].as_str()?;
+                    let role = match one["role"].as_str() {
+                        Some("owner") => say("profile.roleOwner", &[]),
+                        Some("admin") => say("profile.roleAdmin", &[]),
+                        _ => String::new(),
+                    };
+                    let who = json!({ "type": "mention", "text": name, "href": format!("/users/{name}") });
+                    Some(vec![who, part(format!(" {role}"))])
+                });
+                let staff: Vec<_> = staff.collect();
+                let stats = &found["stats"];
+                let count = |name: &str| words.number(stats[name].as_i64().unwrap_or_default(), 1);
+                let line = |key: &str, total: &str, week: &str| {
+                    let values = [("total", count(total)), ("week", count(week))];
+                    vec![part(say(
+                        key,
+                        &values
+                            .each_ref()
+                            .map(|(name, value)| (*name, value.as_str())),
+                    ))]
+                };
+                let staff = if staff.is_empty() {
+                    own("paragraph", vec![vec![part(say("about.staffNone", &[]))]])
+                } else {
+                    own("list", staff)
+                };
+                let numbers = vec![
+                    line("about.statPosts", "topics", "topicsWeek"),
+                    line("about.statReplies", "replies", "repliesWeek"),
+                    line("about.statMembers", "members", ""),
+                ];
+                let title = |key: &str| own("heading", vec![vec![part(say(key, &[]))]]);
+                let mut all = vec![
+                    title("about.staffTitle"),
+                    staff,
+                    title("about.statsTitle"),
+                    own("list", numbers),
+                ];
+                if !about.is_empty() {
+                    all.insert(0, own("paragraph", vec![vec![part(about.to_owned())]]));
+                }
+                (all.into(), None, None)
+            }
+        };
+        json!({
+            "blocks": blocks,
+            "note": note,
+            "updated": updated,
+            "post": found["page"]["postId"].as_i64().map(|id| format!("/posts/{id}")),
+        })
+    }
+
     /// `members`: the forum has a list of all of them to go to.
     pub fn view(&self, words: &Words, members: bool) -> Value {
         let (status, message) = self.status.said();
@@ -465,7 +596,13 @@ impl List {
             Kind::Tag => "tags.empty",
             Kind::Leaders => "pages.leaderboardEmpty",
             Kind::Members => "userDirectory.empty",
-            Kind::Top | Kind::Filter => "userSummary.empty",
+            Kind::Rules => "pages.rulesEmpty",
+            _ => "userSummary.empty",
+        };
+        let is_empty = if self.kind.is_text() {
+            self.kind == Kind::Rules && filled(&self.found["rules"]).is_none()
+        } else {
+            self.rows.is_empty()
         };
         let find = match self.kind {
             Kind::Filter => Some(("filter.inputLabel", "common.search", FILTER_MOST)),
@@ -505,7 +642,7 @@ impl List {
             "tags": tags,
             "posts": posts,
             "people": people,
-            "empty": self.rows.is_empty().then(|| say(empty)),
+            "empty": is_empty.then(|| say(empty)),
             "members": members && self.kind == Kind::Leaders,
             "hasMore": self.more.is_some(),
             "loadingMore": self.loading_more,

@@ -232,3 +232,26 @@ it("what the owner can switch on for a post", () => {
   assert.match(said.tagging, /tags \(up to 3\).*soup.*stairs.*houseplants.*save/s);
   assert.equal(does(drawn.thread, "sortByVotes") + does(drawn.thread, "reactWith"), 0, "off until the owner wants it");
 });
+
+it("what somebody can write in a post", () => {
+  const pressed = (tree, name) => find(tree, ({ on }) => on.click?.some((call) => call.do === name));
+  const { marked } = drawn;
+  assert.match(said.marked, /trip.* 1 .*on .*2027.*soup.* 2 /s);
+  assert.deepEqual(pressed(marked, "tickBox").map(({ on }) => on.click[0].with), [[2, 0, false], [2, 1, true]], "a big X stays");
+  assert.equal(find(marked, ({ props }) => props.class === "tick-fixed").length, 1);
+  assert.match(said.marked, /the script.*how many snacks.*a surprise.*soup\.txt.*1\..*nobody.*2\..*not .*in a bag/s);
+  assert.doesNotMatch(said.marked, /nothing here/, "still closed");
+  assert.deepEqual(find(marked, ({ props }) => props.class === "line-number").map(words).slice(0, 5), ["1", "2", "3", "4", "5"]);
+  const looks = (tree, look) => find(tree, ({ props }) => props.class === `code-${look}`).map(words);
+  assert.deepEqual([looks(marked, "keyword").slice(0, 2), looks(marked, "comment")], [["const", "if"], ["// how many snacks"]]);
+  assert.deepEqual(pressed(marked, "copyCode").map(({ on }) => on.click[0].with[0].slice(0, 9)), ["// how ma", "ls snacks", "{\n  \"snac"]);
+  assert.match(said.bigMarked, /\(nobody else will\).*nothing here.*tree view.*snacks: {2}Array\[2\].*"more soup".*enough: {2}false/s);
+});
+
+it("the rules, the terms and who runs the forum are pages in the app", () => {
+  assert.match(said.rules, /forum rules.*last updated.*2026.*the short one.*the soup people.*no spam/s);
+  assert.match(said.terms, /heads up: this is a draft.*made-up terms/s);
+  assert.match(said.aboutForum, /a forum about stairs and soup.*mossgoblin42.*pixelpickle/s);
+  const feeds = (tree) => find(tree, ({ on }) => on.click?.some((call) => call.do === "copyFeed")).map(words);
+  assert.equal(feeds(drawn.latest ?? drawn.phone ?? drawn.guest)[0]?.trim().endsWith("RSS"), true);
+});

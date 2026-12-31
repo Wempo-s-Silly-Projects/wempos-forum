@@ -236,7 +236,7 @@ impl Words {
             .collect()
     }
 
-    fn number(&self, number: i64, digits: usize) -> String {
+    pub fn number(&self, number: i64, digits: usize) -> String {
         let own: Vec<char> = self.language.times.digits.chars().collect();
         format!("{number:0digits$}")
             .chars()
@@ -252,7 +252,11 @@ impl Words {
     }
 
     fn date(&self, months: &[String], when: Timestamp) -> String {
-        let local = when.to_zoned(self.zone.clone());
+        self.date_in(months, when, &self.zone)
+    }
+
+    fn date_in(&self, months: &[String], when: Timestamp, zone: &TimeZone) -> String {
+        let local = when.to_zoned(zone.clone());
         let (year, month, day) = (
             i64::from(local.year()),
             i64::from(local.month()),
@@ -308,6 +312,11 @@ impl Words {
         self.date(&self.language.times.date, then)
     }
 
+    /// The date on its own, for a day that's the same everywhere.
+    pub fn on_day(&self, then: Timestamp) -> String {
+        self.date_in(&self.language.times.date, then, &TimeZone::UTC)
+    }
+
     /// "3d 2h 14m" until then. Zeroes in front are left out, the minutes never are.
     pub fn left(&self, end: Timestamp, now: Timestamp) -> String {
         let all = (end.as_millisecond() - now.as_millisecond()).max(0) / 60_000;
@@ -324,11 +333,11 @@ impl Words {
         })
     }
 
-    /// The whole date and time.
     pub fn zone(&self) -> &TimeZone {
         &self.zone
     }
 
+    /// The whole date and time.
     pub fn full(&self, then: Timestamp) -> String {
         self.date(&self.language.times.full, then)
     }

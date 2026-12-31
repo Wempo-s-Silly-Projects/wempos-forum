@@ -22,16 +22,17 @@
 //! and mark the website shows on a card, decided by the same rules as
 //! `public/js/read/post-card.js`, `people.js` and `poll-block.js` there.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use jiff::Timestamp;
 use reqwest::Url;
 use serde_json::{json, Value};
 
 use crate::drawing::drawing;
+use crate::markup::{checklist_marks, Markup};
 use crate::more::safe_link;
 use crate::site::Site;
-use crate::text::{is_long, mask_spoilers, one_line, read, Reading};
+use crate::text::{is_long, mask_spoilers, one_line, read_with_boxes, Reading};
 use crate::words::Words;
 
 /// Every board and the start of its texts, in the website's order.
@@ -60,6 +61,12 @@ pub struct Look<'a> {
     pub now: Timestamp,
     pub unfolded: bool,
     pub opened: &'a [usize],
+    /// The boxes, footnotes and trees in it the reader opened or closed.
+    pub pressed: Option<&'a HashSet<String>>,
+    /// The code that was just copied.
+    pub copied: Option<&'a str>,
+    /// The reader wrote it, and may tick the boxes in it.
+    pub ticks: bool,
     /// Its place on the ideas board, from 1 on.
     pub rank: Option<usize>,
     /// Its earlier versions, once the reader asked for them.
@@ -132,7 +139,7 @@ fn whole(value: &Value) -> u64 {
     value.as_u64().unwrap_or_default()
 }
 
-fn filled(value: &Value) -> Option<&str> {
+pub(crate) fn filled(value: &Value) -> Option<&str> {
     value.as_str().filter(|text| !text.is_empty())
 }
 
@@ -359,6 +366,10 @@ pub fn card(post: &Value, look: &Look) -> Value {
         hashtags: look.site.opted_in("hashtags"),
         board: Some(&board_name),
         opened: look.opened,
+        markup: Markup::of(look.site),
+        words: Some(look.words),
+        pressed: look.pressed,
+        copied: look.copied,
     };
     let [likes, dislikes, views] =
         ["likeCount", "dislikeCount", "viewCount"].map(|name| post[name].as_u64());
@@ -367,7 +378,9 @@ pub fn card(post: &Value, look: &Look) -> Value {
     let decided = post["suggestionStatus"]
         .as_str()
         .filter(|_| post["board"] == "suggestions");
-    let mut blocks = read(body, reading);
+    let (mut blocks, boxes) = read_with_boxes(body, reading);
+    // Something odd in the text: better no ticking than the wrong box.
+    let ticks = look.ticks && boxes > 0 && checklist_marks(body).len() == boxes;
     add_previews(&mut blocks, look);
     let said = gist(&blocks);
     let question = post["poll"]["question"].as_str().unwrap_or_default();
@@ -388,6 +401,7 @@ pub fn card(post: &Value, look: &Look) -> Value {
         "featured": featured(post, look.site),
         "notice": notice(post, look.words),
         "blocks": blocks,
+        "ticks": ticks,
         // Only a list folds a long post, and only a list brings the newest replies.
         "long": post["latestReplies"].is_array() && is_long(body),
         "inReplyTo": in_reply_to(post, look.words),
@@ -415,9 +429,12 @@ fn gist(blocks: &Value) -> String {
                 .as_array()
                 .into_iter()
                 .flatten()
+                .filter(|part| part["type"] != "note" && part["type"] != "aside")
                 .map(|part| &part["text"])
                 .chain([&Value::Null])
         });
+        // The footnotes are for whoever reads all of it.
+        let parts = parts.filter(|_| block["kind"] != "notes");
         std::iter::once(&block["text"]).chain(parts)
     });
     // An empty text stands between two lines.
@@ -442,6 +459,9 @@ mod tests {
             now: "2026-12-30T12:00:00Z".parse().expect("a time"),
             unfolded: false,
             opened: &[],
+            pressed: None,
+            copied: None,
+            ticks: false,
             rank: None,
             history: None,
             starter: Some(3),

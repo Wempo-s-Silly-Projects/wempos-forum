@@ -70,6 +70,11 @@ impl Site {
         self.settings[setting].as_f64().unwrap_or_default()
     }
 
+    /// A yes-or-no setting that's off until the owner switches it on.
+    pub fn switched_on(&self, setting: &str) -> bool {
+        self.settings[setting] == true
+    }
+
     /// A text the owner changed; an empty one counts too.
     pub fn changed(&self, setting: &str) -> Option<&str> {
         self.settings[setting].as_str()

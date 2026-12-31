@@ -1,11 +1,12 @@
 {
+  "marked": "packing for the trip^[nobody else will] on [date=2027-01-09 time=18:00 timezone=\"Europe/Paris\"]. bring soup[^soup]!\n\n- [x] the hat\n- [ ] snacks\n- [X] the duck\n\n[details=\"the script\" open]\n```js\n// how many snacks\nconst snacks = 3;\nif (snacks < 2) {\n  throw new Error(\"soup?\");\n}\n```\n[/details]\n[details=a surprise]\nnothing here\n[/details]\n```console\n$ ls snacks\nsoup.txt\n```\n```json\n{\n  \"snacks\": [\"soup\", \"more soup\"],\n  \"enough\": false\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n}\n```\n[^soup]: **not** in a bag",
   "about": "Made-up posts that use everything a card can show. clients/core/examples/show_posts.rs turns them into posts.example.json.",
   "me": { "id": 9, "username": "pixelpickle", "role": "admin", "avatarUrl": null, "unreadNotifications": 2 },
   "now": "2026-12-30T23:30:00Z",
   "facts": {
     "app-build": "5.3XTENDED@1a2b3c4",
     "site-name": "Demo forum",
-    "site-modules-off": "about",
+    "site-modules-off": "search",
     "site-modules-on": "hashtags,top-lists,list-filter,user-directory,discourse-gamification,featured-link,discourse-cakeday,suggested-topics,composer-messages,topic-templates,discourse-templates,user-summary,user-fields,user-card",
     "site-settings": "{\"canned_replies_groups\": \"members\", \"global_notice\": \"snack night is on friday, bring snacks\", \"topic_views_heat_low\": 20, \"topic_views_heat_medium\": 100, \"topic_views_heat_high\": 500, \"topic_post_like_heat_low\": 0.5, \"topic_post_like_heat_medium\": 1, \"topic_post_like_heat_high\": 2}"
   },
@@ -742,6 +743,9 @@
   "published": { "slug": "what-s-for-lunch", "canPublish": true },
   "folders": [{ "id": 1, "name": "soup research" }, { "id": 2, "name": "stairs" }],
   "lists": {
+    "rules": { "rules": "## the short one\n\nbe nice. yes, also to **the soup people**.\n\n- no spam\n- no being mean", "updatedAt": "2026-12-28T10:00:00Z" },
+    "legal": { "body": "## made-up terms\n\nthis page is only here to try the app.", "updated": "2026-12-20" },
+    "about": { "description": "a forum about stairs and soup.", "staff": [{ "username": "mossgoblin42", "role": "owner" }, { "username": "pixelpickle", "role": "admin" }], "stats": { "topics": 1200, "topicsWeek": 12, "replies": 9000, "repliesWeek": 80, "members": 340, "membersWeek": 4 } },
     "tags": { "tags": [{ "id": 1, "slug": "soup", "label": "soup" }, { "id": 2, "slug": "stairs", "label": "stairs" }, { "id": 3, "slug": "houseplants", "label": "houseplants" }] },
     "tag": { "tag": { "label": "soup" }, "nextBefore": 4, "threads": [
       { "id": 2, "excerpt": "soup or sandwich? ||the soup all along||", "board": "general", "authorName": "mossgoblin42", "replyCount": 8, "createdAt": "2026-12-29T10:00:00Z" },
