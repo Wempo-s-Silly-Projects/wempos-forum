@@ -37,6 +37,7 @@ import { randomToken } from "../core/crypto.js";
 import { db, nowSeconds, parsedRow, saveSettingRow, scalar, wroteRow } from "../core/db.js";
 import { HttpError, json, readJson, securityHeaders } from "../core/http.js";
 import { routesFrom } from "../core/routes.js";
+import { configuredOrigin } from "../core/site.js";
 import { secondsUntilUtcMidnight, utcDay } from "../core/utc-day.js";
 import { fetchOutside } from "../link-preview.js";
 import { readCapped } from "./drain.js";
@@ -115,12 +116,17 @@ export function crawlBase(typed) {
   return url.origin + folder;
 }
 
+/** This forum's own hosts, the admin one too: it never crawls itself. */
+const isOwnAddress = (address, request, env) => [request.url, configuredOrigin(env.SITE_ORIGIN), configuredOrigin(env.ADMIN_ORIGIN)]
+  .some((own) => own && isSameHost(own, address));
+
 const fileName = (code) => `${code}.txt`;
 
 async function start(request, env) {
   const { user } = await startOwnerWrite(request, env, "crawl");
   const { address, consent } = await readJson(request);
-  const base = crawlBase(address) ?? refuse(400, "import_crawl_address", SAYS.address);
+  const base = crawlBase(address);
+  if (!base || isOwnAddress(base, request, env)) refuse(400, "import_crawl_address", SAYS.address);
   requireForumConsent(consent);
   const had = await readPermit(env, user);
   // Asking again for the same forum keeps the code: it may be up already.
