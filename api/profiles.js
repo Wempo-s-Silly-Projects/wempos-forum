@@ -39,6 +39,7 @@ import {
 } from "./core/shapers.js";
 import { normalizeBodyText } from "./core/text.js";
 import { banFilterSql, publicChainSql } from "./core/visibility.js";
+import { asleepById, asleepByName } from "./packed/members.js";
 import { applyWordFilter, containsFilteredWord, normalizeUsernameForFilter } from "./filter.js";
 import { deskFilterWords, filterWords } from "./filterstore.js";
 import { scopeProfileCss } from "./profile-css.js";
@@ -142,6 +143,16 @@ async function fullProfile(env, user, viewer) {
   };
 }
 
+// An old member who was never here yet (api/packed): what fullProfile says of
+// an account nobody touched. The old forum's count doesn't tell posts from
+// replies. Nobody blocked or banned is ever here, because both wake a member.
+const asleepProfile = ({ id, name, joined, posts }) => ({
+  id, username: name, role: publicRole("member"), postsCount: posts, repliesCount: 0, earlyV2: false,
+  isNew: joined > nowSeconds() - NEW_MEMBER_WINDOW_SECONDS, joinedAt: iso(joined), profileAccent: "", bannerColor: "", bannerText: "", flair: "", customCss: "",
+  bio: "", pronouns: "", pinnedThread: null, status: null, profileHeader: "", socials: socialsFromRow({}), polytoriaUsername: null, avatarUrl: null,
+  banned: false, banExpiresAt: null,
+});
+
 async function readProfile(request, env, encodedName) {
   let username;
   try {
@@ -150,7 +161,11 @@ async function readProfile(request, env, encodedName) {
     throw new HttpError(404, NO_MEMBER);
   }
   const user = await userByUsernameKey(env, username.toLowerCase());
-  if (!user) throw new HttpError(404, NO_MEMBER);
+  if (!user) {
+    const asleep = await asleepByName(env, username);
+    if (!asleep) throw new HttpError(404, NO_MEMBER);
+    return json(asleepProfile(asleep));
+  }
   const viewer = (await readSession(request, env))?.user ?? null;
   if (await blockedFrom(env, viewer, Number(user.id))) return json(blockedProfile(user));
   if (await profileHiddenFrom(env, viewer, user.id)) return json(hiddenProfile(user));
@@ -161,7 +176,12 @@ async function readProfile(request, env, encodedName) {
 // too, and none while the member is banned.
 async function readProfileThreads(request, env, authorId) {
   const member = await db(env).prepare("SELECT id FROM users WHERE id = ? LIMIT 1").bind(authorId).first();
-  if (!member) throw new HttpError(404, NO_MEMBER);
+  if (!member) {
+    const asleep = await asleepById(env, authorId);
+    if (!asleep) throw new HttpError(404, NO_MEMBER);
+    // Packs can't be asked who wrote what without opening them all.
+    return json({ threads: [], postsCount: asleep.posts });
+  }
   const viewer = (await readSession(request, env))?.user ?? null;
   if (await blockedFrom(env, viewer, authorId)) throw new HttpError(403, "those posts aren't available.");
   if (await profileHiddenFrom(env, viewer, authorId)) return json({ threads: [] });

@@ -62,7 +62,7 @@ const parsePlace = (text) => {
 export const hasSealedWork = (keepGoing) => parsePlace(keepGoing).sealed !== undefined;
 
 /** Gives this old member their account, with the password they just typed. */
-async function takeOver(env, id, password) {
+export async function takeOver(env, id, password) {
   await wakeMembers(env, [id]);
   const { salt, hash, version } = await hashPassword(password, env.PASSWORD_PEPPER);
   const saved = await db(env).prepare("UPDATE users SET password_salt = ?, password_hash = ?, password_version = ? WHERE id = ? AND role = 'member' AND password_hash = ?")

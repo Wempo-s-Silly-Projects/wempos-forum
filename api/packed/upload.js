@@ -24,7 +24,7 @@
 // requests. Nobody sees anything until the owner's browser says it is complete.
 //
 //   POST /api/admin/import/packed/start    { source, communityName, oldSiteUrl?, fileBytes, consent }
-//   POST /api/admin/import/packed/names    { names }          the ones that can't be had
+//   POST /api/admin/import/packed/names    { names }          the ones that can't be had, and `unchecked` to ask again
 //   POST /api/admin/import/packed/reserve  { id, posts, members, places }
 //   PUT  /api/admin/import/packed/rows?id=&table=              [[...], ...]
 //   POST /api/admin/import/packed/open     { id, summary, pinned }
@@ -42,6 +42,7 @@ import { startOwnerWrite } from "../import/owner.js";
 import { refuse, refuseActive, refuseState, refuseSummary } from "../import/refusals.js";
 import { listOf } from "../import/source.js";
 import { readStart } from "../import/uploads.js";
+import { namesInPacks } from "./members.js";
 import { bytesFromHex, forgetPackedForums } from "./store.js";
 import { sealSecrets } from "./secrets.js";
 import { wakePinned } from "./wake.js";
@@ -88,7 +89,10 @@ async function names(request, env) {
   }
   const taken = new Set((await rows(db(env).prepare("SELECT username_key FROM users WHERE username_key IN (SELECT lower(value) FROM json_each(?))")
     .bind(JSON.stringify(asked)))).map((row) => row.username_key));
-  return json({ refused: asked.filter((name) => taken.has(name.toLowerCase()) || isAiAgentLookalike(name)) });
+  const isRefused = (name) => taken.has(name.toLowerCase()) || isAiAgentLookalike(name);
+  const packed = await namesInPacks(env, asked.filter((name) => !isRefused(name)));
+  const unchecked = asked.filter((name) => packed.unchecked.has(name.toLowerCase()));
+  return json({ refused: asked.filter((name) => isRefused(name) || packed.taken.has(name.toLowerCase())), ...(unchecked.length ? { unchecked } : {}) });
 }
 
 /** A tag per old place, shared by places with the same name, until the forum's tags are full. */
