@@ -50,7 +50,7 @@ export const silence = {
       load: () => api(SILENCE),
       rows: ({ silences }, { change }) => list(silences).map(({ userId, username, expiresAt }) => el("li", { class: "silence-row" },
         `${username} · ${t("staffTools.until", { date: expiresAt.slice(0, 16).replace("T", " ") })}`,
-        button(t("staffTools.lift"), change(() => api(`${SILENCE}/${userId}`, { method: "DELETE" })), "button button-quiet"))),
+        button(t("staffTools.lift"), "undo-2", change(() => api(`${SILENCE}/${userId}`, { method: "DELETE" })), "button button-quiet"))),
       none: t("staffTools.none"),
       failed: FAILED,
       first,
@@ -68,7 +68,7 @@ export function postNumbers(text) {
 
 function oneShotForm(name, fields, buttons, send) {
   const status = statusLine("muted");
-  const made = el("form", { class: name }, fields, buttons, status);
+  const made = el("form", { class: `${name} quick-form` }, fields, buttons, status);
   const run = async (task) => {
     for (const each of buttons) each.disabled = true;
     try {
@@ -81,7 +81,7 @@ function oneShotForm(name, fields, buttons, send) {
   onSubmit(made, () => run(send));
   return { made, run };
 }
-const submit = (label) => el("button", { type: "submit", class: "button", text: t(label) });
+const submit = (label, picture) => el("button", { type: "submit", class: "button button-primary", icon: picture, text: t(label) });
 
 export const bulkActions = {
   load: async () => null,
@@ -94,8 +94,8 @@ export const bulkActions = {
       const answer = await api(path, { method: "POST", body: { ids: numbers, ...rest } });
       return t("staffTools.bulkDone", { count: answer[done] ?? 0, skipped: answer.skipped ?? 0 });
     };
-    const restore = button(t("staffTools.restore"), () => run(() => change("/api/admin/posts/unhide", {}, "restored")), "button button-quiet");
-    const { made, run } = oneShotForm("bulk-panel", [ids, reason], [submit("staffTools.hide"), restore],
+    const restore = button(t("staffTools.restore"), "undo-2", () => run(() => change("/api/admin/posts/unhide", {}, "restored")), "button button-quiet");
+    const { made, run } = oneShotForm("bulk-panel", [ids, reason], [submit("staffTools.hide", "eye-off"), restore],
       () => change("/api/admin/bulk-hide", { reason: reason.value }, "hidden"));
     return made;
   },
@@ -107,7 +107,7 @@ export const moveReply = {
     const [reply, root] = [["move-reply", "staffTools.replyId"], ["move-root", "staffTools.rootId"]]
       .map(([name, label]) => quietInput(name, label, { type: "number", required: true }));
     const reason = quietInput("move-reason", "staffTools.reason", REASON);
-    return oneShotForm("move-panel", [reply, root, reason], [submit("staffTools.move")], async () => {
+    return oneShotForm("move-panel", [reply, root, reason], [submit("staffTools.move", "arrow-right")], async () => {
       await api("/api/admin/move-reply", { method: "POST", body: { replyId: Number(reply.value), rootId: Number(root.value), reason: reason.value } });
       return t("staffTools.moved");
     }).made;

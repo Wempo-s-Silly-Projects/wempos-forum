@@ -112,7 +112,7 @@ function addSubReplies(page, parent, fresh) {
   const id = cardId(parent);
   let button = parent.querySelector("[data-action='expand-sub-replies']");
   if (!button) {
-    button = el("button", { type: "button", class: "button button-quiet", "aria-expanded": "false", data: { action: "expand-sub-replies", postId: id } });
+    button = el("button", { type: "button", class: "button button-quiet", icon: "messages-square", "aria-expanded": "false", data: { action: "expand-sub-replies", postId: id } });
     const [row, more] = [parent.querySelector(":scope > .post-actions"), parent.querySelector(":scope > .post-actions > .post-more")];
     row.insertBefore(button, more);
   }

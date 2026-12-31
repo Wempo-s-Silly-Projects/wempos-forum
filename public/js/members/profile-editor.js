@@ -85,8 +85,8 @@ const cssEditor = (css) => el("div", { class: "css-editor" },
   el("label", { class: "css-editor-label", for: "profile-css-input", text: t("profileEditor.cssLabel") }),
   el("textarea", { id: "profile-css-input", class: "css-editor-input", data: { cssInput: "true" }, maxlength: 20_000, rows: 6, placeholder: t("profileEditor.cssPlaceholder"), value: css ?? "" }),
   el("p", { class: "form-note", text: t("profileEditor.cssNote") }),
-  actionButton("save-profile-css", t("profileEditor.cssSave"), "button"),
-  actionButton("clear-profile-css", t("profileEditor.cssRemove"), "button button-quiet"));
+  actionButton("save-profile-css", t("profileEditor.cssSave"), "button button-primary", { icon: "save" }),
+  actionButton("clear-profile-css", t("profileEditor.cssRemove"), "button button-quiet", { icon: "trash" }));
 
 function accentPicker(now) {
   const swatch = ([name, hex, key]) => {
@@ -117,7 +117,7 @@ const headerPicker = (now) => el("div", { class: "profile2-header-picker" },
   }, HEADERS.map(([value, key]) => el("option", { value, text: t(`profile2.${key}`) }))));
 
 export function editorPanel(profile) {
-  const box = panel(t("profileEditor.title"), "", mainForm(profile), cssEditor(profile.customCssRaw),
+  const box = panel({ icon: "pen", text: t("profileEditor.title") }, "", mainForm(profile), cssEditor(profile.customCssRaw),
     accentPicker((profile.profileAccent ?? "").toLowerCase()), headerPicker(profile.profileHeader ?? ""));
   box.classList.add("profile-editor-panel");
   import("./profile-colours.js").then(({ improveColours }) => improveColours(box)).catch((error) => console.warn("No colour picker:", error));
@@ -130,13 +130,13 @@ export function statusPanel({ status }) {
     inputField({ id: "status-text", name: "statusText", label: t("status.textLabel"), maxlength: 60, value: status?.text ?? "" }),
     selectField({ id: "status-expiry", name: "statusExpiry", label: t("status.expiryLabel"), options: Object.entries(EXPIRY).map(([value, key]) => ({ value, label: t(`status.${key}`) })) }),
     el("div", { class: "form-actions" }, submitButton(t("status.save")),
-      status && actionButton("profile-status-clear", t("status.clear"), "button button-quiet status-clear")),
+      status && actionButton("profile-status-clear", t("status.clear"), "button button-quiet status-clear", { icon: "x" })),
   ]);
   box.classList.add("profile-status-form");
-  return panel(t("status.label"), "", box);
+  return panel({ icon: "smile", text: t("status.label") }, "", box);
 }
 
-export const picturePanel = () => panel(t("profile.pictureTitle"), t("profile.pictureNote"), form("avatar", [
+export const picturePanel = () => panel({ icon: "image", text: t("profile.pictureTitle") }, t("profile.pictureNote"), form("avatar", [
   inputField({ id: "profile-avatar", name: "avatar", label: t("profile.pictureLabel"), type: "file", accept: PICTURE_TYPES.join(","), required: true }),
 ], t("profile.uploadPicture")));
 

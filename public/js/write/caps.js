@@ -60,7 +60,7 @@ export function capsNote(field) {
   let before = null;
   let ours = false;
   const text = el("span", { class: "caps-guard-text" });
-  const button = (name, click) => el("button", { type: "button", class: `button button-quiet caps-guard-${name}`, text: t(`capsGuard.${name}`), on: { click } });
+  const button = (name, picture, click) => el("button", { type: "button", class: `button button-quiet caps-guard-${name}`, icon: picture, text: t(`capsGuard.${name}`), on: { click } });
 
   function change(value, undoTo) {
     ours = true;
@@ -70,8 +70,8 @@ export function capsNote(field) {
     paint();
     field.focus();
   }
-  const fix = button("fix", () => change(sentenceCase(field.value), field.value));
-  const undo = button("undo", () => change(before, null));
+  const fix = button("fix", "type", () => change(sentenceCase(field.value), field.value));
+  const undo = button("undo", "undo-2", () => change(before, null));
   const note = el("div", { class: "caps-guard", role: "status", hidden: true }, text, fix, undo);
 
   function paint() {

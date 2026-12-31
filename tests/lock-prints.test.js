@@ -121,6 +121,14 @@ test("a package nobody asked for by name is known by every version there is", ()
   assert.notEqual(before.anywhere("not-there"), lockOf(`${LOCK}\n  not-there@1.0.0: {}\n`).anywhere("not-there"));
 });
 
+test("a package known by a second name changes with the package behind it", () => {
+  assert.notEqual(lockOf(LOCK).anywhere("other"), lockOf(LOCK.replace("sha512-e", "sha512-x")).anywhere("other"), "asked for by package.json");
+  const nested = LOCK.replace("  mid@1.0.0:\n    optionalDependencies:\n      deep: 1.0.0", "  mid@1.0.0:\n    dependencies:\n      second: real@2.0.0");
+  assert.notEqual(nested, LOCK);
+  assert.notEqual(lockOf(nested).anywhere("second"), lockOf(nested.replace("sha512-e", "sha512-x")).anywhere("second"), "brought along by another package");
+  assert.equal(lockOf(nested).anywhere("second"), lockOf(nested.replace("sha512-f", "sha512-x")).anywhere("second"));
+});
+
 test("a lockfile that can't be read this way gives no answer, and a gap in it counts as the whole file", () => {
   assert.equal(readLock(LOCK.replace("'9.0'", "'10.0'")), null);
   assert.equal(readLock(LOCK.replace("  .:\n", "  other:\n    {}\n\n  .:\n")), null);

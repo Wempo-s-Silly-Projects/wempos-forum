@@ -25,6 +25,7 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import worker from "../worker.js";
 import { sha256Hex } from "../api/core/crypto.js";
+import { contractProblems } from "./helpers/contract.js";
 import { ANN, BANNED, BOB, forum } from "./helpers/forum.js";
 
 const ORIGIN = "https://forum.test";
@@ -108,7 +109,9 @@ test("the API's documents are valid JSON and describe what is there", async () =
   assert.equal(skill.digest, `sha256:${await sha256Hex((await visit(skill.url)).text)}`);
   for (const [path, methods] of Object.entries(api.paths)) {
     if (path.includes("{") || !methods.get?.parameters?.every(({ required }) => !required)) continue;
-    assert.equal((await visit(path)).status, 200, path);
+    const { status, headers, text } = await visit(path);
+    const type = headers.get("Content-Type") ?? "";
+    assert.deepEqual(contractProblems({ method: "GET", path, status, type, body: type.includes("json") ? JSON.parse(text) : text, isGuest: true }), [], path);
   }
 });
 

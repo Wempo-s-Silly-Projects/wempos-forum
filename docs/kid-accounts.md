@@ -64,7 +64,8 @@ Enforced on the server (`api/core/kid-limits.js`):
 - **Nobody else writes on a kid's wall.**
 - **Hidden** from member search and the member directory.
 - **No recovery email of their own.** A kid can't add one, only take away one
-  that's already there.
+  that's already there. "Forgot your password?" with the kid's username sends
+  the reset link to the parent, who also hears about it once it's used.
 - **Paused** accounts can't post, reply or write on a wall (the publishing
   gate). They can still read, react, vote, follow and change their colours.
 

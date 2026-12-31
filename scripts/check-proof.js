@@ -79,10 +79,22 @@ async function fastFailures(options, files) {
 
 // A difference only counts if it stays: a test that fails now and then by
 // itself is reported as flaky, with its name, and never dropped in silence.
-async function settle(options, label, fastFailed) {
-  const results = new Set();
-  for (let attempt = 0; attempt < RETRIES; attempt += 1) results.add((await runPlain(options.root, label)).passed);
-  return results.size === 1 && results.has(fastFailed) ? "real" : "flaky";
+// `fast` is what failed in the quick check and `again` what failed in each new
+// plain run: the names of the tests, or null when the file passed.
+export function verdict(fast, again) {
+  const steady = (again[0] ?? []).filter((name) => again.every((failed) => failed?.includes(name)));
+  if (again.every((failed) => failed !== null) && (fast === null || steady.some((name) => !fast.includes(name)))) return "missed";
+  const never = (fast ?? []).some((name) => again.every((failed) => !failed?.includes(name)));
+  return fast !== null && (never || again.every((failed) => failed === null)) ? "extra" : "flaky";
+}
+
+async function settle(options, label, fast) {
+  const again = [];
+  for (let attempt = 0; attempt < RETRIES; attempt += 1) {
+    const { passed, output } = await runPlain(options.root, label);
+    again.push(passed ? null : names(output));
+  }
+  return verdict(fast, again);
 }
 
 async function compare(options) {
@@ -92,16 +104,14 @@ async function compare(options) {
   const t1 = performance.now();
   const full = await fullFailures(options.root, fast.runs > 1 ? files.flatMap((file) => [file, file + SERVER]) : files);
   const t2 = performance.now();
-  const missed = [], extra = [], flaky = [];
+  const found = { missed: [], extra: [], flaky: [] };
   for (const file of new Set([...fast.failures.keys(), ...full.keys()])) {
     const inFast = fast.failures.get(file), inFull = full.get(file);
     if (inFast && inFull && inFast.join("\0") === inFull.join("\0")) continue;
-    const label = `${file}: ${(inFull ?? inFast ?? []).join(" | ")}`;
-    if (inFast && inFull) flaky.push(`${label} (different tests in the same file)`);
-    else if (await settle(options, file, inFast !== undefined) === "flaky") flaky.push(label);
-    else (inFull ? missed : extra).push(label);
+    const both = inFast && inFull ? ` (the quick check: ${inFast.join(" | ")})` : "";
+    found[await settle(options, file, inFast ?? null)].push(`${file}: ${(inFull ?? inFast ?? []).join(" | ")}${both}`);
   }
-  return { selected: fast.selected, total: files.length, fastMs: Math.round(t1 - t0), fullMs: Math.round(t2 - t1), failures: full.size, missed, extra, flaky };
+  return { selected: fast.selected, total: files.length, fastMs: Math.round(t1 - t0), fullMs: Math.round(t2 - t1), failures: full.size, ...found };
 }
 
 // --- replay ------------------------------------------------------------------
@@ -273,6 +283,13 @@ async function seedBugs(options, count, seed, report) {
 
 // --- command line --------------------------------------------------------------
 
+// How many cases, and which share of them ("2/12"); null when that makes no sense.
+export function shareOf(countText, shareText) {
+  const [, shard, shards] = /^(\d+)\/(\d+)$/.exec(shareText)?.map(Number) ?? [];
+  const count = Number(countText);
+  return Number.isInteger(count) && count > 0 && shard >= 1 && shard <= shards ? { count, shard, shards } : null;
+}
+
 async function main(argv) {
   const value = (flag, fallback) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] ?? fallback : fallback);
   const root = resolve(value("--root", "."));
@@ -280,8 +297,12 @@ async function main(argv) {
     process.stderr.write("check-proof: this checks out commits and plants bugs, so point --root at a scratch clone\n");
     return 1;
   }
-  const count = Number(value("--count", "10"));
-  const [shard = 1, shards = 1] = value("--shard", "1/1").split("/").map(Number);
+  const share = shareOf(value("--count", "10"), value("--shard", "1/1"));
+  if (!share) {
+    process.stderr.write("check-proof: --count takes a whole number above 0, and --shard one like 2/12\n");
+    return 1;
+  }
+  const { count, shard, shards } = share;
   const out = resolve(value("--out", "check-proof.jsonl"));
   mkdirSync(dirname(out), { recursive: true });
   let bad = 0;
@@ -294,6 +315,10 @@ async function main(argv) {
   const commits = argv[0] === "replay" ? lastPlainCommits(root, value("--tip", "HEAD"), count) : [];
   const total = argv[0] === "replay" ? commits.length : count;
   const from = Math.floor((total * (shard - 1)) / shards), to = Math.floor((total * shard) / shards);
+  if (total === 0) {
+    process.stderr.write("check-proof: no commits to replay\n");
+    return 1;
+  }
   if (argv[0] === "replay") await replay(options, commits.slice(from, to), report);
   else if (argv[0] === "seed") await seedBugs(options, to - from, `${value("--seed", "forum")}/${shard}`, report);
   else return 1;

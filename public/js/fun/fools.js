@@ -47,7 +47,7 @@ function note({ name }, day) {
     box.remove();
   };
   const box = el("aside", { class: "fools-banner", role: "note" }, el("span", { class: "fools-banner-text", text: t("fools.banner", { name: t(name) }) }),
-    el("button", { type: "button", class: "button button-secondary fools-banner-close", text: t("common.close"), on: { click: close } }));
+    el("button", { type: "button", class: "button button-secondary fools-banner-close", icon: "x", text: t("common.close"), on: { click: close } }));
   document.body.prepend(box);
   return box;
 }

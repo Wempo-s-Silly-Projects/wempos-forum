@@ -29,43 +29,44 @@ const panels = () => import("./staff-panels.js");
 
 // from() fetches the file, part names the page in it. module: only while that
 // module is on. label and lede: text keys that don't follow from the address.
-const page = (slug, from, part, { label = `admin.section.${part}`, lede = `admin.lede.${part}`, ...rest } = {}) =>
-  Object.freeze({ slug, from, part, label, lede, ...rest });
+const page = (slug, icon, from, part, { label = `admin.section.${part}`, lede = `admin.lede.${part}`, ...rest } = {}) =>
+  Object.freeze({ slug, icon, from, part, label, lede, ...rest });
 const OWNER = Object.freeze({ ownerOnly: true });
 
-export const DASHBOARD = Object.freeze({ slug: "dashboard", label: "admin.section.dashboard" });
+export const DASHBOARD = Object.freeze({ slug: "dashboard", icon: "layout-grid", label: "admin.section.dashboard" });
 
 export const SECTIONS = Object.freeze([
   DASHBOARD,
-  page("reports", () => import("./reports.js"), "reports", { label: "admin.section.allReports", lede: "admin.lede.allReports" }),
-  page("appeals", people, "appeals"),
-  page("approvals", people, "approvals", { module: "must-approve-users" }),
-  page("held-posts", people, "heldPosts", { module: "approve-post-count" }),
-  page("assigned", people, "assigned", { module: "discourse-assign" }),
-  page("cases", () => import("./cases.js"), "cases"),
-  page("media", media, "media"),
-  page("css", media, "css"),
-  page("hidden", media, "hidden"),
-  page("bans", people, "bans"),
-  page("automod", () => import("./reports.js"), "automod"),
-  page("tags", look, "tags"),
-  page("rules", look, "rules"),
-  page("filter", look, "filter"),
-  page("watched-words", () => import("./word-lists.js"), "watchedWords", { module: "watched-words" }),
-  page("branding", look, "branding"),
-  page("sidebar-links", look, "sidebarLinks", { module: "custom-sidebar-sections" }),
-  page("shared-drafts", panels, "sharedDrafts", { module: "shared-drafts" }),
-  page("silence", panels, "silence", { module: "user-silence", label: "modules.label.silence", lede: "modules.desc.silence" }),
-  page("bulk-actions", panels, "bulkActions", { module: "bulk-actions", label: "modules.label.bulkActions", lede: "modules.desc.bulkActions" }),
-  page("move-reply", panels, "moveReply", { module: "move-posts", label: "modules.label.movePosts", lede: "modules.desc.movePosts" }),
-  page("board-moves", look, "boardMoves"),
-  page("site-texts", () => import("./site-texts.js"), "siteTexts", { ...OWNER, module: "site-texts" }),
-  page("user-fields", () => import("./user-fields.js"), "userFields", { ...OWNER, module: "user-fields" }),
-  page("site-health", () => import("./health.js"), "siteHealth"),
-  page("staff-log", () => import("./staff-log.js"), "staffLog", OWNER),
-  page("experiments", () => import("./experiments.js"), "experiments", OWNER),
-  page("import", () => import("./import.js"), "communityImport", { ...OWNER, module: "community-import", label: "admin.section.import", lede: "admin.lede.import" }),
-  page("settings", () => import("./settings.js"), "settings", { ...OWNER, label: "admin.section.siteSettings", lede: "admin.lede.siteSettings" }),
+  page("reports", "flag", () => import("./reports.js"), "reports", { label: "admin.section.allReports", lede: "admin.lede.allReports" }),
+  page("appeals", "scale", people, "appeals"),
+  page("approvals", "user-check", people, "approvals", { module: "must-approve-users" }),
+  page("held-posts", "hourglass", people, "heldPosts", { module: "approve-post-count" }),
+  page("assigned", "clipboard-check", people, "assigned", { module: "discourse-assign" }),
+  page("cases", "gavel", () => import("./cases.js"), "cases"),
+  page("media", "images", media, "media"),
+  page("css", "palette", media, "css"),
+  page("hidden", "eye-off", media, "hidden"),
+  page("bans", "ban", people, "bans"),
+  page("automod", "shield-alert", () => import("./reports.js"), "automod"),
+  page("tags", "tag", look, "tags"),
+  page("rules", "scroll", look, "rules"),
+  page("filter", "funnel", look, "filter"),
+  page("watched-words", "eye", () => import("./word-lists.js"), "watchedWords", { module: "watched-words" }),
+  page("branding", "sparkles", look, "branding"),
+  page("sidebar-links", "link", look, "sidebarLinks", { module: "custom-sidebar-sections" }),
+  page("shared-drafts", "file-text", panels, "sharedDrafts", { module: "shared-drafts" }),
+  page("fediverse", "globe", () => import("./fediverse.js"), "fediverse", { module: "fediverse" }),
+  page("silence", "volume-x", panels, "silence", { module: "user-silence", label: "modules.label.silence", lede: "modules.desc.silence" }),
+  page("bulk-actions", "list-checks", panels, "bulkActions", { module: "bulk-actions", label: "modules.label.bulkActions", lede: "modules.desc.bulkActions" }),
+  page("move-reply", "forward", panels, "moveReply", { module: "move-posts", label: "modules.label.movePosts", lede: "modules.desc.movePosts" }),
+  page("board-moves", "folder-open", look, "boardMoves"),
+  page("site-texts", "type", () => import("./site-texts.js"), "siteTexts", { ...OWNER, module: "site-texts" }),
+  page("user-fields", "user-cog", () => import("./user-fields.js"), "userFields", { ...OWNER, module: "user-fields" }),
+  page("site-health", "gauge", () => import("./health.js"), "siteHealth"),
+  page("staff-log", "history", () => import("./staff-log.js"), "staffLog", OWNER),
+  page("experiments", "flask-conical", () => import("./experiments.js"), "experiments", OWNER),
+  page("import", "database", () => import("./import.js"), "communityImport", { ...OWNER, module: "community-import", label: "admin.section.import", lede: "admin.lede.import" }),
+  page("settings", "settings", () => import("./settings.js"), "settings", { ...OWNER, label: "admin.section.siteSettings", lede: "admin.lede.siteSettings" }),
 ]);
 
 /** Where pages that became part of another one went. */

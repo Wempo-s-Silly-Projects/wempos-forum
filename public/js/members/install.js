@@ -31,7 +31,7 @@ export const isInstalled = () => globalThis.forumInstall?.isDone || navigator.st
 
 export function installPanel() {
   const status = el("p", { class: "muted push-status", role: "status" });
-  const button = el("button", { type: "button", class: "button", text: t("install.button"), on: { click: ask } });
+  const button = el("button", { type: "button", class: "button button-secondary", icon: "download", text: t("install.button"), on: { click: ask } });
 
   function say(key) {
     button.hidden = Boolean(key);
@@ -53,7 +53,7 @@ export function installPanel() {
   }
 
   update();
-  const box = panel(t("install.title"), t("install.help"), button, status);
+  const box = panel({ icon: "download", text: t("install.title") }, t("install.help"), button, status);
   box.classList.add("install-panel");
   box.addEventListener("install-change", update);
   return box;

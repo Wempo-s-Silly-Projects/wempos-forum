@@ -23,6 +23,7 @@
 import { api, apiAll } from "../core/api.js";
 import { el, heading, setMessage } from "../core/dom.js";
 import { currentLocale, t } from "../core/i18n.js";
+import { isStaff } from "../core/state.js";
 import { legalText } from "./pages.js";
 
 const MOST_CHARS = 2000;
@@ -52,7 +53,7 @@ const requestForm = () => el("form", { class: "take-it-down-form", data: { form:
   field("takeItDown.details", "takeItDown.detailsHint", longText("details", false)),
   field("takeItDown.signature", "takeItDown.signatureHint", shortText("signature", 200, "name")),
   field("takeItDown.contact", "takeItDown.contactHint", shortText("contact", 320, "email")),
-  el("button", { type: "submit", text: t("takeItDown.send") }));
+  el("button", { type: "submit", class: "button button-primary", icon: "send", text: t("takeItDown.send") }));
 
 async function send(form, text) {
   const words = Object.fromEntries(["locations", "actingFor", "details", "signature", "contact"].map((name) => [name, text(name)]));
@@ -62,20 +63,21 @@ async function send(form, text) {
   setMessage(t("takeItDown.sentShort"));
 }
 
-// ---- The owner's side
+// ---- The owner's side, before the removal clock's tables are there
 
 const when = (iso) => (iso ? new Date(iso).toLocaleString(currentLocale()) : "");
 const STATUS = { removed: "takeItDown.statusRemoved", declined: "takeItDown.statusDeclined", open: "takeItDown.statusOpen" };
 
-/** The posts somebody named by their address. */
-export const postsNamed = (text) => [...new Set([...String(text).matchAll(/\/posts\/(\d{1,12})\b/g)].map(([, id]) => Number(id)))].slice(0, MOST_POSTS);
+/** The posts somebody named by their address: "/posts/12#reply-34" is the reply 34, never the post it's under. */
+export const postsNamed = (text) => [...new Set([...String(text).matchAll(/\/posts\/(\d{1,12})(?!\d)(?:[^\s<>"')\]#]*#reply-(\d{1,12})(?!\d))?/g)]
+  .map(([, post, reply]) => Number(reply ?? post)))].slice(0, MOST_POSTS);
 /** The posts in a list of numbers. */
 export const postNumbers = (text) => [...new Set(String(text).split(/[\s,]+/).filter(Boolean).map(Number))].filter((id) => Number.isSafeInteger(id) && id > 0);
 
 /** A button that asks "sure?" on itself: the second click does it. */
-function sureButton(label, act) {
+function sureButton(picture, label, act) {
   let sure = false;
-  return el("button", { type: "button", text: t(label), on: { async click({ currentTarget }) {
+  return el("button", { type: "button", class: "button button-secondary", icon: picture, text: t(label), on: { async click({ currentTarget }) {
     if (!sure) {
       sure = true;
       currentTarget.textContent = t("takeItDown.confirm");
@@ -120,15 +122,15 @@ function ownerPanel(signal) {
       (request.signature || request.contact) && el("p", { text: t("takeItDown.signedBy", { name: request.signature ?? "", contact: request.contact ?? "" }) }),
       open && [
         el("p", { class: "take-it-down-actions" }, numbers, " ",
-          sureButton("takeItDown.remove", () => decide(`${path}/remove`, { method: "POST", body: { postIds: postNumbers(numbers.value) } },
+          sureButton("trash", "takeItDown.remove", () => decide(`${path}/remove`, { method: "POST", body: { postIds: postNumbers(numbers.value) } },
             (reply) => t("takeItDown.removedDone", { posts: reply.posts ?? 0, copies: reply.copies ?? 0 }))), " ",
-          sureButton("takeItDown.decline", () => decide(`${path}/decline`, { method: "POST" }))),
+          sureButton("x", "takeItDown.decline", () => decide(`${path}/decline`, { method: "POST" }))),
         muted(t("takeItDown.removeHint")),
       ]);
   }
   const holdRow = ({ id, kind, targetId, username, createdAt }) => el("li", {},
     el("span", { text: `${kind === "user" ? t("takeItDown.holdUser", { name: username ?? `#${targetId}` }) : t("takeItDown.holdPost", { post: targetId, name: username ?? "?" })} \u00b7 ${when(createdAt)} ` }),
-    sureButton("takeItDown.release", () => decide(`/api/admin/legal-holds/${id}`, { method: "DELETE" })));
+    sureButton("lock-open", "takeItDown.release", () => decide(`/api/admin/legal-holds/${id}`, { method: "DELETE" })));
 
   function holdForm() {
     const kind = el("select", { "aria-label": t("takeItDown.holdKind") },
@@ -139,7 +141,7 @@ function ownerPanel(signal) {
       target.value = "";
       await load();
     });
-    return el("p", { class: "take-it-down-actions" }, kind, " ", target, " ", el("button", { type: "button", on: { click: add }, text: t("takeItDown.holdAdd") }));
+    return el("p", { class: "take-it-down-actions" }, kind, " ", target, " ", el("button", { type: "button", class: "button button-secondary", icon: "plus", on: { click: add }, text: t("takeItDown.holdAdd") }));
   }
 
   const rows = (list, row, empty) => (list.length ? list.map(row) : [el("li", { class: "muted", text: t(empty) })]);
@@ -158,10 +160,31 @@ function ownerPanel(signal) {
 }
 
 const showNotice = legalText("take-it-down");
+
+const REQUESTS = "/api/admin/take-it-down";
+const FORBIDDEN = 403;
+
+/** The removal desk for the owner and their second responders; only the server knows which admins those are. */
+async function showRequests({ user, main, signal }) {
+  if (!isStaff(user)) return;
+  let panel;
+  try {
+    const first = await api(REQUESTS, { signal });
+    // Without the clock's tables the answer is the plain list, and only the owner gets one.
+    panel = first?.alerts
+      ? (await import("./removal-desk.js")).createRemovalDesk(document, { signal, first })
+      : ownerPanel(signal);
+  } catch (error) {
+    if (signal.aborted || error.status === FORBIDDEN) return;
+    panel = el("p", { class: "error", role: "alert", text: error.message });
+  }
+  if (!signal.aborted) main.append(panel);
+}
+
 async function takeItDown(page) {
   await showNotice(page);
   page.main.append(requestForm());
-  if (page.user?.role === "owner") page.main.append(ownerPanel(page.signal));
+  showRequests(page);
 }
 
 export const PAGES = { "take-it-down": takeItDown };

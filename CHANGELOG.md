@@ -12,6 +12,9 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Added
 
+- People on a phone get a banner with a button to the forum's app, once there's
+  an app to get. The owner puts the link in Site settings, one for Android and
+  one for iPhone, and nobody sees the banner until then.
 - Beta can be locked behind one shared code now. Nobody sees a page, a post, a
   picture or a feed there until they type it, and changing the code locks
   everybody out again. The owner sets it at `/site-lock`
@@ -34,6 +37,14 @@ The live version is shown at <https://wempos-forum.com/api/version>.
   should look and act the same, so if something doesn't, tell me.
 - [GOVERNANCE.md](GOVERNANCE.md) says I've picked who holds the sealed envelope,
   and the hand-over kit says when it may be opened: after 8 days without word.
+- On a big forum the numbers on the leaderboard, the member list and the about
+  page get counted once in a while instead of every time. They can be up to a
+  day old there. A small forum still sees them within five minutes, and a ban
+  or a hidden profile shows at once everywhere. Posts in an unlisted thread
+  don't count anymore.
+- Who's online can be up to two minutes old.
+- Kid accounts and members who hide their profile aren't on the leaderboard
+  anymore, same as on the member list.
 
 ### Removed
 

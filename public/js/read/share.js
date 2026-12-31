@@ -71,7 +71,7 @@ function copyLink(url) {
     status.textContent = t(copied ? "render.linkCopied" : "render.copyLinkFailed");
     setTimeout(() => { status.textContent = ""; }, SHOWN_MS);
   };
-  return [el("button", { type: "button", class: "button button-quiet share-copy", on: { click: copy }, text: t("render.copyLink") }), status];
+  return [el("button", { type: "button", class: "button button-quiet share-copy", icon: "link", on: { click: copy }, text: t("render.copyLink") }), status];
 }
 
 function mastodonForm(onSaved) {
@@ -90,7 +90,7 @@ function mastodonForm(onSaved) {
   };
   return el("form", { class: "share-mastodon", on: { submit: save } },
     el("label", { class: "share-mastodon-label", for: input.id, text: t("share.mastodonInstance") }), input,
-    el("button", { type: "submit", class: "button button-secondary", text: t("share.mastodonSave") }), error);
+    el("button", { type: "submit", class: "button button-secondary", icon: "save", text: t("share.mastodonSave") }), error);
 }
 
 /** The button with its menu, or null where a post isn't for sharing. */
@@ -104,7 +104,7 @@ export function shareButton(post, viewer) {
       el("a", { class: "share-link", href, target: "_blank", rel: "noopener noreferrer", text: t("share.on", { service }) }))),
     mastodonForm(fill));
   fill();
-  const button = el("button", { type: "button", class: "button button-secondary share-button", "aria-expanded": "false", "aria-controls": menu.id, text: t("share.button") });
+  const button = el("button", { type: "button", class: "button button-secondary share-button", icon: "share-2", "aria-expanded": "false", "aria-controls": menu.id, text: t("share.button") });
   button.addEventListener("click", async () => {
     if (!shareCopiesLink()) {
       try {

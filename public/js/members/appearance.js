@@ -100,7 +100,7 @@ export function appearancePanel() {
     for (const { reset } of all) reset();
     status.textContent = t("feed.appearanceResetDone");
   };
-  return panel(t("feed.appearanceTitle"), t("feed.appearanceNote"), all.map(({ row }) => row).flat(),
+  return panel({ icon: "palette", text: t("feed.appearanceTitle") }, t("feed.appearanceNote"), all.map(({ row }) => row).flat(),
     el("div", { class: "appearance-reset" },
-      el("button", { type: "button", class: "button button-secondary", on: { click: putBack }, text: t("feed.resetAppearance") }), status));
+      el("button", { type: "button", class: "button button-secondary", icon: "undo-2", on: { click: putBack }, text: t("feed.resetAppearance") }), status));
 }

@@ -70,9 +70,9 @@ export function warn(host, link, goOn) {
     warning.remove();
     link.focus();
   };
-  const button = (name, label, click) => el("button", { type: "button", class: name, on: { click } }, label);
-  const back = button("link-warning-back", t("safety.linkWarningBack"), close);
-  const onward = button("link-warning-continue danger", t("safety.linkWarningContinue"), () => {
+  const button = (name, picture, label, click) => el("button", { type: "button", class: `button ${name}`, icon: picture, on: { click } }, label);
+  const back = button("button-secondary link-warning-back", "arrow-left", t("safety.linkWarningBack"), close);
+  const onward = button("button-danger link-warning-continue", "open", t("safety.linkWarningContinue"), () => {
     close();
     goOn();
   });

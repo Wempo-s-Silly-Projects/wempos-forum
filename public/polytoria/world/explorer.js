@@ -27,10 +27,17 @@ const el = (tag, text) => {
 	return e;
 };
 
+// Rows a folder shows at a time; the last one brings the next ones.
+const ROWS = 200;
+const MAX_TEXT = 2000;
+const shorten = (text) => (text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}…` : text);
+
 // standInNote: the page's translated copy for the grey stand-in line.
 export function createExplorer(treeBox, propsBox, world, { onSelect, standInNote } = {}) {
+	// What isn't part of the world itself comes after it.
+	const top = world.assets?.length ? { name: 'world.poly', className: 'File', props: {}, children: [world.root, ...world.assets] } : world.root;
 	const parents = new Map();
-	const stack = [world.root];
+	const stack = [top];
 	while (stack.length) {
 		const node = stack.pop();
 		for (const child of node.children) { parents.set(child, node); stack.push(child); }
@@ -47,7 +54,7 @@ export function createExplorer(treeBox, propsBox, world, { onSelect, standInNote
 		const table = el('table');
 		for (const [key, value] of Object.entries(node.props)) {
 			const row = el('tr');
-			row.append(el('th', key), el('td', (typeof value === 'string' ? value : JSON.stringify(value)).slice(0, 2000)));
+			row.append(el('th', key), el('td', shorten(typeof value === 'string' ? value : JSON.stringify(value))));
 			table.append(row);
 		}
 		propsBox.append(table);
@@ -64,16 +71,34 @@ export function createExplorer(treeBox, propsBox, world, { onSelect, standInNote
 		label.className = 'label';
 		const list = el('ul');
 		list.hidden = true;
+		const more = el('li');
+		const moreButton = el('button');
+		moreButton.type = 'button';
+		moreButton.className = 'more';
+		more.append(moreButton);
+		let at = 0;
+		const addRows = () => {
+			for (const end = Math.min(at + ROWS, node.children.length); at < end; at++) {
+				if (!rows.has(node.children[at])) list.append(build(node.children[at]));
+			}
+			const left = node.children.length - at;
+			moreButton.textContent = `… +${left}`;
+			if (left) list.append(more);
+			else more.remove();
+		};
+		moreButton.addEventListener('click', addRows);
+		// A row picked in the 3D view may not have had its turn yet.
+		const show = (child) => { if (!rows.has(child)) more.before(build(child)); };
 		const open = (to) => {
 			if (!node.children.length) return;
-			if (to && !list.firstChild) list.append(...node.children.map(build));
+			if (to && !list.firstChild) addRows();
 			list.hidden = !to;
 			toggle.textContent = to ? '-' : '+';
 		};
 		toggle.addEventListener('click', () => open(list.hidden));
 		label.addEventListener('click', () => { select(node); onSelect?.(node); });
 		item.append(toggle, label, list);
-		rows.set(node, { label, open });
+		rows.set(node, { label, open, show });
 		return item;
 	};
 
@@ -83,7 +108,10 @@ export function createExplorer(treeBox, propsBox, world, { onSelect, standInNote
 		if (node) {
 			const path = [];
 			for (let p = parents.get(node); p; p = parents.get(p)) path.unshift(p);
-			for (const p of path) rows.get(p).open(true);
+			for (const [i, p] of path.entries()) {
+				rows.get(p).open(true);
+				rows.get(p).show(path[i + 1] ?? node);
+			}
 			current = rows.get(node).label;
 			current.classList.add('selected');
 			current.scrollIntoView({ block: 'nearest' });
@@ -92,8 +120,9 @@ export function createExplorer(treeBox, propsBox, world, { onSelect, standInNote
 	};
 
 	const list = el('ul');
-	list.append(build(world.root));
+	list.append(build(top));
 	treeBox.replaceChildren(list);
+	rows.get(top).open(true);
 	rows.get(world.root).open(true);
 	showProps(null);
 	return { select };

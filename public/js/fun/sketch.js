@@ -29,7 +29,7 @@ const SIZE_PX = 480;
 const PNG = "image/png";
 const PAPER = "rgb(255, 255, 255)";
 
-const button = (kind, text, click) => el("button", { type: "button", class: kind, text, on: { click } });
+const button = (kind, picture, text, click) => el("button", { type: "button", class: kind, icon: picture, text, on: { click } });
 
 async function openBoard(takeFile) {
   const SignaturePad = await vendorScript("SignaturePad", "signature_pad.umd.min.js");
@@ -48,11 +48,11 @@ async function openBoard(takeFile) {
       dialog.remove();
     },
   } }, canvas, el("div", { class: "fun-sketch-actions" },
-    button("button button-quiet", t("fun.sketchClear"), () => pad.clear()), button("button", t("fun.sketchAttach"), attach),
-    button("button button-quiet", t("common.cancel"), () => dialog.close())));
+    button("button button-quiet", "undo-2", t("fun.sketchClear"), () => pad.clear()), button("button button-primary", "paperclip", t("fun.sketchAttach"), attach),
+    button("button button-quiet", "x", t("common.cancel"), () => dialog.close())));
   document.body.append(dialog);
   dialog.showModal();
 }
 
 /** takeFile(file) puts the picture with the others in the writing box. */
-export const sketchButton = (takeFile) => button("button button-quiet fun-sketch-open", t("fun.sketchButton"), () => openBoard(takeFile).catch(() => {}));
+export const sketchButton = (takeFile) => button("button button-quiet fun-sketch-open", "pen", t("fun.sketchButton"), () => openBoard(takeFile).catch(() => {}));

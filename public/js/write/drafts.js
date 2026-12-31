@@ -85,7 +85,7 @@ export async function keepDraft(form, field, name) {
     notice?.remove();
     notice = el("div", { class: "draft-notice" },
       el("span", { class: "draft-notice-text", text: t("drafts.restored", { when: timeAgo(savedAt) }) }),
-      el("button", { type: "button", class: "button button-quiet draft-notice-discard", text: t("drafts.discard"), on: { click: discard } }));
+      el("button", { type: "button", class: "button button-quiet draft-notice-discard", icon: "trash", text: t("drafts.discard"), on: { click: discard } }));
     field.closest(".form-field").after(notice);
   }
   function discard() {

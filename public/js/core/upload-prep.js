@@ -28,6 +28,10 @@ export const MAX_MB = 2;
 export const AVATAR_MAX_MB = 1;
 export const IMAGE_TYPES = Object.freeze(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 
+/** Polytoria's world files. A browser knows no type for them, so the name decides. */
+export const WORLD_ENDING = ".poly";
+export const isPolyWorld = (name) => String(name ?? "").trim().toLowerCase().endsWith(WORLD_ENDING);
+
 const JPEG_QUALITY = 0.85;
 const MAX_TRIES = 4;
 const HEADER_BYTES = 12;
@@ -89,9 +93,9 @@ export async function prepareImageUpload(file, options = {}) {
   return file;
 }
 
-/** Several, in order. One that's refused stops them all, so nothing is half sent. */
+/** Several, in order. One that's refused stops them all, so nothing is half sent. A world goes as it is. */
 export async function prepareImageUploads(files, options = {}) {
   const ready = [];
-  for (const file of files ?? []) ready.push(await prepareImageUpload(file, options));
+  for (const file of files ?? []) ready.push(isPolyWorld(file.name) ? file : await prepareImageUpload(file, options));
   return ready;
 }

@@ -245,3 +245,9 @@ test("a file that isn't what the list says is never used, and a later try starts
   say({ ...work, id: 2 });
   assert.deepEqual([...(await answer("done")).texts], ["es-en(hola)"]);
 });
+
+test("Mozilla's list out of reach is a 502, also when nothing answers at all", async () => {
+  f.setting("setting.translation_on_device", true);
+  mock.method(globalThis, "fetch", async () => { throw new TypeError("no network"); });
+  assert.equal((await f.guest("translate-models/index")).status, 502);
+});

@@ -35,7 +35,7 @@ const title = (key) => el("h4", { text: t(key) });
 const field = (key, control) => labelled("permalinks-field", t(key), control);
 const NAMES = { form: "permalinks-form", status: "permalinks-status", list: "permalinks-list" };
 const at = (path, name, value) => `${path}?${name}=${encodeURIComponent(value)}`;
-const removeButton = (path, change, key = "permalinks.delete") => button(t(key), change(() => api(path, { method: "DELETE" })), "button-link");
+const removeButton = (path, change, key = "permalinks.delete") => button(t(key), "trash", change(() => api(path, { method: "DELETE" })), "button-link");
 
 function inviteCodes() {
   const path = "/api/admin/invite-codes";
@@ -129,7 +129,7 @@ function cannedReplies() {
   const name = el("input", { type: "text", maxlength: CANNED_TITLE_LENGTH });
   const body = el("textarea", { rows: 5, maxlength: CANNED_LENGTH });
   let editing = null;
-  const cancel = button(t("common.cancel"), () => edit(null), "button-link");
+  const cancel = button(t("common.cancel"), "x", () => edit(null), "button-link");
   const edit = (reply) => {
     editing = reply?.id ?? null;
     name.value = reply?.title ?? "";
@@ -153,8 +153,8 @@ function cannedReplies() {
     rows: ({ replies }, { change }) => list(replies).map((reply) => el("li", {},
       el("strong", { text: reply.title }),
       el("span", { class: "muted", text: t("cannedReplies.uses", { count: Number(reply.uses) || 0 }) }),
-      button(t("common.edit"), () => edit(reply), "button-link"),
-      button(t("common.delete"), change(async () => {
+      button(t("common.edit"), "pen", () => edit(reply), "button-link"),
+      button(t("common.delete"), "trash", change(async () => {
         await api(at(path, "id", reply.id), { method: "DELETE" });
         if (editing === reply.id) edit(null);
       }), "button-link"),
@@ -186,7 +186,7 @@ function boardTemplates() {
       }
     };
     return el("div", { class: "board-templates-row" },
-      el("label", { for: id, text: t("boardTemplates.labelFor", { board: boardLabel(slug) }) }), box, button(t("common.save"), save));
+      el("label", { for: id, text: t("boardTemplates.labelFor", { board: boardLabel(slug) }) }), box, button(t("common.save"), "save", save));
   };
   api(path).then(({ templates }) => boxes.replaceChildren(...BOARD_SLUGS.map((slug) => row(slug, templates?.[slug] ?? ""))))
     .catch((error) => { status.textContent = errorText(error, "permalinks.failed"); });

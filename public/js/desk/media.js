@@ -22,6 +22,7 @@
 // the posts that are hidden.
 import { el, reducedMotion } from "../core/dom.js";
 import { t, tn } from "../core/i18n.js";
+import { POLY_WORLD, worldCard } from "../text/poly-world-card.js";
 import { actionButton, actions, button, dateTime, empty, oneButtonForm } from "./parts.js";
 import { deskPart } from "./views.js";
 
@@ -32,14 +33,15 @@ const [EMOJI_SMALL, EMOJI_BIG] = [24, 96];
 const picture = (attributes) => el("img", { ...attributes, on: { error: (event) => event.currentTarget.remove() } });
 const decisions = (approve, reject) => actions(approve, reject);
 const approveForms = (kind, data) => decisions(
-  oneButtonForm(`admin-${kind}-approve`, t("desk.media.approve"), data, "button button-primary"),
-  oneButtonForm(`admin-${kind}-reject`, t("desk.media.reject"), data, "button button-danger"));
+  oneButtonForm(`admin-${kind}-approve`, t("desk.media.approve"), data, "button button-primary", "check"),
+  oneButtonForm(`admin-${kind}-reject`, t("desk.media.reject"), data, "button button-danger", "x"));
 
 const attachmentCard = ({ id, postId, uploader, createdAt, chunkCount, mime, sizeBytes }) => el("article", { class: "attachment-card" },
   el("h3", { text: uploader }),
   el("p", { text: t("desk.media.attachmentPost", { postId, when: dateTime(createdAt) }) }),
   el("p", { class: "muted", text: tn("desk.media.attachmentMeta", chunkCount, { mime, kb: Math.max(1, Math.ceil(sizeBytes / 1024)) }) }),
-  picture({ class: "attachment-preview", src: `/api/attachments/${id}`, alt: t("desk.media.attachmentAlt", { uploader }), loading: "lazy" }),
+  mime === POLY_WORLD ? worldCard({ url: `/api/attachments/${id}` })
+    : picture({ class: "attachment-preview", src: `/api/attachments/${id}`, alt: t("desk.media.attachmentAlt", { uploader }), loading: "lazy" }),
   approveForms("attachment", { attachmentId: id }));
 
 // The version goes along: a picture swapped after you looked isn't approved.
@@ -54,7 +56,7 @@ function stillGif(image) {
   const src = image.getAttribute("src");
   image.removeAttribute("src");
   image.hidden = true;
-  const toggle = button("▶", () => {
+  const toggle = button("▶", null, () => {
     const playing = image.hidden;
     image.hidden = !playing;
     if (playing) image.src = src;
@@ -72,8 +74,8 @@ function gifCard({ id, uploader, createdAt, previewUrl }) {
   return el("article", { class: "attachment-card gif-review-card" },
     el("p", { text: t("desk.media.gifUploaded", { uploader, when: dateTime(createdAt) }) }),
     image, reducedMotion() && stillGif(image),
-    decisions(actionButton("gif-approve", t("desk.media.approveGif"), { gifId: id }),
-      actionButton("gif-reject", t("desk.media.rejectGif"), { gifId: id }, "button button-danger")));
+    decisions(actionButton("gif-approve", t("desk.media.approveGif"), { icon: "check", gifId: id }),
+      actionButton("gif-reject", t("desk.media.rejectGif"), { icon: "x", gifId: id }, "button button-danger")));
 }
 
 // Big as well as small: something can hide at the size it's used at.
@@ -83,8 +85,8 @@ const emojiCard = ({ id, name, uploader, createdAt, previewUrl }) => el("article
   el("div", { class: "emoji-review-previews" }, [EMOJI_SMALL, EMOJI_BIG].map((size) => picture({
     src: previewUrl, alt: size === EMOJI_SMALL ? t("desk.media.emojiAlt", { name }) : "", width: size, height: size, loading: "lazy",
   }))),
-  decisions(actionButton("emoji-approve", t("desk.media.approve"), { emojiId: id }, "button button-primary"),
-    actionButton("emoji-reject", t("desk.media.reject"), { emojiId: id }, "button button-danger")));
+  decisions(actionButton("emoji-approve", t("desk.media.approve"), { icon: "check", emojiId: id }, "button button-primary"),
+    actionButton("emoji-reject", t("desk.media.reject"), { icon: "x", emojiId: id }, "button button-danger")));
 
 const PARTS = Object.freeze([
   { field: "attachments", label: "admin.section.images", lede: "admin.lede.images", look: "attachment-queue", none: "desk.media.attachmentsEmpty", card: attachmentCard },
@@ -102,8 +104,8 @@ export const media = {
 const cssCard = ({ username, bytes, css, userId, version }) => el("div", { class: "css-queue-item" },
   el("p", { class: "css-queue-head", text: t("admin.cssHead", { username, bytes }) }),
   el("pre", { class: "css-queue-preview", text: css }),
-  actionButton("css-approve", t("admin.approve"), { userId, version: version || "" }),
-  actionButton("css-reject", t("admin.reject"), { userId, version: version || "" }, "button button-quiet"));
+  actionButton("css-approve", t("admin.approve"), { icon: "check", userId, version: version || "" }),
+  actionButton("css-reject", t("admin.reject"), { icon: "x", userId, version: version || "" }, "button button-quiet"));
 
 export const css = {
   load: (ask) => ask("/api/admin/css"),
@@ -123,7 +125,7 @@ const hiddenCard = (post) => el("div", { class: "hidden-post-item" },
   el("p", { class: "hidden-post-body", text: post.body }),
   el("p", { class: "hidden-post-when", text: dateTime(post.createdAt) }),
   el("a", { class: "button button-quiet", href: `/posts/${post.threadId}`, text: t(post.threadId === post.id ? "admin.openPost" : "admin.openThread") }),
-  post.visibility === "hidden" && !post.staged && actionButton("post-restore", t("admin.restore"), { postId: post.id }));
+  post.visibility === "hidden" && !post.staged && actionButton("post-restore", t("admin.restore"), { icon: "undo-2", postId: post.id }));
 
 export const hidden = {
   load: (ask) => ask("/api/admin/hidden"),

@@ -24,5 +24,5 @@ import { el } from "./dom.js";
 import { t } from "./i18n.js";
 
 export const joinPanel = () => el("section", { class: "panel join-panel" },
-  el("h1", { text: t("join.title") }), el("p", { text: t("join.body") }),
-  el("a", { class: "button", href: "/signin", text: t("join.signUp") }));
+  el("h1", { icon: "person", text: t("join.title") }), el("p", { text: t("join.body") }),
+  el("a", { class: "button button-primary", icon: "user-plus", href: "/signin", text: t("join.signUp") }));

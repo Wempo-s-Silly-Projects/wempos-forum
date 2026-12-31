@@ -133,12 +133,12 @@ function sampleQuestion() {
 /** "Use one command instead": the job and its key, which is shown only once. */
 function commandBox(details, onMade) {
   const status = statusLine("import-status");
-  const make = button(t("import.command.make"), () => whileBusy(make, async () => {
+  const make = button(t("import.command.make"), "hammer", () => whileBusy(make, async () => {
     status.textContent = "";
     try {
       const { key } = await api(`${BASE}/upload/start`, { method: "POST", body: { ...details(), command: true } });
       onMade();
-      const copy = button(t("import.command.copy"), async () => {
+      const copy = button(t("import.command.copy"), "copy", async () => {
         status.textContent = t(await copyText(key) ? "import.notice.copied" : ERROR);
       }, "button-link");
       make.replaceWith(el("code", { class: "import-command-line", text: `${COMMAND} ${location.origin}` }),
@@ -192,7 +192,7 @@ export function uploadSetup(source, started, job) {
       status.textContent = progressText(progress);
     });
   };
-  const start = button(t("import.upload.start"), async () => {
+  const start = button(t("import.upload.start"), "play", async () => {
     const [picked] = file.files;
     if (!picked) return say("import.upload.file");
     if (jobId && fileBytes > 0 && picked.size !== fileBytes) return say("import.upload.otherFile");
@@ -203,7 +203,7 @@ export function uploadSetup(source, started, job) {
   });
 
   return el("section", { class: "import-step import-upload" },
-    el("h3", { text: t("import.upload.title") }), muted(t("import.upload.help")),
+    el("h3", { icon: "upload", text: t("import.upload.title") }), muted(t("import.upload.help")),
     labelled("import-field", t("import.upload.file"), file), labelled("import-field", t("import.upload.name"), name),
     source !== "discourse" && labelled("import-field", t("import.upload.oldSite"), oldSite),
     consent.node, addons.node, sample.node, start, bar, status,
@@ -215,7 +215,7 @@ export function nodebbSetup(started) {
   const address = addressField();
   const consent = agreements();
   const status = statusLine("import-status");
-  const start = button(t("import.nodebb.start"), () => whileBusy(start, async () => {
+  const start = button(t("import.nodebb.start"), "play", () => whileBusy(start, async () => {
     status.textContent = "";
     try {
       await api(`${BASE}/nodebb/start`, { method: "POST", body: { address: address.value.trim(), consent: consent.given() } });
@@ -225,6 +225,6 @@ export function nodebbSetup(started) {
     }
   }));
   return el("section", { class: "import-step import-upload" },
-    el("h3", { text: t("import.nodebb.title") }), muted(t("import.nodebb.help")),
+    el("h3", { icon: "plug", text: t("import.nodebb.title") }), muted(t("import.nodebb.help")),
     labelled("import-field", t("import.nodebb.address"), address), consent.node, start, status);
 }

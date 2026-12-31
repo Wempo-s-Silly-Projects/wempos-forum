@@ -22,12 +22,12 @@
 // and the ones from the gallery. A pasted picture waits until you say
 // "attach", and nothing leaves the browser before you post.
 import { emit } from "../core/bus.js";
-import { MAX_PICTURES, addPictures } from "../core/composer-files.js";
+import { MAX_PICTURES, addPictures, takesWorlds } from "../core/composer-files.js";
 import { el, reducedMotion, setMessage } from "../core/dom.js";
 import { t, tn } from "../core/i18n.js";
 import { menuIcon } from "../core/icons.js";
 import { freeze } from "../core/still-gif.js";
-import { IMAGE_TYPES } from "../core/upload-prep.js";
+import { IMAGE_TYPES, WORLD_ENDING } from "../core/upload-prep.js";
 
 const DROP_CLASS = "composer-drop-target";
 
@@ -65,7 +65,7 @@ export function holdStill(image) {
 }
 
 const fileChip = ({ name }, index) => el("span", { class: "composer-file" }, name,
-  el("button", { type: "button", class: "button button-quiet composer-file-remove", data: { action: "remove-composer-file", fileIndex: index }, text: t("common.remove") }));
+  el("button", { type: "button", class: "button button-quiet composer-file-remove", icon: "trash", data: { action: "remove-composer-file", fileIndex: index }, text: t("common.remove") }));
 
 const gifChip = (id) => el("div", { class: "gif-chip" },
   el("img", { src: `/api/gifs/${encodeURIComponent(id)}`, loading: "lazy", alt: t("gifs.selectedImage") }),
@@ -86,7 +86,7 @@ function paint(form) {
     ? tn("composer.pendingImages", waiting.length, { names: waiting.map(({ name }) => name).join(", ") }) : "";
 }
 
-const quietButton = (action, label) => el("button", { type: "button", class: "button button-quiet", data: { action }, text: label });
+const quietButton = (action, picture, label) => el("button", { type: "button", class: "button button-quiet", icon: picture, data: { action }, text: label });
 const iconButton = (action, icon, label) => el("button", {
   type: "button", class: "button button-quiet icon-button", data: { action }, "aria-label": label, title: label,
 }, menuIcon(icon));
@@ -94,7 +94,7 @@ const iconButton = (action, icon, label) => el("button", {
 /** The strip for pasted pictures and the row under the box. withPoll: only a new post can have one. */
 export function pictureParts({ withPoll }) {
   const input = el("input", {
-    type: "file", accept: IMAGE_TYPES.join(","), multiple: true, hidden: true, tabindex: "-1", "aria-hidden": "true", data: { composerInput: "images" },
+    type: "file", accept: [...IMAGE_TYPES, ...(takesWorlds() ? [WORLD_ENDING] : [])].join(","), multiple: true, hidden: true, tabindex: "-1", "aria-hidden": "true", data: { composerInput: "images" },
     on: {
       change() {
         const { form } = input;
@@ -112,7 +112,7 @@ export function pictureParts({ withPoll }) {
   return [
     el("div", { class: "composer-pending", hidden: true },
       el("span", { class: "composer-pending-note", "aria-live": "polite" }),
-      quietButton("attach-pending-files", t("composer.pendingAttach")), quietButton("dismiss-pending-files", t("composer.pendingDismiss"))),
+      quietButton("attach-pending-files", "paperclip", t("composer.pendingAttach")), quietButton("dismiss-pending-files", "x", t("composer.pendingDismiss"))),
     el("div", { class: "composer-attach-row" },
       iconButton("composer-attach", "paperclip", t("composer.attachImagesLabel")),
       iconButton("open-gif-picker", "images", t("composer.gallery")),

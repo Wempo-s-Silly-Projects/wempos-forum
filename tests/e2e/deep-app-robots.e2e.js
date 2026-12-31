@@ -151,8 +151,9 @@ test("the documents for programs name the reading tools, public posts and no doo
     const card = await read("/.well-known/agent-card.json");
     assert.deepEqual([card.supportedInterfaces[0].url, card.skills.map(({ id }) => id)], [`${BASE_URL}/a2a`, ["search_posts", "read_post", "list_board", "recent_posts"]]);
     const api = await read("/openapi.json");
-    assert.deepEqual(api.components.schemas.Post.properties.visibility.enum, ["public"]);
-    assert.ok(Object.values(api.paths).every((path) => Object.keys(path).join() === "get"), "reads only");
+    assert.deepEqual(Object.keys(api.webhooks).sort(), ["mention.created", "ping", "post.created", "reply.created", "report.created"]);
+    assert.ok(api.paths["/api/posts"].get.responses[200] && !api.paths["/api/posts/{id}/report"]?.get, "every address with what it answers");
+    assert.ok(Object.keys(api.paths).every((path) => !path.startsWith("/api/admin")), "nothing of the staff's");
     const llms = await document("/llms.txt");
     for (const address of ["/openapi.json", "/a2a", "/.well-known/api-catalog"]) assert.ok(llms.includes(BASE_URL + address), address);
     const skills = await read("/.well-known/agent-skills/index.json");

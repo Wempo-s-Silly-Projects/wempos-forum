@@ -89,3 +89,25 @@ export const parentPageLetter = ({ site, username, link }) => text(
   "",
   "if you didn't ask for this, you can ignore it.",
 );
+
+/** "Forgot password?" on a kid account: the link goes to the parent, who hands it on. */
+export const kidResetLetter = ({ site, username, link }) => ({
+  subject: `reset the password for ${username} on ${site}`,
+  text: text(
+    `someone asked to reset the password for your child's account ${username} on ${site}.`,
+    `if your child forgot it, open this link together and pick a new one. it works once, for 30 minutes: ${link}`,
+    "",
+    "a reset signs the account out everywhere.",
+    "",
+    "if nobody asked for this, ignore this email and the password stays the same.",
+  ),
+});
+
+export const kidResetDoneLetter = ({ site, username }) => ({
+  subject: `security notice for ${username} on ${site}`,
+  text: text(
+    `the password for your child's account ${username} on ${site} was just reset with a link sent to this address, and the account was signed out everywhere.`,
+    "",
+    `if that wasn't you or your child, use "i'm a parent" on ${site}'s sign-in page to pause the account.`,
+  ),
+});

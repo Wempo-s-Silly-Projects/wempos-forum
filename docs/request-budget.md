@@ -91,7 +91,7 @@ Counted in Chromium on a local forum. A feed stays its own request, because the 
 
 ## One download for the scripts
 
-A first visit used to ask for every script on its own. Now `js/boot-loader.js` first has the service worker (`public/sw.js`) fetch `/js/app-pack-start.bin`: the scripts a page starts with, English and the icons, about 160 KB, with only the comments taken out. The browser then gets each file from that. Once the page runs, `/js/app-pack-rest.bin` brings everything else for later pages and for offline. `scripts/app-pack.js` makes both before every deploy and local start, so there's nothing to do by hand. The first one has a limit of 170 KB (`tests/app-pack.test.js`).
+A first visit used to ask for every script on its own. Now `js/boot-loader.js` first has the service worker (`public/sw.js`) fetch `/js/app-pack-start.bin`: the scripts a page starts with, and English, about 160 KB, with only the comments taken out. The browser then gets each file from that. Once the page runs, `/js/app-pack-rest.bin` brings everything else for later pages and for offline. `scripts/app-pack.js` makes both before every deploy and local start, so there's nothing to do by hand. The first one has a limit of 170 KB (`tests/app-pack.test.js`).
 
 - One build never mixes with another: a tab keeps the build that served it, and an old tab that needs a script nobody has any more loads the page again.
 - Without a service worker, or without the archives, the same files load one by one.
@@ -120,4 +120,28 @@ The free plan allows 100,000 rows written a day, so a guest who only reads write
 | See what a crawl costs | `scripts/cost/crawl.js` ([crawler budget](crawler-budget.md)) |
 | Test the live connection with 500 open tabs | `node scripts/live-soak.js`, about two minutes |
 
-The routes that read every post (leaderboard, member list, the about page's counts) share one five-minute copy between everyone who would get the guests' answer. Members with a block pair or a hidden profile, and staff on the member list, get their own.
+| Replay a whole day with 500 members on the big forum | `node scripts/cost/day.js`, about ten minutes |
+
+## Numbers that need every post
+
+The leaderboard, the member list and the about page need counts over every post and reaction (`api/member-counts.js`).
+
+- **A small forum** (up to 750 posts and reactions) counts when somebody asks, and visitors share the result for five minutes.
+- **A bigger one** counts in the scheduled job, for all periods at once, and keeps the numbers in `site_settings` (`member_counts.*`). The more there is to count, the longer they stay: about an hour with 9,000 posts and reactions, about 28 hours with 250,000. So on a big forum a new post shows up in those numbers later, sometimes a day later.
+- **Who is on a list is never stored.** Bans, hidden profiles, kid accounts, blocks and new names count the moment the page is asked for. Somebody who joined after the count is on the list with zeros, within the hour.
+
+## A whole day, replayed
+
+`scripts/cost/day.js` sends the real Worker everything 500 members, 500 guests and 500 robot visits do in a day, with the scheduled jobs, on the made-up forum with 100,000 posts. Database rows read are what runs out first. On 2026-12-31, with tabs that poll:
+
+| | A day | Free plan |
+|---|---|---|
+| Rows read | 3.90 million (78%) | 5 million |
+| Requests | 25,494 (25%) | 100,000 |
+| Rows written | 27,927 (28%) | 100,000 |
+
+- The day before this work read 87.2 million rows. Counting for the leaderboard and the member list was nearly all of it.
+- Without `0290_reactions_by_member.sql` it's about 0.75 million more: Rewind then reads 160,000 rows each time.
+- With the live connection instead of polling the rows stay about the same, and the requests halve to 13,000.
+- The dearest parts are the scheduled job (1.3 million, one count of 1 million), search (0.63 million, mostly words that find nobody), the post list and the threads.
+- Every request needs the owner's settings. An isolate keeps them, and after three seconds asks only whether anything was saved (`api/core/owner-config.js`). The replay is one isolate and Cloudflare runs several, so the real day is somewhat dearer.

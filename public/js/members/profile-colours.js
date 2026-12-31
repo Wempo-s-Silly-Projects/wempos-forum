@@ -65,7 +65,7 @@ export function contrastTrouble(kind, value) {
 
 function watch(input, kind) {
   const text = el("span");
-  const fix = el("button", { type: "button", class: "profile2-contrast-fix" });
+  const fix = el("button", { type: "button", class: "button button-quiet profile2-contrast-fix", icon: "palette" });
   const note = el("p", { class: "profile2-contrast-note", role: "status" }, text, fix);
   let better = "";
   const check = () => {

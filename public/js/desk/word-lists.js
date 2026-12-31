@@ -37,7 +37,7 @@ export const wordsByAction = (words) => Object.keys(ACTIONS)
 
 const wordRow = (change) => ({ action, word, replacement }) => el("li", {},
   el("code", { text: word }), replacement && [el("span", { text: " → " }), el("code", { text: replacement })],
-  button(t("watchedWords.remove"), change(() => api(`${PATH}?${new URLSearchParams({ action, word })}`, { method: "DELETE" })), "button-link"));
+  button(t("watchedWords.remove"), "trash", change(() => api(`${PATH}?${new URLSearchParams({ action, word })}`, { method: "DELETE" })), "button-link"));
 
 function watchedWordsPage(first) {
   const action = picker(Object.keys(ACTIONS).map((id) => [id, actionLabel(id)]), { class: "watched-words-action" });

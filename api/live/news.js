@@ -120,8 +120,9 @@ const shapeMember = (row) => ({ id: Number(row.id), username: row.username, role
 // Members with an open live connection, plus the ones whose tabs still poll.
 export async function readOnline(database, connected, seenSince) {
   const found = await rows(database.prepare(
-    `${ONLINE_SQL} IN (SELECT value FROM json_each(?1)
-       UNION SELECT user_id FROM presence WHERE invisible = 0 AND last_seen >= ?2) ORDER BY u.id`,
+    `SELECT u.id, u.username, u.role FROM presence here JOIN users u ON u.id = here.user_id
+      WHERE here.invisible = 0 AND here.last_seen >= ?2 AND NOT ${ACTIVE_BAN_SQL("u.id")}
+     UNION ${ONLINE_SQL} IN (SELECT value FROM json_each(?1)) ORDER BY 1`,
   ).bind(JSON.stringify(connected), seenSince));
   return found.map(shapeMember);
 }

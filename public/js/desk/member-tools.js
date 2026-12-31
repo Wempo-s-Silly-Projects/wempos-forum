@@ -59,13 +59,13 @@ export function hideRecentForm(member) {
   return el("form", { class: "hide-recent-form", data: { form: "admin-hide-recent", userId: member.id, username: member.username } },
     el("label", { for: id, text: t("desk.hideRecent.label", { username: member.username }) }),
     el("input", { id, name: "count", type: "number", min: 1, max: MOST_HIDDEN, value: String(USUAL_HIDDEN), required: true }),
-    el("button", { type: "submit", class: "button button-danger", text: t("desk.hideRecent.button") }));
+    el("button", { type: "submit", class: "button button-danger", icon: "eye-off", text: t("desk.hideRecent.button") }));
 }
 
 /** Opens the member's recent posts and the staff's notes; they load on the first click. */
 export function peekToggle(userId) {
   const id = uniqueId("member-peek");
-  const toggle = actionButton("member-peek", t("desk.peek.show"), { userId }, "button button-quiet");
+  const toggle = actionButton("member-peek", t("desk.peek.show"), { icon: "eye", userId }, "button button-quiet");
   toggle.setAttribute("aria-expanded", "false");
   toggle.setAttribute("aria-controls", id);
   return el("div", { class: "member-peek-wrap" }, toggle, el("div", { id, class: "member-peek-region", hidden: true }));
@@ -77,24 +77,24 @@ const peekPost = (post) => el("li", { class: "member-peek-item" },
   el("p", { class: "member-peek-body", text: post.body }));
 
 export const memberPeek = ({ member, publicCount, activeBan, posts }) => el("section", { class: "member-peek" },
-  el("h3", { class: "member-peek-title", text: t("desk.peek.title", { username: member.username }) }),
+  el("h3", { class: "member-peek-title", icon: "eye", text: t("desk.peek.title", { username: member.username }) }),
   muted([tn("desk.peek.publicCount", publicCount), activeBan && t("desk.peek.banned")].filter(Boolean).join(" · ")),
   posts.length ? el("ol", { class: "member-peek-list" }, posts.map(peekPost)) : empty("desk.peek.empty"));
 
 const memberNote = (memberId, note) => el("li", { class: "member-note" },
   el("p", { class: "member-note-body", text: note.body }),
   el("p", { class: "member-note-meta muted", text: t("desk.notes.by", { username: note.author?.username ?? "", date: dateTime(note.createdAt) }) }),
-  actionButton("member-note-delete", t("desk.notes.delete"), { memberId, noteId: note.id }, "button button-quiet"));
+  actionButton("member-note-delete", t("desk.notes.delete"), { icon: "trash", memberId, noteId: note.id }, "button button-quiet"));
 
 /** The staff's own notes about a member. The member never sees them. */
 export function memberNotes({ member, notes }) {
   const id = `member-note-${member.id}`;
   return el("section", { class: "member-notes", data: { memberId: member.id } },
-    el("h4", { class: "member-notes-title", text: t("desk.notes.title") }),
+    el("h4", { class: "member-notes-title", icon: "clipboard", text: t("desk.notes.title") }),
     el("p", { class: "member-notes-hint muted", text: t("desk.notes.hint") }),
     notes.length ? el("ol", { class: "member-notes-list" }, notes.map((note) => memberNote(member.id, note))) : empty("desk.notes.empty"),
     el("form", { class: "member-note-form", data: { form: "member-note-add", memberId: member.id } },
       el("label", { for: id, text: t("desk.notes.label", { username: member.username }) }),
       el("textarea", { id, name: "body", rows: 2, maxlength: NOTE_LENGTH, required: true }),
-      el("button", { type: "submit", class: "button button-secondary", text: t("desk.notes.add") })));
+      el("button", { type: "submit", class: "button button-secondary", icon: "plus", text: t("desk.notes.add") })));
 }

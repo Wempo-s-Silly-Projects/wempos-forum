@@ -96,12 +96,16 @@ export function readLock(text) {
     const version = direct.get(name);
     return version === undefined ? null : below(entryOf(name, version));
   };
-  // Any line that mentions the name counts too: it can be another package's
-  // second name.
-  const anywhere = (name) => sha([
-    ...text.split("\n").filter((line) => line.includes(name)),
-    ...[...snapshots.keys()].filter((key) => key.startsWith(`${name}@`)).map(below),
-  ].join("\0"));
+  // What each name leads to, by whoever asks for it: a name can be another
+  // package's second one.
+  const asks = [...direct, ...[...snapshots.values()].flatMap((entry) => brings(entry) ?? [])];
+  const anywhere = (name) => {
+    const entries = new Set([
+      ...[...snapshots.keys()].filter((key) => key.startsWith(`${name}@`)),
+      ...asks.filter(([asked]) => asked === name).map(([, version]) => entryOf(name, version)),
+    ]);
+    return sha([...text.split("\n").filter((line) => line.includes(name)), ...[...entries].map(below)].join("\0"));
+  };
   const rest = [...parts].filter(([name]) => !["importers", "packages", "snapshots"].includes(name));
   return { settings: JSON.stringify(rest), names: [...direct.keys()].sort(), print, anywhere };
 }

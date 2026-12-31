@@ -112,7 +112,7 @@ code. database migrations are a separate step. teh full steps are in
 - [admin and moderation guide](docs/admin-guide.md) and teh
   [moderation desk reference](docs/moderation.md)
 - [architecture overview](docs/architecture.md)
-- [public API](docs/api.md) — read endpoints
+- [public API](docs/api.md) — reading, API keys, webhooks and a bot to start from
 - [running your own instance](docs/self-hosting.md) — host your own instance
 - [translating the forum](docs/translating.md) — help translate it into your language
 - [release checklist](docs/release-checklist.md) and teh

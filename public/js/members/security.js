@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // The settings that keep an account safe: password, recovery email, signed-in
-// devices and API keys.
+// devices, API keys and webhooks.
 import { api } from "../core/api.js";
 import { el, panel, setMessage } from "../core/dom.js";
 import { checkboxField, form, inputField, submitButton } from "../core/forms.js";
@@ -35,7 +35,7 @@ const currentPassword = (id, more = {}) => inputField({
 
 // ---- the password -------------------------------------------------------------------
 
-export const passwordPanel = () => panel(t("feed.changePasswordTitle"), t("feed.changePasswordNote"), form("password", [
+export const passwordPanel = () => panel({ icon: "key-round", text: t("feed.changePasswordTitle") }, t("feed.changePasswordNote"), form("password", [
   currentPassword("current-password", { minlength: 12 }),
   inputField({
     id: "new-password", name: "newPassword", label: t("feed.newPassword"), type: "password", autocomplete: "new-password", required: true,
@@ -85,7 +85,7 @@ async function refreshRecovery(box) {
 }
 
 export function recoveryPanel() {
-  const box = panel(t("recoveryEmail.title"), t("recoveryEmail.note"));
+  const box = panel({ icon: "mail", text: t("recoveryEmail.title") }, t("recoveryEmail.note"));
   box.classList.add("recovery-email-panel");
   // When this can't be read, the title and the note are all there is.
   refreshRecovery(box).catch(() => {});
@@ -110,10 +110,10 @@ async function removeRecovery(sent, text) {
 // ---- signed-in devices ------------------------------------------------------------------
 
 export function devicesPanel() {
-  const box = panel(t("account.sessionsTitle"), t("account.sessionsNote"),
+  const box = panel({ icon: "smartphone", text: t("account.sessionsTitle") }, t("account.sessionsNote"),
     el("div", { class: "sessions-count", role: "status" }),
     el("button", {
-      type: "button", class: "button button-secondary", hidden: true, data: { action: "sessions-sign-out-others" }, text: t("account.sessionsSignOut"),
+      type: "button", class: "button button-secondary", icon: "logout", hidden: true, data: { action: "sessions-sign-out-others" }, text: t("account.sessionsSignOut"),
     }));
   box.classList.add("sessions-panel");
   return box;
@@ -141,10 +141,20 @@ async function signOutOthers(button) {
 
 const KEYS = "/api/api-keys";
 const KEY_NAME_CHARS = 40;
-const SCOPE_LABELS = Object.freeze({ whoami: "apiKeys.scope.whoami", unread: "apiKeys.scope.unread" });
+const SCOPE_LABELS = Object.freeze({
+  whoami: "apiKeys.scope.whoami", unread: "apiKeys.scope.unread", read: "apiKeys.scope.read", post: "apiKeys.scope.post",
+  reply: "common.reply", react: "apiKeys.scope.react", notifications: "notificationsPage.title", saves: "feed.savedTitle",
+});
+// The rest you tick yourself: they read as you or write as you.
+const TICKED = ["whoami", "unread"];
 
-function keyRow({ id, name, prefix, lastUsedAt }, { refresh, say }) {
-  const remove = el("button", { type: "button", class: "button button-quiet", text: t("common.delete") });
+/** Something that's shown this one time, ready to copy. */
+const shownOnce = (note, label, value) => [el("p", { class: "muted", text: note }), el("input", { class: "api-keys-token", type: "text", readOnly: true, value, "aria-label": label })];
+
+const tickRow = (label, box) => el("label", { class: "api-keys-scope" }, box, " ", el("span", { text: label }));
+
+function keyRow({ id, name, prefix, lastUsedAt, requestsToday }, { perDay, refresh, say }) {
+  const remove = el("button", { type: "button", class: "button button-quiet", icon: "trash", text: t("common.delete") });
   remove.addEventListener("click", async () => {
     remove.disabled = true;
     try {
@@ -156,7 +166,8 @@ function keyRow({ id, name, prefix, lastUsedAt }, { refresh, say }) {
     }
   });
   const used = lastUsedAt ? t("apiKeys.lastUsed", { when: new Date(lastUsedAt).toLocaleDateString() }) : t("apiKeys.neverUsed");
-  return el("li", { class: "api-key" }, el("strong", { text: name }), " ", el("code", { text: `wk_${prefix}…` }), " ", el("span", { class: "muted", text: used }), " ", remove);
+  const today = perDay ? ` · ${t("apiKeys.today", { count: requestsToday, max: perDay })}` : "";
+  return el("li", { class: "api-key" }, el("strong", { text: name }), " ", el("code", { text: `wk_${prefix}…` }), " ", el("span", { class: "muted", text: used + today }), " ", remove);
 }
 
 function keyManager(first) {
@@ -165,16 +176,15 @@ function keyManager(first) {
   const once = el("div", { class: "api-keys-reveal", hidden: true });
   const status = el("p", { class: "api-keys-status", role: "status" });
   const say = (text) => { status.textContent = text; };
-  const paint = ({ keys = [], max }) => {
+  const paint = ({ keys = [], max, requestsPerDay }) => {
     count.textContent = t("apiKeys.count", { count: keys.length, max });
-    list.replaceChildren(...keys.map((key) => keyRow(key, { refresh, say })));
+    list.replaceChildren(...keys.map((key) => keyRow(key, { perDay: requestsPerDay, refresh, say })));
   };
   const refresh = async () => paint(await api(KEYS));
 
   const name = el("input", { class: "api-keys-name", type: "text", maxlength: KEY_NAME_CHARS, required: true, "aria-label": t("apiKeys.name"), placeholder: t("apiKeys.name") });
-  const scopes = (first.scopes ?? []).map((scope) => ({ scope, box: el("input", { type: "checkbox", checked: true }) }));
+  const scopes = (first.scopes ?? []).map((scope) => ({ scope, box: el("input", { type: "checkbox", checked: TICKED.includes(scope) }) }));
   const make = submitButton(t("apiKeys.create"));
-  make.className = "button";
   const create = async (event) => {
     event.preventDefault();
     make.disabled = true;
@@ -182,8 +192,7 @@ function keyManager(first) {
       const made = await api(KEYS, { method: "POST", body: { name: name.value, scopes: scopes.filter(({ box }) => box.checked).map(({ scope }) => scope) } });
       name.value = "";
       say("");
-      once.replaceChildren(el("p", { class: "muted", text: t("apiKeys.once") }),
-        el("input", { class: "api-keys-token", type: "text", readOnly: true, value: made.token, "aria-label": t("apiKeys.title") }));
+      once.replaceChildren(...shownOnce(t("apiKeys.once"), t("apiKeys.title"), made.token));
       once.hidden = false;
       await refresh();
     } catch (error) {
@@ -195,7 +204,7 @@ function keyManager(first) {
   paint(first);
   return el("div", { class: "api-keys" }, count,
     el("form", { class: "api-keys-form", on: { submit: create } }, name,
-      scopes.map(({ scope, box }) => el("label", { class: "api-keys-scope" }, box, " ", el("span", { text: SCOPE_LABELS[scope] ? t(SCOPE_LABELS[scope]) : scope }))), make),
+      scopes.map(({ scope, box }) => tickRow(SCOPE_LABELS[scope] ? t(SCOPE_LABELS[scope]) : scope, box)), make),
     once, list, status);
 }
 
@@ -204,8 +213,89 @@ export async function apiKeysPanel() {
   if (!moduleOptedIn("user-api-keys")) return null;
   const answer = await api(KEYS).catch(() => null);
   if (!answer) return null;
-  const box = panel(t("apiKeys.title"), t("apiKeys.intro"), keyManager(answer));
+  const box = panel({ icon: "key-round", text: t("apiKeys.title") }, t(answer.scopes?.includes("read") ? "apiKeys.introFull" : "apiKeys.intro"), keyManager(answer));
   box.classList.add("api-keys-panel");
+  return box;
+}
+
+// ---- webhooks (module webhooks) -----------------------------------------------------------
+
+const HOOKS = "/api/webhooks";
+const EVENT_LABELS = Object.freeze({ post: "boardWatch.first", reply: "feed.repliesTitle", mention: "notifPrefs.kindMention", report: "admin.section.allReports" });
+/** What a webhook event is called, in the reader's words. */
+const eventLabel = (event) => t(EVENT_LABELS[event.split(".")[0]] ?? event);
+
+/** A button that does `work`, and says what went wrong. */
+function rowButton(picture, text, work, say) {
+  const button = el("button", { type: "button", class: "button button-quiet", icon: picture, text });
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    try {
+      await work();
+    } catch (error) {
+      say(error.message);
+    } finally {
+      button.disabled = false;
+    }
+  });
+  return button;
+}
+
+function hookRow({ id, url, events, isOff }, { refresh, say }) {
+  const test = rowButton("send", t("webhooks.test"), async () => {
+    const { ok, status } = await api(`${HOOKS}/${id}/test`, { method: "POST", body: {} });
+    await refresh();
+    say(ok ? t("webhooks.arrived") : t("webhooks.failed", { status }));
+  }, say);
+  const remove = rowButton("trash", t("common.delete"), async () => {
+    await api(`${HOOKS}/${id}`, { method: "DELETE" });
+    await refresh();
+  }, say);
+  return el("li", { class: "api-key" }, el("code", { text: url }), " ", el("span", { class: "muted", text: events.map(eventLabel).join(", ") }), " ",
+    isOff && el("strong", { text: t("webhooks.off") }), " ", test, " ", remove);
+}
+
+function hookManager(first) {
+  const list = el("ul", { class: "api-keys-list" });
+  const once = el("div", { class: "api-keys-reveal", hidden: true });
+  const status = el("p", { class: "api-keys-status", role: "status" });
+  const say = (text) => { status.textContent = text; };
+  const address = el("input", { class: "api-keys-name", type: "url", required: true, "aria-label": t("webhooks.address"), placeholder: t("webhooks.address") });
+  const events = first.events.map((event) => ({ event, box: el("input", { type: "checkbox" }) }));
+  const save = submitButton(t("common.save"));
+  const create = async (event) => {
+    event.preventDefault();
+    save.disabled = true;
+    try {
+      const made = await api(HOOKS, { method: "POST", body: { url: address.value, events: events.filter(({ box }) => box.checked).map((one) => one.event) } });
+      address.value = "";
+      say("");
+      once.replaceChildren(...shownOnce(t("webhooks.once"), t("twofa.secret"), made.secret));
+      once.hidden = false;
+      await refresh();
+    } catch (error) {
+      say(error.message);
+    } finally {
+      save.disabled = false;
+    }
+  };
+  const make = el("form", { class: "api-keys-form", on: { submit: create } }, address, events.map(({ event, box }) => tickRow(eventLabel(event), box)), save);
+  const paint = ({ webhooks, max }) => {
+    make.hidden = webhooks.length >= max;
+    list.replaceChildren(...webhooks.map((hook) => hookRow(hook, { refresh, say })));
+  };
+  const refresh = async () => paint(await api(HOOKS));
+  paint(first);
+  return el("div", { class: "api-keys" }, make, once, list, status);
+}
+
+/** The panel, or null when webhooks are off here or the list can't be read. */
+export async function webhooksPanel() {
+  if (!moduleOptedIn("webhooks")) return null;
+  const answer = await api(HOOKS).catch(() => null);
+  if (!answer) return null;
+  const box = panel({ icon: "terminal", text: t("modules.label.webhooks") }, t("webhooks.intro"), hookManager(answer));
+  box.classList.add("webhooks-panel");
   return box;
 }
 

@@ -60,7 +60,7 @@ const warned = () => document.querySelector(".stale-build-banner") !== null;
 function offerIfOld(live) {
   if (!isOld(live) || warned()) return;
   document.body.prepend(el("div", { class: "stale-build-banner" }, el("span", { text: t("app.staleBanner") }),
-    el("button", { type: "button", class: "button button-secondary", text: t("app.reload"), on: { click: () => location.reload() } })));
+    el("button", { type: "button", class: "button button-secondary", icon: "refresh-cw", text: t("app.reload"), on: { click: () => location.reload() } })));
 }
 
 /** Writes "v6.0 · 1a2b3c4" in the footer and watches for a newer build. */

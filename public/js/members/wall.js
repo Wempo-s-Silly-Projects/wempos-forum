@@ -38,7 +38,7 @@ export function withMention(typed, username, max = MAX_CHARS) {
 }
 
 function replyButton(username, box) {
-  const button = el("button", { type: "button", class: "button button-quiet wall-reply", "aria-label": t("wall.replyAria", { name: username }), text: t("wall.reply") });
+  const button = el("button", { type: "button", class: "button button-quiet wall-reply", icon: "reply", "aria-label": t("wall.replyAria", { name: username }), text: t("wall.reply") });
   button.addEventListener("click", () => {
     box.value = withMention(box.value, username);
     box.dispatchEvent(new Event("input", { bubbles: true }));
@@ -50,7 +50,7 @@ function replyButton(username, box) {
 
 function note({ id, author, body, createdAt, pinnedAt }, { viewer, ownWall, box }) {
   const pin = pinnedAt ? ["wall-unpin", t("wall.unpin"), t("wall.unpinAria")] : ["wall-pin", t("wall.pin"), t("wall.pinAria")];
-  const pinButton = ownWall && actionButton(pin[0], pin[1], "button button-quiet", { wallPostId: id });
+  const pinButton = ownWall && actionButton(pin[0], pin[1], "button button-quiet", { icon: "pin", wallPostId: id });
   if (pinButton) pinButton.setAttribute("aria-label", pin[2]);
   return el("div", { class: pinnedAt ? "wall-post wall-post-pinned" : "wall-post" },
     el("div", { class: "wall-post-header" },
@@ -69,7 +69,7 @@ export function wallPanel(profile, viewer) {
     id: `${profile.id}-wall-body`, name: "body", label: t("wall.postLabel"), rows: 3, maxlength: MAX_CHARS, required: true, counter: true, shortcut: true,
   });
   const list = el("div", { class: "wall-list" });
-  const wall = panel(t("wall.title"), t("wall.intro"),
+  const wall = panel({ icon: "chat", text: t("wall.title") }, t("wall.intro"),
     field && el("form", { data: { form: "wall-post", ownerId: profile.id } }, field, submitButton(t("wall.postButton"))), list);
   wall.classList.add("profile-wall");
   const say = (text) => list.replaceChildren(el("p", { class: "empty-state", text }));

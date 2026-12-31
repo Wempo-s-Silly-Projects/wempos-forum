@@ -57,7 +57,7 @@ export function closeIfOutside(target) {
 export const forgetCards = () => answers.clear();
 
 function content({ username, avatarUrl, role, minimal, reason, bio, joinedAt, postCount }) {
-  const close = el("button", { type: "button", class: "button button-quiet user-card-close", "aria-label": t("common.close"), text: "×", on: { click: () => closeCard() } });
+  const close = el("button", { type: "button", class: "button button-quiet icon-button user-card-close", icon: "x", "aria-label": t("common.close"), on: { click: () => closeCard() } });
   const head = el("div", { class: "user-card-head" },
     avatar({ username, avatarUrl, role: minimal ? null : role }, { class: "avatar user-card-avatar", alt: "" }),
     el("div", { class: "user-card-names" }, el("strong", { class: "user-card-name", text: `@${username}` }),
@@ -74,7 +74,7 @@ function content({ username, avatarUrl, role, minimal, reason, bio, joinedAt, po
       // No number at all where counts are kept from the reader.
       postCount != null && Number.isFinite(count) && el("span", { class: "user-card-posts", text: tn("userCard.posts", count) })),
     el("div", { class: "user-card-actions" },
-      el("a", { class: "button button-secondary", href: profileHref(username), text: t("userCard.viewProfile") })),
+      el("a", { class: "button button-secondary", icon: "person", href: profileHref(username), text: t("userCard.viewProfile") })),
   ].filter(Boolean);
 }
 

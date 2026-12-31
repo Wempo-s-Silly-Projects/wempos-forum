@@ -122,13 +122,15 @@ const publicLevelSql = (alias) => `${alias}.visibility = 'public' AND NOT ${ACTI
 /**
  * canViewPost for a GUEST as one bind-free predicate on a posts alias: the
  * row, its parent and the root each public and by an author with no active
- * ban. Public numbers (leaderboards, profile counts) read through it.
+ * ban. Public numbers (leaderboards, profile counts) read through it. `also`
+ * adds a condition to each of those levels.
  */
-export function publicChainSql(alias) {
-  return `(${publicLevelSql(alias)} AND (${alias}.parent_id IS NULL OR EXISTS (SELECT 1 FROM posts pc1 ` +
-    `WHERE pc1.id = ${alias}.parent_id AND ${publicLevelSql("pc1")} ` +
+export function publicChainSql(alias, also = () => "") {
+  const level = (at) => publicLevelSql(at) + also(at);
+  return `(${level(alias)} AND (${alias}.parent_id IS NULL OR EXISTS (SELECT 1 FROM posts pc1 ` +
+    `WHERE pc1.id = ${alias}.parent_id AND ${level("pc1")} ` +
     "AND (pc1.parent_id IS NULL OR EXISTS (SELECT 1 FROM posts pc2 WHERE pc2.id = pc1.parent_id AND " +
-    `${publicLevelSql("pc2")} AND pc2.parent_id IS NULL)))))`;
+    `${level("pc2")} AND pc2.parent_id IS NULL)))))`;
 }
 
 const viewableLevelSql = (alias, viewer) =>

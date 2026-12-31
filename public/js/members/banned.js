@@ -48,7 +48,7 @@ const codeField = () => inputField({
 /** What the refused sign-in said, plus the name and password that were typed, so the appeal has them. */
 export function bannedPanel({ reason, expiresAt, caseId, username = "", password = "" }) {
   return el("section", { class: "panel banned-screen" },
-    heading(t("banned.heading")),
+    heading({ icon: "gavel", text: t("banned.heading") }),
     el("p", { class: "banned-reason", text: typeof reason === "string" && reason ? reason : t("banned.noReason") }),
     typeof caseId === "string" && caseId ? el("p", { class: "banned-case muted", text: t("banned.caseId", { id: caseId }) }) : null,
     countdown(typeof expiresAt === "number" ? expiresAt : NaN),

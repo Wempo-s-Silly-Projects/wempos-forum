@@ -60,9 +60,16 @@ test("the relay checks a password and never shows how it's kept", async () => {
   assert.equal((await relay("password-verify", { username: 5 })).status, 400);
 });
 
+/** An API key and a webhook of Ann's, which somebody else may have made. */
+function leaveWaysIn(run) {
+  run("INSERT INTO api_keys (user_id, name, token_hash, token_prefix, scopes, created_at) VALUES (3, 'k', 'h', 'p', 'post', ?)", NOW);
+  run("INSERT INTO webhooks (user_id, url, events, salt, created_at) VALUES (3, 'https://x.example/', 'post.created', 's', ?)", NOW);
+}
+
 test("a new password through the relay ends every sign-in of that member", async () => {
   const { ann, bob, relay, run, count } = await relayForum();
   const next = "a different staple 42";
+  leaveWaysIn(run);
   run("INSERT INTO ownership_offers (from_id, to_id, created_at, expires_at) VALUES (?, ?, ?, ?)", ANN, BOB, NOW, NOW + 100);
   assert.equal((await relay("password-set", { username: "Ann", password: "short" })).status, 400);
   assert.equal((await relay("password-set", { username: "Nobody", password: next })).status, 404);
@@ -70,15 +77,17 @@ test("a new password through the relay ends every sign-in of that member", async
   assert.deepEqual([status, body.changed, body.user.id], [200, true, ANN]);
   assert.equal((await ann("session")).body.user, null);
   assert.equal((await bob("session")).body.user.id, BOB);
-  assert.equal(count("sessions", ANN), 0);
+  assert.deepEqual([count("sessions", ANN), count("api_keys", ANN), count("webhooks", ANN)], [0, 0, 0]);
   assert.equal(run("SELECT COUNT(*) AS n FROM ownership_offers")[0].n, 0);
   assert.equal((await relay("password-verify", { username: "Ann", password: next })).body.valid, true);
   assert.equal((await relay("password-verify", { username: "Ann", password: PASSWORD })).body.valid, false);
 });
 
 test("the relay signs a member out everywhere and says how often", async () => {
-  const { relay, count } = await relayForum();
+  const { relay, count, run } = await relayForum();
+  leaveWaysIn(run);
   assert.deepEqual((await relay("session-revoke-all", { userId: ANN })).body, { revoked: 1 });
+  assert.deepEqual([count("api_keys", ANN), count("webhooks", ANN)], [0, 0]);
   assert.deepEqual((await relay("session-revoke-all", { userId: ANN })).body, { revoked: 0 });
   assert.deepEqual((await relay("session-revoke-all", { userId: 999 })).body, { revoked: 0 });
   assert.equal(count("sessions", BOB), 1);

@@ -35,7 +35,7 @@ function tile({ id, body, image, authorName }) {
 }
 
 export async function fillGallery(box) {
-  const gallery = panel(t("traditions.galleryTitle"));
+  const gallery = panel({ icon: "images", text: t("traditions.galleryTitle") });
   gallery.classList.add("showcase-gallery-panel");
   box.append(gallery);
   const say = (text) => el("p", { class: "empty-state", text });

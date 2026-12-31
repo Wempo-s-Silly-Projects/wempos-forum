@@ -133,7 +133,7 @@ let signed = [];
  * Makes a send(device, message) that answers the push service's status, or 0
  * when it couldn't be reached. It never throws.
  */
-export function pushSender(keys, { fetcher = fetch, now }) {
+export function pushSender(keys, { fetcher = fetch, now, urgency = "normal" }) {
   const making = new Map();
   const isFresh = ({ at }) => now >= at && now - at < REUSE_SECONDS;
   const sign = async (origin) => {
@@ -158,7 +158,7 @@ export function pushSender(keys, { fetcher = fetch, now }) {
         method: "POST",
         headers: {
           Authorization: authorization, "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream",
-          TTL: String(DAY_SECONDS), Urgency: "normal",
+          TTL: String(DAY_SECONDS), Urgency: urgency,
         },
         body, redirect: "manual", signal: AbortSignal.timeout(SEND_WAIT_MS),
       });

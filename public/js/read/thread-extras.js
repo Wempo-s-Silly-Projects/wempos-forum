@@ -29,7 +29,7 @@ import { solvedBadge } from "./post-list.js";
 
 const idOf = (card) => Number(card.dataset.postId);
 const cardsIn = (list) => [...list?.children ?? []].filter((node) => node.matches("article.post-card"));
-const button = (name, text, click) => el("button", { type: "button", class: name, on: { click }, text });
+const button = (name, picture, text, click) => el("button", { type: "button", class: name, icon: picture, on: { click }, text });
 const lock = (box, locked = true) => { for (const node of box.querySelectorAll("button")) node.disabled = locked; };
 
 // ---- The answer (module "discourse-solved")
@@ -47,7 +47,7 @@ function paintSolved(root, list, state) {
   if (answer) {
     answer.classList.add("solved-answer");
     headerOf(answer).append(el("span", { class: "solved-answer-label", text: t("solved.answer") }));
-    root.append(button("button button-secondary solved-button", t("solved.jump"), () => jumpTo(answer, "center")));
+    root.append(button("button button-secondary solved-button", "circle-check", t("solved.jump"), () => jumpTo(answer, "center")));
   }
   if (!state.canMark) return;
   const mark = async (card) => {
@@ -62,7 +62,7 @@ function paintSolved(root, list, state) {
       say(root, "solved-status", t("solved.failed"));
     }
   };
-  for (const card of cards) rowOf(card).append(button("button button-secondary solved-button", t(card === answer ? "solved.unmark" : "solved.mark"), () => mark(card)));
+  for (const card of cards) rowOf(card).append(button("button button-secondary solved-button", card === answer ? "undo-2" : "circle-check", t(card === answer ? "solved.unmark" : "solved.mark"), () => mark(card)));
 }
 
 async function solved(root, list) {
@@ -94,8 +94,8 @@ function paintPolicy(root, { policy, canManage, canAccept }) {
       said.textContent = t("policy.failed");
     }
   };
-  const action = (text, path, method, kind = "button-secondary") => button(`button ${kind} policy-button`, t(text), () => change(path, method));
-  const stop = button("button button-secondary policy-button", t("policy.stop"), () => {
+  const action = (picture, text, path, method, kind = "button-secondary") => button(`button ${kind} policy-button`, picture, t(text), () => change(path, method));
+  const stop = button("button button-secondary policy-button", "x", t("policy.stop"), () => {
     if (stop.dataset.sure) change(`${POLICY}?post=${idOf(root)}`, "DELETE");
     stop.dataset.sure = "yes";
     stop.textContent = t("policy.stopConfirm");
@@ -105,13 +105,13 @@ function paintPolicy(root, { policy, canManage, canAccept }) {
       : el("p", { class: "policy-members-none", text: t("policy.noMembers") }));
   const answer = () => {
     if (policy.accepted) return el("p", { class: "policy-accepted", text: t("policy.accepted") });
-    return canAccept ? action("policy.accept", `${POLICY}/accept`, "POST", "button-primary") : el("p", { class: "policy-sign-in", text: t("policy.signIn") });
+    return canAccept ? action("check", "policy.accept", `${POLICY}/accept`, "POST", "button-primary") : el("p", { class: "policy-sign-in", text: t("policy.signIn") });
   };
   box.append(...(policy ? [
-    el("h3", { class: "policy-title", text: t("policy.title") }),
+    el("h3", { class: "policy-title", icon: "scroll", text: t("policy.title") }),
     el("p", { class: "policy-meta", text: `${t("policy.version", { version: policy.version })} \u00b7 ${t("policy.count", { count: policy.acceptedCount })}` }),
-    answer(), ...(canManage ? [action("policy.bump", `${POLICY}/bump`, "POST"), stop, members()] : []),
-  ] : [action("policy.make", POLICY, "PUT")]), said);
+    answer(), ...(canManage ? [action("bell-ring", "policy.bump", `${POLICY}/bump`, "POST"), stop, members()] : []),
+  ] : [action("scroll", "policy.make", POLICY, "PUT")]), said);
   root.append(box);
 }
 
@@ -152,7 +152,7 @@ export const byVotes = (cards, scoreOf) => [...cards].sort((a, b) => (scoreOf(b)
 
 function sortButton(list) {
   let before = null;
-  const toggle = button("post-votes-sort", t("postVotes.sortByVotes"), () => {
+  const toggle = button("button button-quiet post-votes-sort", "arrow-up-down", t("postVotes.sortByVotes"), () => {
     const now = [...list.children];
     if (before) list.append(...before, ...now.filter((node) => !before.includes(node)));
     else {
@@ -215,8 +215,8 @@ function paintPublishing(root, { slug, canPublish }, message = "") {
   const box = el("div", { class: "published-page-controls" },
     slug && el("a", { class: "published-page-link", href: `/pub/${slug}`, text: t("publishedPage.link") }),
     canPublish && [
-      input, button("published-page-save", t(slug ? "publishedPage.update" : "publishedPage.publish"), save),
-      slug && button("published-page-remove", t("publishedPage.unpublish"), () => change({ method: "DELETE" }, () => t("publishedPage.removed"))),
+      input, button("button button-primary published-page-save", "send", t(slug ? "publishedPage.update" : "publishedPage.publish"), save),
+      slug && button("button button-quiet published-page-remove", "trash", t("publishedPage.unpublish"), () => change({ method: "DELETE" }, () => t("publishedPage.removed"))),
       said,
     ]);
   rowOf(root).after(box);

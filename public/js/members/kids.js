@@ -64,11 +64,11 @@ function ownForm(fields, label, send) {
 
 /** Instead of the sign-up form. facts: { age, country, region }, and only the parent's email is kept. */
 export function askParentPanel(facts) {
-  const box = panel(t("kids.askParentTitle"), t("kids.askParentIntro"), ownForm([
+  const box = panel({ icon: "cake", text: t("kids.askParentTitle") }, t("kids.askParentIntro"), ownForm([
     inputField({ id: "kid-parent-email", name: "parentEmail", label: t("kids.parentEmail"), type: "email", autocomplete: "off", required: true, maxlength: 254 }),
   ], t("kids.sendToParent"), async (text) => {
     const { code = "", days = "" } = await api("/api/auth/kid-request", { method: "POST", body: { ...facts, parentEmail: text("parentEmail") } });
-    box.replaceWith(panel(t("kids.sentTitle"), tPlain("kids.sentBody", { code, days: String(days) })));
+    box.replaceWith(panel({ icon: "mail", text: t("kids.sentTitle") }, tPlain("kids.sentBody", { code, days: String(days) })));
   }));
   return box;
 }
@@ -81,12 +81,12 @@ const letter = (text, name) => {
   return box;
 };
 
-const formToPrint = ({ inbox = "", code = "", form = "" }) => panel(t("kids.formTitle"), tPlain("kids.formBody", { inbox, code }),
+const formToPrint = ({ inbox = "", code = "", form = "" }) => panel({ icon: "scroll", text: t("kids.formTitle") }, tPlain("kids.formBody", { inbox, code }),
   letter(form, "kid-form"),
-  el("button", { type: "button", class: "button", text: t("kids.print"), on: { click: () => print() } }));
+  el("button", { type: "button", class: "button button-secondary", icon: "scroll", text: t("kids.print"), on: { click: () => print() } }));
 
 async function consentPage({ main, signal }) {
-  main.append(heading(t("kids.consentTitle")));
+  main.append(heading({ icon: "shield-check", text: t("kids.consentTitle") }));
   const token = keyFromHash(location.hash);
   if (!token) {
     main.append(line(t("kids.linkMissing")));
@@ -113,10 +113,10 @@ async function consentPage({ main, signal }) {
 function setupPage({ main }) {
   const token = keyFromHash(location.hash);
   if (!token) {
-    main.append(heading(t("kids.setupTitle")), line(t("kids.linkMissing")));
+    main.append(heading({ icon: "users", text: t("kids.setupTitle") }), line(t("kids.linkMissing")));
     return;
   }
-  main.append(panel(t("kids.setupTitle"), t("kids.setupIntro"), ownForm([
+  main.append(panel({ icon: "users", text: t("kids.setupTitle") }, t("kids.setupIntro"), ownForm([
     inputField({ id: "kid-username", name: "username", label: t("auth.username"), autocomplete: "username", required: true, minlength: 3, maxlength: 24 }),
     inputField({
       id: "kid-password", name: "password", label: t("auth.password"), type: "password", autocomplete: "new-password", required: true, minlength: 12, maxlength: 128,
@@ -130,7 +130,7 @@ function setupPage({ main }) {
 
 // ---- the parent's page ------------------------------------------------------------------
 
-const askForLink = () => panel(t("kids.parentTitle"), t("kids.parentAskIntro"), ownForm([
+const askForLink = () => panel({ icon: "users", text: t("kids.parentTitle") }, t("kids.parentAskIntro"), ownForm([
   inputField({ id: "kid-parent-username", name: "username", label: t("kids.username"), autocomplete: "off", required: true, maxlength: 24 }),
 ], t("kids.parentSendLink"), async (text) => {
   await api("/api/kids/parent/link", { method: "POST", body: { username: text("username") } });
@@ -162,20 +162,20 @@ function overview(token, kid) {
     heading(kid.username, 2),
     line(t("kids.parentStatus", { status: t(kid.status === "suspended" ? "kids.statusSuspended" : "kids.statusLive") })),
     el("div", { class: "kid-parent-actions" }, CHOICES.filter(({ fits }) => fits(kid)).map(choice)),
-    heading(t("kids.parentConsents"), 3),
+    heading({ icon: "shield-check", text: t("kids.parentConsents") }, 3),
     list(kid.consents?.map((row) => [row.method, row.consentedAt, row.revokedAt])),
-    heading(t("kids.parentChanges"), 3),
+    heading({ icon: "pen", text: t("kids.parentChanges") }, 3),
     list(kid.changes?.map((row) => [row.at, row.change, row.by])),
-    heading(t("kids.parentData"), 3),
+    heading({ icon: "download", text: t("kids.parentData") }, 3),
     el("button", {
-      type: "button", class: "button", text: t("kids.parentDownload"),
+      type: "button", class: "button button-secondary", icon: "download", text: t("kids.parentDownload"),
       on: { click: () => download(`${kid.username || "account"}-data.json`, kid.data ?? {}) },
     }));
   return box;
 }
 
 async function parentPage({ main, signal }) {
-  main.append(heading(t("kids.parentTitle")));
+  main.append(heading({ icon: "users", text: t("kids.parentTitle") }));
   const token = keyFromHash(location.hash);
   main.append(token ? overview(token, await api(`/api/kids/parent?token=${encodeURIComponent(token)}`, { signal })) : askForLink());
 }
@@ -201,7 +201,7 @@ function request({ id, code, parentEmail, region, status }) {
 }
 
 async function reviewPage({ main, signal }) {
-  main.append(heading(t("kids.reviewTitle")));
+  main.append(heading({ icon: "scroll", text: t("kids.reviewTitle") }));
   const { active, requests = [] } = await api("/api/admin/kid-requests", { signal });
   if (active !== true) main.append(line(t("kids.reviewOff"), { class: "muted" }));
   if (requests.length === 0) main.append(line(t("kids.reviewEmpty")));

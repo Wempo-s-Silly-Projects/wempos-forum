@@ -47,6 +47,7 @@ import { earlierTry, fingerprintOf, replayKey, replayed } from "./post-replay.js
 import { afterTextStored, readPostText, reportWatchedWords } from "./post-text.js";
 import { pushAboutPost } from "./push.js";
 import { UNLOCKED_SQL, assertNotTooSoon, assertUnlocked, tooSoonSql } from "./thread-gates.js";
+import { callAboutPost } from "./webhook-calls.js";
 
 // ---- reading what was sent --------------------------------------------------------
 
@@ -146,6 +147,7 @@ async function finish(request, env, ctx, { postId, user, draft, waits, ping }) {
   inBackground(ctx, "telling members about a post", async () => {
     await ping();
     await pushAboutPost(env, { postId, author: user });
+    await callAboutPost(env, request, ctx, postId);
   });
   afterTextStored(env, request, ctx, { postId, body: draft.body });
   aiAfterWrite(env, request, ctx, { id: postId, body: draft.body });

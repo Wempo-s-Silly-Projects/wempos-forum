@@ -32,6 +32,9 @@ pub enum ForumError {
     /// The network itself failed: DNS, TLS, timeouts, connection refused.
     #[error("the forum didn't answer: {0}")]
     Network(String),
+    /// That address isn't a forum we can use, in words of our own.
+    #[error("{0}")]
+    Server(String),
     /// The answer wasn't the JSON shape we were promised.
     #[error("the forum's answer didn't make sense: {0}")]
     Json(String),

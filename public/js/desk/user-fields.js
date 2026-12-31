@@ -42,7 +42,7 @@ function fieldRow(field, change) {
   // Removing a field clears everybody's answer to it, so it takes two clicks.
   const really = change(() => api(`${PATH}/${field.id}`, { method: "DELETE" }));
   let asked = false;
-  const remove = button(text("remove"), (event) => {
+  const remove = button(text("remove"), "trash", (event) => {
     if (asked) return really(event);
     asked = true;
     remove.textContent = text("removeConfirm");

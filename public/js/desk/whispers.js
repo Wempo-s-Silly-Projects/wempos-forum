@@ -33,7 +33,7 @@ export function showWhispers(box, rootId) {
   box.replaceChildren(listEditor({
     asForm: true, listFirst: true,
     name: { panelTag: "section", panel: "whispers", form: "whisper-form", status: "muted", list: "whisper-list" },
-    intro: [el("h3", { text: t("whispers.title") })],
+    intro: [el("h3", { icon: "volume-x", text: t("whispers.title") })],
     fields: [words],
     addLabel: t("whispers.add"),
     add: async () => {
@@ -42,7 +42,7 @@ export function showWhispers(box, rootId) {
     },
     load: () => api(`${PATH}?root=${rootId}`),
     rows: ({ whispers }, { change }) => list(whispers).map(({ id, author, body }) => el("li", { class: "whisper", text: `${author ?? ""}: ${body}` },
-      button(t("common.delete"), change(() => api(`${PATH}/${id}`, { method: "DELETE" })), "button button-quiet"))),
+      button(t("common.delete"), "trash", change(() => api(`${PATH}/${id}`, { method: "DELETE" })), "button button-quiet"))),
     failed: "sidebarLinks.failed",
   }).node);
 }

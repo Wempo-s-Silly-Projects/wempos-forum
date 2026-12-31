@@ -23,46 +23,26 @@
 // The counts are what a guest could read, for everyone who asks, staff too:
 // nothing hidden, unlisted or by a banned member. A staff row is only an id, a
 // name and a role, and banned staff aren't on the list.
-import { db, nowSeconds, rows } from "./core/db.js";
-import { EDGE_TEXT_TTL_SECONDS, edgeCachedJson } from "./core/edge-cache.js";
+import { db, rows } from "./core/db.js";
 import { json } from "./core/http.js";
-import { unlistedFilterSql } from "./core/post-flags.js";
 import { publicRole } from "./core/roles.js";
 import { routesFrom } from "./core/routes.js";
 import { getSetting } from "./core/settings.js";
-import { ACTIVE_BAN_SQL, publicChainSql } from "./core/visibility.js";
+import { ACTIVE_BAN_SQL } from "./core/visibility.js";
 import { siteName } from "./branding.js";
+import { readForumTotals } from "./member-counts.js";
 
 const STAFF_LIMIT = 50;
-const WEEK = 7 * 24 * 60 * 60;
 
 const STAFF_SQL = `SELECT u.id, u.username, u.role FROM users u WHERE u.role IN ('admin', 'moderator') AND NOT ${ACTIVE_BAN_SQL("u.id")} ` +
   `ORDER BY u.role = 'admin' DESC, u.username_key LIMIT ${STAFF_LIMIT}`;
-
-// The post a reply is under: its parent, or the parent's parent.
-const ROOT_OF_REPLY = "COALESCE((SELECT above.parent_id FROM posts above WHERE above.id = p.parent_id), p.parent_id)";
-const countPosts = (which, rootId) =>
-  `(SELECT COUNT(*) FROM posts p WHERE ${which} AND ${publicChainSql("p")}${unlistedFilterSql(rootId)})`;
-const TOPIC = "p.parent_id IS NULL";
-const REPLY = "p.parent_id IS NOT NULL";
-const THIS_WEEK = "p.created_at >= ?1";
-
-const COUNTS_SQL = `SELECT ${countPosts(TOPIC, "p.id")} AS topics, ${countPosts(`${TOPIC} AND ${THIS_WEEK}`, "p.id")} AS topicsWeek, ` +
-  `${countPosts(REPLY, ROOT_OF_REPLY)} AS replies, ${countPosts(`${REPLY} AND ${THIS_WEEK}`, ROOT_OF_REPLY)} AS repliesWeek, ` +
-  `(SELECT COUNT(*) FROM users u WHERE u.role IN ('member', 'moderator', 'admin') AND NOT ${ACTIVE_BAN_SQL("u.id")}) AS members`;
-
-const readCounts = async (env) => {
-  const counts = await db(env).prepare(COUNTS_SQL).bind(nowSeconds() - WEEK).first();
-  return Object.fromEntries(["topics", "topicsWeek", "replies", "repliesWeek", "members"].map((key) => [key, Number(counts[key])]));
-};
 
 async function readAbout(request, env) {
   const [name, description, staff, stats] = await Promise.all([
     siteName(env),
     getSetting(env, "site_description", request),
     rows(db(env).prepare(STAFF_SQL)),
-    // The same numbers for everyone, so everyone shares one copy.
-    edgeCachedJson(request, env, "/about/stats", () => readCounts(env), EDGE_TEXT_TTL_SECONDS),
+    readForumTotals(request, env),
   ]);
   return json({
     name,

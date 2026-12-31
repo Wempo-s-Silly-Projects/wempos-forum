@@ -37,7 +37,7 @@ const folderButton = (name, label, data) =>
   el("button", { type: "button", class: `button button-quiet ${name}`, data, text: label });
 
 const folderTools = ({ id, name }) => el("div", { class: "form-actions folder-manage" }, ["rename", "delete"].map((what) =>
-  folderButton(`folder-${what}`, t(`folders.${what}`), { action: `folder-${what}`, folderId: id, folderName: name })));
+  folderButton(`folder-${what}`, t(`folders.${what}`), { icon: what === "rename" ? "pen" : "trash", action: `folder-${what}`, folderId: id, folderName: name })));
 
 /** "put it in a folder" on a card. */
 function folderPicker(postId) {

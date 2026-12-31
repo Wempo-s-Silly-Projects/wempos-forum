@@ -28,6 +28,9 @@ import { SETTING_PANELS } from "./setting-panels.js";
 
 const PATH = "/api/admin/settings";
 const ALL = "all";
+const CATEGORY_ICONS = Object.freeze({
+  all: "list", basic: "home", posting: "pen", users: "users", onebox: "link", search: "magnifier", spam: "shield-alert", ai: "sparkles", localization: "languages", dashboard: "chart-line",
+});
 const isNumber = (row) => row.type === "int" || row.type === "float";
 
 function shownValue(row, value) {
@@ -54,7 +57,7 @@ function head(row, save) {
     return [el("label", { class: "desk-setting-head" }, box, words), muted(t(row.descriptionKey))];
   }
   const input = valueInput(row);
-  const saver = button(t("common.save"), () => save({ value: isNumber(row) ? Number(input.value) : input.value }, saver));
+  const saver = button(t("common.save"), "save", () => save({ value: isNumber(row) ? Number(input.value) : input.value }, saver));
   saver.disabled = row.locked === true;
   input.id = `setting-${row.key}`;
   return [el("label", { class: "desk-setting-head", for: input.id }, words), muted(t(row.descriptionKey)),
@@ -65,7 +68,7 @@ function settingRow(row, labels, saveSetting) {
   const save = (change, control) => saveSetting({ key: row.key, ...change }, control);
   const note = (text) => el("p", { class: "desk-module-note", text });
   const names = (keys) => ({ list: keys.map((key) => labels.get(key) ?? key).join(", ") });
-  const reset = row.changed && !row.locked && button(t("siteSettings.reset"), (event) => save({ reset: true }, event.currentTarget), "button-link");
+  const reset = row.changed && !row.locked && button(t("siteSettings.reset"), "undo-2", (event) => save({ reset: true }, event.currentTarget), "button-link");
   return el("li", { class: `desk-setting${row.changed ? " is-changed" : ""}`, data: { key: row.key } },
     head(row, save),
     el("p", { class: "desk-setting-meta" }, el("span", { text: t("siteSettings.default", { value: shownValue(row, row.default) }) }), reset),
@@ -84,7 +87,7 @@ function settingsPage(first) {
 
   const shown = (id) => settings.filter((row) => (id === ALL || row.category === id) && (!onlyChanged || row.changed) && settingMatches(row, query));
   const paintRail = () => rail.replaceChildren(...[{ id: ALL, labelKey: "desk.reports.all" }, ...categories].map(({ id, labelKey }) => {
-    const pick = button(`${t(labelKey)} (${shown(id).length})`, () => {
+    const pick = button(`${t(labelKey)} (${shown(id).length})`, CATEGORY_ICONS[id], () => {
       category = id;
       paint();
       rail.querySelector("[aria-current]").focus();
@@ -120,7 +123,7 @@ function settingsPage(first) {
   paint();
   return el("div", { class: "desk-settings" },
     el("div", { class: "desk-settings-tools" }, el("label", { class: "desk-settings-search" }, search), label,
-      typeof first.siteLockUrl === "string" && el("a", { class: "button", href: first.siteLockUrl, text: t("siteLock.link") })),
+      typeof first.siteLockUrl === "string" && el("a", { class: "button button-secondary", icon: "open", href: first.siteLockUrl, text: t("siteLock.link") })),
     status, el("div", { class: "desk-settings-layout" }, rail, rows));
 }
 

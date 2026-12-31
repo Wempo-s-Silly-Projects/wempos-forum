@@ -27,7 +27,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { choose, findTests, Hasher, plan, runJobs, runsOf, runTests } from "../scripts/affected-tests.js";
-import { stepsBeforeTests } from "../scripts/check-proof.js";
+import { shareOf, stepsBeforeTests, verdict } from "../scripts/check-proof.js";
 import { canFollow } from "../scripts/program-trace.js";
 import { wordsOf } from "../scripts/sql-words.js";
 
@@ -256,6 +256,7 @@ test("the self-hosted run waits for the normal one until it's known to differ, a
     "data.txt": "1",
     "tests/both.test.js": `${HEAD} import { readFileSync } from "node:fs"; test("b", () => { assert.ok(readFileSync("data.txt", "utf8") !== "bad" || process.env.${setting} !== "server"); });`,
     "tests/same.test.js": `${HEAD} import { readFileSync } from "node:fs"; test("s", () => { assert.ok(readFileSync("data.txt", "utf8")); });`,
+    "tests/taken.test.js": `${HEAD} const { ${setting}: runtime } = process.env; test("t", () => { assert.notEqual(runtime, "other"); });`,
   });
   const round = async () => {
     await new Promise((resolve) => { setTimeout(resolve, 20); });
@@ -265,7 +266,7 @@ test("the self-hosted run waits for the normal one until it's known to differ, a
     const labels = (list) => list.map(({ file, label = file }) => label.replace(/^tests\/|\.test\.js/g, "")).sort();
     return { atOnce: labels(planned.now), ran: labels(outcomes), failed: labels(outcomes.filter(({ passed }) => !passed)) };
   };
-  assert.deepEqual(await round(), { atOnce: ["both", "same"], ran: ["both", "both (server)", "same"], failed: [] });
+  assert.deepEqual(await round(), { atOnce: ["both", "same", "taken"], ran: ["both", "both (server)", "same", "taken", "taken (server)"], failed: [] });
   assert.deepEqual(await round(), { atOnce: [], ran: [], failed: [] });
   repo.write("data.txt", "2");
   assert.deepEqual(await round(), { atOnce: ["both", "both", "same"], ran: ["both", "both (server)", "same"], failed: [] });
@@ -287,22 +288,61 @@ test("a changed environment variable the code asks for, and a day going by, brin
   assert.equal(repo.selected(Date.now() + 25 * 60 * 60 * 1000).length, 2);
 });
 
-test("a file edited while its test runs is not taken for the version that passed", async (t) => {
-  // The two wait for each other through files next to the repo, so a slow
-  // machine can't put the edit before the read.
-  const until = 'const until = async (path) => { while (!existsSync(path)) await new Promise((r) => setTimeout(r, 5)); };';
+test("code that takes the whole environment, or picks from it by a name made up on the way, counts with all of it", async (t) => {
+  const name = "AFFECTED_TESTS_ODD_PROBE";
+  t.after(() => { Reflect.deleteProperty(process.env, name); });
+  const ways = {
+    copied: "const all = { ...process.env };",
+    computed: 'const key = "A"; const all = process.env[key];',
+    imported: 'import { env } from "node:process"; const all = env.A;',
+    taken: "const { env } = process; const all = env.A;",
+    quoted: 'const all = process["env"].A;',
+  };
+  const named = "tests/named.test.js";
   const repo = makeRepo(t, {
-    "value.txt": "good",
-    "tests/slow.test.js": `${HEAD} import { existsSync, readFileSync, writeFileSync } from "node:fs"; ${until} test("s", { timeout: 20_000 }, async () => { assert.equal(readFileSync("value.txt", "utf8"), "good"); writeFileSync(process.cwd() + "-read", ""); await until(process.cwd() + "-edited"); });`,
+    [named]: `${HEAD} test("n", () => { assert.equal(process.env.A_NAME_NOBODY_USES, undefined); });`,
+    ...Object.fromEntries(Object.entries(ways).map(([way, code]) => [`tests/${way}.test.js`, `${HEAD} ${code} test("w", () => { assert.ok(all !== null); });`])),
   });
-  const [hasRead, edited] = [`${repo.root}-read`, `${repo.root}-edited`];
-  t.after(() => { for (const file of [hasRead, edited]) rmSync(file, { force: true }); });
+  assert.deepEqual((await repo.run()).failed, []);
+  assert.deepEqual(repo.selected(), []);
+  process.env[name] = "1";
+  assert.deepEqual(repo.selected(), Object.keys(ways).map((way) => `tests/${way}.test.js`).sort());
+});
+
+// Code for a test that does `look`, then waits until this process has changed
+// something. They wait for each other through files next to the repo, so a slow
+// machine can't put the change before the look.
+const waits = (id, look) => `${HEAD} import { existsSync, readFileSync, writeFileSync } from "node:fs"; const until = async (path) => { while (!existsSync(path)) await new Promise((r) => setTimeout(r, 5)); }; test("w", { timeout: 20_000 }, async () => { ${look} writeFileSync(process.cwd() + "-looked-${id}", ""); await until(process.cwd() + "-changed"); });`;
+
+async function runWhile(t, repo, ids, change) {
+  const [looked, changed] = [ids.map((id) => `${repo.root}-looked-${id}`), `${repo.root}-changed`];
+  t.after(() => { for (const file of [...looked, changed]) rmSync(file, { force: true }); });
   const running = repo.run();
-  for (const end = Date.now() + 20_000; !existsSync(hasRead) && Date.now() < end;) await new Promise((resolve) => { setTimeout(resolve, 5); });
-  repo.write("value.txt", "bad");
-  writeFileSync(edited, "");
-  assert.deepEqual((await running).failed, []);
+  for (const end = Date.now() + 20_000; !looked.every((file) => existsSync(file)) && Date.now() < end;) await new Promise((resolve) => { setTimeout(resolve, 5); });
+  change();
+  writeFileSync(changed, "");
+  return running;
+}
+
+test("a file edited while its test runs is not taken for the version that passed", async (t) => {
+  const repo = makeRepo(t, { "value.txt": "good", "tests/slow.test.js": waits("slow", 'assert.equal(readFileSync("value.txt", "utf8"), "good");') });
+  assert.deepEqual((await runWhile(t, repo, ["slow"], () => repo.write("value.txt", "bad"))).failed, []);
   assert.deepEqual(repo.selected(), ["tests/slow.test.js"]);
+});
+
+test("a file that turns up or goes away while a test runs that looked for it brings the test back; an edit to it doesn't", async (t) => {
+  const looks = { gone: "gone/old.txt", late: "late/new.txt", still: "still/there.txt" };
+  const repo = makeRepo(t, {
+    "gone/old.txt": "x", "late/other.txt": "x", "still/there.txt": "x",
+    ...Object.fromEntries(Object.entries(looks).map(([id, path]) => [`tests/${id}.test.js`, waits(id, `existsSync("${path}");`)])),
+  });
+  const { failed } = await runWhile(t, repo, Object.keys(looks), () => {
+    rmSync(join(repo.root, "gone/old.txt"));
+    repo.write("late/new.txt", "x");
+    repo.write("still/there.txt", "y");
+  });
+  assert.deepEqual(failed, []);
+  assert.deepEqual(repo.selected(), ["tests/gone.test.js", "tests/late.test.js"]);
 });
 
 test("records copied to another folder still hold: paths in them are relative", async (t) => {
@@ -472,10 +512,13 @@ test("text joined by a small helper counts only for who reads it, and only while
   repo.write("src/user.js", user(LIST, 'const EXTRA = trim(NAME);'));
   assert.deepEqual(repo.selected(), [], "a new constant nobody reads");
   // Anything these could do on load reaches everyone.
-  for (const line of ['const EXTRA = loud("x");', "const EXTRA = isBanned(other);", "const EXTRA = isBanned(...[]);", "const EXTRA = NAME();", "const EXTRA = trim;", "let EXTRA = trim(NAME);", "const EXTRA = later(NAME); const later = (a) => a;"]) {
+  for (const line of ['const EXTRA = loud("x");', "const EXTRA = isBanned(other);", "const EXTRA = isBanned(...[]);", "const EXTRA = NAME();", "const EXTRA = trim;", "let EXTRA = trim(NAME);", "const EXTRA = later(NAME); const later = (a) => a;",
+    "const EXTRA = isBanned();", "const EXTRA = trim();", "const joined = (a, b) => a + b; const EXTRA = joined(NAME);", "const BARE = { __proto__: null }; const EXTRA = BARE + 1;", "const EXTRA = [] + 1;", "const EXTRA = -1 + (() => 1);"]) {
     repo.write("src/user.js", user(LIST, line));
     assert.deepEqual(repo.selected(), [lists, others], line);
   }
+  repo.write("src/user.js", user(LIST, "const SIZE = 60 * 60 * MOST_EVER; const EXTRA = SIZE + 1;").replace("const LIST", "const MOST_EVER = 5;\nconst LIST"));
+  assert.deepEqual(repo.selected(), [], "sums with numbers can't go wrong");
   repo.write("src/user.js", user(LIST));
   repo.write("src/sql.js", sql.replace("banned = ", "blocked = "));
   assert.deepEqual(repo.selected(), [lists, others], "the helper ran for both");
@@ -607,6 +650,7 @@ const MIGRATIONS = [
   { name: "a trigger", sql: "CREATE TRIGGER shout AFTER INSERT ON users BEGIN UPDATE users SET name = upper(name); END;", back: [ASKS, POSTS, USERS] },
   { name: "a row a trigger works on", sql: "UPDATE tally SET n = 5;", back: [ASKS, POSTS] },
   { name: "nothing but a comment", sql: "-- nothing", back: [] },
+  { name: "a trigger that differs only in the spaces of its text", sql: "DROP TRIGGER count_posts; CREATE TRIGGER count_posts AFTER INSERT ON posts BEGIN UPDATE tally SET n = n + length('a  b'); END;", before: "DROP TRIGGER count_posts; CREATE TRIGGER count_posts AFTER INSERT ON posts BEGIN UPDATE tally SET n = n + length('a b'); END;", back: [ASKS, POSTS] },
   { name: "a mistake", sql: "CREATE TABL oops;", back: [ASKS, POSTS, STAMPS, USERS] },
 ];
 
@@ -622,7 +666,13 @@ test("a migration brings back only the tests whose SQL can reach what it changed
   });
   assert.deepEqual((await repo.run()).failed, []);
   assert.deepEqual(repo.selected(), []);
-  for (const { name, sql, back } of MIGRATIONS) {
+  for (const { name, sql, back } of MIGRATIONS.filter(({ before }) => !before)) {
+    repo.write("migrations/2.sql", sql);
+    assert.deepEqual(repo.selected(), back, name);
+  }
+  for (const { name, before, sql, back } of MIGRATIONS.filter((migration) => migration.before)) {
+    repo.write("migrations/2.sql", before);
+    assert.deepEqual((await repo.run()).failed, [], name);
     repo.write("migrations/2.sql", sql);
     assert.deepEqual(repo.selected(), back, name);
   }
@@ -633,7 +683,9 @@ test("only SQL that names its tables is tied to them", () => {
   assert.deepEqual(wordsOf("PRAGMA foreign_keys = ON"), ["pragma", "foreign_keys", "on"]);
   assert.deepEqual(wordsOf("PRAGMA table_info(users)"), ["pragma", "table_info", "users"]);
   assert.deepEqual(wordsOf("SELECT * FROM pragma_table_info('users')"), ["select", "from", "pragma_table_info", "users"]);
-  for (const sql of ["PRAGMA table_list", "PRAGMA foreign_key_check", "PRAGMA main.user_version", "SELECT * FROM pragma_table_list", "VACUUM", "select * from SQLITE_SCHEMA", "ATTACH 'x' AS y"]) {
+  assert.deepEqual(wordsOf("SELECT 'it''s \"odd-name\" [x-y]' FROM [users] -- don't"), ["select", "it", "s", "odd", "name", "x", "y", "from", "users", "don", "t"]);
+  for (const sql of ["PRAGMA table_list", "PRAGMA foreign_key_check", "PRAGMA main.user_version", "SELECT * FROM pragma_table_list", "VACUUM", "select * from SQLITE_SCHEMA", "ATTACH 'x' AS y",
+    'PRAGMA "table_list"', "PRAGMA /* all */ table_list", 'SELECT * FROM "odd-name"', "SELECT * FROM `odd name`", "SELECT * FROM [odd-name]"]) {
     assert.deepEqual(wordsOf(sql), ["*"], sql);
   }
 });
@@ -661,4 +713,24 @@ test("the proof first does what an old commit's own test command did", () => {
   assert.deepEqual(steps("node --test"), []);
   assert.deepEqual(steps("node --no-warnings --test tests/"), []);
   assert.deepEqual(stepsBeforeTests("{}"), []);
+});
+
+test("the proof counts a test as missed when it fails every time and the quick check didn't say so", () => {
+  const always = (names) => [names, names, names];
+  assert.equal(verdict(null, always(["a"])), "missed");
+  assert.equal(verdict(null, always([])), "missed", "a file that breaks before its first test");
+  assert.equal(verdict(["a"], always(["a", "b"])), "missed", "another test in the same file");
+  assert.equal(verdict(["a"], [["a", "b"], ["b"], ["b", "c"]]), "missed");
+  assert.equal(verdict(["a", "b"], always(["a"])), "extra");
+  assert.equal(verdict(["a"], always(null)), "extra");
+  assert.equal(verdict(null, [["a"], null, ["a"]]), "flaky");
+  assert.equal(verdict(["a"], [["a"], ["a", "b"], ["a"]]), "flaky");
+});
+
+test("the proof refuses a count or a share it can't make sense of", () => {
+  assert.deepEqual(shareOf("500", "1/12"), { count: 500, shard: 1, shards: 12 });
+  assert.deepEqual(shareOf("10", "3/3"), { count: 10, shard: 3, shards: 3 });
+  for (const [count, share] of [["0", "1/1"], ["-3", "1/1"], ["ten", "1/1"], ["1.5", "1/1"], ["5", "0/2"], ["5", "3/2"], ["5", "1"], ["5", "1/x"], ["5", "1/2/3"]]) {
+    assert.equal(shareOf(count, share), null, `${count} ${share}`);
+  }
 });
