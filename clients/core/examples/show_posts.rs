@@ -149,8 +149,9 @@ impl Forum {
                     About::Year(_) => self.made_up["people"]["year"].clone(),
                     About::Card => self.made_up["people"]["card"].clone(),
                 }),
+                Ask::Door => Answer::Door(false),
                 Ask::SignIn { .. } => Answer::Code(Secret("made up".into())),
-                Ask::Code { .. } | Ask::Appeal(_) | Ask::SignOut => continue,
+                Ask::Code { .. } | Ask::Redeem { .. } | Ask::Appeal(_) | Ask::SignOut => continue,
                 Ask::Change(change) => Answer::Changed(match change {
                     Change::Write { .. } => json!({ "id": 18 }),
                     Change::Setting(setting) if setting.path == "/api/me/totp/setup" => {

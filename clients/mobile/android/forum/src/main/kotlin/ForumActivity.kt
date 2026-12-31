@@ -63,6 +63,9 @@ class ForumActivity : ComponentActivity() {
     const val MINUTE_MS = 60_000L
     /** More than fit in a post, so the app can say which ones it left out. */
     const val MOST_FILES = 10
+    const val SIGN_IN = "/app-signin"
+    // CustomTabsIntent.EXTRA_SESSION: all a browser needs to see to open one.
+    const val CUSTOM_TAB = "android.support.customtabs.extra.SESSION"
   }
 
   // With this app, not the first one Android's own factory ever saw: tests start several.
@@ -77,6 +80,7 @@ class ForumActivity : ComponentActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    if (savedInstanceState == null) intent.dataString?.let(model::returned)
     setContent {
       val phoneDark = isSystemInDarkTheme()
       val width = LocalConfiguration.current.screenWidthDp
@@ -100,6 +104,12 @@ class ForumActivity : ComponentActivity() {
       val around = remember(styles, shown.dark) { table(styles, shown.dark) }
       ForumScreen(posts(shown.state), styles, shown.dark, around, model::picture, model.places, look.field("plain").truthy(), model::moving, ::pastedPage, model::act)
     }
+  }
+
+  /** The app was still there when the browser came back. */
+  public override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    intent.dataString?.let(model::returned)
   }
 
   /** Newer phones have a setting for more contrast: 0 is the usual, 1 the most. */
@@ -141,7 +151,11 @@ class ForumActivity : ComponentActivity() {
   }
 
   private fun open(address: String) {
+    val page = address.toUri()
+    val show = Intent(Intent.ACTION_VIEW, page)
+    // The reader's own browser, but on top of the app: it goes away by itself when they come back.
+    if (page.path == SIGN_IN) show.putExtras(Bundle().apply { putBinder(CUSTOM_TAB, null) })
     // A phone without any browser: there is nothing to open it with.
-    try { startActivity(Intent(Intent.ACTION_VIEW, address.toUri())) } catch (_: ActivityNotFoundException) { return }
+    try { startActivity(show) } catch (_: ActivityNotFoundException) { return }
   }
 }

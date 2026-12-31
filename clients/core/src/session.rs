@@ -326,6 +326,8 @@ impl ForumClient {
                 let user = self.who().await?;
                 Answer::Member(user.is_object().then_some(user))
             }
+            Ask::Door => Answer::Door(self.has_browser_sign_in().await?),
+            Ask::Redeem { tried, code } => Answer::Member(Some(self.redeem(tried, &code.0).await?)),
             Ask::SignIn { username, password } => {
                 match self.sign_in_as(username, &password.0).await? {
                     SignIn::Done(user) => Answer::Member(Some(user)),

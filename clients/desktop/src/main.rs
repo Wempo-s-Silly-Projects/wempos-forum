@@ -49,6 +49,7 @@ use gpui::{
     Task, Window, WindowAppearance, WindowBounds, WindowOptions,
 };
 use tokio::runtime::Runtime;
+use tokio::task::JoinSet;
 use wempiler::{fitted, Rule, Value};
 use wempiler_gpui::{
     forget_passwords, Entered, Face, Screen, Show, Spot, TextBox, TextBoxes, Touched,
@@ -56,13 +57,23 @@ use wempiler_gpui::{
 use wempos_forum_core::chime;
 use wempos_forum_core::export::{self, Export};
 use wempos_forum_core::format;
+use wempos_forum_core::listen::Listener;
 use wempos_forum_core::math;
 use wempos_forum_core::paste;
 use wempos_forum_core::picture::{self, MOST_BYTES};
-use wempos_forum_core::session::ForumClient;
+use wempos_forum_core::session::{BrowserTry, ForumClient};
 use wempos_forum_core::{Ask, ForumError, Frame, Kept, Room, Step, Timestamp};
 
 const APP_ID: &str = "com.wempos-forum.desktop";
+/// For the member's list of signed-in apps. Not the computer's own name: people
+/// put their real one in there.
+const COMPUTER: &str = if cfg!(target_os = "macos") {
+    "Mac"
+} else if cfg!(target_os = "windows") {
+    "Windows"
+} else {
+    "Linux"
+};
 const SYSTEM_FONT: &str = ".SystemUIFont";
 const FONT: &str = "Wempos Forum Text";
 const FONTS: [&[u8]; 5] = [
@@ -112,6 +123,8 @@ struct Forum {
     put_away: Option<Option<(String, String)>>,
     /// The last thing that was asked of that store. The next one waits for it.
     keyring: Task<()>,
+    /// The sign-in that\'s open in the browser.
+    listening: Option<Task<()>>,
     /// The core talks to the forum on tokio; GPUI only draws.
     network: Arc<Runtime>,
     theme: Option<String>,
@@ -240,7 +253,8 @@ impl Forum {
         cx: &mut Context<Self>,
     ) -> Self {
         let languages = sys_locale::get_locales().collect();
-        let mut app = wempos_forum_core::App::new(client.origin().clone(), read_kept(), languages);
+        let mut app = wempos_forum_core::App::new(client.origin().clone(), read_kept(), languages)
+            .on_computer(COMPUTER);
         app.read_saved(&read_saved());
         let this = cx.weak_entity();
         let keys = cx.intercept_keystrokes(move |event, window, cx| {
@@ -255,6 +269,7 @@ impl Forum {
             client: Arc::new(client),
             put_away: None,
             keyring: Task::ready(()),
+            listening: None,
             network: Arc::new(network),
             theme: std::env::var("WEMPO_THEME").ok(),
             drawn: None,
@@ -359,6 +374,9 @@ impl Forum {
                     });
                 }
                 Step::Browse(url) => cx.open_url(url.as_str()),
+                Step::Listen(tried) => {
+                    self.listening = tried.map(|tried| self.listen(tried, window, cx));
+                }
                 Step::Pick(name) => self.pick_files(name, window, cx),
                 // Only on phones: this window says it has none of its own.
                 Step::Share { address, .. } => cx.open_url(address.as_str()),
@@ -573,6 +591,36 @@ impl Forum {
             self.attach(&place, pictures, window, cx);
         }
         any
+    }
+
+    /// Waits for the browser to come back with who signed in. Dropping the task
+    /// ends it.
+    fn listen(&self, tried: BrowserTry, window: &Window, cx: &mut Context<Self>) -> Task<()> {
+        let network = self.network.clone();
+        let farewell = self.app.farewell();
+        cx.spawn_in(window, async move |this, cx| {
+            let opened = network.spawn(Listener::open()).await;
+            let opened = opened.unwrap_or_else(|error| Err(ForumError::Network(error.to_string())));
+            let port = opened.as_ref().map(Listener::port).map_err(Clone::clone);
+            // An error here only means the window is gone.
+            let _ = this.update_in(cx, |this, window, cx| {
+                let steps = this.app.listens(port);
+                this.run(steps, window, cx);
+                this.changed(cx);
+            });
+            let Ok(listener) = opened else { return };
+            // In a set, because that ends with the task that has it.
+            let mut waiting = JoinSet::new();
+            let answer = async move { listener.answer(&tried, &farewell).await };
+            waiting.spawn_on(answer, network.handle());
+            let answer = waiting.join_next().await.and_then(Result::ok).flatten();
+            let _ = this.update_in(cx, |this, window, cx| {
+                let steps = this.app.browser_said(answer);
+                this.run(steps, window, cx);
+                this.changed(cx);
+                window.activate_window();
+            });
+        })
     }
 
     /// What was copied from a web page keeps its bold, links and lists. GPUI

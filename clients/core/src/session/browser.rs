@@ -53,11 +53,17 @@ pub struct Asker<'a> {
 }
 
 /// One try to sign in. It lives in memory only, and a new try is a new one of
-/// these. No Debug on purpose: the secret is in here.
+/// these. Its Debug leaves the secret out.
 #[derive(Clone, PartialEq)]
 pub struct BrowserTry {
     verifier: String,
     state: String,
+}
+
+impl std::fmt::Debug for BrowserTry {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("BrowserTry(..)")
+    }
 }
 
 /// What came back from the browser.

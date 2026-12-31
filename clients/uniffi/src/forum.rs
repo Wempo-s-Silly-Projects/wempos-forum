@@ -190,12 +190,14 @@ fn lock(inside: &Mutex<Inside>) -> MutexGuard<'_, Inside> {
 #[uniffi::export]
 impl Forum {
     /// `kept` is what `MemberPhone::keep` got last, `saved` the same for
-    /// `MemberPhone::keep_saved`, `languages` the phone's own, the favorite first.
+    /// `MemberPhone::keep_saved`, `languages` the phone's own, the favorite first,
+    /// `device` which kind of phone it is.
     #[uniffi::constructor]
     pub fn new(
         kept: Option<String>,
         saved: Option<String>,
         languages: Vec<String>,
+        device: String,
         dark: bool,
         width: f32,
         phone: Arc<dyn MemberPhone>,
@@ -208,7 +210,7 @@ impl Forum {
         if let Some(session) = sessions.get(origin.as_str()) {
             client.keep_session(session);
         }
-        let mut app = App::new(origin, app, languages);
+        let mut app = App::new(origin, app, languages).on_phone(device);
         app.read_saved(&saved.unwrap_or_default());
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
@@ -237,6 +239,11 @@ impl Forum {
     pub fn act(&self, name: String, with: String) {
         let with: Vec<Value> = serde_json::from_str(&with).unwrap_or_default();
         self.change(|app, window| app.act(&name, &with, window));
+    }
+
+    /// The browser opened the app with this address, or something else did.
+    pub fn came_back(&self, address: String) {
+        self.change(|app, _| app.came_back(&address));
     }
 
     /// The pictures somebody picked after `MemberPhone::pick`.
@@ -415,6 +422,8 @@ fn run(
                 inside.sessions.remove(origin.as_str());
             }
             Step::Browse(url) => phone.browse(url.into()),
+            // A phone gets woken up instead: `came_back`.
+            Step::Listen(_) => {}
             Step::Copy(text) => phone.copy(text, false),
             Step::CopySecret(text) => phone.copy(text, true),
             // Nothing on a phone offers it: `Window::shares`.
@@ -462,6 +471,8 @@ fn run(
 
 #[cfg(test)]
 mod tests {
+    use std::time::{Duration, Instant};
+
     use super::*;
     use serde_json::json;
 
@@ -543,6 +554,7 @@ mod tests {
             Some(kept.to_string()),
             None,
             languages,
+            "a phone".into(),
             false,
             411.,
             paper.clone(),
@@ -575,6 +587,11 @@ mod tests {
         let (forum, paper) = open(&json!({ "app": { "forum": NOWHERE } }));
         assert!(!forum.can_go_back());
         forum.act("startPost".into(), "[]".into());
+        // First it asks how this forum signs people in, and nobody answers.
+        let patience = Instant::now() + Duration::from_secs(10);
+        while paper.last("focus").is_none() && Instant::now() < patience {
+            std::thread::sleep(Duration::from_millis(5));
+        }
         assert_eq!(paper.last("focus").as_deref(), Some("username"));
         assert!(paper.screen()["door"].is_object());
         assert!(forum.can_go_back());
@@ -653,6 +670,7 @@ mod tests {
             Some("{\"app\":7".into()),
             Some("{".into()),
             vec![],
+            String::new(),
             false,
             411.,
             paper,

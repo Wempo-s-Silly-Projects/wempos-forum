@@ -51,6 +51,7 @@ use crate::profile::Profile;
 use crate::quote::Quote;
 use crate::search::{Search, SearchRequest};
 use crate::server::{clean_origin, one_line, version_in_page, Server, HOME};
+use crate::session::BrowserTry;
 use crate::settings::{Looks, Settings};
 use crate::site::Site;
 use crate::thread::{id_of, Thread, ENOUGH_TO_LIST, FEW};
@@ -58,6 +59,7 @@ use crate::words::Words;
 
 mod banned;
 mod board;
+mod browser;
 mod drafts;
 mod extras;
 mod fun;
@@ -77,6 +79,7 @@ mod translate;
 
 pub use banned::Appeal;
 use banned::Ban;
+use browser::Browser;
 use drafts::Drafts;
 pub use drafts::{Copy as DraftCopy, Draft, Written};
 use extras::Over;
@@ -195,6 +198,13 @@ pub enum Ask {
         challenge: Secret,
         code: Secret,
     },
+    /// Whether people sign in here through their browser.
+    Door,
+    /// The code the browser came back with.
+    Redeem {
+        tried: BrowserTry,
+        code: Secret,
+    },
     /// A banned member wants to come back.
     Appeal(Box<Appeal>),
     SignOut,
@@ -257,6 +267,7 @@ pub enum Ask {
 
 pub enum Answer {
     Site(Site),
+    Door(bool),
     Posts(FeedPage),
     Online(Vec<Value>),
     Edits(Value),
@@ -309,6 +320,10 @@ pub enum Step {
     Connect(Url),
     /// In the reader's own browser.
     Browse(Url),
+    /// Wait on this computer for the browser to come back with an answer to
+    /// this, and hand it to `App::listens` and `App::browser_said` (listen.rs).
+    /// None: nobody waits any more.
+    Listen(Option<BrowserTry>),
     Copy(String),
     /// The same for a secret: a phone doesn't show it while it's copied.
     CopySecret(String),
@@ -607,6 +622,8 @@ struct Door {
     trouble: Option<String>,
     /// The account behind that name is banned.
     ban: Option<Ban>,
+    /// The forum couldn't say which sign-in it has.
+    unanswered: bool,
 }
 
 /// A text on its way to the forum.
@@ -683,6 +700,7 @@ pub struct App {
     /// The forum didn't say yet who is signed in.
     unsure: bool,
     door: Option<Door>,
+    browser: Browser,
     /// A new post is being written, for this board.
     writing: Option<String>,
     /// What the post says that's being changed.
@@ -769,6 +787,7 @@ impl App {
             me: None,
             unsure: true,
             door: None,
+            browser: Browser::default(),
             writing: None,
             about: None,
             asking: None,
@@ -835,7 +854,10 @@ impl App {
         let mut kept = std::mem::take(&mut self.kept);
         let saved = self.take_saved();
         kept.forum = Some(origin.to_owned());
+        steps.extend(self.stop_trying());
+        let browser = std::mem::take(&mut self.browser).moved();
         *self = Self::new(url.clone(), kept, std::mem::take(&mut self.languages));
+        self.browser = browser;
         self.give_saved(saved);
         steps.extend([Step::Connect(url), Step::Keep]);
         steps.extend(self.start());
@@ -1009,11 +1031,12 @@ impl App {
     fn shut(&mut self) -> Vec<Step> {
         let halfway = self.is_knocking();
         self.door = None;
+        let mut steps: Vec<Step> = self.stop_trying().into_iter().collect();
         if !halfway {
-            return vec![];
+            return steps;
         }
         self.translations.forget_asked();
-        let mut steps = vec![Step::Forget];
+        steps.push(Step::Forget);
         steps.extend(self.everything());
         steps
     }
@@ -1210,7 +1233,9 @@ impl App {
             ("openForum", Some(origin), _) => self.switch(origin),
             ("addForum", ..) => self.add_forum(),
             ("removeForum", Some(origin), _) => self.remove_forum(origin),
+            ("signIn", ..) if self.way_in() == "browser" => self.open_browser(),
             ("signIn", ..) => self.sign_in(),
+            ("copySignIn", ..) => self.copy_sign_in(),
             ("sendAppeal", ..) => self.send_appeal(),
             ("signOut", ..) => vec![Step::Ask(Ask::SignOut)],
             ("react", _, Some(id)) => self.react(id, with.get(1).and_then(Value::as_str)),
@@ -1889,7 +1914,15 @@ impl App {
         if matches!((ask, &answer), (Ask::Site, Err(ForumError::Network(_)))) {
             self.about_site = AboutSite::Failed;
         }
+        let closed = matches!(&answer, Err(error) if browser::is_captcha(error));
+        if let Some(steps) = closed.then(|| self.receive_captcha()).flatten() {
+            return steps;
+        }
+        let answer = answer.map_err(|error| self.say_closed(error));
         let mut steps = self.take_in(ask, answer);
+        if closed {
+            steps.extend(self.find_way_in());
+        }
         steps.extend(self.ring());
         if there_is_a_line {
             steps.extend(self.send_waiting());
@@ -1996,7 +2029,10 @@ impl App {
                 });
                 return self.receive_check(origin, server);
             }
-            (Ask::SignIn { .. } | Ask::Code { .. }, answer) => return self.receive_door(answer),
+            (Ask::SignIn { .. } | Ask::Code { .. } | Ask::Redeem { .. }, answer) => {
+                return self.receive_door(answer);
+            }
+            (Ask::Door, answer) => return self.receive_way_in(answer),
             (Ask::Appeal(appeal), answer) => return self.receive_appeal(appeal, answer),
             // Asked before somebody signed in, and answered after.
             (Ask::Who, Ok(Answer::Member(None))) if self.me.is_some() => {}
@@ -2103,7 +2139,7 @@ impl App {
     /// Opens the sign-in.
     fn knock(&mut self) -> Vec<Step> {
         self.door = Some(Door::default());
-        vec![Step::Focus("username".into())]
+        self.look_at_door()
     }
 
     /// Sends the password, or the code of the second step.
@@ -2140,6 +2176,7 @@ impl App {
         let writer = member["id"].as_i64();
         steps.extend(self.drop_copies(writer));
         self.me = Some(member);
+        self.notice_app_session();
         self.follow_account();
         self.extras.forget();
         self.settings.forget();
@@ -2246,7 +2283,7 @@ impl App {
             Step::Ask(Ask::Posts(list)),
         ]);
         if self.door.is_some() {
-            steps.push(Step::Focus("username".into()));
+            steps.extend(self.look_at_door());
         }
         steps
     }
@@ -3429,6 +3466,8 @@ impl App {
     fn membership(&self, now: Timestamp) -> [(&'static str, Value); 9] {
         let door = self.door.as_ref().map(|door| {
             json!({
+                "way": self.way_in(),
+                "waiting": self.browser.is_waiting(),
                 "code": door.challenge.is_some(),
                 "typed": { "username": door.username, "password": door.password, "code": door.code },
                 "busy": door.busy,
@@ -4178,7 +4217,7 @@ mod tests {
         open(&mut app, "/posts/5", post(5, &[]));
         assert_eq!(
             act(&mut app, "openLink", json!(["/signin"])),
-            [Step::Focus("username".into())]
+            [Step::Ask(Ask::Door)]
         );
         assert_eq!(act(&mut app, "signIn", json!([])), [], "nothing typed yet");
         act(&mut app, "typed", json!(["username", " Moss "]));
@@ -4226,7 +4265,7 @@ mod tests {
         let mut app = with_posts(&[5]);
         assert_eq!(
             act(&mut app, "react", json!([5, "like"])),
-            [Step::Focus("username".into())],
+            [Step::Ask(Ask::Door)],
             "a guest signs in first"
         );
         act(&mut app, "goBack", json!([]));
@@ -4495,7 +4534,7 @@ mod tests {
         let mut app = with_posts(&[5]);
         assert_eq!(
             act(&mut app, "openLink", json!(["/notifications"])),
-            [Step::Focus("username".into())]
+            [Step::Ask(Ask::Door)]
         );
         act(&mut app, "goBack", json!([]));
         let moss = |unread: u64| {
