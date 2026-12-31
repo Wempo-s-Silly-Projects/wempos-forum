@@ -256,8 +256,8 @@ desk appeals | GET /api/admin/appeals | appeals
 desk appeals approve <appeal:int> [reason] | POST /api/admin/appeals/{appeal}/approve | say yes
 desk appeals deny <appeal:int> [reason] | POST /api/admin/appeals/{appeal}/deny | say no
 desk posts | GET /api/admin/post-approvals | posts that wait
-desk posts approve <post:post> [reason] | POST /api/admin/post-approvals/{post}/approve | let one through
-desk posts reject <post:post> [reason] | POST /api/admin/post-approvals/{post}/reject | don't
+desk posts approve <post:post> <version> [reason] | POST /api/admin/post-approvals/{post}/approve | let the version you looked at through
+desk posts reject <post:post> <version> [reason] | POST /api/admin/post-approvals/{post}/reject | don't
 desk members | GET /api/admin/member-approvals | new members who wait
 desk members approve <member:who> [reason] | POST /api/admin/member-approvals/{member}/approve | let one in
 desk members reject <member:who> [reason] | POST /api/admin/member-approvals/{member}/reject | don't
