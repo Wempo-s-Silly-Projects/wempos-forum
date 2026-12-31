@@ -359,6 +359,23 @@ test("a picture R2 can't hand over right now stays in the search", async () => {
   assert.equal(value(env, "SELECT tries FROM print_queue WHERE image_key = ?", sha(photo)), 1);
 });
 
+test("a Polytoria world is taken down like a picture, but never fingerprinted or shown as one", async () => {
+  const { env, owner, member } = await setup();
+  const post = seedPost(env.sqlite, { authorId: member.id, body: "x" });
+  const world = new TextEncoder().encode('{"Objects":[]}');
+  attach(env, 1, post, member.id, sha(world));
+  env.sqlite.prepare("UPDATE attachments SET world = 1").run();
+  env.sqlite.prepare("INSERT INTO attachment_chunks (attachment_id, kind, seq, data) VALUES (?, 'approved', 0, ?)").run(uuid(1), world);
+  Object.assign(env, { IMAGES: { input: () => { throw new Error("nobody should be asked"); } } });
+  assert.equal(await pictureWork(env, START), "gone");
+  assert.equal(value(env, "SELECT COUNT(*) FROM print_queue"), 0);
+  const { id } = await fileRemovalRequest(env, null, filing(`/posts/${post}`), START);
+  assert.equal((await call(env, `/api/admin/take-it-down/${id}/picture?key=${sha(world)}`, { session: owner.session })).status, 404);
+  assert.equal((await act(env, owner, id, "remove", { postIds: [post] })).status, 200);
+  assert.equal(value(env, "SELECT COUNT(*) FROM attachments"), 0);
+  assert.equal(value(env, "SELECT COUNT(*) FROM ncii_hashes WHERE hash = ?", sha(world)), 1);
+});
+
 test("a removed profile picture can't come back, even when R2 is away", async () => {
   const { env, owner, member, bucketState, face, avatar } = await movedPictures();
   const { id } = await fileRemovalRequest(env, null, filing(`/users/${member.username} /api/avatars/${member.id}`), START);

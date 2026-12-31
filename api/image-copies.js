@@ -41,6 +41,7 @@ import { HttpError } from "./core/errors.js";
 import { imageDimensions } from "./core/images.js";
 import { makePrint, printMatcher, PRINT_SIZE, sealPrint } from "./core/image-print.js";
 import { mediaBucket } from "./core/media-store.js";
+import { worldSql } from "./core/poly-world.js";
 import { gifBytes } from "./gif-media.js";
 
 // A key is a SHA-256 hex, or avatar:<user id>:<avatar version>.
@@ -74,7 +75,9 @@ async function findSource(db, key) {
   if (avatar) return { table: "users", where: "id = ? AND avatar_version = ? AND avatar_data IS NOT NULL", binds: [Number(avatar[1]), avatar[2]], column: "avatar_data", moved: (env) => fetchAvatarBytes(env, Number(avatar[1]), "approved", avatar[2]) };
   const found = await db.prepare(
     "SELECT * FROM (SELECT 'attachment' AS kind, a.id AS id, (SELECT kind FROM attachment_chunks c WHERE c.attachment_id = a.id LIMIT 1) AS set_name " +
-      "FROM attachments a WHERE a.hash = ?1 AND EXISTS (SELECT 1 FROM attachment_chunks c WHERE c.attachment_id = a.id) LIMIT 1) " +
+      // A Polytoria world is a file, not a picture: nothing to fingerprint or show.
+      `FROM attachments a WHERE a.hash = ?1 AND ${worldSql("a")} = 0 ` +
+      "AND EXISTS (SELECT 1 FROM attachment_chunks c WHERE c.attachment_id = a.id) LIMIT 1) " +
       "UNION ALL SELECT * FROM (SELECT 'gif', g.id, NULL FROM gifs g WHERE g.hash = ?1 AND EXISTS (SELECT 1 FROM gif_chunks c WHERE c.gif_id = g.id) LIMIT 1) " +
       "UNION ALL SELECT * FROM (SELECT 'emoji', e.id, NULL FROM community_emoji e WHERE e.hash = ?1 LIMIT 1) " +
       "UNION ALL SELECT * FROM (SELECT 'dm', i.id, NULL FROM dm_images i WHERE i.hash = ?1 LIMIT 1) LIMIT 1",
