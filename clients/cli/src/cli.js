@@ -38,7 +38,7 @@ import { Oops } from "./oops.js";
 import { aboveList, boards, desk, fuller, hideBanner, markFound, pageOf, switches } from "./pages.js";
 import { quoteLine, sharePage } from "./pass-on.js";
 import { sanitizeImage } from "./pictures.js";
-import { canPick, hasPictures, pickBoard, pickCommand, pickPost, playPost, showPictures } from "./look.js";
+import { canPick, hasPictures, pickBoard, pickCommand, pickPost, playPost, showAvatar, showPictures } from "./look.js";
 import { makeShow, relativeTime, safeJson } from "./show.js";
 import { parseBlocks } from "./markdown-core.js";
 import { checklistMarks, tick } from "./markup.js";
@@ -318,6 +318,7 @@ export class Cli {
     if (this.options.json) return this.show(answer);
     const page = await pageOf(this, command, answer, wanted);
     if (command.path === POST && command.method === "GET" && process.stdout.isTTY && hasPictures(answer)) return this.#withPictures(await fuller(this, command, wanted, answer));
+    if (command.path === "/api/users/{name}" && process.stdout.isTTY) await showAvatar(this, answer);
     const lines = page ?? this.lines(await fuller(this, command, wanted, answer));
     const all = [...await aboveList(this, command, wanted), ...(this.#looks ? markFound(command, wanted, lines) : lines)];
     return this.#sayLines(all);

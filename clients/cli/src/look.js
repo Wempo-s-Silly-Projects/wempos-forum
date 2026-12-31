@@ -33,10 +33,11 @@ import { icon, inFolder, mediaIn, ownCommands, pick, play, runOwn, showPicture, 
 const ROW_CHARS = 140;
 const OLDER = "older";
 const MOST_PICTURES = 4;
+const AVATAR = Object.freeze({ columns: 16, rows: 12 });
 
 /** The bytes of a post's picture, from this forum and nowhere else. */
 export async function fetchPicture(cli, path) {
-  if (!/^\/api\/(?:attachments|gifs)\/[\w-]{1,80}$/.test(path)) throw new Oops("that's not a picture.");
+  if (!/^\/api\/(?:attachments|gifs|avatars)\/[\w-]{1,80}(?:\?v=[\w.-]{1,80})?$/.test(path)) throw new Oops("that's not a picture.");
   return (await cli.forum.ask({ method: "GET", path, accept: "*/*" })).bytes;
 }
 /** Where a post's pictures and GIFs are. Not the ones in a spoiler, or that wait for the staff. */
@@ -48,12 +49,27 @@ export const picturesOf = ({ attachments = [], body = "" }) => [
 /** Whether a post has pictures, and there's a program to show them. */
 export const hasPictures = (post) => Boolean(picturesOf(post ?? {}).length && toolFor("pictures"));
 
+/** Shows one. Without it the text is still worth reading, so trouble with a picture doesn't stop anything. */
+async function show(cli, path, size) {
+  try {
+    return await showPicture(await fetchPicture(cli, path), size);
+  } catch (error) {
+    if (error instanceof Oops) return false;
+    throw error;
+  }
+}
+
 /** The pictures of a post, when there's a program for them. */
 export async function showPictures(cli, post) {
   if (!toolFor("pictures")) return 0;
   let shown = 0;
-  for (const path of picturesOf(post).slice(0, MOST_PICTURES)) if (await showPicture(await fetchPicture(cli, path))) shown += 1;
+  for (const path of picturesOf(post).slice(0, MOST_PICTURES)) if (await show(cli, path)) shown += 1;
   return shown;
+}
+
+/** A member's picture, small, over their profile. */
+export async function showAvatar(cli, { avatarUrl }) {
+  if (avatarUrl && toolFor("pictures")) await show(cli, avatarUrl, AVATAR);
 }
 
 /** Whether something can be picked here. */
