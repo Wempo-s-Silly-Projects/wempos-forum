@@ -59,8 +59,8 @@ test("signing in, writing and signing out", async (t) => {
   const { ok, run, signIn, home, forum } = await setup(t);
   assert.match(await signIn("Ann"), /hi Ann/);
   const file = join(home, "wempos-forum", "sessions.json");
-  assert.equal(statSync(file).mode & 0o777, 0o600);
   assert.ok(!readFileSync(file, "utf8").includes(PASSWORD), "the password isn't kept");
+  assert.equal(statSync(file).mode & 0o777, 0o600);
   assert.ok(!(await ok("me")).includes("csrf"));
   assert.match((await run(["signin", "Bob"])).trouble, /already signed in as Ann/);
 

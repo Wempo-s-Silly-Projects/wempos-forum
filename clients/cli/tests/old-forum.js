@@ -94,7 +94,7 @@ export async function startOld(ref, { env: more = {}, port = 0, hasBrowser = fal
     ...(hasBrowser && { TURNSTILE_SECRET: "a secret only the tests use", TURNSTILE_HOSTNAMES: HOST }), ...more,
   };
   if (hasBrowser) answerCaptchas();
-  for (const [, name] of config.matchAll(/^\[\[(?:ratelimits|unsafe\.bindings)\]\]\s+(?:#.*\s+|type.*\s+)*name\s*=\s*"(\w+)"/gm)) env[name] ??= openLimiter;
+  for (const [, name] of config.matchAll(/^\[\[(?:ratelimits|unsafe\.bindings)\]\][ \t]*\n(?:[ \t]*(?:(?:#|type).*)?\n)*[ \t]*name\s*=\s*"(\w+)"/gm)) env[name] ??= openLimiter;
   for (const file of globSync("migrations/[0-9]*.sql", { cwd: folder }).sort()) env.FORUM_DB.database.exec(readFileSync(join(folder, file), "utf8"));
   // Everything that version can do, switched on.
   const { MODULES = [], moduleEnvName } = await importFirst(folder, ["js", "ts", "mjs"].map((end) => `api/core/modules.${end}`));

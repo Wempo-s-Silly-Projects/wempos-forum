@@ -21,7 +21,7 @@
 // The pane next to fzf's list. It gets a row's number and reads the text the
 // program wrote for it, so moving through the list asks the forum for nothing.
 // Only a picture is fetched, once, when you stay on its post.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { Cli } from "./cli.js";
@@ -33,17 +33,29 @@ const STAY_MS = 300;
 const [, , row] = process.argv;
 const { WEMPOS_FORUM_PREVIEW: folder, WEMPOS_FORUM_SITE: site, FZF_PREVIEW_COLUMNS: columns, FZF_PREVIEW_LINES: lines } = process.env;
 
-if (/^\d+$/.test(row ?? "") && folder && existsSync(join(folder, `${row}.json`))) {
-  const { text, picture } = JSON.parse(readFileSync(join(folder, `${row}.json`), "utf8"));
+/** What's in a file, or null when it isn't there. */
+function readKept(file) {
+  try {
+    return readFileSync(file);
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+const about = /^\d+$/.test(row ?? "") && folder ? readKept(join(folder, `${row}.json`)) : null;
+if (about) {
+  const { text, picture } = JSON.parse(about);
   if (picture && toolFor("pictures")) {
     const kept = join(folder, `${row}.picture`);
-    if (!existsSync(kept)) {
+    let bytes = readKept(kept);
+    if (!bytes) {
       // fzf stops this program when you move on.
       await wait(STAY_MS);
-      const bytes = await fetchPicture(new Cli({ site }), picture).catch(() => Buffer.alloc(0));
+      bytes = await fetchPicture(new Cli({ site }), picture).catch(() => Buffer.alloc(0));
       writeFileSync(kept, bytes, { mode: 0o600 });
     }
-    await showPicture(readFileSync(kept), { columns: Number(columns) || 40, rows: Math.max(4, Math.floor((Number(lines) || 24) / 2)), isPane: true });
+    await showPicture(bytes, { columns: Number(columns) || 40, rows: Math.max(4, Math.floor((Number(lines) || 24) / 2)), isPane: true });
   }
   const width = Number(columns) || 40;
   process.stdout.write(`${text.split("\n").flatMap((line) => fitLine(line, width)).join("\n")}\n`);

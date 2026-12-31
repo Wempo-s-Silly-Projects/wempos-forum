@@ -189,7 +189,7 @@ test("a link to this forum opens it here", async (t) => {
   assert.match(await ok(`${site}/c/updates`), /forum news[\s\S]*command line/);
   assert.match(await ok(`${site}/users/Ann`), /^Ann/);
   assert.match(await ok("terms"), /terms/i);
-  assert.match(await ok("source"), /https:\/\/github\.com\//);
+  assert.match(await ok("source"), /^https:\/\/github\.com\/Wempo-s-Silly-Projects\/wempos-forum$/m);
   assert.match(await ok("feeds"), /\/feed\.xml/);
 });
 
