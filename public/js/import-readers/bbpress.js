@@ -267,15 +267,23 @@ class Places {
     return false;
   }
 
-  /** Its address: forums/forum/parent/child. */
-  path(id) {
+  /** Its words, from the outermost forum in. */
+  words(id) {
     const words = [];
     const seen = new Set();
     for (let at = id; this.site.forums.has(at) && !seen.has(at); at = this.site.forums.get(at).parentId) {
       seen.add(at);
       words.unshift(decodedSlug(this.site.forums.get(at).slug));
     }
-    return this.folder !== null && words.length && words.every(Boolean) ? [this.folder, ...words].filter(Boolean).join("/") : null;
+    return words.length && words.every(Boolean) ? words : null;
+  }
+
+  /** Its addresses: forums/forum/parent/child, and without pretty links ?forum=parent/child. */
+  slugs(id) {
+    const words = this.words(id);
+    if (!words) return [];
+    const pretty = this.folder === null ? [] : [[this.folder, ...words].filter(Boolean).join("/")];
+    return [...new Set([...pretty, `?forum=${words.join("/")}`, `?forum=${words.at(-1)}`])];
   }
 
   all(out) {
@@ -290,11 +298,11 @@ class Places {
     if (known) return known;
     const parentId = this.site.forums.get(id)?.parentId ?? NO_FORUM;
     const name = this.name(id);
-    const path = this.path(id);
+    const slugs = this.slugs(id);
     const place = {
       sourceId: id, name, kind: NEWS_NAME.test(name) ? "announcements" : "forum",
       ...(this.site.forums.has(parentId) && !this.isClosed(parentId) ? { category: this.name(parentId) } : {}),
-      ...(path ? { slugs: [path, `?forum=${decodedSlug(this.site.forums.get(id).slug)}`] } : {}),
+      ...(slugs.length ? { slugs } : {}),
     };
     this.sent.set(id, place);
     out.place(place);

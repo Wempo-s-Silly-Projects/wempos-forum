@@ -101,7 +101,7 @@ const FORMS = {
   ],
   discourse: [
     ["/t/a-title/12/3", 3], ["/t/12/3", 3], ["/t/a-title/12?page=2", 21], ["/n/a-title/12/3", 3], ["/raw/12/4", 4], ["/t/a-title/12/3.json", 3], ["/t/a-title/12/1", 1], ["/t/a-title/12/900", 60],
-    ["/c/small-talk/3", "/tag/chatter"], ["/c/parent/small-talk/3", "/tag/chatter"], ["/c/small-talk", "/tag/chatter"], ["/c/small-talk/3/l/latest", "/tag/chatter"], ["/c/small-talk/3/none", "/tag/chatter"],
+    ["/c/small-talk/3", "/tag/chatter"], ["/c/parent/small-talk/3", "/tag/chatter"], ["/c/small-talk", "/tag/chatter"], ["/c/parent/small-talk/3?page=2&utm_source=Forum%20News", "/tag/chatter"], ["/c/small-talk/3/l/latest", "/tag/chatter"], ["/c/small-talk/3/none", "/tag/chatter"],
     ["/u/ann", "/users/ann"], ["/u/ann/summary", "/users/ann"], ["/users/ann/activity", "/users/ann"],
     ["/latest", "/"], ["/categories", "/"], ["/new", "/"], ["/c/nope/99", 404], ["/u/nope", 404],
   ],
@@ -149,12 +149,12 @@ const FORMS = {
   ],
   bbpress: [
     ["/topic.php?id=12&page=2", 16], ["/topic/12/page/3", 31],
-    ["/forums/forum/small-talk/", "/tag/chatter"], ["/forums/forum/small-talk/page/2/", "/tag/chatter"], ["/?forum=small-talk", "/tag/chatter"], ["/forum.php?id=3", "/tag/chatter"], ["/forum/3", "/tag/chatter"],
+    ["/forums/forum/small-talk/", "/tag/chatter"], ["/forums/forum/small-talk/page/2/", "/tag/chatter"], ["/?forum=small-talk", "/tag/chatter"], ["/?forum=parent/small-talk", "/tag/chatter"], ["/?forum=parent%2Fsmall-talk", "/tag/chatter"], ["/forum.php?id=3", "/tag/chatter"], ["/forum/3", "/tag/chatter"],
     ["/forums/users/ann-the-1st/", "/users/ann"], ["/forums/users/ann-the-1st/replies/", "/users/ann"], ["/profile.php?id=2", "/users/ann"], ["/profile/2", "/users/ann"],
     ["/forums/", "/"], ["/forums/forum/nope/", 404], ["/forums/users/nope/", 404],
   ],
 };
-const SLUGS = { bbpress: ["forums/forum/small-talk", "?forum=small-talk"], discourse: ["parent/small-talk", "small-talk"] };
+const SLUGS = { bbpress: ["forums/forum/small-talk", "?forum=parent/small-talk", "?forum=small-talk"], discourse: ["parent/small-talk", "small-talk"] };
 
 for (const [source, forms] of Object.entries(FORMS)) {
   test(`${source}: old addresses lead where they used to`, async () => {

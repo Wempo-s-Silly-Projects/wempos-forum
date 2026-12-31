@@ -85,7 +85,8 @@ export async function packedLookup(env, topicGuesses, { pathname, search }) {
   if (!guesses.length) return null;
   const front = guesses.find(({ kind }) => kind === "front" || kind === "search");
   const asked = guesses.filter(({ kind }) => kind !== "front" && kind !== "search").map((guess) => ({ ...guess, keys: keysFor(guess).map((key) => [guess.forum.id, ...key]) }));
-  const keys = asked.flatMap((guess) => guess.keys).slice(0, MAX_LOOKUPS);
+  // What each guess names comes first: pages and order only help once that is found.
+  const keys = [...asked.map(({ keys: [first] }) => first), ...asked.flatMap((guess) => guess.keys.slice(1))].slice(0, MAX_LOOKUPS);
   const statements = [[LINKS_SQL, keys.filter((key) => !isName(key))], [NAMES_SQL, keys.filter(isName)]].filter(([, wanted]) => wanted.length)
     .map(([sql, wanted]) => db(env).prepare(sql).bind(JSON.stringify(wanted)));
   return { statements, read: async (answers, viewer) => await leadTo(env, asked, await openRows(answers), viewer) ?? (front ? frontPage(front) : null) };
