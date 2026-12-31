@@ -33,7 +33,7 @@ import { isModuleOn } from "../core/modules.js";
 import { isValidPasswordPepper } from "../core/passwords.js";
 import { readSettingRows, resolveSettings } from "../core/settings.js";
 import { configuredOrigin } from "../core/site.js";
-import { isPublicHost } from "../link-preview.js";
+import { fetchOutside } from "../link-preview.js";
 
 export const AP_CONTENT_TYPE = "application/activity+json";
 export const AP_CONTEXT = "https://www.w3.org/ns/activitystreams";
@@ -281,16 +281,8 @@ export function siteOf(domain) {
   return parts.slice(short ? -3 : -2).join(".");
 }
 
-// The one way out. Workers can't reach a private network; a self-hosted forum
-// can, so there every name is looked up first (like link previews do).
-// Redirects aren't followed: one could point somewhere safeRemoteUrl refuses.
-export async function outsideFetch(env, url, init) {
-  const signal = AbortSignal.timeout(FETCH_TIMEOUT_MS);
-  if (env.SELF_HOSTED === "true" && !(await isPublicHost(new URL(url).hostname, { fetcher: fetch, signal }))) {
-    throw new Error("that server isn't on the public internet");
-  }
-  return fetch(url, { ...init, redirect: "manual", signal });
-}
+/** The one way out (link-preview.js). A redirect could point somewhere safeRemoteUrl refuses, so it counts as a no. */
+export const outsideFetch = (env, url, init) => fetchOutside(env, url, init, { timeoutMs: FETCH_TIMEOUT_MS });
 
 // Reads a response body up to a cap (a remote server can't hand us a huge body).
 export async function readCapped(message, cap) {

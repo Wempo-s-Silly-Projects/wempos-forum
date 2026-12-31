@@ -87,12 +87,29 @@ export async function isPublicHost(hostname, options) {
   return found.length > 0 && found.every(isPublicAddress);
 }
 
+/**
+ * One request to a server somebody else picked (webhooks, the fediverse).
+ * Workers can't reach a private network; a self-hosted forum can, so there
+ * every name is looked up first (a name that changes right after that can still
+ * slip by, but only to https on port 443). Redirects aren't followed. Check the address
+ * itself (previewAddress or the like) before it gets here.
+ */
+export async function fetchOutside(env, url, init, { timeoutMs, fetcher = fetch }) {
+  const signal = AbortSignal.timeout(timeoutMs);
+  if (env.SELF_HOSTED === "true" && !(await isPublicHost(new URL(url).hostname, { fetcher, signal }))) {
+    throw new Error("that server isn't on the public internet");
+  }
+  return fetcher(url, { ...init, redirect: "manual", signal });
+}
+
 /** The page's reply after following its redirects, or null when a step isn't allowed. */
 async function visit(start, options) {
+  // Taken out of `options`: a Worker's own fetch refuses to run as options.fetcher().
+  const { fetcher } = options;
   let url = start;
   for (let moves = 0; url && moves <= MAX_MOVES; moves += 1) {
     if (!(await isPublicHost(url.hostname, options))) return null;
-    const reply = await options.fetcher(url.href, {
+    const reply = await fetcher(url.href, {
       redirect: "manual", signal: options.signal, headers: { Accept: "text/html", "User-Agent": "WemposForumLinkPreview/1.0" },
     });
     if (!MOVED.has(reply.status)) return reply;

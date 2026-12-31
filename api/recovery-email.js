@@ -48,6 +48,7 @@ import { kidResetLetter, kidResetDoneLetter } from "./kids/letters.js";
 import { openEmail, userRow } from "./kids/sealed-email.js";
 import { siteName } from "./branding.js";
 import { codeAnswer, verifyCodeAnswer } from "./twofa.js";
+import { removeWebhooksOf } from "./webhook-calls.js";
 
 const HOUR = 60 * 60;
 const DAY = 24 * HOUR;
@@ -206,7 +207,7 @@ async function addEmail(request, env, url) {
   await rateLimit(request, env, "password-change", String(userId));
   await assertPasswordAndCode(env, userId, body);
   const send = await reserveSend(env, userId, "verify");
-  if (!send) throw new HttpError(429, "that's a lot of emails for one day. try again tomorrow.");
+  if (!send) throw new HttpError(429, "that's a lot of emails for one day. try again tomorrow.", { headers: { "Retry-After": "86400" } });
   const token = await mintToken(env, userId, "verify", email, tokenHash);
   if (!token) {
     await giveBackSends(env, [send]);
@@ -354,11 +355,13 @@ async function resetPassword(request, env, ctx) {
   const [changed] = await db(env).batch([
     db(env).prepare("UPDATE users SET password_salt = ?, password_hash = ?, password_version = ? WHERE id = ?").bind(salt, hash, version, userId),
     db(env).prepare("DELETE FROM sessions WHERE user_id = ?").bind(userId),
+    db(env).prepare("DELETE FROM api_keys WHERE user_id = ?").bind(userId),
     db(env).prepare("DELETE FROM email_tokens WHERE user_id = ?").bind(userId),
     db(env).prepare("DELETE FROM totp_challenges WHERE user_id = ?").bind(userId),
     db(env).prepare("DELETE FROM ownership_offers WHERE from_id = ?").bind(userId),
   ]);
   if (!wroteRow(changed)) throw linkInvalid();
+  await removeWebhooksOf(env, userId);
   await afterReply(ctx, tellAboutReset(env, { userId, username: String(member.username), email: member.email }));
   return privateJson({ reset: true });
 }

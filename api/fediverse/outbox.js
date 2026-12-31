@@ -389,7 +389,11 @@ export async function pruneFediverse(env) {
   ).bind(now - ACTOR_CACHE_SECONDS).run();
 }
 
-export async function sweepFediverse(env, chunks = 2) {
+const CHUNKS_PER_SWEEP = 2;
+/** What one sweep sends at most, for the minute's 50 (api/import/tick.js). */
+export const SWEEP_REQUESTS = CHUNKS_PER_SWEEP * INBOXES_PER_CHUNK;
+
+export async function sweepFediverse(env, chunks = CHUNKS_PER_SWEEP) {
   if (!(await federationLive(env))) return { live: false, created: 0, updated: 0, deleted: 0, sent: 0, failed: 0 };
   await siteKey(env);
   // A chunk left "sending" by a Worker that died mid-send goes back in line.

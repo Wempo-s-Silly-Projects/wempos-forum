@@ -102,11 +102,11 @@ export function engineFile(records) {
 const unreachable = () => new HttpError(502, "the translation files can't be reached right now. try again later!");
 
 async function recordsAt(url) {
-  const reply = await fetch(url, { headers: { Accept: "application/json" } });
-  if (!reply.ok) throw unreachable();
-  const { data } = await reply.json();
-  if (!Array.isArray(data)) throw unreachable();
-  return data;
+  const reply = await fetch(url, { headers: { Accept: "application/json" } }).catch(() => null);
+  if (!reply?.ok) throw unreachable();
+  const found = await reply.json().catch(() => null);
+  if (!Array.isArray(found?.data)) throw unreachable();
+  return found.data;
 }
 
 let today = null;

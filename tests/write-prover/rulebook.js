@@ -117,6 +117,10 @@ export const RULES = Object.freeze({
   "DELETE /api/me/passkeys/:id": own(SIGNED_IN, UNLIMITED),
   "POST /api/api-keys": can(MEMBERS, "write"),
   "DELETE /api/api-keys/:anything": own(SIGNED_IN, "write"),
+  // Not for kid accounts, and an admin's could carry reports.
+  "POST /api/webhooks": can(but(MEMBERS, "kid", "paused-kid", "admin-no-2fa"), "write write"),
+  "DELETE /api/webhooks/:id": own(SIGNED_IN, "write"),
+  "POST /api/webhooks/:id/test": own(but(MEMBERS, "kid", "paused-kid"), "write write"),
   "PUT /api/me/auto-translate": can(SIGNED_IN, "write"),
   "PUT /api/me/hide-profile": can(SIGNED_IN, "write"),
   "PUT /api/me/notification-prefs": can(MEMBERS, "write"),

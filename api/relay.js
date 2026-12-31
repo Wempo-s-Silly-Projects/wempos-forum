@@ -35,6 +35,7 @@ import { isValidUsername, publicUser, userByUsernameKey } from "./core/shapers.j
 import { revealTotpSecret } from "./core/totp-secret-box.js";
 import { passwordMatches } from "./session.js";
 import { codeAnswer, verifyCodeAnswer } from "./twofa.js";
+import { removeWebhooksOf } from "./webhook-calls.js";
 
 // A wrong token and a missing one get the same answer.
 function requireRelayToken(request, env) {
@@ -83,23 +84,28 @@ async function setPassword(request, env, body) {
     db(env).prepare("UPDATE users SET password_salt = ?, password_hash = ?, password_version = ? WHERE username_key = ?").bind(salt, hash, version, key),
     db(env).prepare(`DELETE FROM sessions WHERE user_id = ${theirs}`).bind(key),
     db(env).prepare(`DELETE FROM passkeys WHERE user_id = ${theirs}`).bind(key),
+    db(env).prepare(`DELETE FROM api_keys WHERE user_id = ${theirs}`).bind(key),
     db(env).prepare(`DELETE FROM email_tokens WHERE user_id = ${theirs}`).bind(key),
     db(env).prepare(`DELETE FROM totp_challenges WHERE user_id = ${theirs}`).bind(key),
     db(env).prepare(`DELETE FROM ownership_offers WHERE from_id = ${theirs}`).bind(key),
   ]);
   if (!wroteRow(changed)) throw new HttpError(404, "no such user.");
-  return json({ changed: true, user: publicUser(await userByUsernameKey(env, key)) });
+  const user = await userByUsernameKey(env, key);
+  await removeWebhooksOf(env, Number(user.id));
+  return json({ changed: true, user: publicUser(user) });
 }
 
-// "Sign out everywhere". Passkeys go too, or one an intruder added would sign
-// straight back in. A member who doesn't exist answers 0, like any other.
+// "Sign out everywhere". Passkeys, API keys and webhooks go too, or one an
+// intruder added would let them straight back in. A member who doesn't exist answers 0, like any other.
 async function endSessions(request, env, body) {
   const userId = memberId(body);
   await rateLimit(request, env, "password-change", "user:" + userId);
   const [ended] = await db(env).batch([
     db(env).prepare("DELETE FROM sessions WHERE user_id = ? RETURNING user_id").bind(userId),
     db(env).prepare("DELETE FROM passkeys WHERE user_id = ?").bind(userId),
+    db(env).prepare("DELETE FROM api_keys WHERE user_id = ?").bind(userId),
   ]);
+  await removeWebhooksOf(env, userId);
   return json({ revoked: ended?.results?.length ?? 0 });
 }
 

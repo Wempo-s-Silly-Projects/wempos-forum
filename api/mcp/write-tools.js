@@ -39,6 +39,7 @@ import { pingAboutPost, pingAboutReply } from "../post-pings.js";
 import { pushAboutPost } from "../push.js";
 import { updateSearchIndex } from "../search-index.js";
 import { assertNotTooSoon, assertUnlocked } from "../thread-gates.js";
+import { callAboutPost } from "../webhook-calls.js";
 import { isoTime, readAfter, readLimit } from "./read-tools.js";
 import { BODY_CHARS, MENTION_LIMIT } from "./tools.js";
 
@@ -63,6 +64,7 @@ const draftOf = (body) => ({ body, key: null, pictures: 0 });
 async function announce(env, { viewer: author, request, ctx }, postId, ping) {
   await ping().catch((error) => console.error("mcp: telling members about a post failed:", postId, error?.message ?? error));
   inBackground(ctx, "sending phone notifications", () => pushAboutPost(env, { postId, author }));
+  callAboutPost(env, request, ctx, postId);
   updateSearchIndex(env, request, ctx, [postId]);
 }
 

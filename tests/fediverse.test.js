@@ -27,7 +27,7 @@ import { test } from "node:test";
 import worker from "../worker.js";
 import { runScheduledJobs } from "../api/scheduled.js";
 import { parseSignatureHeader, siteOf } from "../api/fediverse/core.js";
-import { pruneFediverse, sweepFediverse } from "../api/fediverse/outbox.js";
+import { SWEEP_REQUESTS, pruneFediverse, sweepFediverse } from "../api/fediverse/outbox.js";
 import { ADMIN, ANN, BANNED, BOB, NOW, forum } from "./helpers/forum.js";
 
 const ORIGIN = "https://forum.test";
@@ -286,7 +286,7 @@ test("a sweep with a lot to do stays far under the free plan's 50 queries", asyn
   database.batch = (statements) => { queries += 1; return batch(statements); };
   const done = await sweepFediverse(l.env);
   assert.equal(done.created, 15);
-  assert.equal(done.sent, 12, "two chunks of six servers");
+  assert.equal(done.sent, SWEEP_REQUESTS, "two chunks of six servers");
   assert.ok(queries <= 20, `${queries} queries`);
 });
 

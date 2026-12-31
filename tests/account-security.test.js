@@ -57,6 +57,12 @@ async function signedIn(env) {
 
 const rejects = (promise, status) => assert.rejects(promise, (e) => e instanceof HttpError && e.status === status);
 
+/** An API key and a webhook that somebody else may have made. */
+function leaveWaysIn(run) {
+  run("INSERT INTO api_keys (user_id, name, token_hash, token_prefix, scopes, created_at) VALUES (1, 'k', 'h', 'p', 'post', ?)", NOW);
+  run("INSERT INTO webhooks (user_id, url, events, salt, created_at) VALUES (1, 'https://x.example/', 'post.created', 's', ?)", NOW);
+}
+
 test("a stored password took 100,000 rounds, with the pepper in it", async () => {
   const { salt, hash } = await hashPassword(OLD, PEPPER);
   const peppered = createHmac("sha256", PEPPER).update(OLD).digest();
@@ -68,6 +74,7 @@ test("accounts v2 upgrade: checks both passwords, signs other sessions out, is o
   const other = await signedIn(env);
   const call = await signedIn(env);
   run("INSERT INTO passkeys (user_id, credential_id, public_key, name, created_at) VALUES (1, 'c1', 'k', 'phone', ?)", NOW);
+  leaveWaysIn(run);
   assert.equal((await call(handleAccountsV2Routes, "GET", "/api/me/accounts-v2")).body.version, 1);
   await rejects(call(handleAccountsV2Routes, "POST", "/api/me/accounts-v2/upgrade", { currentPassword: OLD, newPassword: "short" }), 400);
   await rejects(call(handleAccountsV2Routes, "POST", "/api/me/accounts-v2/upgrade", { currentPassword: "wrong wrong wrong", newPassword: NEW }), 401);
@@ -78,6 +85,7 @@ test("accounts v2 upgrade: checks both passwords, signs other sessions out, is o
   assert.equal(row.account_version, 2);
   assert.ok(await verifyPassword(NEW, row.password_salt, row.password_hash, PEPPER));
   assert.equal((await one("SELECT COUNT(*) AS n FROM passkeys WHERE user_id = 1")).n, 0);
+  assert.deepEqual(await one("SELECT (SELECT COUNT(*) FROM api_keys) + (SELECT COUNT(*) FROM webhooks) AS n"), { n: 0 });
   await rejects(other(handleAccountsV2Routes, "GET", "/api/me/accounts-v2"), 401);
   // A second upgrade is a quiet success, not a password change.
   assert.equal((await call(handleAccountsV2Routes, "POST", "/api/me/accounts-v2/upgrade", { currentPassword: "anything at all", newPassword: "yet another passphrase" })).body.version, 2);
@@ -92,17 +100,19 @@ test("accounts v2 upgrade: a banned member is refused and nothing changes", asyn
 });
 
 test("security card counts, and sign out everywhere else keeps this session", async () => {
-  const { env, run } = await forum();
+  const { env, run, one } = await forum();
   await signedIn(env);
   await signedIn(env);
   const call = await signedIn(env);
   run("UPDATE users SET totp_enabled = 1 WHERE id = 1");
+  leaveWaysIn(run);
   run("INSERT INTO totp_backup_codes (user_id, code_hash, created_at) VALUES (1, 'a', ?), (1, 'b', ?)", NOW, NOW);
   const card = await call(handleAccountSecurityRoutes, "GET", "/api/me/security");
   assert.deepEqual(card.body, { totpEnabled: true, backupCodesLeft: 2, otherSessions: 2 });
   assert.equal(card.headers.get("Cache-Control"), "no-store");
   assert.deepEqual((await call(handleAccountSecurityRoutes, "POST", "/api/me/sessions/sign-out-others")).body, { signedOut: 2 });
   assert.equal((await call(handleAccountSecurityRoutes, "GET", "/api/me/security")).body.otherSessions, 0);
+  assert.deepEqual(await one("SELECT (SELECT COUNT(*) FROM api_keys) + (SELECT COUNT(*) FROM webhooks) AS n"), { n: 0 });
   assert.equal(handleAccountSecurityRoutes(new Request(ORIGIN), env, null, "/api/me/security", "POST"), null);
 });
 

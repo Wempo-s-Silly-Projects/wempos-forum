@@ -26,6 +26,7 @@ import { HttpError, dispatch, errorReply, json, negotiateApiError, secureRespons
 import { agentFromRequest, isSignedIn } from "./api/core/agent-auth.js";
 import { recordStaffAction } from "./api/core/staff-log.js";
 import { serveEmojiStylesheet } from "./api/core/emoji-set.js";
+import { assertKeyLetIn } from "./api/core/key-access.js";
 import { withCrawlerBudget } from "./api/core/crawler-budget.js";
 import { withoutFeedbackCounts } from "./api/core/feedback-counts.js";
 import { honestStatus, stampPage } from "./api/core/page-shell.js";
@@ -95,6 +96,7 @@ import { handleAttachmentRoutes } from "./api/attachments.js";
 import { handleGifRoutes } from "./api/gifs.js";
 import { handleCommunityEmojiRoutes } from "./api/community-emoji.js";
 import { handleLinkPreviewRoutes } from "./api/link-preview.js";
+import { handleWebhookRoutes } from "./api/webhooks.js";
 import { handlePinOptionsRoutes } from "./api/pin-options.js";
 import { handlePostNoticeRoutes } from "./api/post-notices.js";
 import { handleSharedDraftRoutes } from "./api/shared-drafts.js";
@@ -172,7 +174,7 @@ export { LiveHub } from "./api/live/hub.js";
 const API_HANDLERS = [
   handleVersionRoutes, handleAuthRoutes, handleAccountsV2Routes, handleAccountSecurityRoutes, handleTotpRoutes, handlePasskeyRoutes, handleBrandingRoutes, handleNotificationsRoutes, handlePushRoutes,
   handleFilterAdminRoutes, handleInviteCodeRoutes, handleInviteRoutes, handleWelcomeRoutes,
-  handleAutoTranslateRoutes, handleHideProfileRoutes, handlePronounsRoutes, handleStatusRoutes, handleProfilePinRoutes, handleAvatarRoutes, handleProfileRoutes, handleProfileThemeRoutes, handleProfileReportRoutes, handleApiKeyRoutes,
+  handleAutoTranslateRoutes, handleHideProfileRoutes, handlePronounsRoutes, handleStatusRoutes, handleProfilePinRoutes, handleAvatarRoutes, handleProfileRoutes, handleProfileThemeRoutes, handleProfileReportRoutes, handleApiKeyRoutes, handleWebhookRoutes,
   handleWallRoutes, handleFollowRoutes, handleUserCardRoutes, handleUserSummaryRoutes, handleUserFieldRoutes, handleUserDirectoryRoutes,
   handleRecoveryEmailRoutes, handleExportRoutes, handleMaintenanceRoutes, handleSiteSettingsRoutes, handleSiteTextRoutes,
   handlePostCreateRoutes, handlePostEditRoutes, handlePostApprovalRoutes, handleWatchedWordRoutes, handleScreenedUrlRoutes,
@@ -228,8 +230,12 @@ async function serveStatic(request, env, ctx) {
 
 async function answerApiRequest(request, env, ctx, path) {
   try {
-    const refused = (await maintenanceRefusal(request, env, path)) ?? (await anubisCheck(request, env, isSignedIn));
-    if (refused) return negotiateApiError(request, refused);
+    const closed = await maintenanceRefusal(request, env, path);
+    if (closed) return negotiateApiError(request, closed);
+    // The key's own two addresses check it themselves, after their module's switch.
+    if (!path.startsWith("/api/key/")) await assertKeyLetIn(request, env);
+    const gated = await anubisCheck(request, env, isSignedIn);
+    if (gated) return negotiateApiError(request, gated);
     await requireLoginForApi(request, env, path);
     if (path === LIVE_PATH) return await openLiveConnection(request, env);
     const answer = await privateWhenLoginRequired(await routeApi(request, env, ctx), request, env);

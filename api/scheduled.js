@@ -30,6 +30,7 @@ import { pruneStaffActions } from "./core/staff-log.js";
 import { sealLegacyTotpSecrets } from "./core/totp-secret-box.js";
 import { runTursoUsageGuard } from "./core/turso-usage.js";
 import { flushCounts } from "./core/write-behind.js";
+import { pruneKeyUsage } from "./core/key-usage.js";
 import { FEDIVERSE_ON_SQL, pruneFediverse, sweepFediverse } from "./fediverse/outbox.js";
 import { pruneOrphanPrints } from "./image-copies.js";
 import { scanStoredPictures } from "./image-scan-job.js";
@@ -44,6 +45,7 @@ import { isClockReady, runPictureSearch, runRemovalClock } from "./removal-clock
 import { runRemovalDrills } from "./removal-drill.js";
 import { clearOldTakeItDownContacts } from "./take-it-down.js";
 import { LOOKOUT_ON_SQL } from "./lookout/lookout.js";
+import { WEBHOOKS_ON_SQL, retryWebhooks } from "./webhook-calls.js";
 
 const EVERY_MINUTE = "* * * * *";
 const DAILY = "17 3 * * *";
@@ -109,9 +111,11 @@ const JOBS = Object.freeze([
   { name: "fediverse clean-up", when: daily, run: pruneFediverse },
   { name: "saving counts", when: always, run: (env) => flushCounts(env) },
   { name: "daily counts clean-up", when: daily, run: pruneDailyCounts },
+  { name: "API key counts clean-up", when: daily, run: (env) => pruneKeyUsage(env) },
   { name: "health check", when: always, run: checkHealth },
   { name: "post timers", when: everyMinute, run: (env) => runDueTimers(env) },
   { name: "bookmark reminders", when: everyMinute, run: (env) => sendDueReminders(env) },
+  { name: "webhooks", when: everyMinute, run: retryWebhooks },
   { name: "picture scanner", when: everyMinute, run: (env, answerApi, cron, now) => scanStoredPictures(env, now) },
   { name: "lookout", when: everyMinute, run: (env) => runLookoutJob(env) },
   { name: "pictures in R2", when: everyMinute, run: (env, answerApi, cron, now) => runMediaTick(env, now) },
@@ -123,7 +127,7 @@ const JOBS = Object.freeze([
   { name: "removal picture search", when: minuteOnly, run: drillOrPictureSearch },
 ]);
 
-// Most minutes these five have nothing to do. One question finds that out for
+// Most minutes these have nothing to do. One question finds that out for
 // all of them: a free Worker gets 10 ms of CPU a run, and each question costs some.
 const WAITING = Object.freeze({
   "post timers": DUE_TIMERS_SQL,
@@ -131,6 +135,7 @@ const WAITING = Object.freeze({
   lookout: LOOKOUT_ON_SQL,
   "community import": RUNNABLE_JOBS_SQL,
   fediverse: FEDIVERSE_ON_SQL,
+  webhooks: WEBHOOKS_ON_SQL,
 });
 const WAITING_SQL = "SELECT " + Object.entries(WAITING).map(([name, sql]) => `EXISTS (SELECT 1 ${sql}) AS "${name}"`).join(", ");
 

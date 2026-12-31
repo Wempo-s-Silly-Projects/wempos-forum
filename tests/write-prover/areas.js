@@ -31,7 +31,7 @@ import { EFFECTS } from "./effects.js";
 import { ODD_VALUES, turns } from "./odd.js";
 import { attempt, didSomething, somebodyAllowed, wentThrough } from "./prover.js";
 import { ANSWERS_ONLY, RULES, UNSETTLED, gateOf, quietWhenLimited } from "./rulebook.js";
-import { VIEWERS, effectOf } from "./world.js";
+import { PEOPLE, VIEWERS, effectOf } from "./world.js";
 
 export const AREAS = 8;
 // By address, so what belongs together is asked together.
@@ -46,10 +46,15 @@ const told = ({ status, changes, sent }) => `${status}, changed ${[...new Set(ch
 /** What each action really changed, whoever was allowed to ask: { action: Set of "changed posts body, edited_at" }. */
 const seen = {};
 
+/** Answers that /openapi.json doesn't tell guests and members about. Staff get answers of their own, and another build has a document of its own. */
+const unwritten = new Set();
+const isStaff = (by) => PEOPLE[by]?.role !== undefined;
+
 /** What's wrong with one cell, or null. */
 async function judge(action, by, side) {
   const allowed = RULES[action][side].includes(by);
   const result = await attempt(action, by, side, { withBystander: allowed });
+  if (!isStaff(by) && !process.env.WRITE_PROVER_BUILD) for (const problem of result.unwritten) unwritten.add(`${action}: ${problem}`);
   const cell = `${action} as ${by} (${side}): `;
   const limits = result.limits.join(" ");
   const limitsWrong = limits === RULES[action].limits.join(" ") ? null : `${cell}should spend [${RULES[action].limits.join(" ")}], but spent [${limits}]`;
@@ -102,7 +107,12 @@ export async function proveAnswers(actions, note = false) {
     assert.equal(wrong.length, 0, `\n${wrong.join("\n")}`);
   });
 
-  // Goes by what the one above saw. A yes that does half of the job, or
+  test("what they got back is what the API's document says", () => {
+    answers();
+    assert.deepEqual([...unwritten], []);
+  });
+
+  // Goes by what the first one saw. A yes that does half of the job, or
   // writes something it never wrote before, is a mistake or a decision. For a
   // decision: WRITE_PROVER_NOTE=1 node --test tests/write-prover/cells.test.js,
   // and read the difference in effects.js like any other change.
