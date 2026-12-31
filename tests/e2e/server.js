@@ -44,15 +44,27 @@ const CHILD_ENV = { ...process.env, CI: "1", WRANGLER_HIDE_BANNER: "true", WRANG
 const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
 const secret = () => randomBytes(32).toString("hex");
 
-function freePort() {
-  return new Promise((done, failed) => {
-    const probe = createServer();
-    probe.once("error", failed);
-    probe.listen(0, "127.0.0.1", () => {
-      const { port } = probe.address();
-      probe.close(() => done(port));
-    });
-  });
+const isFree = (port) => new Promise((done) => {
+  const probe = createServer();
+  probe.once("error", () => done(false));
+  probe.listen(port, "127.0.0.1", () => { probe.close(() => done(true)); });
+});
+
+// Wrangler opens its ports seconds after we pick them. A port the system hands
+// out can be given to somebody else in between (any browser connection takes
+// one from the same range), and then the forum doesn't start. Those begin at
+// 32768 on Linux and higher elsewhere, so ours stay below, and every process
+// starts looking in a block of its own.
+const [FIRST_PORT, PORTS, PORTS_EACH] = [20_000, 12_000, 8];
+let nextPort = (process.pid * PORTS_EACH) % PORTS;
+
+async function freePort() {
+  for (let tries = 0; tries < PORTS; tries++) {
+    const port = FIRST_PORT + nextPort;
+    nextPort = (nextPort + 1) % PORTS;
+    if (await isFree(port)) return port;
+  }
+  throw new Error(`no free port from ${FIRST_PORT} to ${FIRST_PORT + PORTS - 1}`);
 }
 
 function migrate(configPath, persistDir, database) {
