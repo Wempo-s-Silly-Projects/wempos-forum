@@ -30,6 +30,7 @@ import { pruneStaffActions } from "./core/staff-log.js";
 import { sealLegacyTotpSecrets } from "./core/totp-secret-box.js";
 import { runTursoUsageGuard } from "./core/turso-usage.js";
 import { flushCounts } from "./core/write-behind.js";
+import { pruneKeyUsage } from "./core/key-usage.js";
 import { scanStoredPictures } from "./image-scan-job.js";
 import { runImportTick } from "./import/tick.js";
 import { pruneKidRequests } from "./kids/index.js";
@@ -38,6 +39,7 @@ import { runMediaTick } from "./media-tick.js";
 import { runDueTimers } from "./post-timers.js";
 import { pruneEmailTokens } from "./recovery-email.js";
 import { clearOldTakeItDownContacts } from "./take-it-down.js";
+import { retryWebhooks } from "./webhook-calls.js";
 
 const EVERY_MINUTE = "* * * * *";
 const DAILY = "17 3 * * *";
@@ -91,9 +93,11 @@ const JOBS = Object.freeze([
   { name: "staff action log clean-up", when: daily, run: pruneStaffActions },
   { name: "saving counts", when: always, run: (env) => flushCounts(env) },
   { name: "daily counts clean-up", when: daily, run: pruneDailyCounts },
+  { name: "API key counts clean-up", when: daily, run: (env) => pruneKeyUsage(env) },
   { name: "health check", when: always, run: checkHealth },
   { name: "post timers", when: everyMinute, run: (env) => runDueTimers(env) },
   { name: "bookmark reminders", when: everyMinute, run: (env) => sendDueReminders(env) },
+  { name: "webhooks", when: everyMinute, run: retryWebhooks },
   { name: "picture scanner", when: everyMinute, run: (env, answerApi, cron, now) => scanStoredPictures(env, now) },
   { name: "lookout", when: everyMinute, run: (env) => runLookoutTick(env) },
   { name: "pictures in R2", when: everyMinute, run: (env, answerApi, cron, now) => runMediaTick(env, now) },

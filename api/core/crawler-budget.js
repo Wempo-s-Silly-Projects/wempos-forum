@@ -42,6 +42,9 @@ import { sha256Hex } from "./crypto.js";
 import { boundDb, db } from "./db.js";
 import { json } from "./http.js";
 import { getSetting } from "./settings.js";
+import { secondsUntilUtcMidnight, utcDay } from "./utc-day.js";
+
+export { secondsUntilUtcMidnight, utcDay };
 
 const FREE_REQUESTS_PER_DAY = 100_000;
 const FREE_ROWS_READ_PER_DAY = 5_000_000;
@@ -89,7 +92,6 @@ export async function classifyRequest(request, env, path = new URL(request.url).
 
 // ---- this isolate's tally --------------------------------------------------
 
-export const utcDay = (now) => new Date(now).toISOString().slice(0, 10);
 const emptyTally = () => ({ requests: 0, rowsRead: 0, blocked: 0 });
 // known: the whole day's total at the last flush; pending: not yet flushed.
 const freshState = (day) => ({ day, pending: emptyTally(), known: null, lastFlush: 0, flushing: null, share: null, shareReadAt: 0, pruned: false });
@@ -126,8 +128,6 @@ function shareIsSpent() {
   const limits = dailyLimits(share);
   return known.requests + pending.requests >= limits.requests || known.rowsRead + pending.rowsRead >= limits.rowsRead;
 }
-
-export const secondsUntilUtcMidnight = (now) => Math.max(1, Math.ceil((DAY_MS - (now % DAY_MS)) / 1000));
 
 // ---- counting the rows a bot reads -----------------------------------------
 

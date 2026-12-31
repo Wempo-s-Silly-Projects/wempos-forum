@@ -30,6 +30,7 @@ import { json, rateLimit, readJson, requireRowChanged } from "./core/http.js";
 import { assertPasswordPolicy } from "./core/password-policy.js";
 import { hashPassword, isValidPassword, verifyPassword } from "./core/passwords.js";
 import { userById } from "./core/shapers.js";
+import { removeWebhooksOf } from "./webhook-calls.js";
 
 const NO_STORE = Object.freeze({ "Cache-Control": "no-store" });
 
@@ -76,7 +77,7 @@ async function changePassword(request, env) {
     throw new HttpError(401, "your current password isn't right.");
   }
   const { salt, hash, version } = await hashPassword(newPassword, env.PASSWORD_PEPPER);
-  // Other sessions, every passkey and waiting email links and a waiting ownership offer go only if the new password landed.
+  // Other sessions, every passkey, API key, webhook and waiting email links and a waiting ownership offer go only if the new password landed.
   const landed = "EXISTS (SELECT 1 FROM users WHERE id = ? AND password_salt = ? AND password_hash = ?)";
   const [changed] = await db(env).batch([
     db(env).prepare(
@@ -84,12 +85,14 @@ async function changePassword(request, env) {
         "SELECT 1 FROM bans WHERE user_id = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?))",
     ).bind(salt, hash, version, user.id, user.id, nowSeconds()),
     db(env).prepare(`DELETE FROM sessions WHERE user_id = ? AND token_hash != ? AND ${landed}`).bind(user.id, tokenHash, user.id, salt, hash),
+    db(env).prepare(`DELETE FROM api_keys WHERE user_id = ? AND ${landed}`).bind(user.id, user.id, salt, hash),
     db(env).prepare(`DELETE FROM passkeys WHERE user_id = ? AND ${landed}`).bind(user.id, user.id, salt, hash),
     db(env).prepare(`DELETE FROM email_tokens WHERE user_id = ? AND ${landed}`).bind(user.id, user.id, salt, hash),
     db(env).prepare(`DELETE FROM totp_challenges WHERE user_id = ? AND ${landed}`).bind(user.id, user.id, salt, hash),
     db(env).prepare(`DELETE FROM ownership_offers WHERE from_id = ? AND ${landed}`).bind(user.id, user.id, salt, hash),
   ]);
   requireRowChanged(changed);
+  await removeWebhooksOf(env, user.id);
   return json({ ok: true });
 }
 

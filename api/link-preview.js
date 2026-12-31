@@ -79,7 +79,8 @@ async function lookUp(host, type, { fetcher, signal }) {
   return answer.Answer.filter((record) => record?.type === RECORD_TYPES[type]).map((record) => String(record.data));
 }
 
-async function isPublicHost(hostname, options) {
+/** Every address this name stands for is a public one. */
+export async function isPublicHost(hostname, options) {
   const host = hostname.replace(/^\[(.*)\]$/, "$1");
   if (ipaddr.isValid(host)) return isPublicAddress(host);
   const found = (await Promise.all(Object.keys(RECORD_TYPES).map((type) => lookUp(host, type, options)))).flat();

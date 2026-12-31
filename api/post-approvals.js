@@ -35,6 +35,7 @@ import { isAdminOrOwner } from "./core/roles.js";
 import { getNumberSetting } from "./core/settings.js";
 import { maskSpoilers } from "./core/spoilers.js";
 import { afterTextStored } from "./post-text.js";
+import { callAboutPost } from "./webhook-calls.js";
 
 const POST_APPROVAL_MODULE = "approve-post-count";
 const APPROVED_LABEL = "approval:post";
@@ -133,6 +134,7 @@ async function decide(request, env, ctx, postId, { status, from, onlyIf }) {
   if (shown && wroteRow(shown)) {
     const { body } = await database.prepare("SELECT body FROM posts WHERE id = ?").bind(postId).first() ?? {};
     if (body !== undefined) afterTextStored(env, request, ctx, { postId, body });
+    callAboutPost(env, request, ctx, postId);
   }
   return json({ ok: true, id: postId, status });
 }

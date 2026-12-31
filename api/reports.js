@@ -44,6 +44,7 @@ import {
   ILLEGAL_DETAILS_JOIN, illegalDetails, illegalDetailsIn, saveIllegalDetails, tellAboutDecision,
 } from "./dsa-reports.js";
 import { updateSearchIndex } from "./search-index.js";
+import { callAboutReport } from "./webhook-calls.js";
 
 const MAX_REASON = 500;
 const QUEUE_LIMIT = 100;
@@ -70,6 +71,7 @@ async function report(request, env, ctx, idText) {
     await assertNotBanned(env, user.id);
     fail(409, "report_duplicate");
   }
+  callAboutReport(env, request, ctx, saved.meta.last_row_id);
   try {
     if (await hideIfOftenReported(env, request, postId, now)) updateSearchIndex(env, request, ctx, [postId]);
   } catch (error) {

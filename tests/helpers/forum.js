@@ -19,10 +19,12 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // A small forum with its whole Worker, for tests that ask it things over HTTP.
+import assert from "node:assert/strict";
 import worker from "../../worker.js";
 import { createSession } from "../../api/core/auth.js";
 import { forgetOwnerConfig } from "../../api/core/owner-config.js";
 import { resetCounts } from "../../api/core/write-behind.js";
+import { contractProblems } from "./contract.js";
 import { testEnv } from "./d1.js";
 
 export const NOW = Math.floor(Date.now() / 1000);
@@ -48,7 +50,9 @@ export const [OWNER, ADMIN, ANN, BOB, BANNED, BLOCKED] = [1, 2, 3, 4, 5, 6];
  * Six members: Ban is banned, and Ann and Blo have a block between them. Each
  * asker ({ guest, ann, ... }) is (path, method, body, extraHeaders) =>
  * { status, headers, body }; a FormData body is sent as a form. `as(userId)`
- * makes one more asker with a fresh session (null for a guest).
+ * makes one more asker with a fresh session (null for a guest), and
+ * `withKey(token)` one that sends an API key and no cookie. What guests, plain
+ * members and keys get back is held against the API's document (contract.js).
  */
 export async function forum() {
   resetCounts();
@@ -74,10 +78,8 @@ export async function forum() {
     run("INSERT OR REPLACE INTO instance_modules (id, enabled, updated_at) VALUES (?, 1, 1)", id);
     forgetOwnerConfig();
   };
-  const as = async (userId) => {
-    const { setCookie, csrfToken } = await createSession(new Request(ORIGIN), env, userId);
-    const headers = { Origin: ORIGIN, "Sec-Fetch-Site": "same-origin", Cookie: setCookie.split(";")[0], "X-CSRF-Token": csrfToken };
-    return async (path, method = "GET", body = undefined, extra = {}) => {
+  const askWith = (headers, { isGuest = false, isStaff = false } = {}) =>
+    async (path, method = "GET", body = undefined, extra = {}) => {
       const background = [];
       const isRaw = body instanceof FormData || ArrayBuffer.isView(body);
       const reply = await worker.fetch(new Request(ORIGIN + "/api/" + path, {
@@ -88,9 +90,18 @@ export async function forum() {
       const isJson = reply.headers.get("Content-Type")?.includes("json");
       const read = isJson ? await reply.json() : new Uint8Array(await reply.arrayBuffer());
       await Promise.all(background);
+      const type = reply.headers.get("Content-Type") ?? "";
+      const wrong = isStaff ? [] : contractProblems({ method, path: "/api/" + path, status: reply.status, type, body: read, isGuest: isGuest && !extra.Cookie && !extra.Authorization });
+      assert.deepEqual(wrong, [], `${method} /api/${path} answers something its document doesn't say`);
       return { status: reply.status, headers: reply.headers, body: read };
     };
+  const as = async (userId) => {
+    const { setCookie, csrfToken } = await createSession(new Request(ORIGIN), env, userId);
+    const headers = { Origin: ORIGIN, "Sec-Fetch-Site": "same-origin", Cookie: setCookie.split(";")[0], "X-CSRF-Token": csrfToken };
+    const isStaff = userId !== null && run("SELECT role FROM users WHERE id = ?", userId)[0]?.role !== "member";
+    return askWith(headers, { isGuest: userId === null, isStaff });
   };
+  const withKey = (token) => askWith({ Authorization: "Bearer " + token });
   const [guest, owner, admin, ann, bob, blocked] = await Promise.all([null, OWNER, ADMIN, ANN, BOB, BLOCKED].map(as));
-  return { env, run, post, setting, switchOn, as, guest, owner, admin, ann, bob, blocked };
+  return { env, run, post, setting, switchOn, as, withKey, guest, owner, admin, ann, bob, blocked };
 }

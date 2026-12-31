@@ -138,6 +138,9 @@ export const MODULES = Object.freeze([
   parity("top-lists", "posting", "topLists", { paths: paths("/api/top-lists") }),
   parity("shared-drafts", "posting", "sharedDrafts", { paths: paths("/api/shared-drafts") }),
   parity("user-api-keys", "users", "apiKeys", { paths: paths("/api/api-keys", "/api/api-keys/", "/api/key/") }),
+  // Keys that read, post, reply and react (api/core/key-access.js).
+  parity("member-api", "users", "memberApi", { deps: Object.freeze(["user-api-keys"]) }),
+  parity("webhooks", "users", "webhooks", { paths: paths("/api/webhooks", "/api/webhooks/") }),
   parity("user-silence", "spam", "silence", { paths: paths("/api/admin/silence", "/api/admin/silence/") }),
   parity("bulk-actions", "spam", "bulkActions", { paths: paths("/api/admin/bulk-hide") }),
   parity("move-posts", "posting", "movePosts", { paths: paths("/api/admin/move-reply") }),

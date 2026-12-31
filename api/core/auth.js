@@ -32,6 +32,7 @@ import { isAdminOrOwner, publicRole } from "./roles.js";
 import { noteStaffAction } from "./staff-log.js";
 import { assertFactsReady } from "./member-facts.js";
 import { assertKidCanPublish } from "./kid-limits.js";
+import { carriesKey, keySession } from "./key-access.js";
 
 export const SESSION_COOKIE = "__Host-wempo_session";
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
@@ -122,9 +123,11 @@ export function shareSessionLookup(page, read) {
 /**
  * The caller's session, or null. Only the __Host- cookie counts: a sibling
  * subdomain can set a bare cookie, so honouring one would let it plant a
- * session (login CSRF).
+ * session (login CSRF). A request that brings an API key is that key's member
+ * and nobody else, whatever cookie comes along.
  */
 export function readSession(request, env) {
+  if (carriesKey(request)) return keySession(request, env);
   const lookup = lookups.get(request);
   if (!lookup) return findSession(request, env);
   lookup.found ??= findSession(request, env);
@@ -294,7 +297,16 @@ export function assertSameOrigin(request) {
   if (!origin || origin !== new URL(request.url).origin) throw new HttpError(403, ORIGIN_UNVERIFIED);
 }
 
+// Another site can make a browser send its cookies, never somebody's key, so a
+// request with a key has nothing to prove here.
+async function requireKeySession(request, env) {
+  const session = await keySession(request, env);
+  if (!session) throw new HttpError(401, "sign in to do that!");
+  return session;
+}
+
 export async function requireCsrf(request, env) {
+  if (carriesKey(request)) return requireKeySession(request, env);
   assertSameOrigin(request);
   const session = await readSession(request, env);
   if (!session) throw new HttpError(401, SESSION_RAN_OUT);

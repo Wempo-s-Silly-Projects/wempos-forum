@@ -45,6 +45,7 @@ import { noteStaffAction, readStaffActions } from "./core/staff-log.js";
 import { ACTIVE_BAN_SQL } from "./core/visibility.js";
 import { notifyStatement } from "./notifications.js";
 import { assertPasswordAndCode } from "./recovery-email.js";
+import { removeWebhooksOf } from "./webhook-calls.js";
 
 const OFFER_SECONDS = 7 * 24 * 60 * 60;
 const MIN_KEY_LENGTH = 32;
@@ -163,6 +164,7 @@ async function recover(request, env) {
   if (!member) fail(404, "member_not_found");
   const [, changed] = await db(env).batch(recoveryStatements(env, Number(member.id), keyHash, await hashPassword(password, env.PASSWORD_PEPPER)));
   if (!wroteRow(changed)) throw new HttpError(409, "that recovery key was already used. set a new one on the server first.");
+  await removeWebhooksOf(env, Number(member.id));
   noteStaffAction(request, member.id);
   return json({ recovered: true, username: member.username }, 200, NO_STORE);
 }
