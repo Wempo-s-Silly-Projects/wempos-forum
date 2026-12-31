@@ -42,14 +42,26 @@ export const FIELDS = Object.freeze({
   floats: "bool", top: "size", right: "size", bottom: "size", left: "size",
 });
 
+/** Comments become spaces, so every line keeps its number. */
+function withoutComments(text, stop) {
+  const parts = [];
+  let at = 0;
+  for (let start = text.indexOf("/*"); start >= 0; start = text.indexOf("/*", at)) {
+    const end = text.indexOf("*/", start + 2);
+    if (end < 0) stop("this comment is never closed", start);
+    parts.push(text.slice(at, start), text.slice(start, end + 2).replace(/[^\n]/g, " "));
+    at = end + 2;
+  }
+  return parts.join("") + text.slice(at);
+}
+
 function blocks(text, file) {
-  // Comments become spaces, so every line keeps its number.
-  const source = text.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, " "));
   const placeOf = (index) => {
-    const before = source.slice(0, index).split("\n");
+    const before = text.slice(0, index).split("\n");
     return { line: before.length, column: before.at(-1).length };
   };
   const stop = (message, index) => { throw new Untranslatable(message, file, placeOf(index)); };
+  const source = withoutComments(text, stop);
   const read = (from, to) => {
     const found = [];
     let at = from;

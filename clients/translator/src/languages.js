@@ -28,8 +28,8 @@ const snake = (name) => name.replace(/-/g, "_").replace(/([a-z0-9])([A-Z])/g, "$
 // Control and invisible characters are written as codes; compilers refuse some of them.
 const braces = (char) => `\\u{${char.codePointAt(0).toString(16)}}`;
 
-/** A string literal; `code` writes a control character, `extra` escapes what only this language minds. */
-const literal = (text, code, extra = (safe) => safe) => `"${extra(text.replace(/[\\"]/g, "\\$&"))
+/** A string literal; `code` writes a control character, `special` is what needs a backslash. */
+const literal = (text, code, special = /[\\"]/g) => `"${text.replace(special, "\\$&")
   .replace(/[\p{Cc}\p{Cf}\u2028\u2029]/gu, (char) => code(char))}"`;
 
 const indent = (text) => text.split("\n").map((line) => (line ? `  ${line}` : line)).join("\n");
@@ -96,7 +96,7 @@ export const KOTLIN = Object.freeze({
 });
 
 function kotlinText(value) {
-  return literal(value, (char) => char.split("").map((unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, "0")}`).join(""), (safe) => safe.replace(/\$/g, "\\$"));
+  return literal(value, (char) => char.split("").map((unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, "0")}`).join(""), /[\\"$]/g);
 }
 
 export const SWIFT = Object.freeze({

@@ -20,6 +20,7 @@
 
 // What the translator doesn't know it must refuse, with the line, never guess.
 import assert from "node:assert/strict";
+import { performance } from "node:perf_hooks";
 import { it } from "node:test";
 import { LANGUAGES, translate } from "../src/index.js";
 
@@ -53,6 +54,13 @@ it("CSS it can't translate stops with the line", () => {
     [".a { font-family: Comic Neue, serif; }", /write a font as/], [".a { line-height: 20px; }", /isn't a plain number/],
   ];
   for (const [css, message] of cases) refuse({ css }, message);
+});
+
+it("a comment that never closes stops with the line, right away", () => {
+  refuse({ css: ".a { gap: 1px; }\n/* oops" }, /^screen\.css:2:.*never closed/);
+  const start = performance.now();
+  refuse({ css: "/*a".repeat(200_000) }, /never closed/);
+  assert.ok(performance.now() - start < 1000);
 });
 
 it("CSS it knows becomes these fields", () => {
