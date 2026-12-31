@@ -405,6 +405,26 @@ export const RULES = Object.freeze({
   "POST /api/admin/import/upload/go | a key that ran out": guess(EVERYONE, "write"),
   "POST /api/admin/import/upload/go | the key's maker signed out": guess(EVERYONE, "write"),
   "POST /api/admin/import/upload/go | the key's maker isn't the owner": guess(EVERYONE, "write"),
+  // The same as packs (api/packed): it opens the same evening. The key works until then.
+  "POST /api/admin/import/packed/start": can(OWNER, "write"),
+  "POST /api/admin/import/packed/names": can(OWNER, UNLIMITED),
+  "POST /api/admin/import/packed/names | with the import key": can(EVERYONE, "write"),
+  "POST /api/admin/import/packed/names | with a wrong import key": guess(EVERYONE, "write"),
+  "POST /api/admin/import/packed/reserve": can(OWNER, UNLIMITED),
+  "POST /api/admin/import/packed/reserve | with the import key": can(EVERYONE, "write"),
+  "POST /api/admin/import/packed/reserve | with a wrong import key": guess(EVERYONE, "write"),
+  "PUT /api/admin/import/packed/rows?id&table": can(OWNER, UNLIMITED),
+  "PUT /api/admin/import/packed/rows?id&table | with the import key": can(EVERYONE, "write"),
+  "PUT /api/admin/import/packed/rows?id&table | with a wrong import key": guess(EVERYONE, "write"),
+  "POST /api/admin/import/packed/open": can(OWNER, UNLIMITED),
+  "POST /api/admin/import/packed/open | with the import key": can(EVERYONE, "write"),
+  "POST /api/admin/import/packed/open | with a wrong import key": guess(EVERYONE, "write"),
+  "POST /api/admin/import/packed/attach": can(EVERYONE, "write"),
+  "POST /api/admin/import/packed/attach | without the key": guess(EVERYONE, "write"),
+  "POST /api/admin/import/packed/attach | a key that ran out": guess(EVERYONE, "write"),
+  "POST /api/admin/import/packed/attach | the key's maker signed out": guess(EVERYONE, "write"),
+  "POST /api/admin/import/packed/attach | the key's maker isn't the owner": guess(EVERYONE, "write"),
+  "POST /api/admin/import/packed/remove": can(OWNER, "write"),
   // A one-time link, for an imported member who has no password yet.
   "POST /api/auth/claim": can(EVERYONE, "login"),
   "POST /api/auth/claim | a wrong link": guess(EVERYONE, "login"),
@@ -694,7 +714,7 @@ export const UNSETTLED = Object.freeze({
 });
 
 /** These answer without changing anything, so a yes is judged by the answer alone. */
-export const ANSWERS_ONLY = Object.freeze(["POST /api/vitals", "POST /api/client-errors", "POST /api/posts/still-visible", "POST /api/relay/password-verify", "POST /a2a"]);
+export const ANSWERS_ONLY = Object.freeze(["POST /api/vitals", "POST /api/client-errors", "POST /api/posts/still-visible", "POST /api/admin/import/packed/names", "POST /api/admin/import/packed/names | with the import key", "POST /api/relay/password-verify", "POST /a2a"]);
 
 /**
  * What stops another website from doing it in a member's name.
@@ -706,7 +726,7 @@ const GATES = Object.freeze({
   "POST /api/client-errors": "origin",
   "POST /api/vitals": "open",
 });
-const KEYED = /^POST \/(?:api\/(?:(?:automod|relay)\/|admin\/import\/upload\/(?:attach|go)$)|mcp\b|a2a\b)| \| with the import key$/;
+const KEYED = /^POST \/(?:api\/(?:(?:automod|relay)\/|admin\/import\/(?:upload|packed)\/(?:attach|go)$)|mcp\b|a2a\b)| \| with the import key$/;
 export const gateOf = (action) => GATES[action.split(" | ")[0]] ?? (KEYED.test(action) ? "key" : "browser");
 
 /** Too many: most say 429. Reports from the browser itself are dropped without a word, and MCP puts its "no" in a 200. */

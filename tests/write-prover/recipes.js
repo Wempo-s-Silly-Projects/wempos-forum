@@ -170,6 +170,19 @@ const keyedImport = (status, body = {}, { key = LINK, until = DAY, maker = "owne
     importJob(status, { createdBy: PEOPLE[maker].id, keyHash: await sha256Hex(LINK), keyUntil: now() + until, keySession: keySession ?? await sessionHash(maker) });
     return body === PIECE ? pieceQuery : {};
   }, body);
+const PACKED_ROWS = Buffer.from(JSON.stringify([[1, 2, gzipSync("{}").toString("hex")]]));
+const HAS_IDS = { first_post: 1, last_post: 2, first_member: 1, last_member: 1 };
+const packedJob = (body, settings = {}, createdBy = PEOPLE.owner.id) => add("packed_forums", {
+  id: 1, source: "phpbb", engine: "phpbb", name: "old place", created_by: createdBy, created_at: now(), key_json: JSON.stringify(settings), ...(body.posts ? {} : HAS_IDS),
+});
+const packedQuery = (body) => (body === PACKED_ROWS ? { query: { id: 1, table: "threads" } } : {});
+/** An old forum that is coming in as packs, from the import page. */
+const packing = (body) => plain(body, () => { packedJob(body); return packedQuery(body); });
+/** The same from the command, with the key `maker` made for it. */
+const keyedPacking = (body, { key = LINK, until = DAY, maker = "owner", session: keySession } = {}) => withKey({ "X-Import-Key": key }, async () => {
+  packedJob(body, { keyHash: await sha256Hex(LINK), keyUntil: now() + until, keySession: keySession ?? await sessionHash(maker) }, PEOPLE[maker].id);
+  return packedQuery(body);
+}, body);
 const claimToken = (letter = "L", until = 9_000_000_000) => `1.${Buffer.from("7").toString("base64url")}.${until}.${letter.repeat(43)}`;
 /** An old member nobody has claimed yet, with a link that works. */
 const imported = (user = {}, token = claimToken()) => async () => {
@@ -524,6 +537,25 @@ export const RECIPES = {
   "POST /api/admin/import/upload/go | a key that ran out": keyedImport("scanned", {}, { until: -1 }),
   "POST /api/admin/import/upload/go | the key's maker signed out": keyedImport("scanned", {}, { session: "nobody's" }),
   "POST /api/admin/import/upload/go | the key's maker isn't the owner": keyedImport("scanned", {}, { maker: "admin" }),
+  "POST /api/admin/import/packed/start": plain({ source: "phpbb", communityName: "old place", consent: importConsent }),
+  "POST /api/admin/import/packed/names": packing({ names: ["ann", "ben"] }),
+  "POST /api/admin/import/packed/names | with the import key": keyedPacking({ names: ["ann", "ben"] }),
+  "POST /api/admin/import/packed/names | with a wrong import key": keyedPacking({ names: ["ann", "ben"] }, { key: "W".repeat(43) }),
+  "POST /api/admin/import/packed/reserve": packing({ id: 1, posts: 2, members: 1, places: [] }),
+  "POST /api/admin/import/packed/reserve | with the import key": keyedPacking({ id: 1, posts: 2, members: 1, places: [] }),
+  "POST /api/admin/import/packed/reserve | with a wrong import key": keyedPacking({ id: 1, posts: 2, members: 1, places: [] }, { key: "W".repeat(43) }),
+  "PUT /api/admin/import/packed/rows?id&table": packing(PACKED_ROWS),
+  "PUT /api/admin/import/packed/rows?id&table | with the import key": keyedPacking(PACKED_ROWS),
+  "PUT /api/admin/import/packed/rows?id&table | with a wrong import key": keyedPacking(PACKED_ROWS, { key: "W".repeat(43) }),
+  "POST /api/admin/import/packed/open": packing({ id: 1, summary: { posts: 0, topics: 0, members: 0, places: 0, images: 0 }, pinned: [] }),
+  "POST /api/admin/import/packed/open | with the import key": keyedPacking({ id: 1, summary: { posts: 0, topics: 0, members: 0, places: 0, images: 0 }, pinned: [] }),
+  "POST /api/admin/import/packed/open | with a wrong import key": keyedPacking({ id: 1, summary: { posts: 0, topics: 0, members: 0, places: 0, images: 0 }, pinned: [] }, { key: "W".repeat(43) }),
+  "POST /api/admin/import/packed/attach": keyedPacking({ fileBytes: 500 }),
+  "POST /api/admin/import/packed/attach | without the key": packing({ fileBytes: 500 }),
+  "POST /api/admin/import/packed/attach | a key that ran out": keyedPacking({ fileBytes: 500 }, { until: -1 }),
+  "POST /api/admin/import/packed/attach | the key's maker signed out": keyedPacking({ fileBytes: 500 }, { session: "nobody's" }),
+  "POST /api/admin/import/packed/attach | the key's maker isn't the owner": keyedPacking({ fileBytes: 500 }, { maker: "admin" }),
+  "POST /api/admin/import/packed/remove": packing({ id: 1 }),
   "POST /api/auth/claim": plain({ token: claimToken(), password: NEW_PASSWORD }, imported()),
   "POST /api/auth/claim | a wrong link": plain({ token: claimToken("W"), password: NEW_PASSWORD }, imported()),
   "POST /api/auth/claim | the link ran out": plain({ token: claimToken("L", 1_000_000_000), password: NEW_PASSWORD }, imported({}, claimToken("L", 1_000_000_000))),

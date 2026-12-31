@@ -327,7 +327,8 @@ test("a phpBB backup in a .zip: one question about an add-on nobody knows, then 
     assert.equal(asked.filter(startsWith("start")).length, 0, "nothing went up yet");
     await start();
     await says(status, say("import.upload.failed", { why: say("api.requestFailed", { status: 400 }) }));
-    assert.equal(asked.filter(startsWith("rows")).length, 1, "a clear no isn't asked again");
+    const pieces = asked.filter(startsWith("rows")).map(({ path }) => path);
+    assert.deepEqual(pieces, [...new Set(pieces)], "a clear no isn't asked again");
     const { consent, communityName, source, oldSiteUrl } = asked.find(startsWith("start")).body;
     assert.deepEqual(consent, { ownerOfForum: true, membersTold: false }, "one tick is one tick");
     assert.deepEqual([communityName, source, oldSiteUrl], ["Old Place", "phpbb", "https://old.example/forum/"]);

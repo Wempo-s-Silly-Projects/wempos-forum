@@ -105,7 +105,6 @@ async function start(request, env) {
 
 /** The command's hello. The first file it names is the one: another can't be mixed in. */
 async function attach(request, env) {
-  if (!hasImportKey(request)) refuseKey();
   const { id, source, name, old_site: oldSiteUrl } = await forumForKey(request, env);
   const { fileBytes } = await readJson(request);
   if (!isCount(fileBytes, Number.MAX_SAFE_INTEGER) || !fileBytes) refuse(400, "import_file", "that file looks empty.");

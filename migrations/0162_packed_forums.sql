@@ -32,6 +32,8 @@ CREATE TABLE packed_forums (
   summary_json TEXT NOT NULL DEFAULT '{}',
   key_json TEXT NOT NULL DEFAULT '{}' -- the hash of the one-time key of `pnpm import:run`, while it fills
 );
+-- One at a time.
+CREATE UNIQUE INDEX idx_packed_forums_filling ON packed_forums(status) WHERE status = 'filling';
 
 -- The threads. A pack is found by any post id in it: the last one that starts
 -- at or before that id.
