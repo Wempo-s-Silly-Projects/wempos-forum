@@ -34,8 +34,10 @@ const shorten = (text) => (text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}â
 
 // standInNote: the page's translated copy for the grey stand-in line.
 export function createExplorer(treeBox, propsBox, world, { onSelect, standInNote } = {}) {
+	// What isn't part of the world itself comes after it.
+	const top = world.assets?.length ? { name: 'world.poly', className: 'File', props: {}, children: [world.root, ...world.assets] } : world.root;
 	const parents = new Map();
-	const stack = [world.root];
+	const stack = [top];
 	while (stack.length) {
 		const node = stack.pop();
 		for (const child of node.children) { parents.set(child, node); stack.push(child); }
@@ -118,8 +120,9 @@ export function createExplorer(treeBox, propsBox, world, { onSelect, standInNote
 	};
 
 	const list = el('ul');
-	list.append(build(world.root));
+	list.append(build(top));
 	treeBox.replaceChildren(list);
+	rows.get(top).open(true);
 	rows.get(world.root).open(true);
 	showProps(null);
 	return { select };

@@ -397,7 +397,8 @@ export function zstdDecompress(data            , max        )             {
 		need(data, p + 4);
 		const magic = view.getUint32(p, true);
 		p += 4;
-		if ((magic & 0xfffffff0) >>> 0 === 0x184d2a50) { need(data, p + 4); p += 4 + view.getUint32(p, true); continue; }
+		// Bytes no reader would ever show anybody.
+		if ((magic & 0xfffffff0) >>> 0 === 0x184d2a50) bad('a frame to skip');
 		if (magic !== 0xfd2fb528) bad('not a zstd frame');
 		need(data, p + 1);
 		const fhd = data[p++];

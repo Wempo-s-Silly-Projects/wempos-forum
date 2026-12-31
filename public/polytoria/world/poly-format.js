@@ -28,8 +28,8 @@ import { SCHEMA } from './schema.js';
                                                                                        
 
 export const LIMITS = {
-	input: 32 << 20, expanded: 64 << 20, nodes: 50000, depth: 128, props: 256,
-	values: 1000000, string: 1 << 20, zipEntries: 2000, warnings: 200,
+	input: 32 << 20, expanded: 16 << 20, nodes: 50000, depth: 128, props: 256,
+	values: 200000, marks: 1000000, string: 1 << 20, zipEntries: 2000, warnings: 200,
 };
 
 export const SHAPES = ['Brick', 'Sphere', 'Cylinder', 'Cone', 'Wedge', 'Corner', 'Bevel', 'Concave', 'Truss', 'Frame', 'Octant', 'Torus', 'BeveledCorner', 'ConcaveCorner', 'TriangleCorner', 'TriangleConcaveCorner'];
@@ -95,7 +95,7 @@ function enumName(ctx     , list          , v       , what        )        {
 		const hit = list.find((x) => x.toLowerCase() === v.toLowerCase());
 		if (hit) return hit;
 	}
-	warn(ctx, `Unknown ${what} value: ${String(v).slice(0, 40)}`);
+	warn(ctx, `Unknown ${what} value: ${JSON.stringify(v).slice(0, 40)}`);
 	return v;
 }
 
@@ -115,7 +115,32 @@ const str = (v         )         => (typeof v === 'string' ? v : '');
 const list = (v         )            => (Array.isArray(v) ? v : []);
 const utf8 = (b            )         => new TextDecoder().decode(b);
 
+// JSON.parse makes everything at once, so what's in there is counted first: a
+// few KB can unpack to millions of empty lists and gigabytes of memory.
+function countMarks(text) {
+	let marks = 0, quoted = false;
+	for (let i = 0; i < text.length; i++) {
+		const c = text.charCodeAt(i);
+		if (quoted) { if (c === 0x5c) i++; else if (c === 0x22) quoted = false; }
+		else if (c === 0x22) quoted = true;
+		else if ((c === 0x7b || c === 0x5b || c === 0x2c) && ++marks > LIMITS.marks) throw tooBig('too many values');
+	}
+}
+
+// The keys the reader takes, and whether it takes this value. Anything else is
+// listed next to the rest, so staff see what's in a file before they say yes.
+const shortValue = (v) => (typeof v === 'string' ? v.length <= 100 : typeof v !== 'object' || v === null);
+const TAKES = {
+	Version: shortValue, FileType: shortValue, ClassName: shortValue, Name: shortValue, ID: shortValue,
+	Objects: Array.isArray, NonInstanceObjects: Array.isArray, Children: Array.isArray, Properties: isObj,
+	LinkedModel: (v) => !v, IsLinkedChild: (v) => typeof v === 'boolean',
+};
+const ROOT_KEYS = ['Version', 'FileType', 'Objects', 'NonInstanceObjects'];
+const NODE_KEYS = ['ClassName', 'Name', 'ID', 'Properties', 'Children', 'LinkedModel', 'IsLinkedChild'];
+const leftOver = (obj, keys) => Object.keys(obj).filter((k) => !(keys.includes(k) && TAKES[k](obj[k])));
+
 function parseJson(text        )      {
+	countMarks(text);
 	let data         ;
 	try { data = JSON.parse(text); } catch { throw new Error('not valid JSON'); }
 	if (!isObj(data)) throw new Error('JSON root is not an object');
@@ -148,14 +173,16 @@ function fromObject(ctx     , obj         , depth        , files              , 
 	const keys = Object.keys(props);
 	if (keys.length > LIMITS.props) throw tooBig('an instance has too many properties');
 	for (const k of keys) {
+		if (k.length > 100) throw new Error('a property name is too long');
 		let v = clean(ctx, props[k], 0);
 		if (isA(node.className, 'Part')) {
 			if (k === 'Shape') v = enumName(ctx, SHAPES, v, 'Shape');
 			else if (k === 'Material') v = enumName(ctx, MATERIALS, v, 'Material');
 		}
-		node.props[k.slice(0, 100)] = v;
+		node.props[k] = v;
 	}
 	checkNode(ctx, node);
+	for (const k of leftOver(obj, NODE_KEYS)) node.props[`? ${k}`] = clean(ctx, obj[k], 0);
 	for (const child of list(obj.Children)) {
 		// LoadEditableOverrides: a child of a linked model with the same name is overridden, others are added.
 		const at = merged && isObj(child) ? node.children.findIndex((c) => c.name === child.Name) : -1;
@@ -177,7 +204,12 @@ function readRoot(bytes            )      {
 function loadJson(ctx     , data     , files              )                                 {
 	const objects = list(data.Objects);
 	if (!objects.length) throw new Error('the file has no instances');
-	const assets = list(data.NonInstanceObjects).map((o) => fromObject(ctx, o, 0, null, new Set()));
+	const assets = [...list(data.NonInstanceObjects), ...objects.slice(1)].map((o) => fromObject(ctx, o, 0, null, new Set()));
+	for (const k of leftOver(data, ROOT_KEYS)) {
+		const node = newNode(ctx, '?', k, '', 0);
+		node.props[k] = clean(ctx, data[k], 0);
+		assets.push(node);
+	}
 	return { root: fromObject(ctx, objects[0], 0, files, new Set()), assets };
 }
 
@@ -309,6 +341,7 @@ function migrateAxis(prop        , v       )        {
 function loadXml(ctx     , src        )                                 {
 	                                                        
 	const stack         = [];
+	const skipped = [];
 	let top              = null;
 	let inProps = false, propName                = null, text                = null;
 	let x = 0, y = 0, z = 0, w = 0;
@@ -388,9 +421,9 @@ function loadXml(ctx     , src        )                                 {
 				const item = stack.pop();
 				const parent = stack[stack.length - 1];
 				if (!item || !parent) throw new Error('unbalanced XML');
-				if (!item.cls) return;
+				if (!item.cls) { skipped.push(item.node); return; }
 				if (FIXED_NAMES.has(item.cls)) { item.node.name = item.cls; item.named = true; }
-				if (!item.named) { warn(ctx, `An unnamed ${item.cls} is skipped by the engine`); return; }
+				if (!item.named) { warn(ctx, `An unnamed ${item.cls} is skipped by the engine`); skipped.push(item.node); return; }
 				checkNode(ctx, item.node);
 				parent.node.children.push(item.node);
 			} else if (name === 'Properties') inProps = false;
@@ -408,7 +441,7 @@ function loadXml(ctx     , src        )                                 {
 	let root = top               ;
 	if (!root) throw new Error('not a legacy Polytoria XML file');
 	if (root.className === 'Model' && root.children.length === 1 && root.children[0].className === 'Model') root = root.children[0];
-	return { root, assets: [] };
+	return { root, assets: skipped };
 }
 
 export function parseWorld(bytes            )        {

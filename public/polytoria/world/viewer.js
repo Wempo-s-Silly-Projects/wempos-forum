@@ -27,6 +27,8 @@ const MAX_LABELS = 100;
 // More than this and turning the view would hang a phone.
 const MAX_MESHES = 10000;
 const MAX_TRIANGLES = 2e6;
+// See-through parts in one spot are each painted over the last.
+const MAX_CLEAR = 1000;
 const STAND_IN = 0x8c8c8c;
 
 /** The shape's own name, or Brick for anything a file made up. */
@@ -85,7 +87,18 @@ export function createViewer(THREE, container, world, { onSelect } = {}) {
 	// First: a file can be odd enough to stop here, and then nothing is left open.
 	const placed = layout(world.root);
 	const renderer = new THREE.WebGLRenderer({ antialias: true });
-	renderer.setPixelRatio(window.devicePixelRatio || 1);
+	try {
+		return show(THREE, container, placed, renderer, onSelect);
+	} catch (error) {
+		// A browser only has room for a few of these.
+		renderer.dispose();
+		renderer.forceContextLoss();
+		throw error;
+	}
+}
+
+function show(THREE, container, placed, renderer, onSelect) {
+	renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 	const canvas = renderer.domElement;
 	canvas.style.display = 'block';
 	canvas.style.touchAction = 'none';
@@ -125,7 +138,7 @@ export function createViewer(THREE, container, world, { onSelect } = {}) {
 
 	const meshes = new Map();
 	const bounds = new THREE.Box3();
-	let labelMaterial = null, labels = 0, triangles = 0;
+	let labelMaterial = null, labels = 0, triangles = 0, clear = 0;
 	for (const [node, t] of placed) {
 		const kind = drawKind(node);
 		if (!kind || t.hidden) continue;
@@ -135,6 +148,7 @@ export function createViewer(THREE, container, world, { onSelect } = {}) {
 		let mesh;
 		if (kind === 'part') {
 			const { rgb, alpha } = parseColor(node.props.Color);
+			if (alpha < 1 && ++clear > MAX_CLEAR) continue;
 			mesh = new THREE.Mesh(geometry(shape), material(rgb, alpha, node.props.Material === 'Neon', false));
 			mesh.visible = alpha > 0;
 		} else {

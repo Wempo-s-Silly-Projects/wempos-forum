@@ -103,7 +103,7 @@ export function layout(root) {
 export function parseColor(value) {
 	// Legacy XML colors stay as [r, g, b, a] floats.
 	if (Array.isArray(value)) {
-		const [r, g, b, a] = value.map((n) => Math.min(1, Math.max(0, Number(n) || 0)));
+		const [r, g, b, a = 1] = value.map((n) => Math.min(1, Math.max(0, Number(typeof n === 'object' ? 0 : n) || 0)));
 		return { rgb: (Math.round(r * 255) << 16) | (Math.round(g * 255) << 8) | Math.round(b * 255), alpha: a };
 	}
 	let s = typeof value === 'string' ? value.replace(/^#/, '') : '';
