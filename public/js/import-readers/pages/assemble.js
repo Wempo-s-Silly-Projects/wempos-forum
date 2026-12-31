@@ -43,6 +43,8 @@ const NO_BODY_DETAIL = "the post's text couldn't be found on the page";
 const HIDDEN_PART_DETAIL = "parts only some members could read";
 const UNSORTED = "unsorted";
 const SURE = 0.5;
+/** The first pages all say which software this is, then every tenth. */
+const VOTERS = 200;
 const NEWS_NAME = /announce|news|updates/i;
 
 const hostOf = (url) => {
@@ -68,8 +70,9 @@ class Readers {
       const sure = engine.detect(page);
       if (sure >= SURE) this.#votes.set(engine, (this.#votes.get(engine) ?? 0) + sure);
     }
-    this.#generic.learn(page);
   }
+
+  learn(page) { this.#generic.learn(page); }
 
   /** The readers to try, null being the last resort. A forum's own software
    *  shows on nearly every page; many others share an address like viewforum.php. */
@@ -239,8 +242,10 @@ export async function surveyPages(open, options = {}) {
   const hosts = new Map();
   let pages = 0;
   for await (const page of open()) {
-    page.tree = parseHtml(page.html);
-    readers.vote(page);
+    if (pages < VOTERS || pages % 10 === 0) {
+      page.tree = parseHtml(page.html);
+      readers.vote(page);
+    }
     const host = hostOf(page.url);
     hosts.set(host, (hosts.get(host) ?? 0) + 1);
     pages += 1;
@@ -251,6 +256,7 @@ export async function surveyPages(open, options = {}) {
   let best = null;
   for (const engine of engines) {
     readers.use(engine);
+    if (engine === null) await learnAll(open, readers, host);
     const all = await readAll(open, { readers, host, pages }, options);
     if (!best || all.posts.size > best.posts.size) best = all;
     if (best.posts.size === 0 && engine !== null && !engines.includes(null)) engines.push(null);
@@ -258,6 +264,15 @@ export async function surveyPages(open, options = {}) {
   readers.use(best.reader);
   settle(best, options);
   return best;
+}
+
+/** The reader of last resort works out a forum's shape from all its pages first. */
+async function learnAll(open, readers, own) {
+  for await (const page of open()) {
+    if (![own, ""].includes(hostOf(page.url))) continue;
+    page.tree = parseHtml(page.html);
+    readers.learn(page);
+  }
 }
 
 /** The whole set with one reader. */
@@ -521,11 +536,11 @@ class Second {
     this.orderer.add(topic.id, topic.start, ready, this.scrub(topic.title), this.extras(topic)).forEach((one) => out.post(one));
   }
 
-  /** No date on the page: the post before it, else the one after. */
+  /** No date on the page: the post before it, else the one after, else the day of the save. */
   nearDate(topic, id) {
     const at = topic.order.findIndex((post) => post.id === id);
     const before = topic.order.slice(0, at).findLast((post) => post.at !== null);
-    return before?.at ?? topic.order.slice(at).find((post) => post.at !== null)?.at ?? 0;
+    return before?.at ?? topic.order.slice(at).find((post) => post.at !== null)?.at ?? topic.order[at]?.pageAt ?? 0;
   }
 }
 
