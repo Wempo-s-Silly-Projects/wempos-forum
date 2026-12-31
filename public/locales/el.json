@@ -2715,5 +2715,17 @@
   "import.nodebb.scanning": "reading your old forum first, nothing is copied yet ({done} of {total} boards counted)…",
   "import.nodebb.found": "done reading! about {posts} posts. people and pictures get counted as they come over.",
   "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
-  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on."
+  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on.",
+  "plain.about": "αυτή είναι η απλή έκδοση του φόρουμ. δουλεύει χωρίς JavaScript :3",
+  "plain.openNormal": "άνοιξε την κανονική έκδοση",
+  "plain.needsNormal": "η εγγραφή, τα κλειδιά πρόσβασης, οι εικόνες και η ρύθμιση της σύνδεσης δύο παραγόντων χρειάζονται την κανονική έκδοση, με ενεργό JavaScript.",
+  "plain.formStale": "αυτή η φόρμα έμεινε ανοιχτή πάρα πολλή ώρα, οπότε δεν στάλθηκε τίποτα. το κείμενό σου είναι ακόμα εδώ: έλεγξέ το και στείλ' το ξανά.",
+  "plain.notOurs": "αυτή η φόρμα ήρθε από άλλον ιστότοπο, οπότε δεν στάλθηκε τίποτα.",
+  "plain.yourText": "το κείμενο που έγραψες, για να μπορείς να το αντιγράψεις",
+  "plain.showSpoilers": "εμφάνιση spoilers",
+  "plain.hideSpoilers": "απόκρυψη spoilers",
+  "plain.newestReplies": "πίσω στις πιο νέες απαντήσεις",
+  "plain.openConversation": "άνοιξε όλη τη συζήτηση",
+  "plain.undoReaction": "πάρ' το πίσω",
+  "plain.signedOut": "αποσυνδέθηκες. τα λέμε σύντομα!"
 }

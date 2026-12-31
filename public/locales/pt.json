@@ -2715,5 +2715,17 @@
   "import.nodebb.scanning": "primeiro lemos o teu fórum antigo, ainda nada é copiado ({done} de {total} secções contadas)…",
   "import.nodebb.found": "leitura terminada! cerca de {posts} publicações. as pessoas e as imagens são contadas à medida que chegam.",
   "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
-  "import.problem.forumRefused": "o teu fórum antigo deixou de nos deixar ler. vê se abre sem iniciar sessão e depois continua."
+  "import.problem.forumRefused": "o teu fórum antigo deixou de nos deixar ler. vê se abre sem iniciar sessão e depois continua.",
+  "plain.about": "esta é a versão simples do fórum. funciona sem JavaScript :3",
+  "plain.openNormal": "abrir a versão normal",
+  "plain.needsNormal": "cadastro, chaves de acesso, imagens e a configuração da verificação em duas etapas precisam da versão normal, com o JavaScript ativado.",
+  "plain.formStale": "este formulário ficou aberto por tempo demais, então nada foi enviado. seu texto continua aqui: confira e envie de novo.",
+  "plain.notOurs": "esse formulário veio de outro site, então nada foi enviado.",
+  "plain.yourText": "o texto que você digitou, para você poder copiar",
+  "plain.showSpoilers": "mostrar spoilers",
+  "plain.hideSpoilers": "esconder spoilers",
+  "plain.newestReplies": "voltar às respostas mais novas",
+  "plain.openConversation": "abrir a conversa inteira",
+  "plain.undoReaction": "desfazer",
+  "plain.signedOut": "você saiu. até logo!"
 }

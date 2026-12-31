@@ -2715,5 +2715,17 @@
   "import.nodebb.scanning": "reading your old forum first, nothing is copied yet ({done} of {total} boards counted)…",
   "import.nodebb.found": "done reading! about {posts} posts. people and pictures get counted as they come over.",
   "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
-  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on."
+  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on.",
+  "plain.about": "esiae nye forum la ƒe tata bɔbɔe. ewɔa dɔ JavaScript manɔmee :3",
+  "plain.openNormal": "ʋu tata si bɔ",
+  "plain.needsNormal": "ŋkɔŋɔŋlɔ, passkeys, nɔnɔmetatawo kple two-factor gege ɖe eme ɖoɖo hiã tata si bɔ, JavaScript nanɔ dɔ wɔm.",
+  "plain.formStale": "agbalẽ sia nɔ ʋuʋu ɣeyiɣi didi akpa, eyata womeɖo naneke ɖa o. wò nuŋɔŋlɔ gale afi sia: lée ɖa eye nàgaɖoe ɖa.",
+  "plain.notOurs": "agbalẽ ma tso nyatakakadzraɖoƒe bubu, eyata womeɖo naneke ɖa o.",
+  "plain.yourText": "nuŋɔŋlɔ si nèŋlɔ, be nàte ŋu akɔpii",
+  "plain.showSpoilers": "ɖe nya ɣaɣlawo fia",
+  "plain.hideSpoilers": "ɣla nya ɣaɣlawo",
+  "plain.newestReplies": "trɔ yi ŋuɖoɖo yeyetɔwo gbɔ",
+  "plain.openConversation": "ʋu dzeɖoɖo bliboa",
+  "plain.undoReaction": "xɔe ɖa",
+  "plain.signedOut": "èdo go. míagado go kpuie!"
 }

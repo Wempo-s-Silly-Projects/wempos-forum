@@ -2827,5 +2827,17 @@
   "import.nodebb.scanning": "reading your old forum first, nothing is copied yet ({done} of {total} boards counted)…",
   "import.nodebb.found": "done reading! about {posts} posts. people and pictures get counted as they come over.",
   "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
-  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on."
+  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on.",
+  "plain.about": "هذه هي النسخة البسيطة من المنتدى. تعمل بدون JavaScript :3",
+  "plain.openNormal": "افتح النسخة العادية",
+  "plain.needsNormal": "إنشاء الحساب ومفاتيح المرور والصور وإعداد المصادقة الثنائية تحتاج إلى النسخة العادية، مع تفعيل JavaScript.",
+  "plain.formStale": "ظلّ هذا النموذج مفتوحًا مدة طويلة، لذلك لم يُرسل شيء. نصك ما زال هنا: راجعه وأرسله مرة أخرى.",
+  "plain.notOurs": "جاء ذلك النموذج من موقع آخر، لذلك لم يُرسل شيء.",
+  "plain.yourText": "النص الذي كتبته، لتتمكن من نسخه",
+  "plain.showSpoilers": "إظهار المحتوى المخفي",
+  "plain.hideSpoilers": "إخفاء المحتوى المخفي",
+  "plain.newestReplies": "العودة إلى أحدث الردود",
+  "plain.openConversation": "افتح النقاش كاملًا",
+  "plain.undoReaction": "التراجع عنه",
+  "plain.signedOut": "تم تسجيل خروجك. نراك قريبًا!"
 }

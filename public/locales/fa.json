@@ -2715,5 +2715,17 @@
   "import.nodebb.scanning": "reading your old forum first, nothing is copied yet ({done} of {total} boards counted)…",
   "import.nodebb.found": "done reading! about {posts} posts. people and pictures get counted as they come over.",
   "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
-  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on."
+  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on.",
+  "plain.about": "این نسخهٔ سادهٔ انجمن است. بدون JavaScript هم کار می‌کند :3",
+  "plain.openNormal": "باز کردن نسخهٔ معمولی",
+  "plain.needsNormal": "ثبت‌نام، کلیدهای عبور، عکس‌ها و راه‌اندازی ورود دومرحله‌ای به نسخهٔ معمولی نیاز دارند، با JavaScript روشن.",
+  "plain.formStale": "این فرم زیادی باز مانده بود، برای همین چیزی فرستاده نشد. متنت هنوز همین‌جاست: نگاهش کن و دوباره بفرست.",
+  "plain.notOurs": "آن فرم از وب‌سایت دیگری آمده بود، برای همین چیزی فرستاده نشد.",
+  "plain.yourText": "متنی که نوشتی، تا بتوانی کپی‌اش کنی",
+  "plain.showSpoilers": "نمایش اسپویلرها",
+  "plain.hideSpoilers": "پنهان کردن اسپویلرها",
+  "plain.newestReplies": "برگشت به تازه‌ترین پاسخ‌ها",
+  "plain.openConversation": "باز کردن کل گفتگو",
+  "plain.undoReaction": "پسش می‌گیرم",
+  "plain.signedOut": "از حسابت خارج شدی. به‌زودی می‌بینیمت!"
 }

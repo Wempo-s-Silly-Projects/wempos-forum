@@ -2715,5 +2715,17 @@
   "import.nodebb.scanning": "reading your old forum first, nothing is copied yet ({done} of {total} boards counted)…",
   "import.nodebb.found": "done reading! about {posts} posts. people and pictures get counted as they come over.",
   "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
-  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on."
+  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on.",
+  "plain.about": "iyi ndi mtundu wosavuta wa bwaloli. imagwira ntchito popanda JavaScript :3",
+  "plain.openNormal": "tsegulani mtundu wanthawi zonse",
+  "plain.needsNormal": "kulembetsa, makiyi olowera, zithunzi ndi kukhazikitsa kutsimikizira kawiri polowa zimafuna mtundu wanthawi zonse, JavaScript ili yoyatsa.",
+  "plain.formStale": "fomu iyi inakhala yotsegula kwa nthawi yaitali, choncho palibe chomwe chatumizidwa. mawu anu akadali pano: awoneni ndipo atumizeninso.",
+  "plain.notOurs": "fomu imeneyo inachokera pa webusaiti ina, choncho palibe chomwe chatumizidwa.",
+  "plain.yourText": "mawu amene munalemba, kuti muthe kuwakopera",
+  "plain.showSpoilers": "onetsani zobisika",
+  "plain.hideSpoilers": "bisani zobisika",
+  "plain.newestReplies": "bwererani ku mayankho atsopano",
+  "plain.openConversation": "tsegulani zokambirana zonse",
+  "plain.undoReaction": "bwezani",
+  "plain.signedOut": "mwatuluka. tionana posachedwa!"
 }

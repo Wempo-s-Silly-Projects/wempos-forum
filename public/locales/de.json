@@ -2715,5 +2715,17 @@
   "import.nodebb.scanning": "zuerst wird dein altes Forum gelesen, noch wird nichts kopiert ({done} von {total} Bereichen gezählt)…",
   "import.nodebb.found": "fertig gelesen! ungefähr {posts} Beiträge. Leute und Bilder werden gezählt, während sie rüberkommen.",
   "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
-  "import.problem.forumRefused": "dein altes Forum lässt uns nicht mehr lesen. schau nach, ob es sich ohne Anmeldung öffnet, dann mach weiter."
+  "import.problem.forumRefused": "dein altes Forum lässt uns nicht mehr lesen. schau nach, ob es sich ohne Anmeldung öffnet, dann mach weiter.",
+  "plain.about": "das ist die einfache Version des Forums. sie funktioniert ohne JavaScript :3",
+  "plain.openNormal": "normale Version öffnen",
+  "plain.needsNormal": "Registrieren, Passkeys, Bilder und das Einrichten der Zwei-Faktor-Anmeldung brauchen die normale Version mit eingeschaltetem JavaScript.",
+  "plain.formStale": "dieses Formular war zu lange offen, deshalb wurde nichts gesendet. dein Text ist noch da: schau ihn dir an und schick ihn nochmal ab.",
+  "plain.notOurs": "dieses Formular kam von einer anderen Website, deshalb wurde nichts gesendet.",
+  "plain.yourText": "der Text, den du getippt hast, damit du ihn kopieren kannst",
+  "plain.showSpoilers": "Spoiler anzeigen",
+  "plain.hideSpoilers": "Spoiler verstecken",
+  "plain.newestReplies": "zurück zu den neuesten Antworten",
+  "plain.openConversation": "ganze Unterhaltung öffnen",
+  "plain.undoReaction": "zurücknehmen",
+  "plain.signedOut": "du bist abgemeldet. bis bald!"
 }

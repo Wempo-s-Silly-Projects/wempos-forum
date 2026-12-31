@@ -2715,5 +2715,17 @@
   "import.nodebb.scanning": "reading your old forum first, nothing is copied yet ({done} of {total} boards counted)…",
   "import.nodebb.found": "done reading! about {posts} posts. people and pictures get counted as they come over.",
   "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
-  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on."
+  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on.",
+  "plain.about": "ари афорум имариоу аверсиа ауп. уи JavaScript ада аус ауеит :3",
+  "plain.openNormal": "инормалтәу аверсиа аартра",
+  "plain.needsNormal": "арегистрациа, passkeys, асахьақәа, насгьы two-factor аҩналара ашьақәыргыларазы инормалтәу аверсиа аҭахуп, JavaScript аҿакны.",
+  "plain.formStale": "ари аформа акыраамҭа иаартын, убри аҟнытә акгьы дәықәҵамхеит. шәтекст араҟа иаанхеит: шәахәаԥшны еиҭах ишәышьҭ.",
+  "plain.notOurs": "ари аформа даҽа саитк аҟынтә иааит, убри аҟнытә акгьы дәықәҵамхеит.",
+  "plain.yourText": "ишәҩыз атекст, акопиа ахыжәгаратәы",
+  "plain.showSpoilers": "аспоилерқәа аарԥшра",
+  "plain.hideSpoilers": "аспоилерқәа рыҵәахра",
+  "plain.newestReplies": "аҭак ҿыцқәа рахь ахынҳәра",
+  "plain.openConversation": "аиҿцәажәара зегь аартра",
+  "plain.undoReaction": "ашьҭахьҟа аргара",
+  "plain.signedOut": "шәҭыҵит. шәааиԥылап!"
 }

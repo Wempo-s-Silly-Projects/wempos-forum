@@ -2715,5 +2715,17 @@
   "import.nodebb.scanning": "reading your old forum first, nothing is copied yet ({done} of {total} boards counted)…",
   "import.nodebb.found": "done reading! about {posts} posts. people and pictures get counted as they come over.",
   "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
-  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on."
+  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on.",
+  "plain.about": "ito ang simpleng bersyon ng forum. gumagana ito kahit walang JavaScript :3",
+  "plain.openNormal": "buksan ang normal na bersyon",
+  "plain.needsNormal": "ang pag-sign up, mga passkey, mga larawan at pag-set up ng two-factor na pag-sign in ay nangangailangan ng normal na bersyon, na naka-on ang JavaScript.",
+  "plain.formStale": "masyadong matagal na nakabukas ang form na ito, kaya walang naipadala. nandito pa ang text mo: tingnan mo at ipadala ulit.",
+  "plain.notOurs": "galing sa ibang website ang form na iyon, kaya walang naipadala.",
+  "plain.yourText": "ang text na tinype mo, para makopya mo",
+  "plain.showSpoilers": "ipakita ang mga spoiler",
+  "plain.hideSpoilers": "itago ang mga spoiler",
+  "plain.newestReplies": "bumalik sa pinakabagong mga sagot",
+  "plain.openConversation": "buksan ang buong usapan",
+  "plain.undoReaction": "bawiin",
+  "plain.signedOut": "naka-sign out ka na. kita-kits ulit!"
 }

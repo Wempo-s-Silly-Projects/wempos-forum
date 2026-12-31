@@ -2715,5 +2715,17 @@
   "import.nodebb.scanning": "reading your old forum first, nothing is copied yet ({done} of {total} boards counted)…",
   "import.nodebb.found": "done reading! about {posts} posts. people and pictures get counted as they come over.",
   "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
-  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on."
+  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on.",
+  "plain.about": "det her er den enkle udgave af forummet. den virker uden JavaScript :3",
+  "plain.openNormal": "åbn den normale udgave",
+  "plain.needsNormal": "tilmelding, adgangsnøgler, billeder og opsætning af tofaktorlogin kræver den normale udgave med JavaScript slået til.",
+  "plain.formStale": "den her formular var åben for længe, så intet blev sendt. din tekst er her stadig: tjek den og send den igen.",
+  "plain.notOurs": "den formular kom fra en anden hjemmeside, så intet blev sendt.",
+  "plain.yourText": "teksten du skrev, så du kan kopiere den",
+  "plain.showSpoilers": "vis spoilere",
+  "plain.hideSpoilers": "skjul spoilere",
+  "plain.newestReplies": "tilbage til de nyeste svar",
+  "plain.openConversation": "åbn hele samtalen",
+  "plain.undoReaction": "tag den tilbage",
+  "plain.signedOut": "du er logget ud. vi ses!"
 }

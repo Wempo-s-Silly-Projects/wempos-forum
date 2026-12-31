@@ -2743,5 +2743,17 @@
   "import.nodebb.scanning": "prvo čitamo tvoj stari forum, još se ništa ne kopira (prebrojano odeljaka: {done} od {total})…",
   "import.nodebb.found": "pročitano! poruka ima oko {posts}. ljudi i slike broje se dok prelaze.",
   "import.claim.help": "vrati stare članove: nađi ime, kopiraj link i pošalji ga privatno samo toj osobi. radi jednom, u roku od 14 dana, i preko njega bira novu lozinku.",
-  "import.problem.forumRefused": "tvoj stari forum nam više ne da da ga čitamo. proveri da li se otvara bez prijave, pa nastavi."
+  "import.problem.forumRefused": "tvoj stari forum nam više ne da da ga čitamo. proveri da li se otvara bez prijave, pa nastavi.",
+  "plain.about": "ovo je jednostavna verzija foruma. radi i bez JavaScript-a :3",
+  "plain.openNormal": "otvori normalnu verziju",
+  "plain.needsNormal": "za registraciju, pristupne ključeve, slike i podešavanje prijave u dva koraka treba normalna verzija sa uključenim JavaScript-om.",
+  "plain.formStale": "ovaj obrazac je bio predugo otvoren, pa ništa nije poslato. tvoj tekst je još ovde: proveri ga i pošalji ponovo.",
+  "plain.notOurs": "taj obrazac je došao sa drugog veb-sajta, pa ništa nije poslato.",
+  "plain.yourText": "tekst koji ti je ostao upisan, da možeš da ga kopiraš",
+  "plain.showSpoilers": "prikaži spojlere",
+  "plain.hideSpoilers": "sakrij spojlere",
+  "plain.newestReplies": "nazad na najnovije odgovore",
+  "plain.openConversation": "otvori ceo razgovor",
+  "plain.undoReaction": "povuci",
+  "plain.signedOut": "odjava je gotova. vidimo se uskoro!"
 }

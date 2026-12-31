@@ -2771,5 +2771,17 @@
   "import.nodebb.scanning": "reading your old forum first, nothing is copied yet ({done} of {total} boards counted)…",
   "import.nodebb.found": "done reading! about {posts} posts. people and pictures get counted as they come over.",
   "import.claim.help": "Přiveď zpátky staré členy: najdi jméno, zkopíruj odkaz a pošli ho soukromě jen tomu člověku. Funguje jednou, po dobu 14 dní, a dá se přes něj nastavit nové heslo.",
-  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on."
+  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on.",
+  "plain.about": "tohle je jednoduchá verze fóra. funguje bez JavaScriptu :3",
+  "plain.openNormal": "otevřít normální verzi",
+  "plain.needsNormal": "registrace, přístupové klíče, obrázky a nastavení dvoufázového přihlášení potřebují normální verzi se zapnutým JavaScriptem.",
+  "plain.formStale": "tenhle formulář byl otevřený moc dlouho, takže se nic neodeslalo. tvůj text tu pořád je: zkontroluj ho a pošli znovu.",
+  "plain.notOurs": "ten formulář přišel z jiného webu, takže se nic neodeslalo.",
+  "plain.yourText": "text, který jsi napsal, ať si ho můžeš zkopírovat",
+  "plain.showSpoilers": "zobrazit spoilery",
+  "plain.hideSpoilers": "skrýt spoilery",
+  "plain.newestReplies": "zpět na nejnovější odpovědi",
+  "plain.openConversation": "otevřít celou konverzaci",
+  "plain.undoReaction": "vzít zpět",
+  "plain.signedOut": "odhlášeno. měj se a brzy ahoj!"
 }

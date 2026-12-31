@@ -2715,5 +2715,17 @@
   "import.nodebb.scanning": "reading your old forum first, nothing is copied yet ({done} of {total} boards counted)…",
   "import.nodebb.found": "done reading! about {posts} posts. people and pictures get counted as they come over.",
   "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
-  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on."
+  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on.",
+  "plain.about": "এটা ফোরামের সাদামাটা সংস্করণ। এটা JavaScript ছাড়াই চলে :3",
+  "plain.openNormal": "সাধারণ সংস্করণ খুলুন",
+  "plain.needsNormal": "সাইন আপ, পাসকি, ছবি আর টু-ফ্যাক্টর সাইন ইন চালু করতে সাধারণ সংস্করণ লাগবে, JavaScript চালু রেখে।",
+  "plain.formStale": "এই ফর্মটা অনেকক্ষণ খোলা ছিল, তাই কিছুই পাঠানো হয়নি। আপনার লেখা এখনো এখানেই আছে: একবার দেখে আবার পাঠান।",
+  "plain.notOurs": "ওই ফর্মটা অন্য ওয়েবসাইট থেকে এসেছিল, তাই কিছুই পাঠানো হয়নি।",
+  "plain.yourText": "আপনি যা লিখেছিলেন, যাতে কপি করতে পারেন",
+  "plain.showSpoilers": "স্পয়লার দেখান",
+  "plain.hideSpoilers": "স্পয়লার লুকান",
+  "plain.newestReplies": "সবচেয়ে নতুন উত্তরগুলোতে ফিরুন",
+  "plain.openConversation": "পুরো আলোচনা খুলুন",
+  "plain.undoReaction": "ফিরিয়ে নিন",
+  "plain.signedOut": "আপনি সাইন আউট হয়ে গেছেন। আবার দেখা হবে!"
 }

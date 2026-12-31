@@ -2715,5 +2715,17 @@
   "import.nodebb.scanning": "先读取你的旧论坛，还没有复制任何内容（已统计 {done}/{total} 个版块）…",
   "import.nodebb.found": "读完了！大约有 {posts} 条帖子。成员和图片会在搬过来时统计。",
   "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
-  "import.problem.forumRefused": "你的旧论坛不再让我们读取了。请确认不登录也能打开它，然后继续。"
+  "import.problem.forumRefused": "你的旧论坛不再让我们读取了。请确认不登录也能打开它，然后继续。",
+  "plain.about": "这是论坛的简易版，不用 JavaScript 也能用 :3",
+  "plain.openNormal": "打开普通版",
+  "plain.needsNormal": "注册、通行密钥、图片和设置两步验证需要使用普通版，并开启 JavaScript。",
+  "plain.formStale": "这个表单打开太久了，所以什么都没发出去。你写的内容还在这里：检查一下，再发一次。",
+  "plain.notOurs": "那个表单来自别的网站，所以什么都没发出去。",
+  "plain.yourText": "你输入的内容，方便你复制",
+  "plain.showSpoilers": "显示剧透",
+  "plain.hideSpoilers": "隐藏剧透",
+  "plain.newestReplies": "回到最新回复",
+  "plain.openConversation": "打开完整对话",
+  "plain.undoReaction": "收回",
+  "plain.signedOut": "你已退出登录。回头见！"
 }

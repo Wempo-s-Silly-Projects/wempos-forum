@@ -2715,5 +2715,17 @@
   "import.nodebb.scanning": "reading your old forum first, nothing is copied yet ({done} of {total} boards counted)…",
   "import.nodebb.found": "done reading! about {posts} posts. people and pictures get counted as they come over.",
   "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
-  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on."
+  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on.",
+  "plain.about": "սա ֆորումի պարզ տարբերակն է։ աշխատում է առանց JavaScript-ի :3",
+  "plain.openNormal": "բացել սովորական տարբերակը",
+  "plain.needsNormal": "գրանցվելու, մուտքի բանալիների, նկարների ու երկգործոն մուտքը կարգավորելու համար պետք է սովորական տարբերակը՝ միացված JavaScript-ով։",
+  "plain.formStale": "այս ձևը չափազանց երկար էր բաց մնացել, դրա համար ոչինչ չուղարկվեց։ տեքստդ դեռ այստեղ է՝ ստուգիր ու նորից ուղարկիր։",
+  "plain.notOurs": "այդ ձևը եկել էր ուրիշ կայքից, դրա համար ոչինչ չուղարկվեց։",
+  "plain.yourText": "քո գրած տեքստը, որ կարողանաս պատճենել",
+  "plain.showSpoilers": "ցույց տալ սփոյլերները",
+  "plain.hideSpoilers": "թաքցնել սփոյլերները",
+  "plain.newestReplies": "վերադառնալ ամենանոր պատասխաններին",
+  "plain.openConversation": "բացել ամբողջ զրույցը",
+  "plain.undoReaction": "հետ վերցնել",
+  "plain.signedOut": "դուրս եկար։ շուտով կտեսնվենք!"
 }

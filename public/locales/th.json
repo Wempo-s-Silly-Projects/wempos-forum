@@ -2715,5 +2715,17 @@
   "import.nodebb.scanning": "reading your old forum first, nothing is copied yet ({done} of {total} boards counted)…",
   "import.nodebb.found": "done reading! about {posts} posts. people and pictures get counted as they come over.",
   "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
-  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on."
+  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on.",
+  "plain.about": "นี่คือฟอรัมเวอร์ชันเรียบง่าย ใช้งานได้โดยไม่ต้องมี JavaScript :3",
+  "plain.openNormal": "เปิดเวอร์ชันปกติ",
+  "plain.needsNormal": "การสมัครสมาชิก พาสคีย์ รูปภาพ และการตั้งค่าการยืนยันสองขั้นตอน ต้องใช้เวอร์ชันปกติที่เปิด JavaScript ไว้",
+  "plain.formStale": "ฟอร์มนี้ถูกเปิดค้างไว้นานเกินไป จึงยังไม่ได้ส่งอะไรเลย ข้อความของคุณยังอยู่ตรงนี้ ตรวจดูแล้วส่งอีกครั้งนะ",
+  "plain.notOurs": "ฟอร์มนั้นมาจากเว็บไซต์อื่น จึงไม่ได้ส่งอะไรเลย",
+  "plain.yourText": "ข้อความที่คุณพิมพ์ไว้ จะได้คัดลอกได้",
+  "plain.showSpoilers": "แสดงสปอยล์",
+  "plain.hideSpoilers": "ซ่อนสปอยล์",
+  "plain.newestReplies": "กลับไปที่การตอบกลับล่าสุด",
+  "plain.openConversation": "เปิดบทสนทนาทั้งหมด",
+  "plain.undoReaction": "เอาคืน",
+  "plain.signedOut": "คุณออกจากระบบแล้ว ไว้เจอกันใหม่นะ!"
 }

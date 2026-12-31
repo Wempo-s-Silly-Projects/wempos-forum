@@ -2715,5 +2715,17 @@
   "import.nodebb.scanning": "reading your old forum first, nothing is copied yet ({done} of {total} boards counted)…",
   "import.nodebb.found": "done reading! about {posts} posts. people and pictures get counted as they come over.",
   "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
-  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on."
+  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on.",
+  "plain.about": "ይህ የመድረኩ ቀላል ስሪት ነው። ያለ JavaScript ይሰራል :3",
+  "plain.openNormal": "መደበኛውን ስሪት ክፈት",
+  "plain.needsNormal": "ለመመዝገብ፣ ለየመግቢያ ቁልፎች፣ ለሥዕሎችና ባለሁለት ደረጃ ማረጋገጫን ለማዘጋጀት JavaScript የበራበት መደበኛው ስሪት ያስፈልጋል።",
+  "plain.formStale": "ይህ ቅጽ ለረጅም ጊዜ ክፍት ነበር፣ ስለዚህ ምንም አልተላከም። ጽሑፍዎ አሁንም እዚህ አለ፦ ያረጋግጡትና እንደገና ይላኩት።",
+  "plain.notOurs": "ያ ቅጽ የመጣው ከሌላ ድረ-ገጽ ነው፣ ስለዚህ ምንም አልተላከም።",
+  "plain.yourText": "እንዲቀዱት የጻፉት ጽሑፍ ይኸው",
+  "plain.showSpoilers": "ስፖይለሮችን አሳይ",
+  "plain.hideSpoilers": "ስፖይለሮችን ደብቅ",
+  "plain.newestReplies": "ወደ አዳዲሶቹ ምላሾች ተመለስ",
+  "plain.openConversation": "ሙሉውን ውይይት ክፈት",
+  "plain.undoReaction": "መልሰህ ውሰደው",
+  "plain.signedOut": "ወጥተዋል። በቅርቡ እንገናኝ!"
 }

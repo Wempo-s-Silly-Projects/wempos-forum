@@ -2715,5 +2715,17 @@
   "import.nodebb.scanning": "reading your old forum first, nothing is copied yet ({done} of {total} boards counted)…",
   "import.nodebb.found": "done reading! about {posts} posts. people and pictures get counted as they come over.",
   "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
-  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on."
+  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on.",
+  "plain.about": "ဒါက ဖိုရမ်ရဲ့ ရိုးရှင်းတဲ့ဗားရှင်းပါ။ JavaScript မလိုဘဲ အလုပ်လုပ်ပါတယ် :3",
+  "plain.openNormal": "ပုံမှန်ဗားရှင်း ဖွင့်ရန်",
+  "plain.needsNormal": "စာရင်းသွင်းခြင်း၊ ပတ်စ်ကီး၊ ပုံတွေနဲ့ နှစ်ဆင့်အတည်ပြုဝင်ရောက်မှု သတ်မှတ်ခြင်းတို့အတွက် JavaScript ဖွင့်ထားတဲ့ ပုံမှန်ဗားရှင်း လိုအပ်ပါတယ်။",
+  "plain.formStale": "ဒီဖောင်ကို ဖွင့်ထားတာ ကြာလွန်းလို့ ဘာမှ မပို့လိုက်ပါဘူး။ သင့်စာ ဒီမှာ ရှိနေပါသေးတယ်: စစ်ပြီး ထပ်ပို့ပါ။",
+  "plain.notOurs": "အဲဒီဖောင်က တခြားဝက်ဘ်ဆိုက်ကနေ လာတာဖြစ်လို့ ဘာမှ မပို့လိုက်ပါဘူး။",
+  "plain.yourText": "သင်ရိုက်ထားတဲ့စာ၊ ကူးယူလို့ရအောင်ပါ",
+  "plain.showSpoilers": "ဇာတ်လမ်းဖောက်ချက်များ ပြရန်",
+  "plain.hideSpoilers": "ဇာတ်လမ်းဖောက်ချက်များ ဖျောက်ရန်",
+  "plain.newestReplies": "အသစ်ဆုံးပြန်စာတွေဆီ ပြန်သွားရန်",
+  "plain.openConversation": "စကားဝိုင်းတစ်ခုလုံး ဖွင့်ရန်",
+  "plain.undoReaction": "ပြန်ရုပ်သိမ်းရန်",
+  "plain.signedOut": "သင် ထွက်ပြီးပါပြီ။ မကြာခင် ပြန်တွေ့မယ်!"
 }

@@ -2715,5 +2715,17 @@
   "import.nodebb.scanning": "reading your old forum first, nothing is copied yet ({done} of {total} boards counted)…",
   "import.nodebb.found": "done reading! about {posts} posts. people and pictures get counted as they come over.",
   "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
-  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on."
+  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on.",
+  "plain.about": "여기는 포럼의 간단 버전이에요. JavaScript 없이도 작동해요 :3",
+  "plain.openNormal": "일반 버전 열기",
+  "plain.needsNormal": "가입, 패스키, 사진, 2단계 인증 설정은 JavaScript를 켠 일반 버전에서만 할 수 있어요.",
+  "plain.formStale": "이 양식이 너무 오래 열려 있어서 아무것도 전송되지 않았어요. 작성한 글은 여기 그대로 있으니 확인하고 다시 보내 주세요.",
+  "plain.notOurs": "그 양식은 다른 웹사이트에서 온 것이라 아무것도 전송되지 않았어요.",
+  "plain.yourText": "입력한 글이에요. 복사할 수 있어요",
+  "plain.showSpoilers": "스포일러 보기",
+  "plain.hideSpoilers": "스포일러 숨기기",
+  "plain.newestReplies": "최신 답글로 돌아가기",
+  "plain.openConversation": "전체 대화 열기",
+  "plain.undoReaction": "취소하기",
+  "plain.signedOut": "로그아웃했어요. 또 만나요!"
 }

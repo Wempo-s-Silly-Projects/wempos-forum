@@ -2715,5 +2715,17 @@
   "import.nodebb.scanning": "reading your old forum first, nothing is copied yet ({done} of {total} boards counted)…",
   "import.nodebb.found": "done reading! about {posts} posts. people and pictures get counted as they come over.",
   "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
-  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on."
+  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on.",
+  "plain.about": "fɔrom no ne ne kwan a ɛyɛ mmerɛw ni. ɛyɛ adwuma a JavaScript nka ho :3",
+  "plain.openNormal": "bue deɛ ɛtaa yɛ no",
+  "plain.needsNormal": "din kyerɛw, passkeys, mfonini ne anammɔn mmienu nhyɛmu nhyehyɛe hia deɛ ɛtaa yɛ no, a JavaScript asɔ.",
+  "plain.formStale": "fɔɔm yi abue akyɛ dodo, enti wɔamfa biribiara ankɔ. wo nsɛm da so wɔ ha: hwɛ mu na san fa kɔ.",
+  "plain.notOurs": "fɔɔm no firi wɛbsaet foforo so, enti wɔamfa biribiara ankɔ.",
+  "plain.yourText": "nsɛm a wokyerɛwee, na woatumi afa kɔpi",
+  "plain.showSpoilers": "da ahintasɛm adi",
+  "plain.hideSpoilers": "fa ahintasɛm sie",
+  "plain.newestReplies": "san kɔ mmuae foforo no so",
+  "plain.openConversation": "bue nkɔmmɔ no nyinaa",
+  "plain.undoReaction": "san gye",
+  "plain.signedOut": "woafi mu. yɛbɛhyia bio!"
 }

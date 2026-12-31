@@ -2715,5 +2715,17 @@
   "import.nodebb.scanning": "reading your old forum first, nothing is copied yet ({done} of {total} boards counted)…",
   "import.nodebb.found": "done reading! about {posts} posts. people and pictures get counted as they come over.",
   "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
-  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on."
+  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on.",
+  "plain.about": "ку форумӑн ансат версийӗ. вӑл JavaScript-сӑрах ӗҫлет :3",
+  "plain.openNormal": "ахаль версие уҫ",
+  "plain.needsNormal": "регистрациленме, passkeys, ӳкерчӗксем тата two-factor кӗрӗве ӗнерлеме JavaScript ҫутнӑ ахаль версии кирлӗ.",
+  "plain.formStale": "ку форма ытла нумай уҫӑ тӑчӗ, ҫавӑнпа нимӗн те ярӑнмарӗ. сирӗн текст кунтах: тӗрӗслесе тепӗр хут ярӑр.",
+  "plain.notOurs": "ку форма урӑх сайтран килнӗ, ҫавӑнпа нимӗн те ярӑнмарӗ.",
+  "plain.yourText": "эсир ҫырнӑ текст, копилеме пултарӑр тесе",
+  "plain.showSpoilers": "спойлерсене кӑтарт",
+  "plain.hideSpoilers": "спойлерсене пытар",
+  "plain.newestReplies": "чи ҫӗнӗ хуравсем патне таврӑн",
+  "plain.openConversation": "мӗнпур калаҫӑва уҫ",
+  "plain.undoReaction": "каялла ил",
+  "plain.signedOut": "эсир тухрӑр. часах куриччен!"
 }

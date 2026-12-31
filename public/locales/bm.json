@@ -2715,5 +2715,17 @@
   "import.nodebb.scanning": "reading your old forum first, nothing is copied yet ({done} of {total} boards counted)…",
   "import.nodebb.found": "done reading! about {posts} posts. people and pictures get counted as they come over.",
   "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
-  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on."
+  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on.",
+  "plain.about": "nin ye forumu cogoya nɔgɔman ye. a bɛ baara kɛ JavaScript kɔ :3",
+  "plain.openNormal": "cogoya gansan dayɛlɛ",
+  "plain.needsNormal": "tɔgɔ sɛbɛn, donni kilew, jaw ani donni fila labɛnni, olu mago bɛ cogoya gansan de la, JavaScript mɛnɛnen.",
+  "plain.formStale": "nin papiye in dayɛlɛlen mɛnna kojugu, o la foyi ma ci. i ka sɛbɛn bɛ yan hali bi: a lajɛ k'a ci kokura.",
+  "plain.notOurs": "o papiye bɔra siti wɛrɛ de kan, o la foyi ma ci.",
+  "plain.yourText": "i ye sɛbɛn min kɛ, walasa i k'a bɛrɛbɛn",
+  "plain.showSpoilers": "gundow jira",
+  "plain.hideSpoilers": "gundow dogo",
+  "plain.newestReplies": "segin jaabi kuraw ma",
+  "plain.openConversation": "baro bɛɛ dayɛlɛ",
+  "plain.undoReaction": "a bɔsi",
+  "plain.signedOut": "i bɔra. k'an bɛn sɔɔni!"
 }

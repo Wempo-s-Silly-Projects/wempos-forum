@@ -2715,5 +2715,17 @@
   "import.nodebb.scanning": "reading your old forum first, nothing is copied yet ({done} of {total} boards counted)…",
   "import.nodebb.found": "done reading! about {posts} posts. people and pictures get counted as they come over.",
   "import.claim.help": "Fes tornar els membres antics: busca un nom, copia'n l'enllaç i envia'l en privat només a aquella persona. Funciona una sola vegada, durant 14 dies, i serveix per triar una contrasenya nova.",
-  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on."
+  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on.",
+  "plain.about": "aquesta és la versió senzilla del fòrum. funciona sense JavaScript :3",
+  "plain.openNormal": "obre la versió normal",
+  "plain.needsNormal": "per registrar-te, les claus d'accés, les imatges i configurar la verificació en dos passos cal la versió normal, amb JavaScript activat.",
+  "plain.formStale": "aquest formulari ha estat obert massa estona, així que no s'ha enviat res. el teu text encara és aquí: repassa'l i torna'l a enviar.",
+  "plain.notOurs": "aquest formulari venia d'un altre lloc web, així que no s'ha enviat res.",
+  "plain.yourText": "el text que has escrit, perquè el puguis copiar",
+  "plain.showSpoilers": "mostra els espòilers",
+  "plain.hideSpoilers": "amaga els espòilers",
+  "plain.newestReplies": "torna a les respostes més noves",
+  "plain.openConversation": "obre tota la conversa",
+  "plain.undoReaction": "retira-ho",
+  "plain.signedOut": "s'ha tancat la sessió. fins aviat!"
 }

@@ -2715,5 +2715,17 @@
   "import.nodebb.scanning": "reading your old forum first, nothing is copied yet ({done} of {total} boards counted)…",
   "import.nodebb.found": "done reading! about {posts} posts. people and pictures get counted as they come over.",
   "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
-  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on."
+  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on.",
+  "plain.about": "འདི་ གྲོས་བསྡུར་ཁང་གི་ འཇམ་སམ་ཐོན་རིམ་ཨིན། འདི་ JavaScript མེད་པར་ ལཱ་འབདཝ་ཨིན། :3",
+  "plain.openNormal": "སྤྱིར་བཏང་ཐོན་རིམ་ཁ་ཕྱེ།",
+  "plain.needsNormal": "ཐོ་བཀོད་དང་ འཛུལ་ལྡེ་ པར་ དེ་ལས་ གནས་རིམ་གཉིས་ཀྱི་ནང་བསྐྱོད་གཞི་སྒྲིག་འབད་ནི་ལུ་ JavaScript ཕྱེ་ཡོད་པའི་ སྤྱིར་བཏང་ཐོན་རིམ་དགོ།",
+  "plain.formStale": "འབྲི་ཤོག་འདི་ ཡུན་རིངམོ་སྦེ་ ཁ་ཕྱེ་སྟེ་ཡོདཔ་ལས་ ག་ནི་ཡང་མ་བཏང་། ཁྱོད་ཀྱི་ཚིག་ཡིག་ ད་ལྟོ་ཡང་ནཱ་ལུ་འདུག: ཞིབ་དཔྱད་འབད་ཞིནམ་ལས་ ལོག་གཏང་།",
+  "plain.notOurs": "འབྲི་ཤོག་དེ་ ཝེབ་སའིཊི་གཞན་ཅིག་ལས་འོངམ་ལས་ ག་ནི་ཡང་མ་བཏང་།",
+  "plain.yourText": "ཁྱོད་ཀྱིས་ཡིག་དཔར་རྐྱབ་མི་ཚིག་ཡིག་ འདྲ་བཤུས་རྐྱབ་ཚུགསཔ་སྦེ།",
+  "plain.showSpoilers": "གསང་དོན་སྟོན།",
+  "plain.hideSpoilers": "གསང་དོན་སྦ།",
+  "plain.newestReplies": "ལན་གསརཔ་ཚུ་ལུ་ལོག།",
+  "plain.openConversation": "གྲོས་བསྡུར་ཆ་ཚང་ཁ་ཕྱེ།",
+  "plain.undoReaction": "ཕྱིར་བཏོན།",
+  "plain.signedOut": "ཁྱོད་ ཕྱིར་བསྐྱོད་འབད་ཡོད། མགྱོགས་པར་ལོག་འཕྱད་གེ!"
 }

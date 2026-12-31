@@ -2715,5 +2715,17 @@
   "import.nodebb.scanning": "reading your old forum first, nothing is copied yet ({done} of {total} boards counted)…",
   "import.nodebb.found": "done reading! about {posts} posts. people and pictures get counted as they come over.",
   "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
-  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on."
+  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on.",
+  "plain.about": "хӀара форуман атта верси ю. иза JavaScript йоцуш болх беш ю :3",
+  "plain.openNormal": "гуттарлера верси схьайелла",
+  "plain.needsNormal": "регистраци ян, passkeys, суьрташ а, two-factor чувалар нисдан а гуттарлера верси оьшу, JavaScript латийна.",
+  "plain.formStale": "хӀара форма дукха хенахь схьайиллина яра, цундела хӀумма а дӀа ца даийтина. хьан текст кхузахь ю: хьажа а, юха дӀаяхьийта.",
+  "plain.notOurs": "и форма кхечу сайтера еана яра, цундела хӀумма а дӀа ца даийтина.",
+  "plain.yourText": "ахьа яздина текст, копи яккхийта",
+  "plain.showSpoilers": "спойлераш гайта",
+  "plain.hideSpoilers": "спойлераш къайлаяха",
+  "plain.newestReplies": "керлачу жоьпашка юхагӀо",
+  "plain.openConversation": "дерриге а къамел схьаделла",
+  "plain.undoReaction": "юхаэца",
+  "plain.signedOut": "хьо арадаьлла. Ӏодика йойла, юха а гур ду вайша!"
 }

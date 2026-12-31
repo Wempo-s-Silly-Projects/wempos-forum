@@ -2715,5 +2715,17 @@
   "import.nodebb.scanning": "reading your old forum first, nothing is copied yet ({done} of {total} boards counted)…",
   "import.nodebb.found": "done reading! about {posts} posts. people and pictures get counted as they come over.",
   "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
-  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on."
+  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on.",
+  "plain.about": "đây là phiên bản đơn giản của diễn đàn. nó chạy được mà không cần JavaScript :3",
+  "plain.openNormal": "mở phiên bản thường",
+  "plain.needsNormal": "đăng ký, khóa truy cập, hình ảnh và thiết lập xác thực hai lớp cần phiên bản thường, có bật JavaScript.",
+  "plain.formStale": "biểu mẫu này mở quá lâu nên chưa có gì được gửi đi. chữ của bạn vẫn còn đây: kiểm tra lại rồi gửi lần nữa nhé.",
+  "plain.notOurs": "biểu mẫu đó đến từ một trang web khác nên không có gì được gửi đi.",
+  "plain.yourText": "chữ bạn đã gõ, để bạn có thể sao chép",
+  "plain.showSpoilers": "hiện spoiler",
+  "plain.hideSpoilers": "ẩn spoiler",
+  "plain.newestReplies": "quay lại các trả lời mới nhất",
+  "plain.openConversation": "mở toàn bộ cuộc trò chuyện",
+  "plain.undoReaction": "rút lại",
+  "plain.signedOut": "bạn đã đăng xuất. hẹn sớm gặp lại!"
 }

@@ -2715,5 +2715,17 @@
   "import.nodebb.scanning": "reading your old forum first, nothing is copied yet ({done} of {total} boards counted)…",
   "import.nodebb.found": "done reading! about {posts} posts. people and pictures get counted as they come over.",
   "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
-  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on."
+  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on.",
+  "plain.about": "இது மன்றத்தின் எளிய பதிப்பு. JavaScript இல்லாமலேயே இயங்கும் :3",
+  "plain.openNormal": "வழக்கமான பதிப்பைத் திற",
+  "plain.needsNormal": "பதிவு செய்தல், கடவுச்சாவிகள், படங்கள், இரு-படி உள்நுழைவை அமைத்தல் ஆகியவற்றுக்கு JavaScript இயக்கத்தில் உள்ள வழக்கமான பதிப்பு தேவை.",
+  "plain.formStale": "இந்தப் படிவம் அதிக நேரம் திறந்திருந்ததால் எதுவும் அனுப்பப்படவில்லை. உங்கள் எழுத்து இன்னும் இங்கேயே உள்ளது: சரிபார்த்து மீண்டும் அனுப்புங்கள்.",
+  "plain.notOurs": "அந்தப் படிவம் வேறொரு இணையதளத்திலிருந்து வந்ததால் எதுவும் அனுப்பப்படவில்லை.",
+  "plain.yourText": "நீங்கள் தட்டச்சு செய்த எழுத்து, நகலெடுத்துக்கொள்ளலாம்",
+  "plain.showSpoilers": "கதை வெளிப்பாடுகளைக் காட்டு",
+  "plain.hideSpoilers": "கதை வெளிப்பாடுகளை மறை",
+  "plain.newestReplies": "புதிய பதில்களுக்குத் திரும்பு",
+  "plain.openConversation": "முழு உரையாடலையும் திற",
+  "plain.undoReaction": "திரும்பப் பெறு",
+  "plain.signedOut": "வெளியேறிவிட்டீர்கள். விரைவில் சந்திப்போம்!"
 }

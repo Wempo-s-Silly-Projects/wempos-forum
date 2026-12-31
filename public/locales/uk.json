@@ -2771,5 +2771,17 @@
   "import.nodebb.scanning": "reading your old forum first, nothing is copied yet ({done} of {total} boards counted)…",
   "import.nodebb.found": "done reading! about {posts} posts. people and pictures get counted as they come over.",
   "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
-  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on."
+  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on.",
+  "plain.about": "це проста версія форуму. вона працює без JavaScript :3",
+  "plain.openNormal": "відкрити звичайну версію",
+  "plain.needsNormal": "для реєстрації, ключів доступу, зображень і налаштування двофакторної автентифікації потрібна звичайна версія з увімкненим JavaScript.",
+  "plain.formStale": "ця форма була відкрита надто довго, тому нічого не надіслано. твій текст досі тут: перевір його й надішли ще раз.",
+  "plain.notOurs": "ця форма прийшла з іншого вебсайту, тому нічого не надіслано.",
+  "plain.yourText": "набраний тобою текст, щоб його можна було скопіювати",
+  "plain.showSpoilers": "показати спойлери",
+  "plain.hideSpoilers": "сховати спойлери",
+  "plain.newestReplies": "назад до найновіших відповідей",
+  "plain.openConversation": "відкрити всю розмову",
+  "plain.undoReaction": "забрати назад",
+  "plain.signedOut": "ти тепер не в обліковому записі. до скорого!"
 }

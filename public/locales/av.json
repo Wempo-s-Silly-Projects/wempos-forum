@@ -2715,5 +2715,17 @@
   "import.nodebb.scanning": "reading your old forum first, nothing is copied yet ({done} of {total} boards counted)…",
   "import.nodebb.found": "done reading! about {posts} posts. people and pictures get counted as they come over.",
   "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
-  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on."
+  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on.",
+  "plain.about": "гьаб буго форумалъул бигьаяб версия. гьеб JavaScript гьечӏого хӏалтӏула :3",
+  "plain.openNormal": "гӏадатияб версия рагьизе",
+  "plain.needsNormal": "регистрация гьабизе, passkeys, суратал ва two-factor жаниве лъугьин чӏезабизе гӏадатияб версия хӏажат буго, JavaScript рагьун.",
+  "plain.formStale": "гьаб форма цӀакъ халатаб заманалъ рагьун букӀана, гьединлъидал жо битӀичӀо. дур текст гьанибго буго: хал гьабе ва цӀидасан битӀе.",
+  "plain.notOurs": "гьеб форма цогидаб сайталдаса бачӀана, гьединлъидал жо битӀичӀо.",
+  "plain.yourText": "дуца хъвараб текст, копия босизе кӀолеб куцалъ",
+  "plain.showSpoilers": "спойлерал рихьизаризе",
+  "plain.hideSpoilers": "спойлерал рахчизе",
+  "plain.newestReplies": "цӀиял жавабазде нахъе",
+  "plain.openConversation": "киналго гара-чӏвари рагьизе",
+  "plain.undoReaction": "нахъе босизе",
+  "plain.signedOut": "мун къватӏиве вахъана. дагьаб заманаялдасан рихьилин!"
 }

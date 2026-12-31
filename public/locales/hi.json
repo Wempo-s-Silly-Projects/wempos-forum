@@ -2715,5 +2715,17 @@
   "import.nodebb.scanning": "reading your old forum first, nothing is copied yet ({done} of {total} boards counted)…",
   "import.nodebb.found": "done reading! about {posts} posts. people and pictures get counted as they come over.",
   "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
-  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on."
+  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on.",
+  "plain.about": "यह फ़ोरम का सादा वर्ज़न है। यह JavaScript के बिना चलता है :3",
+  "plain.openNormal": "सामान्य वर्ज़न खोलें",
+  "plain.needsNormal": "साइन अप करने, पासकी, तस्वीरों और टू-फ़ैक्टर साइन इन सेट करने के लिए सामान्य वर्ज़न चाहिए, JavaScript चालू करके।",
+  "plain.formStale": "यह फ़ॉर्म बहुत देर तक खुला रहा, इसलिए कुछ नहीं भेजा गया। आपका टेक्स्ट अब भी यहीं है: उसे जाँचें और फिर से भेजें।",
+  "plain.notOurs": "वह फ़ॉर्म किसी दूसरी वेबसाइट से आया था, इसलिए कुछ नहीं भेजा गया।",
+  "plain.yourText": "आपका लिखा टेक्स्ट, ताकि आप उसे कॉपी कर सकें",
+  "plain.showSpoilers": "स्पॉइलर दिखाएँ",
+  "plain.hideSpoilers": "स्पॉइलर छिपाएँ",
+  "plain.newestReplies": "सबसे नए जवाबों पर वापस",
+  "plain.openConversation": "पूरी बातचीत खोलें",
+  "plain.undoReaction": "वापस लें",
+  "plain.signedOut": "आप साइन आउट हो गए हैं। जल्द मिलते हैं!"
 }

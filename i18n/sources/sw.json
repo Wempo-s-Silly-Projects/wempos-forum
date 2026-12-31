@@ -2715,5 +2715,17 @@
   "ownership.recoverUsername": "c928597c62",
   "ownership.recover": "722385899f",
   "ownership.recovered": "8084311275",
-  "ownership.recoverNext": "adb657c2f1"
+  "ownership.recoverNext": "adb657c2f1",
+  "plain.about": "5448b593cf",
+  "plain.openNormal": "8c41021772",
+  "plain.needsNormal": "fe39561732",
+  "plain.formStale": "0b0ab2e08f",
+  "plain.notOurs": "af8cb89260",
+  "plain.yourText": "318aa09220",
+  "plain.showSpoilers": "36dea8cfad",
+  "plain.hideSpoilers": "0e4ecddb25",
+  "plain.newestReplies": "21f41b750d",
+  "plain.openConversation": "f4174d6c32",
+  "plain.undoReaction": "b609e4b50d",
+  "plain.signedOut": "a03430b287"
 }

@@ -2715,5 +2715,17 @@
   "import.nodebb.scanning": "reading your old forum first, nothing is copied yet ({done} of {total} boards counted)…",
   "import.nodebb.found": "done reading! about {posts} posts. people and pictures get counted as they come over.",
   "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
-  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on."
+  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on.",
+  "plain.about": "dit is die eenvoudige weergawe van die forum. dit werk sonder JavaScript :3",
+  "plain.openNormal": "maak die gewone weergawe oop",
+  "plain.needsNormal": "om aan te sluit, toegangsleutels, prente en die opstel van tweefaktor-aanmelding het die gewone weergawe nodig, met JavaScript aan.",
+  "plain.formStale": "hierdie vorm was te lank oop, so niks is gestuur nie. jou teks is nog hier: gaan dit na en stuur dit weer.",
+  "plain.notOurs": "daardie vorm het van 'n ander webwerf af gekom, so niks is gestuur nie.",
+  "plain.yourText": "die teks wat jy getik het, sodat jy dit kan kopieer",
+  "plain.showSpoilers": "wys bederwers",
+  "plain.hideSpoilers": "versteek bederwers",
+  "plain.newestReplies": "terug na die nuutste antwoorde",
+  "plain.openConversation": "maak die hele gesprek oop",
+  "plain.undoReaction": "vat dit terug",
+  "plain.signedOut": "jy is afgemeld. sien jou weer!"
 }

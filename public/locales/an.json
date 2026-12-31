@@ -2715,5 +2715,17 @@
   "import.nodebb.scanning": "reading your old forum first, nothing is copied yet ({done} of {total} boards counted)…",
   "import.nodebb.found": "done reading! about {posts} posts. people and pictures get counted as they come over.",
   "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
-  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on."
+  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on.",
+  "plain.about": "ista ye a versión simpla d'o foro. funciona sin JavaScript :3",
+  "plain.openNormal": "ubrir a versión normal",
+  "plain.needsNormal": "rechistrar-se, as passkeys, as imachens y configurar a verificación en dos pasos amenestan a versión normal, con JavaScript activau.",
+  "plain.formStale": "iste formulario ha estau ubierto masiau tiempo, asinas que no s'ha ninviau cosa. o tuyo texto encara ye aquí: repasa-lo y ninvia-lo atra vegada.",
+  "plain.notOurs": "ixe formulario veneba d'atro puesto web, asinas que no s'ha ninviau cosa.",
+  "plain.yourText": "o texto que has escrito, ta que lo puedas copiar",
+  "plain.showSpoilers": "amostrar spoilers",
+  "plain.hideSpoilers": "amagar spoilers",
+  "plain.newestReplies": "tornar t'as respuestas mas nuevas",
+  "plain.openConversation": "ubrir a conversa entera",
+  "plain.undoReaction": "tirar-lo",
+  "plain.signedOut": "has saliu d'a sesión. dica luego!"
 }

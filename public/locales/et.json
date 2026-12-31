@@ -2715,5 +2715,17 @@
   "import.nodebb.scanning": "reading your old forum first, nothing is copied yet ({done} of {total} boards counted)…",
   "import.nodebb.found": "done reading! about {posts} posts. people and pictures get counted as they come over.",
   "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
-  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on."
+  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on.",
+  "plain.about": "see on foorumi lihtne versioon. see töötab ilma JavaScriptita :3",
+  "plain.openNormal": "ava tavaline versioon",
+  "plain.needsNormal": "registreerumiseks, pääsuvõtmete ja piltide jaoks ning kaheastmelise sisselogimise seadistamiseks on vaja tavalist versiooni, kus JavaScript on sees.",
+  "plain.formStale": "see vorm oli liiga kaua lahti, nii et midagi ei saadetud. sinu tekst on ikka siin: vaata see üle ja saada uuesti.",
+  "plain.notOurs": "see vorm tuli teiselt veebisaidilt, nii et midagi ei saadetud.",
+  "plain.yourText": "tekst, mille sa kirjutasid, et saaksid selle kopeerida",
+  "plain.showSpoilers": "näita spoilereid",
+  "plain.hideSpoilers": "peida spoilerid",
+  "plain.newestReplies": "tagasi uusimate vastuste juurde",
+  "plain.openConversation": "ava kogu vestlus",
+  "plain.undoReaction": "võta tagasi",
+  "plain.signedOut": "oled välja logitud. varsti näeme!"
 }

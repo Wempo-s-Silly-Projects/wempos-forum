@@ -2742,5 +2742,17 @@
   "import.nodebb.scanning": "reading your old forum first, nothing is copied yet ({done} of {total} boards counted)…",
   "import.nodebb.found": "done reading! about {posts} posts. people and pictures get counted as they come over.",
   "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
-  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on."
+  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on.",
+  "plain.about": "aceasta este versiunea simplă a forumului. merge fără JavaScript :3",
+  "plain.openNormal": "deschide versiunea normală",
+  "plain.needsNormal": "înscrierea, cheile de acces, pozele și configurarea conectării în doi pași au nevoie de versiunea normală, cu JavaScript activat.",
+  "plain.formStale": "formularul a stat deschis prea mult, așa că nu s-a trimis nimic. textul tău e încă aici: verifică-l și trimite-l din nou.",
+  "plain.notOurs": "formularul acela a venit de pe alt site, așa că nu s-a trimis nimic.",
+  "plain.yourText": "textul pe care l-ai scris, ca să-l poți copia",
+  "plain.showSpoilers": "arată spoilerele",
+  "plain.hideSpoilers": "ascunde spoilerele",
+  "plain.newestReplies": "înapoi la cele mai noi răspunsuri",
+  "plain.openConversation": "deschide toată conversația",
+  "plain.undoReaction": "retrage",
+  "plain.signedOut": "te-ai deconectat. pe curând!"
 }

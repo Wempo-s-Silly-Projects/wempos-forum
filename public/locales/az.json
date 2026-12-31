@@ -2715,5 +2715,17 @@
   "import.nodebb.scanning": "reading your old forum first, nothing is copied yet ({done} of {total} boards counted)…",
   "import.nodebb.found": "done reading! about {posts} posts. people and pictures get counted as they come over.",
   "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
-  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on."
+  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on.",
+  "plain.about": "bu, forumun sadə versiyasıdır. JavaScript olmadan işləyir :3",
+  "plain.openNormal": "adi versiyanı aç",
+  "plain.needsNormal": "qeydiyyatdan keçmək, giriş açarları, şəkillər və iki faktorlu girişi qurmaq üçün JavaScript açıq olan adi versiya lazımdır.",
+  "plain.formStale": "bu forma çox uzun müddət açıq qaldı, ona görə heç nə göndərilmədi. mətnin hələ buradadır: yoxla və yenidən göndər.",
+  "plain.notOurs": "o forma başqa saytdan gəlmişdi, ona görə heç nə göndərilmədi.",
+  "plain.yourText": "yazdığın mətn, kopyalaya bilməyin üçün",
+  "plain.showSpoilers": "spoylerləri göstər",
+  "plain.hideSpoilers": "spoylerləri gizlət",
+  "plain.newestReplies": "ən yeni cavablara qayıt",
+  "plain.openConversation": "bütün söhbəti aç",
+  "plain.undoReaction": "geri götür",
+  "plain.signedOut": "hesabdan çıxdın. tezliklə görüşənədək!"
 }

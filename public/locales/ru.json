@@ -2771,5 +2771,17 @@
   "import.nodebb.scanning": "сначала читаем твой старый форум, пока ничего не копируется (посчитано разделов: {done} из {total})…",
   "import.nodebb.found": "готово! примерно {posts} сообщений. люди и картинки считаются по мере переноса.",
   "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
-  "import.problem.forumRefused": "старый форум больше не даёт себя читать. проверь, открывается ли он без входа, и продолжай."
+  "import.problem.forumRefused": "старый форум больше не даёт себя читать. проверь, открывается ли он без входа, и продолжай.",
+  "plain.about": "это простая версия форума. она работает без JavaScript :3",
+  "plain.openNormal": "открыть обычную версию",
+  "plain.needsNormal": "для регистрации, ключей доступа, картинок и настройки двухфакторного входа нужна обычная версия с включённым JavaScript.",
+  "plain.formStale": "эта форма была открыта слишком долго, поэтому ничего не отправилось. твой текст всё ещё здесь: проверь его и отправь снова.",
+  "plain.notOurs": "эта форма пришла с другого сайта, поэтому ничего не отправилось.",
+  "plain.yourText": "набранный тобой текст, чтобы его можно было скопировать",
+  "plain.showSpoilers": "показать спойлеры",
+  "plain.hideSpoilers": "скрыть спойлеры",
+  "plain.newestReplies": "назад к новым ответам",
+  "plain.openConversation": "открыть весь разговор",
+  "plain.undoReaction": "забрать назад",
+  "plain.signedOut": "ты теперь не в аккаунте. до скорого!"
 }

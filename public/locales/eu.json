@@ -2715,5 +2715,17 @@
   "import.nodebb.scanning": "reading your old forum first, nothing is copied yet ({done} of {total} boards counted)…",
   "import.nodebb.found": "done reading! about {posts} posts. people and pictures get counted as they come over.",
   "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
-  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on."
+  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on.",
+  "plain.about": "hau foroaren bertsio sinplea da. JavaScript gabe dabil :3",
+  "plain.openNormal": "ireki bertsio arrunta",
+  "plain.needsNormal": "erregistratzeko, sarbide-gakoetarako, irudietarako eta bi urratseko saio-hasiera konfiguratzeko bertsio arrunta behar da, JavaScript aktibatuta.",
+  "plain.formStale": "formulario hau denbora luzegiz egon da irekita, beraz ez da ezer bidali. zure testua hemen dago oraindik: begiratu eta bidali berriro.",
+  "plain.notOurs": "formulario hori beste webgune batetik zetorren, beraz ez da ezer bidali.",
+  "plain.yourText": "idatzi duzun testua, kopiatu ahal izan dezazun",
+  "plain.showSpoilers": "erakutsi spoilerrak",
+  "plain.hideSpoilers": "ezkutatu spoilerrak",
+  "plain.newestReplies": "itzuli erantzun berrienetara",
+  "plain.openConversation": "ireki elkarrizketa osoa",
+  "plain.undoReaction": "kendu",
+  "plain.signedOut": "saioa amaitu duzu. laster arte!"
 }

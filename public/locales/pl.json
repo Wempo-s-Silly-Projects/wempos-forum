@@ -2771,5 +2771,17 @@
   "import.nodebb.scanning": "najpierw czytamy twoje stare forum, nic jeszcze nie jest kopiowane (policzone działy: {done} z {total})…",
   "import.nodebb.found": "przeczytane! postów: około {posts}. osoby i obrazki są liczone, gdy przechodzą.",
   "import.claim.help": "Sprowadź dawnych członków z powrotem: znajdź nazwę, skopiuj link i wyślij go prywatnie tylko tej osobie. Działa raz, przez 14 dni, i pozwala ustawić nowe hasło.",
-  "import.problem.forumRefused": "twoje stare forum nie pozwala nam już czytać. sprawdź, czy otwiera się bez logowania, i kontynuuj."
+  "import.problem.forumRefused": "twoje stare forum nie pozwala nam już czytać. sprawdź, czy otwiera się bez logowania, i kontynuuj.",
+  "plain.about": "to prosta wersja forum. działa bez JavaScriptu :3",
+  "plain.openNormal": "otwórz zwykłą wersję",
+  "plain.needsNormal": "rejestracja, klucze dostępu, obrazki i ustawianie weryfikacji dwuetapowej wymagają zwykłej wersji z włączonym JavaScriptem.",
+  "plain.formStale": "ten formularz był otwarty zbyt długo, więc nic nie zostało wysłane. twój tekst nadal tu jest: sprawdź go i wyślij jeszcze raz.",
+  "plain.notOurs": "ten formularz pochodził z innej strony internetowej, więc nic nie zostało wysłane.",
+  "plain.yourText": "wpisany przez ciebie tekst, żeby można go było skopiować",
+  "plain.showSpoilers": "pokaż spoilery",
+  "plain.hideSpoilers": "ukryj spoilery",
+  "plain.newestReplies": "wróć do najnowszych odpowiedzi",
+  "plain.openConversation": "otwórz całą rozmowę",
+  "plain.undoReaction": "cofnij",
+  "plain.signedOut": "wylogowano cię. do zobaczenia wkrótce!"
 }
