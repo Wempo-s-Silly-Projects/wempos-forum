@@ -148,7 +148,17 @@ async function decide(request, env, ctx, postId, { status, from, onlyIf }) {
     );
   }
   const [decided, shown] = await database.batch(statements);
-  if (!wroteRow(decided)) fail(404, "not_found");
+  if (!wroteRow(decided)) {
+    // The body may have changed between textToApprove reading it and this
+    // write; if the post is still hidden, tell the desk to refresh (409) so it
+    // re-reads, rather than 404, which leaves it showing a stale preview.
+    if (text !== null && await database.prepare(
+      "SELECT 1 FROM posts WHERE id = ? AND visibility = 'hidden' AND body != ?",
+    ).bind(postId, text).first()) {
+      throw new HttpError(409, "this post was edited after you opened the list. read it again, then approve it.");
+    }
+    fail(404, "not_found");
+  }
   if (shown && wroteRow(shown)) {
     const { body } = await database.prepare("SELECT body FROM posts WHERE id = ?").bind(postId).first() ?? {};
     if (body !== undefined) afterTextStored(env, request, ctx, { postId, body });

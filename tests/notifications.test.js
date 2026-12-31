@@ -22,6 +22,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fanOutStatements, handleNotificationsRoutes, notificationBatchStatements, unreadCount } from "../api/notifications.js";
 import { maskedExcerpt, maskSpoilers, SPOILER_MASK } from "../api/core/spoilers.js";
+import { plainWords } from "../public/js/shared/markdown-core.js";
 import { createSession } from "../api/core/auth.js";
 import { testEnv } from "./helpers/d1.js";
 
@@ -80,4 +81,10 @@ test("muting a kind skips the insert; a blocked actor's label row hides", async 
   run("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (1, 3, ?)", NOW);
   assert.equal(await unreadCount(env, 1), 0);
   assert.equal(await unreadCount(env, 1, "admin"), 1);
+});
+
+test("a post on one line keeps its words, loses the marks and keeps spoilers covered", () => {
+  assert.equal(plainWords("## hi\nit has **bold** and *soft* `code`\n\n- one\n- a [link](https://example.com)\n> said"), "hi it has bold and soft code one a link said");
+  assert.equal(plainWords("a ||secret|| here"), `a ${SPOILER_MASK} here`);
+  assert.equal(plainWords("cut in the **mid"), "cut in the **mid");
 });

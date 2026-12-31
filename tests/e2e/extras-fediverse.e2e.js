@@ -88,6 +88,47 @@ test("an outside thread stands at the end of its board", async () => {
   }
 });
 
+test("an admin hides an outside reply right under the post", async () => {
+  const { person: author } = await freshMember("fedihide");
+  const visitor = await Person.open("visitor-fediverse-hide");
+  const owner = await ownerAtDesk("owner-fediverse-hide");
+  try {
+    const [postId, text] = [await postAs(author, unique("a post with a rude answer from outside")), unique("a rude answer")];
+    await outsidePost({ root: postId, text });
+    await owner.run("extras-fediverse-hide", async () => {
+      await owner.goto(`/posts/${postId}`);
+      const shown = owner.page.locator(".outside-post", { hasText: text });
+      await saves(owner, "hiding it under the post", "POST", /\/remote-posts\/\d+\/hide$/, () => shown.locator(".outside-hide").click());
+      await owner.page.locator(".outside-post").getByText(say("outside.hidden")).waitFor();
+      assert.equal(await shown.count(), 0, "its words are gone right away");
+      await owner.expectClean("hiding an outside reply under the post");
+      await visitor.goto(`/posts/${postId}`);
+      assert.equal(await visitor.page.locator(".outside-post").count(), 0, "and for everybody else");
+    });
+  } finally {
+    await Promise.all([author, visitor, owner].map((person) => person.close()));
+  }
+});
+
+test("an admin takes a follower off a board", async () => {
+  const owner = await ownerAtDesk("owner-fediverse-followers");
+  try {
+    const actor = `${SERVER}/u/${unique("follower")}`;
+    await changeRows(["INSERT INTO fedi_followers (board, actor_id, inbox, created_at) VALUES ('general', ?, ?, 1)", actor, `${SERVER}/inbox`]);
+    await owner.run("extras-fediverse-followers", async () => {
+      await deskGo(owner, "/admin/fediverse");
+      const row = owner.page.locator(".outside-desk-followers li", { hasText: actor });
+      await saves(owner, "taking a follower off", "DELETE", /\/fediverse\/followers\/\d+$/, () => row.getByRole("button", { name: say("outside.desk.remove"), exact: true }).click());
+      await row.waitFor({ state: "detached" });
+      await owner.expectClean("the followers on the fediverse desk page");
+    });
+    const [{ rows }] = await changeRows(["SELECT id FROM fedi_followers WHERE actor_id = ?", actor]);
+    assert.deepEqual(rows, [], "it's gone from the list for good");
+  } finally {
+    await owner.close();
+  }
+});
+
 test("a member's posts stay here until they say yes in the settings", async () => {
   const { person: member } = await freshMember("fediyes");
   try {

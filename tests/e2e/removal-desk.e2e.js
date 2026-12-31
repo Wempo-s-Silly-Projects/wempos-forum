@@ -25,6 +25,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { totpAt } from "../../api/core/totp.js";
+import { changeRows } from "./rows.js";
 import { startForum } from "./server.js";
 import { BASE_URL, PASSWORD, closeBrowser, openBrowser, ownerIsSetUp, signUp, visitor } from "./visitor.js";
 
@@ -36,6 +37,8 @@ let requestId;
 
 before(async () => {
   forum = await startForum();
+  // changeRows() writes to the forum these name: this spec's own one.
+  Object.assign(process.env, { E2E_BASE_URL: forum.baseUrl, E2E_SETUP_SECRET: forum.setupSecret });
   await openBrowser(forum);
   await ownerIsSetUp();
   [owner, member] = [await visitor({ viewport: { width: 390, height: 800 } }), await visitor()];
@@ -79,6 +82,46 @@ test("the owner sees the countdown, takes it on, and removes the post", async ()
   await guest.page.waitForLoadState("networkidle");
   assert.doesNotMatch(await guest.page.content(), /lost sock/);
   await guest.close();
+  assert.deepEqual(owner.troubles, []);
+});
+
+test("a possible copy found after the removal waits for the owner's answer", async () => {
+  const { page } = owner;
+  const key = "b".repeat(64);
+  await changeRows(["INSERT INTO removal_suspects (request_id, image_key, verdict, score, created_at) VALUES (?, ?, 'maybe', 0.5, 0)", requestId, key]);
+  await page.goto(`${BASE_URL}/take-it-down`);
+  const keep = page.locator(`[data-focus-key="${requestId}:keep:${key}"]`);
+  await keep.click();
+  await page.locator(".removal-status", { hasText: "done: 0 removed, 1 marked as not a copy." }).waitFor();
+  await keep.waitFor({ state: "detached" });
+  const [{ rows }] = await changeRows(["SELECT state FROM removal_suspects WHERE request_id = ? AND image_key = ?", requestId, key]);
+  assert.deepEqual(rows, [{ state: "kept" }]);
+  assert.deepEqual(owner.troubles, []);
+});
+
+test("the owner tries the alert, names a second responder and takes them off again", async () => {
+  const { page } = owner;
+  const helper = await visitor();
+  await signUp(helper, "e2ehelper");
+  await helper.close();
+  await changeRows(["UPDATE users SET role = 'moderator' WHERE username = 'e2ehelper'"]);
+  await page.goto(`${BASE_URL}/take-it-down`);
+  const at = (key) => page.locator(`[data-focus-key="${key}"]`);
+  const says = (text) => page.locator(".removal-status", { hasText: text }).waitFor();
+  await at("responder:test").click();
+  await says("nothing was sent");
+  await at("responder:name").fill("e2ehelper");
+  await at("responder:email").fill("helper@example.com");
+  await at("responder:save").click();
+  const row = page.locator(".removal-people li", { hasText: "e2ehelper" });
+  await row.filter({ hasText: "helper@example.com" }).waitFor();
+  assert.equal(await at("responder:name").inputValue(), "", "the form is empty again");
+  const remove = row.getByRole("button");
+  await remove.click();
+  await remove.click();
+  await row.waitFor({ state: "detached" });
+  const [{ rows }] = await changeRows(["SELECT user_id FROM removal_responders"]);
+  assert.deepEqual(rows, []);
   assert.deepEqual(owner.troubles, []);
 });
 

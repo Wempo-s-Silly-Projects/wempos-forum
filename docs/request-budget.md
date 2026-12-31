@@ -91,7 +91,7 @@ Counted in Chromium on a local forum. A feed stays its own request, because the 
 
 ## One download for the scripts
 
-A first visit used to ask for every script on its own. Now `js/boot-loader.js` first has the service worker (`public/sw.js`) fetch `/js/app-pack-start.bin`: the scripts a page starts with, English and the icons, about 160 KB, with only the comments taken out. The browser then gets each file from that. Once the page runs, `/js/app-pack-rest.bin` brings everything else for later pages and for offline. `scripts/app-pack.js` makes both before every deploy and local start, so there's nothing to do by hand. The first one has a limit of 170 KB (`tests/app-pack.test.js`).
+A first visit used to ask for every script on its own. Now `js/boot-loader.js` first has the service worker (`public/sw.js`) fetch `/js/app-pack-start.bin`: the scripts a page starts with, and English, about 160 KB, with only the comments taken out. The browser then gets each file from that. Once the page runs, `/js/app-pack-rest.bin` brings everything else for later pages and for offline. `scripts/app-pack.js` makes both before every deploy and local start, so there's nothing to do by hand. The first one has a limit of 170 KB (`tests/app-pack.test.js`).
 
 - One build never mixes with another: a tab keeps the build that served it, and an old tab that needs a script nobody has any more loads the page again.
 - Without a service worker, or without the archives, the same files load one by one.

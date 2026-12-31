@@ -51,11 +51,12 @@ async function policyState(env, postId, viewer) {
   const canAccept = viewer !== null;
   const version = await policyVersion(env, postId);
   if (version === null) return json({ policy: null, canManage, canAccept });
-  // A banned member's yes leaves the count everyone sees, never the staff one.
-  const counted = canManage ? "" : ` AND NOT ${ACTIVE_BAN_SQL("a.user_id")}`;
+  // A banned member's yes leaves the count everyone sees, never the staff one;
+  // the ban filter trims only that public count, never the viewer's own `mine`.
+  const totalExpr = canManage ? "COUNT(*)" : `COALESCE(SUM(NOT ${ACTIVE_BAN_SQL("a.user_id")}), 0)`;
   const { total, mine } = await db(env).prepare(
-    "SELECT COUNT(*) AS total, COALESCE(SUM(a.user_id = ?), 0) AS mine FROM policy_acceptances a " +
-      `WHERE a.post_id = ? AND a.version = ?${counted}`,
+    `SELECT ${totalExpr} AS total, COALESCE(SUM(a.user_id = ?), 0) AS mine FROM policy_acceptances a ` +
+      "WHERE a.post_id = ? AND a.version = ?",
   ).bind(viewer?.id ?? 0, postId, version).first();
   const names = canManage ? await whoAccepted(env, postId, version) : null;
   return json({

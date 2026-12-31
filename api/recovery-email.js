@@ -133,7 +133,10 @@ async function mintToken(env, userId, purpose, email = null, sessionHash = null)
   const token = randomToken(32);
   const now = nowSeconds();
   const [, stored] = await db(env).batch([
-    db(env).prepare("DELETE FROM email_tokens WHERE user_id = ? AND purpose = ?").bind(userId, purpose),
+    db(env).prepare(
+      "DELETE FROM email_tokens WHERE user_id = ? AND purpose = ? " +
+        "AND (? IS NULL OR EXISTS (SELECT 1 FROM sessions WHERE token_hash = ? AND user_id = ?))",
+    ).bind(userId, purpose, sessionHash, sessionHash, userId),
     db(env).prepare(
       "INSERT INTO email_tokens (token_hash, user_id, purpose, email, consent_version, created_at, expires_at) SELECT ?, ?, ?, ?, ?, ?, ? " +
         "WHERE ? IS NULL OR EXISTS (SELECT 1 FROM sessions WHERE token_hash = ? AND user_id = ?)",

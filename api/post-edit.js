@@ -109,10 +109,11 @@ async function edit(request, env, ctx, idText) {
 // own writer (an active ban, or a block with the reader; staff see all). A
 // row's editor_id is whoever REPLACED that text, so the writer is the editor
 // on the row before it, and the post's author for the first version.
-// Binds: the author, when the text there is now was written, the post.
+// Binds: the author (first version's writer), the post (its live replacement
+// time for the newest version), the post (the rows to read).
 const VERSIONS_SQL =
   "SELECT v.body, v.edited_at FROM (SELECT id, post_id, body, edited_at, COALESCE(LAG(editor_id) OVER (ORDER BY id), ?) AS writer_id, " +
-  "COALESCE(LEAD(edited_at) OVER (ORDER BY id), ?) AS replaced_at FROM post_edits WHERE post_id = ?) v WHERE 1 = 1";
+  "COALESCE(LEAD(edited_at) OVER (ORDER BY id), (SELECT COALESCE(edited_at, created_at) FROM posts WHERE id = ?)) AS replaced_at FROM post_edits WHERE post_id = ?) v WHERE 1 = 1";
 // Only words that were public at some point: not a version replaced before the
 // post was approved, nor one that came and went while it was hidden. Times are
 // whole seconds; a tie stays out.
@@ -127,7 +128,7 @@ async function history(request, env, ctx, idText) {
   const filter = isStaffViewer(viewer) ? "" : `${ONCE_PUBLIC_SQL} AND NOT ${ACTIVE_BAN_SQL("v.writer_id")}${viewerBlockFilterSql(viewer, "v.writer_id")}`;
   // All of them: a limit would let somebody push the original out of sight.
   const edits = await rows(db(env).prepare(`${VERSIONS_SQL}${filter} ORDER BY v.edited_at DESC, v.id DESC`)
-    .bind(Number(post.author_id), Number(post.edited_at || post.created_at), post.id, ...blockBinds(viewer)));
+    .bind(Number(post.author_id), post.id, post.id, ...blockBinds(viewer)));
   return json({ edits: edits.map((version) => ({ body: version.body, editedAt: toIso(version.edited_at) })) });
 }
 

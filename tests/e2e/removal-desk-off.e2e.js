@@ -76,3 +76,32 @@ test("the owner still gets the plain list, with nothing of the clock, and can re
   await guest.close();
   assert.deepEqual(owner.troubles, []);
 });
+
+test("the plain list can decline a request, and a hold stops a delete until it's released", async () => {
+  const { page } = owner;
+  const kept = await member.expectStatus(201, "POST", "/api/posts", { body: "a made-up post about a found sock" });
+  const guest = await visitor();
+  const { id } = await guest.expectStatus(201, "POST", "/api/take-it-down", {
+    locations: `${BASE_URL}/posts/${kept.id}`, actingFor: "self", goodFaith: true, details: "", signature: "Test Person", contact: "test@example.com",
+  });
+  await page.goto(`${BASE_URL}/take-it-down`);
+  const request = page.locator(".take-it-down-item").filter({ has: page.locator("strong", { hasText: `#${id} ·` }) });
+  const twice = async (button) => {
+    await button.click();
+    await button.click();
+  };
+  await twice(request.locator("button").nth(1));
+  await request.locator("strong", { hasText: "declined" }).waitFor();
+  await guest.expectStatus(200, "GET", `/api/posts/${kept.id}`);
+  await guest.close();
+
+  await page.getByLabel("post number or username").fill(String(kept.id));
+  await page.getByRole("button", { name: "put on hold" }).click();
+  const hold = page.locator(".take-it-down-holds li", { hasText: `post #${kept.id} by e2enoclock` });
+  await hold.waitFor();
+  await member.expectStatus(409, "DELETE", `/api/posts/${kept.id}`);
+  await twice(hold.locator("button"));
+  await hold.waitFor({ state: "detached" });
+  await member.expectStatus(200, "DELETE", `/api/posts/${kept.id}`);
+  assert.deepEqual(owner.troubles, []);
+});
