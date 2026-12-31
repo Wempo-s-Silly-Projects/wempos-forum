@@ -23,63 +23,116 @@ import { emitKeypressEvents } from "node:readline";
 import { stripVTControlCharacters } from "node:util";
 import { askLine } from "./ask.js";
 import { Oops } from "./oops.js";
-import { cleanText, makeShow } from "./show.js";
+import { cleanText, dim, wrap } from "./text.js";
 
 const { stdin, stdout } = process;
 const BOARDS = ["", "general", "suggestions", "game-dev", "showcase", "help", "updates", "polls"];
-const KEYS = "j/k move · enter open · b back · tab board · n new · r reply · l like · s save · / search · u notifications · : command · q quit";
+const FOOT = "? all keys · j/k move · enter open · b back · tab board · n new · r reply · q quit";
+const KEYS = `In a list
+  j, k or the arrows   the next post, the one before
+  enter                open it
+  tab                  the next board
+  g                    look for new posts
 
-const wide = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6]|\p{Emoji_Presentation}/u;
-const letters = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-const widthOf = (letter) => (wide.test(letter) ? 2 : 1);
+In a post
+  j, k or the arrows   down, up
+  J, K                 the next reply, the one before
+  G, P                 the last reply, back to the post
+  M                    your next reply
+  A                    the next one by who started it
+  T                    the most liked reply
+  f                    only the replies with a word in them
+  enter                the replies to a reply
+  b                    back
+  g                    look for new replies
 
-/** `line` cut into pieces that fit `width`. */
-export function wrap(line, width) {
-  const pieces = [""];
-  let used = 0;
-  for (const word of line.split(/(?<= )/)) {
-    const parts = [...letters.segment(word)].map(({ segment }) => segment);
-    const size = parts.reduce((sum, letter) => sum + widthOf(letter), 0);
-    if (used && used + size > width) { pieces.push(""); used = 0; }
-    for (const letter of parts) {
-      if (used + widthOf(letter) > width) { pieces.push(""); used = 0; }
-      pieces[pieces.length - 1] += letter;
-      used += widthOf(letter);
-    }
-  }
-  return pieces;
+Anywhere (in a post, for the reply that's marked)
+  space, page up       a page down, a page up
+  n                    write a post
+  r, >                 reply, reply with their words on top
+  l, s                 like, save
+  c, o                 copy the link, open it in your browser
+  x                    show or cover spoilers
+  /                    search
+  u                    your notifications
+  :                    any command
+  q                    quit`;
+/** Two minutes, and not at all when nobody has touched a key for half an hour: everyone shares the forum's requests for the day. */
+const LOOK_MS = 120_000;
+const AWAY_MS = 30 * 60_000;
+const LIKES_FOR_TOP = 2;
+
+// The marked one is swapped around, also after a look inside it ends.
+// eslint-disable-next-line no-control-regex
+const marked = (line) => `\u001b[7m${line.replace(/\u001b\[(?:0|27)m/g, "$&\u001b[7m")}\u001b[0m`;
+
+/** "4 people talking · top reply by Bob, 3 likes" */
+export function glance(post) {
+  const people = new Set([post, ...post.replies].map(({ author }) => author?.id).filter((id) => id !== undefined)).size;
+  const top = topReply(post.replies);
+  return `${people} ${people === 1 ? "person" : "people"} talking${top ? ` · top reply by ${cleanText(top.author?.username ?? "a member")}, ${top.likeCount} likes` : ""}`;
 }
+const topReply = (replies) => replies.filter(({ likeCount }) => likeCount >= LIKES_FOR_TOP).reduce((best, reply) => (best && best.likeCount >= reply.likeCount ? best : reply), undefined);
 
 export async function browse(cli) {
   if (!stdin.isTTY || !stdout.isTTY) throw new Oops("browse needs a real terminal. try: feed");
   const get = async (path) => (await cli.forum.ask({ method: "GET", path })).body;
-  let view = { title: "", posts: [], at: 0, top: 0, open: null, query: "" };
+  // `at` is the marked post. In an open one 0 is the post itself, and its replies come after.
+  let view = { title: "", posts: [], at: 0, top: 0, open: null };
+  let before = [];
   let message = "";
   let isBusy = false;
+  let isOutside = false;
+  let touchedAt = Date.now();
 
   const size = () => ({ width: Math.max(20, stdout.columns ?? 80), height: Math.max(6, stdout.rows ?? 24) });
-  const lines = (value) => makeShow({ now: Math.floor(Date.now() / 1000), spoilers: cli.options.spoilers })(value).flatMap((line) => wrap(line, size().width));
+  const roomFor = () => size().height - 3;
+  const fit = (lines) => lines.flatMap((line) => wrap(line, size().width));
+  const shownReplies = ({ open, word }) => (word ? open.replies.filter(({ body, author }) => `${author?.username} ${body}`.toLowerCase().includes(word)) : open.replies);
+  const items = () => (view.open ? [view.open, ...shownReplies(view)] : view.posts);
+
+  /** The marked parts of the screen, each as its lines. */
+  function blocks() {
+    if (!view.open) return view.posts.map((post) => fit(cli.lines(post)).slice(0, 4));
+    const { replies, repliesNextBefore, ...post } = view.open;
+    const shown = shownReplies(view);
+    const about = [replies.length ? glance(view.open) : "", view.word ? `only replies with "${cleanText(view.word)}": ${shown.length} (f for all)` : "",
+      repliesNextBefore ? `there are older replies. see them with : replies ${post.id} --before ${cleanText(repliesNextBefore)}` : ""].filter(Boolean);
+    return [
+      fit([...cli.lines(post, post.author?.id), ...(about.length ? ["", ...about.map(dim)] : [])]),
+      ...shown.map((reply) => fit([...(reply.id > view.seen && reply.author?.id !== cli.forum.me ? ["new:"] : []), ...cli.lines(reply, post.author?.id)])),
+    ];
+  }
+
+  /** Where the marked one starts and ends. */
+  function place(all) {
+    const start = all.slice(0, view.at).reduce((sum, block) => sum + block.length + 1, 0);
+    return { start, end: start + (all[view.at]?.length ?? 0) };
+  }
 
   function draw() {
-    const { width, height } = size();
-    const room = height - 3;
-    const blocks = view.open ? [lines(view.open)] : view.posts.map((post) => lines(post).slice(0, 4));
-    const all = view.open ? blocks[0] : blocks.flatMap((block, index) => [...block, ""].map((line) => (index === view.at ? `\u001b[7m${line}\u001b[0m` : line)));
+    if (isOutside) return;
+    const { width } = size();
+    const room = roomFor();
+    const all = blocks();
+    // In a post only its first line is marked: the rest is for reading.
+    const lines = all.flatMap((block, index) => [...block.map((line, row) => (index === view.at && (!view.open || (row === 0 && index)) ? marked(line) : line)), ""]);
     if (!view.open) {
-      const start = blocks.slice(0, view.at).reduce((sum, block) => sum + block.length + 1, 0);
-      const end = start + (blocks[view.at]?.length ?? 0);
+      const { start, end } = place(all);
       if (start < view.top) view.top = start;
       if (end > view.top + room) view.top = end - room;
     }
-    view.top = Math.max(0, Math.min(view.top, Math.max(0, all.length - room)));
-    const shown = all.slice(view.top, view.top + room);
-    const foot = wrap(isBusy ? "one moment..." : message || KEYS, width)[0];
+    view.top = Math.max(0, Math.min(view.top, Math.max(0, lines.length - 1 - room)));
+    const shown = lines.slice(view.top, view.top + room);
+    const foot = wrap(isBusy ? "one moment..." : message || view.news || FOOT, width)[0];
     stdout.write(`\u001b[2J\u001b[H\u001b[1m${wrap(view.title, width)[0]}\u001b[0m\r\n${[...shown, ...Array(room - shown.length).fill("")].join("\r\n")}\r\n\u001b[2m${foot}\u001b[0m`);
   }
 
-  async function loadList(title, path, key = "posts") {
+  async function loadList(title, path) {
     const body = await get(path);
-    view = { ...view, title, posts: body[key] ?? [], next: body.nextBefore, path, at: 0, top: 0, open: null };
+    before = [];
+    view = { title, posts: body.posts ?? [], next: body.nextBefore, path, at: 0, top: 0, open: null };
+    live.watch(0);
     message = view.posts.length ? "" : "nothing here yet.";
   }
   const loadBoard = (board) => loadList(board || "newest posts", `/api/posts${board ? `?board=${board}` : ""}`);
@@ -88,12 +141,30 @@ export async function browse(cli) {
     const body = await get(`${view.path}${view.path.includes("?") ? "&" : "?"}before=${encodeURIComponent(view.next)}`);
     view = { ...view, posts: [...view.posts, ...body.posts], next: body.nextBefore };
   }
+  const newest = (replies) => Math.max(0, ...replies.map(({ id }) => id));
   async function openPost(id) {
-    view = { ...view, open: await get(`/api/posts/${id}`), listTop: view.open ? view.listTop : view.top, top: 0 };
+    const open = await get(`/api/posts/${id}`);
+    const from = view;
+    before = [...before, from];
+    view = { title: `#${open.id}${open.board ? ` in ${cleanText(open.board)}` : ""}`, open: { ...open, replies: open.replies ?? [] }, at: 0, top: 0, seen: newest(open.replies ?? []) };
+    live.watch(open.id);
+  }
+  /** The open post again. What's marked stays marked. */
+  async function refresh({ isAsked = false } = {}) {
+    const { id } = view.open;
+    const open = await get(`/api/posts/${id}`);
+    if (view.open?.id !== id) return;
+    const marks = items()[view.at]?.id;
+    const old = newest(view.open.replies);
+    const fresh = (open.replies ?? []).filter((reply) => reply.id > old).length;
+    view = { ...view, open: { ...open, replies: open.replies ?? [] }, seen: isAsked ? old : view.seen };
+    view.at = Math.max(0, items().findIndex((one) => one.id === marks));
+    if (fresh || isAsked) message = fresh ? `${fresh} new ${fresh === 1 ? "reply" : "replies"}, G for the last one` : "no new replies.";
   }
 
   /** Leaves the full screen for something that prints or asks. */
   async function outside(work, { waits = true } = {}) {
+    isOutside = true;
     stdin.setRawMode(false);
     stdin.removeListener("keypress", onKey);
     stdout.write("\u001b[?25h\u001b[?1049l");
@@ -107,6 +178,7 @@ export async function browse(cli) {
     enter();
   }
   function enter() {
+    isOutside = false;
     stdout.write("\u001b[?1049h\u001b[?25l");
     emitKeypressEvents(stdin);
     stdin.setRawMode(true);
@@ -114,32 +186,81 @@ export async function browse(cli) {
     stdin.on("keypress", onKey);
   }
   const command = (words) => outside(() => cli.run(words));
+  /** Something you write. An open post shows it right away. */
+  const write = async (words) => {
+    await command(words);
+    if (view.open) await refresh();
+  };
 
   let finish;
   const done = new Promise((resolve, reject) => { finish = { resolve, reject }; });
   let board = 0;
 
-  const current = () => view.open?.id ?? view.posts[view.at]?.id;
+  const current = () => items()[view.at]?.id;
+  const goTo = (index) => {
+    if (index < 0 || index >= items().length) { message = "there's none."; return; }
+    view.at = index;
+    view.top = place(blocks()).start;
+  };
+  const nextWhere = (fits) => {
+    if (!view.open) return;
+    const all = items();
+    const later = all.findIndex((one, index) => index > view.at && fits(one));
+    goTo(later < 0 ? all.findIndex((one, index) => index && fits(one)) : later);
+  };
+  /** Scrolling takes the mark along: it's on the last one that starts on the upper half. */
+  const scroll = (by) => {
+    const all = blocks();
+    const most = Math.max(0, all.reduce((sum, block) => sum + block.length + 1, -1) - roomFor());
+    view.top = Math.max(0, Math.min(most, view.top + by));
+    let start = 0;
+    view.at = 0;
+    all.forEach((block, index) => {
+      if (start <= view.top + (view.top ? roomFor() / 2 : 0)) view.at = index;
+      start += block.length + 1;
+    });
+  };
   const move = (by) => {
-    if (view.open) { view.top += by; return undefined; }
+    if (view.open) return scroll(by);
     view.at = Math.max(0, Math.min(view.posts.length - 1, view.at + by));
     return view.at >= view.posts.length - 2 && by > 0 ? loadMore() : undefined;
   };
-  const back = () => { view = { ...view, open: null, top: view.listTop ?? 0 }; };
-  const page = () => (view.open ? size().height - 4 : 5);
+  const back = () => {
+    if (!before.length) return;
+    view = before.at(-1);
+    before = before.slice(0, -1);
+    live.watch(view.open?.id ?? 0);
+  };
+  const page = () => (view.open ? roomFor() - 1 : 5);
+  const openMarked = () => current() && (!view.open || view.at) && openPost(current());
+  const change = async (path, json, said) => {
+    if (!current()) return;
+    await cli.forum.ask({ method: "PUT", path: `/api/posts/${current()}/${path}`, json });
+    message = said;
+  };
   const does = {
     j: () => move(1), down: () => move(1), k: () => move(-1), up: () => move(-1),
     space: () => move(page()), pagedown: () => move(page()), pageup: () => move(-page()),
-    return: () => !view.open && current() && openPost(current()), right: () => !view.open && current() && openPost(current()),
-    b: back, left: back, escape: back, backspace: back,
+    J: () => (view.open ? goTo(view.at + 1) : move(1)), K: () => (view.open ? goTo(view.at - 1) : move(-1)),
+    G: () => (view.open ? goTo(items().length - 1) : move(view.posts.length)),
+    P: () => view.open && goTo(0),
+    M: () => nextWhere(({ author }) => author && author.id === cli.forum.me), A: () => nextWhere(({ author }) => author && author.id === view.open.author?.id),
+    T: () => { const top = view.open && topReply(shownReplies(view)); nextWhere(({ id }) => id === top?.id); },
+    f: () => view.open && outside(async () => {
+      const word = (await askLine("only replies with (just enter for all):")).trim().toLowerCase();
+      view = { ...view, word, at: 0, top: 0 };
+    }, { waits: false }),
+    return: openMarked, right: openMarked, b: back, left: back, escape: back, backspace: back,
     tab: () => { board = (board + 1) % BOARDS.length; return loadBoard(BOARDS[board]); },
-    g: () => (view.open ? openPost(view.open.id) : loadBoard(BOARDS[board])),
+    g: () => (view.open ? refresh({ isAsked: true }) : loadList(view.title, view.path)),
     n: () => command(["post", "new", ...(BOARDS[board] ? ["--board", BOARDS[board]] : [])]),
-    r: () => current() && command(["reply", String(current())]),
-    l: async () => { if (current()) { await cli.forum.ask({ method: "PUT", path: `/api/posts/${current()}/reaction`, json: { value: "like" } }); message = "liked!"; } },
-    s: async () => { if (current()) { await cli.forum.ask({ method: "PUT", path: `/api/posts/${current()}/bookmark`, json: {} }); message = "saved!"; } },
+    r: () => current() && write(["reply", String(current())]), ">": () => current() && write(["quote", String(current())]),
+    l: () => change("reaction", { value: "like" }, "liked!"), s: () => change("bookmark", {}, "saved!"),
+    c: async () => { if (current()) { await cli.run(["share", String(current())]); message = "copied the link, if your terminal lets me."; } },
     o: () => current() && command(["open", String(current())]),
+    x: () => { cli.options.spoilers = !cli.options.spoilers; message = cli.options.spoilers ? "spoilers are showing." : "spoilers are covered."; },
     u: () => command(["notifications"]),
+    "?": () => outside(async () => { stdout.write(`${KEYS}\n\n`); }),
     "/": () => outside(async () => {
       const query = await askLine("search for:");
       if (query.trim()) await loadList(`search: ${cleanText(query)}`, `/api/search?q=${encodeURIComponent(query)}`);
@@ -151,34 +272,62 @@ export async function browse(cli) {
     q: () => finish.resolve(),
   };
 
-  async function onKey(text, key = {}) {
-    if (key.ctrl && key.name === "c") return finish.resolve();
-    const act = does[key.name] ?? does[text];
-    if (!act || isBusy) return undefined;
-    message = "";
+  /** Runs something that may ask the forum. Trouble goes on the last line. */
+  async function busy(act) {
     isBusy = true;
     try {
       const work = act();
       if (work instanceof Promise) { draw(); await work; }
     } catch (error) {
-      if (!(error instanceof Oops)) return finish.reject(error);
+      if (!(error instanceof Oops)) { finish.reject(error); return; }
       message = stripVTControlCharacters(cleanText(error.message)).split("\n")[0];
     } finally {
       isBusy = false;
     }
-    return draw();
+    draw();
   }
+
+  async function onKey(text, key = {}) {
+    touchedAt = Date.now();
+    if (key.ctrl && key.name === "c") { finish.resolve(); return; }
+    const act = Object.hasOwn(does, text ?? "") ? does[text] : Object.hasOwn(does, key.name ?? "") ? does[key.name] : null;
+    if (!act || isBusy) return;
+    message = "";
+    await busy(act);
+  }
+
+  /** What's new, without anybody asking. A list only says so: it never moves while you read. */
+  async function look() {
+    if (isBusy || isOutside) return;
+    try {
+      if (view.open) await refresh();
+      else if (view.path?.startsWith("/api/posts")) {
+        const { path } = view;
+        const { posts } = await get(path);
+        if (view.path !== path) return;
+        const known = new Set(view.posts.map(({ id }) => id));
+        const oldest = Math.min(...view.posts.map(({ id }) => id));
+        const fresh = posts.filter(({ id }) => id > oldest && !known.has(id)).length;
+        view.news = fresh ? `${fresh} new ${fresh === 1 ? "post" : "posts"}, g to see ${fresh === 1 ? "it" : "them"}` : "";
+      }
+    } catch (error) {
+      // Nobody asked for this, so the next look is soon enough.
+      if (!(error instanceof Oops)) { finish.reject(error); return; }
+    }
+    if (!isBusy) draw();
+  }
+  // Only replies come over the live connection; new posts are looked for.
+  const live = cli.forum.listen(({ t, root, parent }) => { if (t === "reply" && view.open && [root, parent].includes(view.open.id)) look(); });
+  const timer = setInterval(() => { if (Date.now() - touchedAt < AWAY_MS && !(view.open && live.isOn())) look(); }, LOOK_MS);
 
   enter();
   stdout.on("resize", draw);
   try {
-    isBusy = true;
-    draw();
-    await loadBoard("");
-    isBusy = false;
-    draw();
+    await busy(() => loadBoard(""));
     await done;
   } finally {
+    clearInterval(timer);
+    live.stop();
     stdout.removeListener("resize", draw);
     stdin.removeListener("keypress", onKey);
     stdin.setRawMode(false);

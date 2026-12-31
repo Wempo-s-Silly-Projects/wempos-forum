@@ -13,6 +13,8 @@
     "lines": ["#1 Ann", "  tea?", "  [picture ab]", "  which", "  [7] green (1 vote)", "  [8] black (2 votes) <- you", "  closes in 2d", "", "#2 Bob", "  both", "", "there are older replies: replies 1 --before 2"] },
   { "name": "everything a card can say", "answer": { "id": 9, "body": "hi", "author": { "id": 1, "username": "Olu", "role": "owner", "flair": "snacks", "isNew": true, "cakeday": true, "earlyV2": true }, "parent": { "id": 1, "body": "x" }, "viewCount": 3, "slowModeSeconds": 60, "notice": { "type": "new_user" }, "featuredLink": "https://example.com/", "latestReplies": [{ "id": 10, "authorUsername": "Bob", "snippet": "one" }] },
     "lines": ["#9 👑 Olu (snacks) · owner · new here · cake day 🍰 · early v2 · reply to #1 · 3 views · slow mode 60s", "  notice: new user", "  hi", "  link: https://example.com/", "  > Bob: one"] },
+  { "name": "who began it, and you", "me": 4, "answer": { "id": 1, "body": "a", "author": { "id": 3, "username": "Ann" }, "replies": [{ "id": 2, "body": "b", "author": { "id": 3, "username": "Ann" }, "subReplyCount": 1 }, { "id": 3, "body": "c", "author": { "id": 4, "username": "Bob" }, "subReplyCount": 0 }] },
+    "lines": ["#1 Ann", "  a", "", "#2 Ann · author · 1 reply", "  b", "", "#3 Bob · you", "  c"] },
   { "name": "a hidden spoiler", "answer": { "id": 1, "body": "he ||dies|| at the end" }, "lines": ["#1", "  he ▒▒▒ at the end"] },
   { "name": "a spoiler when asked to", "spoilers": true, "answer": { "id": 1, "body": "he ||dies|| at the end" }, "lines": ["#1", "  he ||dies|| at the end"] },
   { "name": "orders for a terminal as plain text", "answer": { "id": 1, "body": "a\u001b[2Jb\u0007c\u202ed\r" }, "lines": ["#1", "  a[2Jbcd"] },

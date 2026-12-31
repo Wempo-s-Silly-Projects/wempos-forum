@@ -26,7 +26,7 @@
 signin [username] | SELF GET /api/session POST /api/auth/login POST /api/auth/totp | sign in
 signout | SELF POST /api/auth/logout | sign out on this computer
 browse | SELF | the forum, full screen (Node only)
-watch | SELF GET /api/me/notifications | tell you when something new happens
+watch [post] | SELF GET /api/me/notifications GET /api/live | tell you when something new happens, or when somebody replies to a post
 help [words] | SELF | every command, or the ones with a word in them
 open [page] | SELF | open a page of the website in your browser
 completion | SELF | print the tab completion for bash (Node only)
@@ -64,6 +64,8 @@ link <url> | GET /api/link-preview | what's behind a link
 ## Writing
 post new [body:text] --board --picture:file=images --gif:list=gifIds | POST /api/posts | write a post
 reply <post:post> [body:text] --picture:file=images --gif:list=gifIds | POST /api/posts/{post}/replies | reply to a post or a reply
+quote <post:post> [body:text] --part | SELF GET /api/posts/{post} POST /api/posts/{post}/replies | reply to a post or a reply with their words on top
+share <post:post> [to:x|bluesky|reddit|mastodon] --host | SELF GET /api/posts/{post} | a link to a post, or a page to share it on
 post edit <post:post> [body:text] | PATCH /api/posts/{post} | change what you wrote
 post delete <post:post> | !DELETE /api/posts/{post} | delete a post or reply
 poll new <post:post> <question> --option!:list=options --hours:hours=closesIn | POST /api/posts/{post}/poll | put a poll on your post
@@ -459,7 +461,6 @@ import claim <job:int=jobId> <member:=sourceId> | POST /api/admin/import/claim-l
 ~ GET /api/site | settings for the website's pages
 ~ GET /api/site-texts | the website's own words
 ~ GET /api/version/schema | for the release train
-~ GET /api/live | the website's live connection
 ~ GET /api/key/* | for API keys: "me" says the same
 ~ GET /api/automod* | for the moderation program the owner runs
 ~ POST /api/automod/action | for the moderation program the owner runs

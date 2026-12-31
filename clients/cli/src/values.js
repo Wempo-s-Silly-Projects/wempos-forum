@@ -44,7 +44,7 @@ export function readPost(text, site) {
   const number = /^#?(\d+)$/.exec(text)?.[1];
   if (number) return Number(number);
   const url = URL.canParse(text) ? new URL(text) : null;
-  const linked = url && url.origin === site ? /^\/posts\/(\d+)/.exec(url.pathname)?.[1] : undefined;
+  const linked = url && url.origin === site ? (/^#reply-(\d+)$/.exec(url.hash) ?? /^\/posts\/(\d+)/.exec(url.pathname))?.[1] : undefined;
   if (!linked) throw new Oops(`"${text}" isn't a post here. use its number or a link to it.`);
   return Number(linked);
 }

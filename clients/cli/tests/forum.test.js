@@ -87,6 +87,20 @@ test("signing in, writing and signing out", async (t) => {
   assert.match((await run(["like", "3"])).trouble, /sign in/);
 });
 
+test("quoting puts their words on top, and sharing gives a link", async (t) => {
+  const { ok, run, signIn, forum, site } = await setup(t);
+  assert.equal(await ok("share", "2"), `${site}/posts/2\n`);
+  assert.match(await ok("share", "1", "bluesky"), /^https:\/\/bsky\.app\/intent\/compose\?text=who/);
+  await signIn("Ann");
+  await ok("quote", "2", "same here");
+  await ok("quote", "1", "-", "--part", "movie night", { input: "yes\n" });
+  assert.deepEqual(forum.run("SELECT parent_id, body FROM posts WHERE id > 3 ORDER BY id").map((row) => ({ ...row })), [
+    { parent_id: 1, body: "> @Bob: me!!\nsame here" }, { parent_id: 1, body: "> @Ann: movie night\nyes" },
+  ]);
+  assert.match((await run(["quote", "1", "-"])).trouble, /nothing was written/);
+  assert.match((await run(["quote", "1", "hi", "--part", "the dog"])).trouble, /isn't in the post/);
+});
+
 test("a wrong password says so and keeps nothing", async (t) => {
   const { run, ok } = await setup(t);
   const { code, trouble } = await run(["signin", "Ann"], { input: "nope nope nope\n" });

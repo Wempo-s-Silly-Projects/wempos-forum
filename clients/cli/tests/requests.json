@@ -28,5 +28,6 @@
   { "typed": ["like"], "says": "post is missing. it goes like this: like <post>" },
   { "typed": ["like", "1", "2"], "says": "that's more than it takes. it goes like this: like <post>" },
   { "typed": ["poll", "new", "3", "tea?"], "says": "--option is missing." },
-  { "typed": ["feed", "--loud"], "says": "there's no --loud here." }
+  { "typed": ["feed", "--loud"], "says": "there's no --loud here." },
+  { "typed": ["like", "https://forum.test/posts/4#reply-12"], "sends": { "method": "PUT", "path": "/api/posts/12/reaction", "json": { "value": "like" } } }
 ]

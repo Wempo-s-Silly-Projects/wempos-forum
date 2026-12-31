@@ -78,7 +78,7 @@ pub fn safe_json(value: &Value) -> String {
 
 /// Hides ||spoilers||. The website's own rules leave them alone inside code;
 /// this one hides those too, until the shared core has the website's rules.
-fn mask_spoilers(text: &str) -> String {
+pub fn mask_spoilers(text: &str) -> String {
     let mut shown = String::new();
     let mut rest = text;
     while let Some((before, after)) = rest.split_once("||") {
@@ -154,6 +154,8 @@ pub struct Show {
     pub now: i64,
     pub spoilers: bool,
     pub looks: bool,
+    /// The id of who's looking.
+    pub me: Option<i64>,
 }
 
 impl Show {
@@ -221,7 +223,7 @@ impl Show {
         lines
     }
 
-    fn post(&self, post: &Value, deep: usize) -> Vec<String> {
+    fn post(&self, post: &Value, deep: usize, starter: Option<i64>) -> Vec<String> {
         let author = if post["author"].is_object() {
             self.name_of(&post["author"])
         } else if is_empty(&post["author"]) {
@@ -237,12 +239,19 @@ impl Show {
             format!(" ({})", self.text(&by["flair"]))
         };
         let author = format!("{crown}{author}{flair}");
-        let count = |keys: [&str; 2]| {
+        let count = |keys: &[&str]| {
             keys.iter()
                 .find_map(|key| post[*key].as_i64())
                 .filter(|count| *count > 0)
         };
         let mut facts: Vec<String> = vec![];
+        let by_id = by["id"].as_i64();
+        if by_id.is_some() && by_id == starter {
+            facts.push("author".into());
+        }
+        if by_id.is_some() && by_id == self.me {
+            facts.push("you".into());
+        }
         if !is_empty(&by["role"]) && by["role"] != "member" {
             facts.push(self.text(&by["role"]));
         }
@@ -267,12 +276,13 @@ impl Show {
         if !is_empty(&post["editedAt"]) {
             facts.push("edited".into());
         }
-        facts.extend(count(["likeCount", "likes"]).map(|count| many(count, "like", "likes")));
+        facts.extend(count(&["likeCount", "likes"]).map(|count| many(count, "like", "likes")));
+        facts.extend(count(&["dislikeCount"]).map(|count| many(count, "dislike", "dislikes")));
         facts.extend(
-            count(["dislikeCount", "dislikeCount"]).map(|count| many(count, "dislike", "dislikes")),
+            count(&["replyCount", "subReplyCount", "replies"])
+                .map(|count| many(count, "reply", "replies")),
         );
-        facts.extend(count(["replyCount", "replies"]).map(|count| many(count, "reply", "replies")));
-        facts.extend(count(["viewCount", "viewCount"]).map(|count| many(count, "view", "views")));
+        facts.extend(count(&["viewCount"]).map(|count| many(count, "view", "views")));
         match post["viewerReaction"].as_str() {
             Some("like") => facts.push("you liked it".into()),
             Some("dislike") => facts.push("you disliked it".into()),
@@ -359,7 +369,7 @@ impl Show {
             .filter(|replies| !replies.is_empty())
         {
             lines.push(String::new());
-            lines.extend(self.list(replies, deep + 1));
+            lines.extend(self.list(replies, deep + 1, by_id));
         }
         if !is_empty(&post["repliesNextBefore"]) {
             lines.extend([
@@ -409,14 +419,14 @@ impl Show {
             .join(" · ")
     }
 
-    fn list(&self, values: &[Value], deep: usize) -> Vec<String> {
+    fn list(&self, values: &[Value], deep: usize, starter: Option<i64>) -> Vec<String> {
         let mut lines = vec![];
         for (index, value) in values.iter().enumerate() {
             if is_post(value) {
                 if index > 0 {
                     lines.push(String::new());
                 }
-                lines.extend(self.post(value, deep));
+                lines.extend(self.post(value, deep, starter));
             } else {
                 lines.push(format!(
                     "- {}",
@@ -453,7 +463,7 @@ impl Show {
                 )),
                 Value::Array(list) => {
                     lines.push(self.heading(key));
-                    lines.extend(indented(self.list(list, deep + 1)));
+                    lines.extend(indented(self.list(list, deep + 1, None)));
                 }
                 Value::Object(inner) if inner.is_empty() => {
                     lines.push(format!("{}: none", spaced(key)))
@@ -464,7 +474,7 @@ impl Show {
                 Value::Object(inner) => {
                     lines.push(self.heading(key));
                     lines.extend(indented(if is_post(one) {
-                        self.post(one, deep + 1)
+                        self.post(one, deep + 1, None)
                     } else {
                         self.object(inner, deep + 1)
                     }));
@@ -513,8 +523,8 @@ impl Show {
             }
         };
         match value {
-            Value::Array(list) => or(self.list(list, 0), "nothing here."),
-            _ if is_post(value) => self.post(value, 0),
+            Value::Array(list) => or(self.list(list, 0, None), "nothing here."),
+            _ if is_post(value) => self.post(value, 0, None),
             Value::Object(object) => {
                 let mut keys = object
                     .iter()
@@ -522,7 +532,7 @@ impl Show {
                 // An answer that's one list needs no heading.
                 let mut lines = match (keys.next(), keys.next()) {
                     (Some((_, Value::Array(list))), None) => {
-                        or(self.list(list, 0), "nothing here.")
+                        or(self.list(list, 0, None), "nothing here.")
                     }
                     _ => or(self.object(object, 0), "done."),
                 };
@@ -552,6 +562,7 @@ mod tests {
                 now: 1_800_000_000,
                 spoilers: example["spoilers"] == true,
                 looks: false,
+                me: example["me"].as_i64(),
             };
             assert_eq!(
                 Value::from(show.lines(&example["answer"])),

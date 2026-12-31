@@ -32,6 +32,20 @@ With every command:
 
 For a long post, leave the text out and your own editor opens (`$EDITOR`). Or pipe it in: `cat post.md | wf post new -`.
 
+## The full screen one
+
+`wempos-forum` on its own opens it. `?` shows every key. Posts look like they do on the website: bold, lists, quotes, code with colours, and links always say where they really go. New replies turn up in the post you have open, and the list tells you when there are new posts.
+
+```sh
+wf quote 12 "so true"            # reply with their words on top
+wf quote 12 "this" --part "..."  # only a part of them
+wf share 12                      # copy the link
+wf share 12 bluesky              # or x, reddit, mastodon --host your.server
+wf watch 12                      # tell me when somebody replies
+```
+
+Colours only show in a terminal. Piped output is the plain text, and `NO_COLOR=1` turns them off.
+
 ## Signing in
 
 ```sh
@@ -53,7 +67,7 @@ PS1='$(wempos_forum_unread)'"$PS1"   # shows how many notifications wait, if you
 
 ## The Rust version
 
-There's an experimental one that does the same things, minus the full screen mode and tab completion. It shares your sign-in with this one.
+There's an experimental one that does the same things, minus the full screen mode, formatted text, the live connection (it looks every two minutes) and tab completion. It shares your sign-in with this one.
 
 ```sh
 git clone https://github.com/Wempo-s-Silly-Projects/wempos-forum

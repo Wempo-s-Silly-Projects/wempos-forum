@@ -129,12 +129,9 @@ pub fn read_post(text: &str, site: &str) -> Fine<i64> {
         .ok()
         .filter(|url| url.origin().ascii_serialization() == site)
         .and_then(|url| {
-            url.path()
-                .strip_prefix("/posts/")?
-                .split('/')
-                .next()?
-                .parse()
-                .ok()
+            let reply = url.fragment().and_then(|hash| hash.strip_prefix("reply-"));
+            let post = || url.path().strip_prefix("/posts/")?.split('/').next();
+            reply.or_else(post)?.parse().ok()
         });
     linked.ok_or_else(|| {
         Oops::new(format!(

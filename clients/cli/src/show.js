@@ -21,13 +21,9 @@
 // Turns an answer of the forum into lines of text. The Rust version does the
 // same; tests/answers.json holds examples for both.
 import { maskSpoilers } from "./markdown-core.js";
+import { NOT_TEXT, bold as boldLook, cleanText, dim as dimLook, drawText, tint } from "./text.js";
 
-/** What a terminal could take as an order, and marks that turn text around. */
-// eslint-disable-next-line no-control-regex
-const NOT_TEXT = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
-export const cleanText = (text) => String(text).replace(NOT_TEXT, "");
-
-/** JSON with those written as \u..., so it stays the same JSON but does nothing to a terminal. */
+/** JSON with what a terminal could take as an order written as \u..., so it stays the same JSON but does nothing to a terminal. */
 export const safeJson = (value) => JSON.stringify(value, null, 2)
   .replace(NOT_TEXT, (letter) => (letter === "\n" ? letter : `\\u${letter.charCodeAt(0).toString(16).padStart(4, "0")}`));
 
@@ -53,8 +49,11 @@ const spaced = (key) => cleanText(key).replace(/([a-z0-9])([A-Z])/g, "$1 $2").to
 const many = (count, one, more) => `${cleanText(count)} ${count === 1 ? one : more}`;
 const nameOf = (value) => value.username ?? value.name ?? value.label ?? (value.id === undefined ? "" : `#${value.id}`);
 
-/** `isBold` and `isDim` lines get their looks from the terminal. */
-export function makeShow({ now, spoilers = false, bold = (text) => text, dim = (text) => text }) {
+const same = (text) => text;
+
+/** `looks`: with bold, colours and a post's own markup. `me`: the id of who's looking. */
+export function makeShow({ now, spoilers = false, looks = false, me }) {
+  const [bold, dim] = looks ? [boldLook, dimLook] : [same, same];
   const text = (value) => cleanText(spoilers ? value : maskSpoilers(String(value)));
   const scalar = (key, value) => {
     if (typeof value === "boolean") return value ? "yes" : "no";
@@ -71,13 +70,14 @@ export function makeShow({ now, spoilers = false, bold = (text) => text, dim = (
   ];
 
   const isPost = (value) => isObject(value) && value.id !== undefined && (typeof value.body === "string" || typeof value.excerpt === "string");
-  const post = (value, deep) => {
+  const post = (value, deep, starter) => {
     const by = isObject(value.author) ? value.author : { username: value.author };
-    const author = `${by.role === "owner" ? "👑 " : ""}${text(nameOf(by) ?? "")}${by.flair ? ` (${text(by.flair)})` : ""}`;
+    const author = `${by.role === "owner" ? "👑 " : ""}${looks ? tint(text(nameOf(by) ?? ""), by.profileAccent) : text(nameOf(by) ?? "")}${by.flair ? ` (${text(by.flair)})` : ""}`;
     const isYou = { like: "you liked it", dislike: "you disliked it" }[value.viewerReaction];
-    const replies = value.replyCount ?? (typeof value.replies === "number" ? value.replies : undefined);
+    const replies = value.replyCount ?? value.subReplyCount ?? (typeof value.replies === "number" ? value.replies : undefined);
     const likes = value.likeCount ?? value.likes;
     const facts = [
+      by.id !== undefined && by.id === starter && "author", by.id !== undefined && by.id === me && "you",
       by.role !== "member" && by.role && text(by.role), by.isNew && "new here", by.cakeday && "cake day 🍰", by.earlyV2 && "early v2", isObject(value.parent) && `reply to #${text(value.parent.id)}`,
       value.board && text(value.board), value.createdAt && relativeTime(value.createdAt, now), value.editedAt && "edited",
       likes && many(likes, "like", "likes"), value.dislikeCount && many(value.dislikeCount, "dislike", "dislikes"),
@@ -89,12 +89,12 @@ export function makeShow({ now, spoilers = false, bold = (text) => text, dim = (
     return [
       `${bold(`#${text(value.id)}${author ? ` ${author}` : ""}`)}${facts.length ? dim(` · ${facts.join(" · ")}`) : ""}`,
       ...(isObject(value.notice) ? [`  notice: ${text(value.notice.text ?? spaced(value.notice.type.replaceAll("_", " ")))}`] : []),
-      ...indented(text(value.body ?? value.excerpt).split("\n")),
+      ...indented(looks ? drawText(value.body ?? value.excerpt, { spoilers }) : text(value.body ?? value.excerpt).split("\n")),
       ...(value.featuredLink ? [`  link: ${text(value.featuredLink)}`] : []),
       ...indented((value.attachments ?? []).map((one) => `[picture ${text(one.id ?? one.url ?? "")}]`)),
       ...(isObject(value.poll) ? indented(poll(value.poll)) : []),
       ...(value.latestReplies ?? []).slice(0, 3).map((reply) => dim(`  > ${text(reply.authorUsername)}: ${text(reply.snippet)}`)),
-      ...(Array.isArray(value.replies) && value.replies.length ? ["", ...list(value.replies, deep + 1)] : []),
+      ...(Array.isArray(value.replies) && value.replies.length ? ["", ...list(value.replies, deep + 1, by.id)] : []),
       ...(isEmpty(value.repliesNextBefore) ? [] : ["", dim(`there are older replies: replies ${text(value.id)} --before ${text(value.repliesNextBefore)}`)]),
     ];
   };
@@ -109,8 +109,8 @@ export function makeShow({ now, spoilers = false, bold = (text) => text, dim = (
       return `${spaced(key)}: ${scalar(key, one).replaceAll("\n", " ")}`;
     }).join(" · ");
 
-  const list = (values, deep) => values.flatMap((value, index) => {
-    if (isPost(value)) return [...(index ? [""] : []), ...post(value, deep)];
+  const list = (values, deep, starter) => values.flatMap((value, index) => {
+    if (isPost(value)) return [...(index ? [""] : []), ...post(value, deep, starter)];
     return [isObject(value) ? `- ${oneLine(value)}` : `- ${text(value)}`];
   });
 
@@ -136,10 +136,10 @@ export function makeShow({ now, spoilers = false, bold = (text) => text, dim = (
     return [];
   };
 
-  return (value) => {
+  return (value, starter) => {
     if (Array.isArray(value)) return value.length ? list(value, 0) : ["nothing here."];
     if (!isObject(value)) return isEmpty(value) ? ["done."] : [text(value)];
-    if (isPost(value)) return post(value, 0);
+    if (isPost(value)) return post(value, 0, starter);
     // An answer that's one list needs no heading.
     const keys = Object.keys(value).filter((key) => !["nextBefore", "nextCursor", "hasMore", "more", "page"].includes(key));
     const only = keys.length === 1 && Array.isArray(value[keys[0]]) ? value[keys[0]] : null;

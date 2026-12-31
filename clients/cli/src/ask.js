@@ -89,18 +89,18 @@ export function endDraft({ isLost = false } = {}) {
   return undefined;
 }
 
-/** A long text: from what was piped in, or from $VISUAL or $EDITOR. */
-export async function askLongText(name, { fromPipe = false } = {}) {
+/** A long text: from what was piped in, or from $VISUAL or $EDITOR, which opens with `start` in it. */
+export async function askLongText(name, { fromPipe = false, start = "" } = {}) {
   if (fromPipe || !isAtKeyboard()) {
     const text = await pipedText();
     // It's all the text: a password asked for later must not come from it too.
     piped = "";
-    return text.replace(/\n$/, "");
+    return start + text.replace(/\n$/, "");
   }
   const editor = process.env.VISUAL || process.env.EDITOR || (process.platform === "win32" ? "notepad" : "vi");
   const folder = mkdtempSync(join(tmpdir(), "wempos-forum-"));
   const file = join(folder, `${name}.md`);
-  writeFileSync(file, "", { mode: 0o600 });
+  writeFileSync(file, start, { mode: 0o600 });
   draft = { folder, file };
   // $EDITOR may hold options, like "code --wait".
   const [program, ...options] = editor.split(" ").filter(Boolean);

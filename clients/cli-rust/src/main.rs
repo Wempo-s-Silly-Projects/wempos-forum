@@ -23,6 +23,7 @@
 
 mod commands;
 mod forum;
+mod pass_on;
 mod show;
 mod values;
 
@@ -40,6 +41,7 @@ use commands::{
     Raw,
 };
 use forum::{site_origin, Forum};
+use pass_on::{quote_line, share_page};
 use show::{clean_text, safe_json, Show};
 use values::{build_request, fill, read_all, read_post, Body, Help, Request, Typed};
 
@@ -110,13 +112,14 @@ fn end_draft(is_lost: bool) -> Option<PathBuf> {
     None
 }
 
-fn ask_long_text(name: &str, from_pipe: bool) -> Fine<String> {
+/// A long text: from what was piped in, or from an editor that opens with `start` in it.
+fn ask_long_text(name: &str, from_pipe: bool, start: &str) -> Fine<String> {
     let mut text = String::new();
     if from_pipe || !at_keyboard() {
         stdin()
             .read_to_string(&mut text)
             .map_err(|error| Oops::new(format!("couldn't read that: {error}.")))?;
-        return Ok(text.strip_suffix('\n').unwrap_or(&text).into());
+        return Ok(start.to_string() + text.strip_suffix('\n').unwrap_or(&text));
     }
     let editor = ["VISUAL", "EDITOR"]
         .iter()
@@ -137,6 +140,7 @@ fn ask_long_text(name: &str, from_pipe: bool) -> Fine<String> {
     std::os::unix::fs::DirBuilderExt::mode(&mut making, 0o700);
     making.create(&folder).map_err(|_| trouble())?;
     let file = folder.join(format!("{name}.md"));
+    std::fs::write(&file, start).map_err(|_| trouble())?;
     DRAFT.set(Some(file.clone()));
     let mut words = editor.split_whitespace();
     let status = Program::new(words.next().unwrap_or("vi"))
@@ -233,10 +237,32 @@ impl Help for Cli {
     }
     fn long_text(&self, raw: &str) -> Fine<String> {
         if raw == "-" {
-            ask_long_text("text", true)
+            ask_long_text("text", true, "")
         } else {
             Ok(raw.into())
         }
+    }
+}
+
+/// Opens a page in the browser, and says where it is.
+fn open_link(href: &str) {
+    say(href);
+    if stdout().is_terminal() {
+        let (program, first): (&str, &[&str]) = if cfg!(target_os = "macos") {
+            ("open", &[])
+        } else if cfg!(windows) {
+            ("rundll32", &["url.dll,FileProtocolHandler"])
+        } else {
+            ("xdg-open", &[])
+        };
+        // No browser here is fine: the address is on the screen.
+        let _ = Program::new(program)
+            .args(first)
+            .arg(href)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn();
     }
 }
 
@@ -251,6 +277,7 @@ impl Cli {
             now: now(),
             spoilers: self.options.spoilers,
             looks,
+            me: self.forum.kept("me").and_then(|id| id.parse().ok()),
         }
         .lines(value)
         .join("\n"));
@@ -262,24 +289,7 @@ impl Cli {
             .ok()
             .filter(|url| url.origin().ascii_serialization() == self.forum.site)
             .ok_or_else(|| Oops::new("that page isn't on this forum."))?;
-        say(url.as_str());
-        if stdout().is_terminal() {
-            let (program, first): (&str, &[&str]) = if cfg!(target_os = "macos") {
-                ("open", &[])
-            } else if cfg!(windows) {
-                ("rundll32", &["url.dll,FileProtocolHandler"])
-            } else {
-                ("xdg-open", &[])
-            };
-            // No browser here is fine: the address is on the screen.
-            let _ = Program::new(program)
-                .args(first)
-                .arg(url.as_str())
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .spawn();
-        }
+        open_link(url.as_str());
         Ok(())
     }
 
@@ -471,7 +481,7 @@ impl Cli {
         };
         let raw = sort_inputs(command, &typed[command.words.len()..])?;
         match command.method.as_str() {
-            "SELF" => return self.itself(&command.words[0], &raw),
+            "SELF" => return self.itself(command, &raw),
             "WEB" => return self.open_page(&command.path),
             _ => {}
         }
@@ -485,7 +495,7 @@ impl Cli {
             .iter()
             .filter(|arg| arg.kind == Kind::Text && !raw.contains_key(&arg.name) && !has_picture)
         {
-            let text = ask_long_text(&arg.name, false)?;
+            let text = ask_long_text(&arg.name, false, "")?;
             if text.trim().is_empty() {
                 return oops("nothing was written, so nothing was sent.");
             }
@@ -515,9 +525,9 @@ impl Cli {
         Ok(())
     }
 
-    fn itself(&self, name: &str, raw: &Raw) -> Fine<()> {
+    fn itself(&self, command: &Command, raw: &Raw) -> Fine<()> {
         let typed = |name: &str| raw.get(name).and_then(|values| values.first()).cloned();
-        match name {
+        match command.words[0].as_str() {
             "signin" => self.sign_in(typed("username")),
             "signout" => {
                 let told = self.forum.post("/api/auth/logout", json!({}));
@@ -527,7 +537,13 @@ impl Cli {
                 Ok(())
             }
             "help" => self.help(&typed("words").unwrap_or_default()),
-            "watch" => self.watch(),
+            "watch" => self.watch(typed("post")),
+            "quote" => self.quote(
+                &typed("post").unwrap_or_default(),
+                typed("body"),
+                typed("part"),
+            ),
+            "share" => self.share(command, raw),
             "open" => {
                 let page = typed("page").unwrap_or("/".into());
                 let is_number = page.trim_start_matches('#').parse::<u64>().is_ok();
@@ -641,12 +657,65 @@ impl Cli {
         Ok(())
     }
 
-    fn watch(&self) -> Fine<()> {
-        let mut before = 0;
+    fn quote(&self, typed: &str, body: Option<String>, part: Option<String>) -> Fine<()> {
+        let post = self.forum.get(&format!(
+            "/api/posts/{}",
+            read_post(typed, &self.forum.site)?
+        ))?;
+        let start = quote_line(&post, part.as_deref())?;
+        let text = match body {
+            Some(body) if body != "-" => start.clone() + &body,
+            other => ask_long_text("body", other.is_some(), &start)?,
+        };
+        if text.trim() == start.trim() || text.trim().is_empty() {
+            return oops("nothing was written, so nothing was sent.");
+        }
+        let under = post["parent"]["id"]
+            .as_i64()
+            .or(post["id"].as_i64())
+            .unwrap_or_default();
+        let reply = self.forum.post(
+            &format!("/api/posts/{under}/replies"),
+            json!({ "body": text }),
+        )?;
+        self.show(&reply);
+        Ok(())
+    }
+
+    fn share(&self, command: &Command, raw: &Raw) -> Fine<()> {
+        let typed = |name: &str| raw.get(name).and_then(|values| values.first());
+        let id = read_post(typed("post").map_or("", String::as_str), &self.forum.site)?;
+        let url = format!("{}/posts/{id}", self.forum.site);
+        let Some(to) = typed("to") else {
+            say(&url);
+            return Ok(());
+        };
+        let place = command.args.iter().find(|arg| arg.name == "to");
+        if let Some(Kind::Choice(all)) = place.map(|arg| &arg.kind) {
+            if !all.contains(to) {
+                return oops(format!("to is one of: {}.", all.join(", ")));
+            }
+        }
+        let post = self.forum.get(&format!("/api/posts/{id}"))?;
+        let host = typed("host").map(String::as_str);
+        open_link(&share_page(to, &post, &url, host)?);
+        Ok(())
+    }
+
+    /// This version has no live connection, so it looks every two minutes.
+    fn watch(&self, typed: Option<String>) -> Fine<()> {
+        let post = typed
+            .map(|post| read_post(&post, &self.forum.site))
+            .transpose()?;
+        let mut before = None;
         eprintln!("watching. i'll look every two minutes. stop with ctrl+c.");
         loop {
-            match self.look(before) {
-                Ok(unread) => before = unread,
+            let found = match post {
+                Some(id) => self.look_at(id, before),
+                None => self.look(before.unwrap_or(0)),
+            };
+            match found {
+                Ok(now) => before = Some(now),
                 Err(error) if (400..429).contains(&error.status) => return Err(error),
                 Err(error) => eprintln!("{}", clean_text(&error.message)),
             }
@@ -654,8 +723,29 @@ impl Cli {
         }
     }
 
+    /// Shows the replies after number `before`, and gives the newest one's number.
+    fn look_at(&self, id: i64, before: Option<i64>) -> Fine<i64> {
+        let post = self.forum.get(&format!("/api/posts/{id}"))?;
+        let number = |reply: &Value| reply["id"].as_i64().unwrap_or(0);
+        let replies = post["replies"].as_array().cloned().unwrap_or_default();
+        let newest = replies
+            .iter()
+            .map(number)
+            .max()
+            .unwrap_or(0)
+            .max(before.unwrap_or(0));
+        let fresh: Vec<Value> = replies
+            .into_iter()
+            .filter(|reply| before.is_some_and(|before| number(reply) > before))
+            .collect();
+        if !fresh.is_empty() {
+            self.show(&Value::from(fresh));
+        }
+        Ok(newest)
+    }
+
     /// Shows what's new since there were `before` unread, and gives how many there are now.
-    fn look(&self, before: usize) -> Fine<usize> {
+    fn look(&self, before: i64) -> Fine<i64> {
         let session = self.forum.session()?;
         if !session["user"].is_object() {
             return Err(Oops {
@@ -664,7 +754,7 @@ impl Cli {
                 code: String::new(),
             });
         }
-        let unread = session["unreadNotifications"].as_u64().unwrap_or(0) as usize;
+        let unread = session["unreadNotifications"].as_i64().unwrap_or(0);
         if unread > before {
             let answer = self.forum.get("/api/me/notifications")?;
             let fresh: Vec<Value> = answer["notifications"]
@@ -672,7 +762,7 @@ impl Cli {
                 .into_iter()
                 .flatten()
                 .filter(|one| one["read"] != true)
-                .take(unread - before)
+                .take((unread - before) as usize)
                 .cloned()
                 .collect();
             self.show(&Value::from(fresh));

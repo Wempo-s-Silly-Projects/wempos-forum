@@ -26,6 +26,10 @@ import { Oops } from "./oops.js";
 
 const COOKIE = "__Host-wempo_session";
 const TIMEOUT_MS = 30_000;
+// The forum says something at least every 50 seconds.
+const SILENCE_MS = 130_000;
+const FIRST_RETRY_MS = 5_000;
+const MOST_FAILURES = 5;
 const LOCAL = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const NEEDS_BROWSER = "the forum has its browser captcha on, and this app can't do that one. "
   + "until the forum lets apps in, you can read without signing in: feed, board and post work.";
@@ -70,6 +74,9 @@ export class Forum {
 
   get altcha() { return this.#kept.altcha; }
 
+  /** The id of who's signed in, from the last time the forum said so. */
+  get me() { return this.#kept.me && Number(this.#kept.me); }
+
   #body({ json, files, fields, bytes }) {
     if (bytes) return { body: bytes };
     if (!files) return json === undefined ? {} : { body: JSON.stringify(json), headers: { "Content-Type": "application/json" } };
@@ -77,6 +84,56 @@ export class Forum {
     for (const [name, value] of Object.entries(fields)) for (const one of [value].flat()) form.append(name, String(one));
     for (const { field, files: list } of files) for (const file of list) form.append(field, new Blob([file.bytes]), file.name);
     return { body: form };
+  }
+
+  /** Which program this is, and for whom. */
+  #who() {
+    return {
+      "X-Wempo-Client": this.client, "User-Agent": `wempos-forum-cli (${this.client})`,
+      ...(this.#kept.cookie && { Cookie: `${COOKIE}=${this.#kept.cookie}` }),
+      ...(this.#kept.altcha && { "X-Altcha-Solution": this.#kept.altcha }),
+    };
+  }
+
+  /**
+   * The live connection: `hear(message)` gets what public/js/core/live.js gets.
+   * A forum without one only gives silence, so look now and then too, while
+   * isOn() is false. watch(id) asks for a post's replies.
+   */
+  listen(hear) {
+    let socket;
+    let timer;
+    let watched = 0;
+    let failures = 0;
+    let isOn = false;
+    let isOver = false;
+    const say = () => { if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ watch: watched })); };
+    const quiet = () => { clearTimeout(timer); timer = setTimeout(() => socket.close(), SILENCE_MS); };
+    const connect = () => {
+      socket = new WebSocket(`${this.site.replace(/^http/, "ws")}/api/live`, { headers: { ...this.#who(), Origin: this.site } });
+      quiet();
+      socket.onopen = say;
+      socket.onmessage = ({ data }) => {
+        quiet();
+        let message;
+        try { message = JSON.parse(data); } catch { return; }
+        if (message?.t === "hello") { isOn = true; failures = 0; }
+        if (message?.t) hear(message);
+      };
+      socket.onerror = () => {};
+      socket.onclose = () => {
+        clearTimeout(timer);
+        isOn = false;
+        failures += 1;
+        if (!isOver && failures < MOST_FAILURES) timer = setTimeout(connect, FIRST_RETRY_MS * 4 ** failures);
+      };
+    };
+    connect();
+    return {
+      isOn: () => isOn,
+      watch: (id) => { watched = id; say(); },
+      stop: () => { isOver = true; clearTimeout(timer); socket.close(); },
+    };
   }
 
   async #once(request, key) {
@@ -89,9 +146,7 @@ export class Forum {
       reply = await fetch(url, {
         method: request.method, body, redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS),
         headers: {
-          Accept: request.accept ?? "application/json", "X-Wempo-Client": this.client, "User-Agent": `wempos-forum-cli (${this.client})`, ...headers,
-          ...(this.#kept.cookie && { Cookie: `${COOKIE}=${this.#kept.cookie}` }),
-          ...(this.#kept.altcha && { "X-Altcha-Solution": this.#kept.altcha }),
+          Accept: request.accept ?? "application/json", ...this.#who(), ...headers,
           ...(isWrite && { Origin: this.site, "X-CSRF-Token": this.#kept.csrf ?? "", "Idempotency-Key": key }),
         },
       });
@@ -121,14 +176,14 @@ export class Forum {
     const line = cookies.find((cookie) => cookie.startsWith(`${COOKIE}=`));
     if (!line) return;
     const value = line.slice(COOKIE.length + 1).split(";")[0];
-    this.#remember(value && !/;\s*max-age=0\b/i.test(line) ? { cookie: value } : { cookie: undefined, csrf: undefined });
+    this.#remember(value && !/;\s*max-age=0\b/i.test(line) ? { cookie: value } : { cookie: undefined, csrf: undefined, me: undefined });
   }
 
   /** Who's signed in here: { user, unreadNotifications }. Also gets the token that writes need. */
   async session() {
     const { body } = await this.#answered({ method: "GET", path: "/api/session" });
     const { csrfToken, ...session } = body ?? {};
-    if (csrfToken) this.#remember({ csrf: csrfToken });
+    if (csrfToken) this.#remember({ csrf: csrfToken, me: session.user ? String(session.user.id) : undefined });
     return session;
   }
 
@@ -157,6 +212,6 @@ export class Forum {
 
   /** Signs out here, whatever the forum says. */
   forget() {
-    this.#remember({ cookie: undefined, csrf: undefined });
+    this.#remember({ cookie: undefined, csrf: undefined, me: undefined });
   }
 }

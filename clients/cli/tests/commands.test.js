@@ -108,10 +108,12 @@ for (const { typed, sends, says } of JSON.parse(read("requests.json"))) {
   });
 }
 
-for (const { name, answer, spoilers, lines } of JSON.parse(read("answers.json"))) {
-  test(`shows ${name}`, () => assert.deepEqual(makeShow({ now: 1_800_000_000, spoilers })(answer), lines));
+for (const { name, answer, spoilers, me, lines } of JSON.parse(read("answers.json"))) {
+  test(`shows ${name}`, () => assert.deepEqual(makeShow({ now: 1_800_000_000, spoilers, me })(answer), lines));
 }
 
 test("the markdown rules are the forum's own", () => {
   assert.equal(read("../src/markdown-core.js"), read("../../../public/js/shared/markdown-core.js"), "copy public/js/shared/markdown-core.js to clients/cli/src/");
+  const rules = (path) => read(path).split("const DETAILS = ")[1];
+  assert.equal(rules("../src/markup.js"), rules("../../../public/js/text/markup.js"), "copy what's after \"const DETAILS\" in public/js/text/markup.js to clients/cli/src/");
 });

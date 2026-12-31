@@ -252,7 +252,7 @@ impl Forum {
                     .split(';')
                     .any(|part| part.trim().eq_ignore_ascii_case("max-age=0"));
             return if is_gone {
-                self.remember(&[("cookie", None), ("csrf", None)])
+                self.remember(&[("cookie", None), ("csrf", None), ("me", None)])
             } else {
                 self.remember(&[("cookie", Some(value))])
             };
@@ -410,7 +410,8 @@ impl Forum {
             .as_object_mut()
             .and_then(|all| all.shift_remove("csrfToken"))
         {
-            self.remember(&[("csrf", token.as_str())])?;
+            let me = session["user"]["id"].as_i64().map(|id| id.to_string());
+            self.remember(&[("csrf", token.as_str()), ("me", me.as_deref())])?;
         }
         Ok(session)
     }
@@ -441,7 +442,7 @@ impl Forum {
     }
 
     pub fn forget(&self) -> Fine<()> {
-        self.remember(&[("cookie", None), ("csrf", None)])
+        self.remember(&[("cookie", None), ("csrf", None), ("me", None)])
     }
 }
 

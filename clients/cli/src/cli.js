@@ -29,7 +29,9 @@ import { findCommand, plainUsage, readCatalogue, sortInputs } from "./commands.j
 import { Forum, siteOrigin } from "./forum.js";
 import { keepSession, readKept } from "./keep.js";
 import { Oops } from "./oops.js";
-import { cleanText, makeShow, safeJson } from "./show.js";
+import { quoteLine, sharePage } from "./pass-on.js";
+import { makeShow, safeJson } from "./show.js";
+import { cleanText } from "./text.js";
 import { buildRequest, readPost, readValue } from "./values.js";
 
 const HOME = "https://wempos-forum.com";
@@ -62,15 +64,19 @@ export function globalOptions(typed) {
 /** An answer without the token that lets writes through: nobody needs to see it. */
 const withoutToken = (body) => (body?.csrfToken ? Object.fromEntries(Object.entries(body).filter(([key]) => key !== "csrfToken")) : body);
 
-/** Opens a page of the forum in the browser, and says where it is. */
-function openPage(site, path) {
-  const url = new URL(path, site);
-  if (url.origin !== site) throw new Oops("that page isn't on this forum.");
-  say(url.href);
+/** Opens a page in the browser, and says where it is. */
+function openLink(href) {
+  say(href);
   if (!process.stdout.isTTY) return;
   const [program, ...options] = { darwin: ["open"], win32: ["rundll32", "url.dll,FileProtocolHandler"] }[process.platform] ?? ["xdg-open"];
   // No browser here is fine: the address is on the screen.
-  spawn(program, [...options, url.href], { stdio: "ignore", detached: true }).on("error", () => {}).unref();
+  spawn(program, [...options, href], { stdio: "ignore", detached: true }).on("error", () => {}).unref();
+}
+
+function openPage(site, path) {
+  const url = new URL(path, site);
+  if (url.origin !== site) throw new Oops("that page isn't on this forum.");
+  openLink(url.href);
 }
 
 export class Cli {
@@ -81,12 +87,14 @@ export class Cli {
     this.forum = new Forum(site, { kept: readKept()[site], keep: (change) => keepSession(site, change), version });
   }
 
-  show(value) {
-    if (this.options.json) return say(safeJson(value));
-    const isPlain = !process.stdout.isTTY || Boolean(process.env.NO_COLOR);
-    const look = (code) => (isPlain ? undefined : (text) => `\u001b[${code}m${text}\u001b[0m`);
-    const lines = makeShow({ now: nowSeconds(), spoilers: this.options.spoilers, bold: look(1), dim: look(2) })(value);
-    return say(lines.join("\n"));
+  show(value, starter) {
+    return say(this.options.json ? safeJson(value) : this.lines(value, starter).join("\n"));
+  }
+
+  /** An answer as lines. `starter` is the id of who began the post it's under. */
+  lines(value, starter) {
+    const looks = Boolean(process.stdout.isTTY) && !process.env.NO_COLOR;
+    return makeShow({ now: nowSeconds(), spoilers: this.options.spoilers, looks, me: this.forum.me })(value, starter);
   }
 
   async #session() {
@@ -182,7 +190,7 @@ export class Cli {
     const command = findCommand(this.catalogue.commands, typed);
     if (!command) throw new Oops(`there's no "${typed.join(" ")}". see what there is with: help`);
     const raw = sortInputs(command, typed.slice(command.words.length));
-    if (command.method === "SELF") return this.#self(command.words[0], raw);
+    if (command.method === "SELF") return this.#self(command, raw);
     if (command.method === "WEB") return openPage(this.site, command.path);
     const values = await this.#values(command, raw);
     if (command.asksFirst && !this.options.yes && !(await askSure(`${command.help}. sure?`))) return whisper("okay, nothing happened.");
@@ -198,14 +206,14 @@ export class Cli {
     return this.show(withoutToken(reply.body));
   }
 
-  #self(name, raw) {
+  #self(command, raw) {
     const does = {
       signin: () => this.#signIn(raw.username), signout: () => this.#signOut(), help: () => this.#showHelp(raw.words),
-      watch: () => this.#watch(), open: () => openPage(this.site, /^#?\d+$/.test(raw.page ?? "") ? `/posts/${readPost(raw.page, this.site)}` : raw.page ?? "/"),
+      watch: () => this.#watch(raw.post), quote: () => this.#quote(raw), share: () => this.#share(command, raw), open: () => openPage(this.site, /^#?\d+$/.test(raw.page ?? "") ? `/posts/${readPost(raw.page, this.site)}` : raw.page ?? "/"),
       api: () => this.#api(raw), browse: async () => (await import("./browse.js")).browse(this),
       completion: () => say(readFileSync(new URL("../bash/wempos-forum.bash", import.meta.url), "utf8").replace("@COMMANDS@", () => this.catalogue.commands.map(({ usage }) => usage.replaceAll("'", "")).join("\n"))),
     };
-    return does[name]();
+    return does[command.words[0]]();
   }
 
   async #signIn(typedName) {
@@ -258,24 +266,85 @@ export class Cli {
     return this.show(withoutToken(reply.body));
   }
 
-  async #watch() {
+  async #get(path) { return (await this.forum.ask({ method: "GET", path })).body; }
+
+  async #quote({ post: typed, body, part }) {
+    const post = await this.#get(`/api/posts/${readPost(typed, this.site)}`);
+    const start = quoteLine(post, part);
+    const text = body === undefined || body === "-" ? await askLongText("body", { fromPipe: body === "-", start }) : start + body;
+    if (text.trim() === start.trim() || !text.trim()) throw new Oops("nothing was written, so nothing was sent.");
+    const { body: reply } = await this.forum.ask({ method: "POST", path: `/api/posts/${post.parent?.id ?? post.id}/replies`, json: { body: text } });
+    this.show(reply);
+  }
+
+  async #share(command, { post: typed, to, host }) {
+    const id = readPost(typed, this.site);
+    const url = `${this.site}/posts/${id}`;
+    if (to === undefined) {
+      say(url);
+      // OSC 52: the terminal puts it on the clipboard, over ssh too.
+      if (process.stdout.isTTY) process.stdout.write(`\u001b]52;c;${Buffer.from(url).toString("base64")}\u0007`);
+      return;
+    }
+    const place = await readValue(command.args.find(({ name }) => name === "to"), to, {});
+    openLink(sharePage(place, await this.#get(`/api/posts/${id}`), url, host));
+  }
+
+  /** What's new since the last look: notifications, or the replies to one post. */
+  #news(post) {
     let before = 0;
-    whisper("watching. i'll look every two minutes. stop with ctrl+c.");
-    for (;;) {
+    let isFirst = true;
+    const replies = async () => {
+      const { replies: all, author } = await this.#get(`/api/posts/${post}`);
+      const fresh = all.filter(({ id }) => id > before);
+      before = Math.max(before, ...all.map(({ id }) => id));
+      return isFirst ? [] : fresh.map((reply) => [reply, author?.id]);
+    };
+    const notifications = async () => {
+      const { user, unreadNotifications: unread = 0 } = await this.forum.session();
+      if (!user) throw new Oops("sign in first: signin", { status: 401 });
+      const count = unread - before;
+      before = unread;
+      if (count <= 0) return [];
+      const { notifications: all } = await this.#get("/api/me/notifications");
+      return [[all.filter(({ read }) => !read).slice(0, count)]];
+    };
+    return async () => {
+      const found = await (post ? replies() : notifications());
+      isFirst = false;
+      return found;
+    };
+  }
+
+  async #watch(typed) {
+    const post = typed && readPost(typed, this.site);
+    const news = this.#news(post);
+    let wake = () => {};
+    let isDue = false;
+    whisper(`watching${post ? ` #${post}` : ""}. stop with ctrl+c.`);
+    const look = async () => {
       try {
-        const { user, unreadNotifications: unread = 0 } = await this.forum.session();
-        if (!user) throw new Oops("sign in first: signin", { status: 401 });
-        if (unread > before) {
-          const { notifications } = (await this.forum.ask({ method: "GET", path: "/api/me/notifications" })).body;
-          if (process.stdout.isTTY) process.stdout.write("\u0007");
-          this.show(notifications.filter(({ read }) => !read).slice(0, unread - before));
-        }
-        before = unread;
+        const found = await news();
+        if (found.length && process.stdout.isTTY) process.stdout.write("\u0007");
+        for (const [value, starter] of found) this.show(value, starter);
       } catch (error) {
         if (!(error instanceof Oops) || (error.status >= 400 && error.status < 429)) throw error;
         whisper(cleanText(error.message));
       }
-      await new Promise((resolve) => { setTimeout(resolve, WATCH_MS); });
+    };
+    await look();
+    const live = this.forum.listen(({ t }) => { if (["hello", post ? "reply" : "unread"].includes(t)) { isDue = true; wake(); } });
+    if (post) live.watch(post);
+    try {
+      for (;;) {
+        if (!isDue) await new Promise((resolve) => { wake = resolve; setTimeout(resolve, WATCH_MS); });
+        // With the live connection the forum says when, so there's no need to ask.
+        if (!isDue && live.isOn()) continue;
+        isDue = false;
+        await look();
+      }
+    } finally {
+      live.stop();
     }
   }
 }
