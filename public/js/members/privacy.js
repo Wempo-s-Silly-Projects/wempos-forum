@@ -20,7 +20,7 @@
 
 // Who sees what of you: the who's-online list, your profile and your invite link.
 import { api } from "../core/api.js";
-import { el, panel } from "../core/dom.js";
+import { el, heading, panel } from "../core/dom.js";
 import { t } from "../core/i18n.js";
 import { moduleOptedIn, setting } from "../core/site.js";
 import { actionButton } from "./bits.js";
@@ -100,6 +100,32 @@ export async function fediversePanel() {
   const node = panel({ icon: "globe", text: t("outside.me.title") }, t("outside.me.note"), el("label", {}, box, " ", el("span", { text: t("outside.me.toggle") })), status);
   node.classList.add("fediverse-panel");
   return node;
+}
+
+/** Once, on top of the page: yes is already ticked, but nothing goes out before they answer. */
+export function showFediverseAsk() {
+  if (document.querySelector(".fediverse-ask")) return;
+  const title = heading({ icon: "globe", text: t("outside.ask.title") }, 2);
+  title.id = "fediverse-ask-title";
+  const box = el("input", { type: "checkbox", checked: true });
+  const said = el("p", { role: "status" });
+  const answer = (choose) => async () => {
+    const yes = choose();
+    for (const button of buttons) button.disabled = true;
+    said.textContent = "";
+    try {
+      await api(FEDIVERSE, { method: "PUT", body: { optOut: !yes } });
+      said.textContent = t(yes ? "outside.me.in" : "outside.ask.out");
+      form.remove();
+    } catch {
+      said.textContent = t("outside.me.failed");
+      for (const button of buttons) button.disabled = false;
+    }
+  };
+  const choice = (key, icon, choose) => el("button", { type: "button", class: "button button-secondary", icon, text: t(key), on: { click: answer(choose) } });
+  const buttons = [choice("outside.ask.ok", "check", () => box.checked), choice("outside.ask.no", "x", () => false)];
+  const form = el("div", {}, el("p", { text: t("outside.ask.note") }), el("label", {}, box, " ", el("span", { text: t("outside.ask.yes") })), el("div", { class: "form-actions" }, buttons));
+  document.body.prepend(el("section", { class: "fediverse-ask", "aria-labelledby": title.id }, title, form, said));
 }
 
 export function invitePanel(username) {

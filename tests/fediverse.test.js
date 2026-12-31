@@ -742,6 +742,8 @@ test("everybody starts as out, and only what they write after saying yes goes ou
   assert.equal((await l.ann("me/fediverse", "PUT", { optOut: false })).status, 200);
   assert.equal((await ap(l, "/ap/u/" + ANN)).status, 200);
   assert.equal((await ap(l, "/ap/p/100")).status, 404, "written before the yes");
+  l.post(102, ANN, { at: l.row("SELECT updated_at FROM fedi_member_prefs").updated_at });
+  assert.equal((await ap(l, "/ap/p/102")).status, 404, "in the same second: it may well have been written before");
   l.post(101, ANN, { at: NOW + 500 });
   assert.equal((await ap(l, "/ap/p/101")).status, 200);
   const since = l.row("SELECT updated_at FROM fedi_member_prefs").updated_at;
@@ -767,6 +769,71 @@ test("a kid account can't join in and doesn't see outside posts", async (t) => {
   assert.equal((await l.bob("fediverse/remote-posts/" + thread.id)).status, 404);
   assert.equal((await l.bob("me/fediverse", "PUT", { optOut: true })).status, 403);
   assert.equal((await l.bob("me/fediverse")).body.allowed, false, "and the settings page doesn't offer it");
+});
+
+test("a member is asked once, and nothing goes out before they answer", async (t) => {
+  const l = await lab(t);
+  l.run("DELETE FROM fedi_member_prefs");
+  const asked = async (who) => (await l[who]("session")).body.user.askFediverse;
+  await inbox(l, follow);
+  await sweepFediverse(l.env);
+  l.post(100, ANN, { at: NOW - 60 });
+  assert.equal(await asked("ann"), true);
+  await sweepFediverse(l.env);
+  assert.equal(announced(l, "Create").length, 0, "being asked isn't a yes");
+  await l.ann("me/fediverse", "PUT", { optOut: true });
+  assert.equal(await asked("ann"), false, "a no counts as an answer too");
+  assert.equal(await asked("bob"), true);
+  await l.bob("me/fediverse", "PUT", { optOut: false });
+  assert.equal(await asked("bob"), false);
+});
+
+test("nobody is asked while the forum doesn't federate", async (t) => {
+  const off = await lab(t, { on: false });
+  off.run("DELETE FROM fedi_member_prefs");
+  assert.equal((await off.ann("session")).body.user.askFediverse, false);
+  const closed = await lab(t);
+  closed.run("DELETE FROM fedi_member_prefs");
+  closed.setting("setting.login_required", "true");
+  assert.equal((await closed.ann("session")).body.user.askFediverse, false);
+});
+
+test("members of 13 to 17 stay out until the owner lets them decide", async (t) => {
+  for (const bracket of ["13-15", "16-17"]) {
+    const l = await lab(t);
+    l.run("DELETE FROM fedi_member_prefs WHERE user_id = ?", ANN);
+    l.run("UPDATE member_facts SET age_bracket = ? WHERE user_id = ?", bracket, ANN);
+    assert.equal((await l.ann("me/fediverse")).body.allowed, false);
+    assert.equal((await l.ann("session")).body.user.askFediverse, false);
+    assert.equal((await l.ann("me/fediverse", "PUT", { optOut: false })).status, 403);
+    assert.equal((await l.ann("me/fediverse", "PUT", { optOut: true })).status, 200, "a no is always fine");
+    l.run("DELETE FROM fedi_member_prefs WHERE user_id = ?", ANN);
+
+    await inbox(l, follow);
+    await sweepFediverse(l.env);
+    const set = (body) => l.owner("admin/settings", "PUT", { key: "fediverse_teens", ...body });
+    assert.equal((await set({ value: true })).status, 200);
+    assert.equal((await l.ann("session")).body.user.askFediverse, true);
+    l.saidYes(ANN);
+    l.post(100, ANN, { at: NOW - 60 });
+    l.post(101, BOB, { at: NOW - 60, parent: 100 });
+    for (let i = 0; i < 4; i += 1) await sweepFediverse(l.env);
+    assert.equal(announced(l, "Create").length, 2);
+    assert.equal((await set({ reset: true })).status, 200);
+    assert.equal((await ap(l, "/ap/u/" + ANN)).status, 404);
+    for (let i = 0; i < 4; i += 1) await sweepFediverse(l.env);
+    assert.equal(announced(l, "Delete").length, 2, "their post and what hung under it are taken back at once");
+  }
+});
+
+test("without an age on file nobody can say yes", async (t) => {
+  const l = await lab(t);
+  l.post(100, ANN);
+  for (const change of ["UPDATE member_facts SET age_bracket = '' WHERE user_id = ?", "DELETE FROM member_facts WHERE user_id = ?"]) {
+    l.run(change, ANN);
+    assert.equal((await l.ann("me/fediverse")).body.allowed, false);
+    assert.equal((await ap(l, "/ap/p/100")).status, 404);
+  }
 });
 
 const unfollow = (l) => inbox(l, { type: "Undo", object: { id: REMOTE + "/f/1", type: "Follow", actor: ACTOR, object: BOARD } });

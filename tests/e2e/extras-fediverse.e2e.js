@@ -153,6 +153,32 @@ test("a member's posts stay here until they say yes in the settings", async () =
   }
 });
 
+test("a member is asked once on top of the page, with yes already ticked", async () => {
+  for (const [name, press, answer, text] of [["fediask", "outside.ask.ok", false, "outside.me.in"], ["fedikeep", "outside.ask.no", true, "outside.ask.out"]]) {
+    const { person: member } = await freshMember(name);
+    try {
+      await member.run("extras-fediverse-ask", async () => {
+        await member.goto("/");
+        const ask = member.page.locator(".fediverse-ask");
+        await ask.waitFor();
+        assert.equal(await ask.getByRole("checkbox").isChecked(), true);
+        const [ok, no] = await Promise.all(["outside.ask.ok", "outside.ask.no"].map((key) => ask.getByRole("button", { name: say(key), exact: true }).boundingBox()));
+        assert.equal(ok.height, no.height, "no is as easy to press as OK");
+        await member.expectClean("being asked about the fediverse");
+        const sent = member.page.waitForRequest((request) => request.method() === "PUT" && request.url().endsWith("/api/me/fediverse"));
+        await saves(member, "answering", "PUT", /^\/api\/me\/fediverse$/, () => ask.getByRole("button", { name: say(press), exact: true }).click());
+        assert.deepEqual((await sent).postDataJSON(), { optOut: answer });
+        await ask.getByText(say(text)).waitFor();
+        await member.goto("/?settings=account");
+        await member.page.locator(".fediverse-panel").waitFor();
+        assert.equal(await ask.count(), 0, "asked once");
+      });
+    } finally {
+      await member.close();
+    }
+  }
+});
+
 test("blocking a server, and the owner's two clicks to stop for good", async () => {
   const owner = await ownerAtDesk("owner-fediverse-stop");
   try {
