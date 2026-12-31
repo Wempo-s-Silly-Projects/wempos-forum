@@ -25,7 +25,7 @@
 // A Worker counts in memory and adds that to the day's row every FLUSH_EVERY
 // requests or FLUSH_EVERY_MS, so the cut-off is close, not exact. The count
 // belongs to the member, not only the key: a new key doesn't start at zero.
-import { db } from "./db.js";
+import { db, unlessTableMissing } from "./db.js";
 import { secondsUntilUtcMidnight, utcDay } from "./utc-day.js";
 
 export const MEMBER_REQUESTS_PER_DAY = 5_000;
@@ -103,6 +103,6 @@ export async function requestsToday(env, userId, now = Date.now()) {
   return new Map(results.map((row) => [Number(row.key_id), Number(row.requests)]));
 }
 
-/** The daily job. */
-export const pruneKeyUsage = (env, now = Date.now()) =>
-  db(env).prepare("DELETE FROM api_key_usage WHERE day < ?").bind(utcDay(now - KEEP_DAYS * DAY_MS)).run();
+/** The daily job. It runs with the module off too, so also before the table is there. */
+export const pruneKeyUsage = (env, now = Date.now()) => unlessTableMissing("api_key_usage",
+  db(env).prepare("DELETE FROM api_key_usage WHERE day < ?").bind(utcDay(now - KEEP_DAYS * DAY_MS)).run());

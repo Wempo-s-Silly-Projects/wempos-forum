@@ -98,7 +98,8 @@ little loose: a few requests more can get through.
 
 In Settings, under security, a member can give an `https://` address and pick
 what to hear about. At most 2 per member and 12 on the whole forum. Not for kid
-accounts.
+accounts. A new one is off until your address has answered "send a test" with a
+2xx, and you can test one every 10 seconds.
 
 | Event | When | Who can pick it |
 |---|---|---|
@@ -125,10 +126,11 @@ HMAC-SHA256 of `<webhook-id>.<webhook-timestamp>.<body>`, with the part of your
 secret after `whsec_`, decoded from base64, as the key. Check it, and refuse
 calls with an old timestamp. The same `webhook-id` can come more than once.
 
-Answer with a 2xx within 5 seconds. Anything else is tried again after 1, 4, 16,
-64 and 256 minutes. 410 switches the webhook off, and so do 20 failed tries in
+Answer with a 2xx within 5 seconds. Anything else is tried again after 1, 4 and
+16 minutes, but not after 5 failures in a row. 410 switches the webhook off, and so do 20 failed tries in
 a row; "send a test" switches it back on. Redirects aren't followed. A changed
-or reset password deletes your webhooks.
+or reset password, and signing out everywhere else, delete your webhooks and
+your keys.
 
 ## Signing in without a browser
 

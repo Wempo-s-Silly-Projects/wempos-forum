@@ -125,6 +125,28 @@ test("the owner's key is a plain member's: no hidden posts, no desk", async () =
   assert.equal((await key("api-keys", "POST", { name: "more", scopes: ["post"] })).body.code, "key_not_allowed", "a key makes no keys");
 });
 
+test("a staff key counts only the news it can list", async () => {
+  const { keyFor, post, run, owner } = await keyForum();
+  post(1, OWNER);
+  post(2, ANN, { parent: 1 });
+  post(3, ANN, { parent: 1, visibility: "hidden" });
+  for (const id of [2, 3]) run("INSERT INTO notifications (user_id, target_post_id, reply_id, created_at) VALUES (?, 1, ?, ?)", OWNER, id, NOW);
+  const key = await keyFor(OWNER, "unread", "notifications");
+  assert.equal((await owner("me/notifications")).body.notifications.length, 2);
+  assert.equal((await key("me/notifications")).body.notifications.length, 1);
+  assert.deepEqual((await key("key/unread")).body, { unread: 1 });
+});
+
+test("a key doesn't edit somebody else's wiki, its member in the browser does", async () => {
+  const { keyFor, post, admin, ann, switchOn, run } = await keyForum();
+  switchOn("wiki-posts");
+  post(1, BOB);
+  assert.equal((await admin("wiki-posts?post=1", "PUT")).status, 200);
+  assert.equal((await (await keyFor(ANN, "post"))("posts/1", "PATCH", { body: "from a key" })).status, 403);
+  assert.equal(run("SELECT body FROM posts WHERE id = 1")[0].body, "post 1");
+  assert.equal((await ann("posts/1", "PATCH", { body: "by hand" })).status, 200);
+});
+
 test("a key reads what its member reads, not what a guest or somebody else does", async () => {
   const { keyFor, post, run } = await keyForum();
   post(1, BLOCKED);

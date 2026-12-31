@@ -57,8 +57,10 @@ async function signOutOthers(request, env) {
   const [result] = await db(env).batch([
     db(env).prepare("DELETE FROM sessions WHERE user_id = ? AND token_hash != ? RETURNING token_hash").bind(session.user.id, session.tokenHash),
     db(env).prepare("DELETE FROM passkeys WHERE user_id = ?").bind(session.user.id),
+    db(env).prepare("DELETE FROM api_keys WHERE user_id = ?").bind(session.user.id),
     db(env).prepare("DELETE FROM ownership_offers WHERE from_id = ?").bind(session.user.id),
   ]);
+  await removeWebhooksOf(env, session.user.id);
   return json({ signedOut: result?.results?.length ?? 0 }, 200, NO_STORE);
 }
 

@@ -35,6 +35,7 @@ import { db, nowSeconds, rows, wroteRow } from "./core/db.js";
 import { isEditWindowOpen, tooOldToEdit, tryQuietEdit } from "./core/edit-rules.js";
 import { hideRepliesUnderUnreadable } from "./core/holds.js";
 import { HttpError, fail, json, rateLimit, readJson, requireRowChanged } from "./core/http.js";
+import { carriesKey } from "./core/key-access.js";
 import { isReply, postIdFrom, requireViewablePost } from "./core/post-access.js";
 import { jsonBytesFor } from "./core/roles.js";
 import { postById } from "./core/shapers.js";
@@ -84,7 +85,8 @@ async function edit(request, env, ctx, idText) {
   const post = await findPost(env, user, idText);
   const postId = Number(post.id);
   const isAuthor = Number(post.author_id) === user.id;
-  const asWiki = await canEditAsWiki(env, request, post, user);
+  // An API key is for the member's own posts, as docs/api.md says.
+  const asWiki = !carriesKey(request) && await canEditAsWiki(env, request, post, user);
   if (!isAuthor && !asWiki) await refuseStranger(env, user, post, "only_author_edit");
   if (!asWiki && !(await isEditWindowOpen(env, request, post.created_at))) throw tooOldToEdit();
   const { body, flagged } = await readPostText(env, request, user, await readJson(request, jsonBytesFor(user.role)));

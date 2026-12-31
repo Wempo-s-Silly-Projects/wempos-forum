@@ -38,9 +38,11 @@ import { MAX_FAILURES, broken, countKilledTick, isUploaded, runnableJob, saveJob
 import { fixLinksPage } from "./links.js";
 import { nodebbTick } from "./nodebb/tick.js";
 import { oldForumPictures, uploadedTick } from "./staged.js";
+import { RETRY_REQUESTS, WEBHOOKS_MODULE } from "../webhook-calls.js";
 
 /** Of the 50 a Worker run gets: some stay free for the rest of the minute's jobs. */
 const REQUESTS_PER_TICK = 45;
+const requestsLeft = async (env) => REQUESTS_PER_TICK - ((await isModuleOn(env, WEBHOOKS_MODULE)) ? RETRY_REQUESTS : 0);
 const LINK_PAGES_PER_TICK = 5;
 const POSTS_PER_LINK_PAGE = 100;
 /** Changing a post's text: its row and that row's indexes. */
@@ -115,7 +117,7 @@ export async function runImportTick(env, nowMs = Date.now(), deps = {}) {
   const job = await countKilledTick(database, found);
   const tick = {
     env, db: database, job, nowMs, stopped: false, budgetHit: false, scannerDown: false,
-    requests: { used: 0, cap: deps.requestCap ?? REQUESTS_PER_TICK },
+    requests: { used: 0, cap: deps.requestCap ?? await requestsLeft(env) },
     fetch: deps.fetch ?? ((url, init) => fetch(url, init)),
     sleep: deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))),
     forumUrl: configuredOrigin(env.SITE_ORIGIN) || "https://wempos-forum.com",

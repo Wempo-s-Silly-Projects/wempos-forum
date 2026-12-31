@@ -23,8 +23,9 @@
 //
 // The call goes out right after the write, once the member has their answer.
 // When it doesn't arrive it's kept, and tried again by the minute job: after
-// 1, 4, 16, 64 and 256 minutes, then never. An address that keeps failing is
-// switched off.
+// 1, 4 and 16 minutes, then never. An address that keeps failing is switched
+// off, and one that never answered a test isn't on yet: the forum doesn't call
+// a stranger's site because a member typed it in.
 //
 // A call holds ids, a board, a name and a time, never the words of a post, so
 // a post that is hidden or edited later was never handed out. Whether the
@@ -37,13 +38,16 @@
 // picks the address, so it goes through the same checks as a link preview, and
 // a redirect is a failure.
 //
-// The free plan allows 50 outgoing requests per run. One call can take three
-// (two to look the name up), so MOST_WEBHOOKS calls and MOST_SENDS phone
-// notifications (push.js) fit together.
+// The free plan allows 50 outgoing requests per run, six at a time. One call can
+// take three (two at once to look the name up), so MOST_WEBHOOKS calls and
+// MOST_SENDS phone notifications (push.js) fit together, and they go AT_ONCE at
+// a time: a slow address must not use up the time of the one behind it. In the
+// minute job the import tool wants most of the 50, so MOST_RETRIES is small.
+// Every failure is a few rows of the day's 100,000, so few tries are kept.
 import { inBackground } from "./core/background.js";
 import { GENERAL_BOARD } from "./core/boards.js";
 import { hmacBase64, webhookKey } from "./core/webhook-secret.js";
-import { db, isoTime, nowSeconds, rows } from "./core/db.js";
+import { db, isoTime, nowSeconds, rows, unlessTableMissing, wroteRow } from "./core/db.js";
 import { MEMBER_APPROVAL_MODULE } from "./core/auth.js";
 import { isModuleOn } from "./core/modules.js";
 import { unlistedFilterSql } from "./core/post-flags.js";
@@ -56,9 +60,16 @@ import { mutedKindSql, mutedThreadSql } from "./notifications.js";
 export const WEBHOOKS_MODULE = "webhooks";
 /** On the whole forum. */
 export const MOST_WEBHOOKS = 12;
-export const MOST_ATTEMPTS = 6;
+export const MOST_ATTEMPTS = 4;
+export const MOST_RETRIES = 3;
+/** What those can ask of the minute's 50 (api/import/tick.js leaves them). */
+export const RETRY_REQUESTS = MOST_RETRIES * 3;
+const AT_ONCE = 3;
 export const OFF_AFTER_FAILURES = 20;
-const MOST_WAITING = 100;
+const MOST_WAITING = 10;
+/** So many failures in a row and an address gets no second tries, only new calls. */
+const NO_RETRY_AFTER = 5;
+const PING_EVERY_SECONDS = 10;
 const TIMEOUT_MS = 5000;
 const NOTE_EVERY_SECONDS = 600;
 const GONE = 410;
@@ -121,7 +132,7 @@ function afterCall(database, hook, status, now) {
 
 const keepForLater = (database, { hook, type, subject }, now) => database.prepare(
   "INSERT OR IGNORE INTO webhook_calls (webhook_id, type, subject_id, attempts, next_at) SELECT id, ?2, ?3, 1, ?4 FROM webhooks " +
-    `WHERE id = ?1 AND off_at IS NULL AND (SELECT COUNT(*) FROM webhook_calls WHERE webhook_id = ?1) < ${MOST_WAITING}`,
+    `WHERE id = ?1 AND off_at IS NULL AND failures < ${NO_RETRY_AFTER} AND (SELECT COUNT(*) FROM webhook_calls WHERE webhook_id = ?1) < ${MOST_WAITING}`,
 ).bind(hook.id, type, subject, now + 60);
 
 // The same for every try, so whoever gets a call twice can tell.
@@ -129,14 +140,31 @@ const messageId = ({ hook, type, subject }) => `msg_${hook.id}_${type.replace(/[
 
 const sendOne = (env, item) => call(env, item.hook, { id: messageId(item), type: item.type.split(":")[0], at: item.at, data: item.data });
 
-/** Tells one address that it works. A 2xx also switches it back on. */
+/** Sends all of them, a few at a time, and answers their statuses. */
+async function sendAll(env, items) {
+  const statuses = [];
+  for (let from = 0; from < items.length; from += AT_ONCE) {
+    statuses.push(...await Promise.all(items.slice(from, from + AT_ONCE).map((item) => sendOne(env, item))));
+  }
+  return statuses;
+}
+
+// Only what is on counts, so nobody can keep a place with an address that's dead.
+const HAS_ROOM = `(SELECT COUNT(*) FROM webhooks o WHERE o.off_at IS NULL AND o.id <> ?1 AND NOT ${ACTIVE_BAN_SQL("o.user_id")}) < ${MOST_WEBHOOKS}`;
+
+/**
+ * Tells one address that it works. A 2xx switches it on, when the forum has
+ * room for one more. Null: it was tested a moment ago.
+ */
 export async function sendPing(env, hook) {
   const now = nowSeconds();
+  const taken = await db(env).prepare("UPDATE webhooks SET last_sent_at = ?1 WHERE id = ?2 AND (last_sent_at IS NULL OR last_sent_at <= ?1 - ?3)")
+    .bind(now, hook.id, PING_EVERY_SECONDS).run();
+  if (!wroteRow(taken)) return null;
   const status = await call(env, hook, { id: `msg_${hook.id}_ping_${now}`, type: PING, at: now, data: {} });
-  if (arrived(status)) {
-    await db(env).prepare("UPDATE webhooks SET failures = 0, off_at = NULL, last_status = ?, last_sent_at = ? WHERE id = ?").bind(status, now, hook.id).run();
-  }
-  return { ok: arrived(status), status };
+  if (!arrived(status)) return { ok: false, status, isFull: false };
+  const on = await db(env).prepare(`UPDATE webhooks SET failures = 0, off_at = NULL, last_status = ?2 WHERE id = ?1 AND ${HAS_ROOM}`).bind(hook.id, status).run();
+  return { ok: true, status, isFull: !wroteRow(on) };
 }
 
 // ---- who hears about what ------------------------------------------------------------
@@ -187,10 +215,7 @@ async function callsAbout(env, { type, subject, hookId = null }) {
 }
 
 // The code can be live before its tables are.
-const isTableMissing = (error) => /no such table: (?:main\.)?webhook/.test(String(error?.message ?? error));
-const unlessMissing = (work) => work.catch((error) => {
-  if (!isTableMissing(error)) throw error;
-});
+const unlessMissing = (work) => unlessTableMissing("webhook", work);
 
 async function sendNew(env, request, subject) {
   if (!(await isModuleOn(env, WEBHOOKS_MODULE, request))) return;
@@ -198,7 +223,7 @@ async function sendNew(env, request, subject) {
   // the first MOST_WEBHOOKS go out now and the rest with the next minute.
   const calls = await callsAbout(env, subject);
   const now = nowSeconds();
-  const statuses = await Promise.all(calls.slice(0, MOST_WEBHOOKS).map((item) => sendOne(env, item)));
+  const statuses = await sendAll(env, calls.slice(0, MOST_WEBHOOKS));
   const database = db(env);
   const left = calls.flatMap((item, index) => {
     if (index >= MOST_WEBHOOKS) return [keepForLater(database, item, now - 60)];
@@ -221,7 +246,7 @@ export const callAboutProfileReport = (env, request, ctx, reportId) => tell(env,
 // Taking a call counts the try and sets the next one, so a run that dies, or
 // two at once, can't send it again right away.
 const TAKE_SQL = "UPDATE webhook_calls SET attempts = attempts + 1, next_at = ?1 + 60 * (1 << (2 * attempts)) WHERE (webhook_id, type, subject_id) IN " +
-  `(SELECT webhook_id, type, subject_id FROM webhook_calls WHERE next_at <= ?1 ORDER BY next_at LIMIT ${MOST_WEBHOOKS}) ` +
+  `(SELECT webhook_id, type, subject_id FROM webhook_calls WHERE next_at <= ?1 ORDER BY next_at LIMIT ${MOST_RETRIES}) ` +
   "RETURNING webhook_id, type, subject_id, attempts";
 const DROP_SQL = "DELETE FROM webhook_calls WHERE webhook_id = ? AND type = ? AND subject_id = ?";
 

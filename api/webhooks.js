@@ -24,7 +24,9 @@
 //   GET    /api/webhooks           { webhooks, max, events }
 //   POST   /api/webhooks           { url, events } -> 201 { id, secret }, the only time the secret shows
 //   DELETE /api/webhooks/:id
-//   POST   /api/webhooks/:id/test  sends a "ping" now -> { ok, status }; one that arrives switches it back on
+//   POST   /api/webhooks/:id/test  sends a "ping" now -> { ok, status }; one that arrives switches it on
+//
+// A new one is off until its address has answered a test.
 import { assertStaffTwoFactor, requireSignedInRead, requireUser } from "./core/auth.js";
 import { randomToken } from "./core/crypto.js";
 import { db, isoTime, nowSeconds, rows, wroteRow } from "./core/db.js";
@@ -92,12 +94,12 @@ async function create(request, env) {
   const events = readEvents(sentEvents, eventsFor(user));
   const url = await readAddress(request, env, sentUrl);
   const salt = randomToken(32);
-  // The limits are in the statement, so two tabs can't both take the last place.
+  // The limit is in the statement, so two tabs can't both take the last place.
   const made = await db(env).prepare(
-    "INSERT INTO webhooks (user_id, url, events, salt, created_at) SELECT ?1, ?2, ?3, ?4, ?5 " +
-      `WHERE (SELECT COUNT(*) FROM webhooks WHERE user_id = ?1) < ${MOST_PER_MEMBER} AND (SELECT COUNT(*) FROM webhooks) < ${MOST_WEBHOOKS} RETURNING id`,
+    "INSERT INTO webhooks (user_id, url, events, salt, created_at, off_at) SELECT ?1, ?2, ?3, ?4, ?5, ?5 " +
+      `WHERE (SELECT COUNT(*) FROM webhooks WHERE user_id = ?1) < ${MOST_PER_MEMBER} RETURNING id`,
   ).bind(user.id, url, events.join(","), salt, nowSeconds()).first();
-  if (!made) throw new HttpError(409, `there's no room for another webhook. you can have ${MOST_PER_MEMBER}, and the whole forum ${MOST_WEBHOOKS}.`);
+  if (!made) throw new HttpError(409, `you can have ${MOST_PER_MEMBER} webhooks. delete one first.`);
   return json({ id: Number(made.id), secret: await webhookSecret(env, salt) }, 201, NO_STORE);
 }
 
@@ -114,7 +116,10 @@ async function test(request, env, ctx, id) {
   await rateLimit(request, env, "link-preview", String(user.id));
   const hook = await db(env).prepare("SELECT id, url, salt FROM webhooks WHERE id = ? AND user_id = ?").bind(Number(id), user.id).first();
   if (!hook) fail(404, "not_found");
-  return json(await sendPing(env, hook));
+  const answer = await sendPing(env, hook);
+  if (!answer) throw new HttpError(429, "that one was called a moment ago. wait 10 seconds and test it again.", { headers: { "Retry-After": "10" } });
+  if (answer.isFull) throw new HttpError(409, `it arrived, but the forum already calls ${MOST_WEBHOOKS} addresses and that's the most it can. it stays off for now.`);
+  return json({ ok: answer.ok, status: answer.status });
 }
 
 export const handleWebhookRoutes = routesFrom([

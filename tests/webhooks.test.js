@@ -23,8 +23,9 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
-import { MOST_ATTEMPTS, MOST_WEBHOOKS, OFF_AFTER_FAILURES, retryWebhooks } from "../api/webhook-calls.js";
+import { MOST_ATTEMPTS, MOST_WEBHOOKS, MOST_RETRIES, OFF_AFTER_FAILURES, retryWebhooks } from "../api/webhook-calls.js";
 import { EVENTS } from "../api/public-api/operations.js";
+import { pruneKeyUsage } from "../api/core/key-usage.js";
 import { problems } from "./helpers/contract.js";
 import { ADMIN, ANN, BANNED, BLOCKED, BOB, NOW, OWNER, forum } from "./helpers/forum.js";
 
@@ -53,7 +54,17 @@ async function hookForum() {
     if (net.status === 0) throw new TypeError("no answer");
     return new Response(net.status === 204 ? null : "thanks", { status: net.status });
   };
-  const hook = async (ask, events = EVERYTHING, url = HOOK_URL) => (await ask("webhooks", "POST", { url, events })).body;
+  /** Adds one and tests it, which switches it on. */
+  const hook = async (ask, events = EVERYTHING, url = HOOK_URL) => {
+    const { body } = await ask("webhooks", "POST", { url, events });
+    const { status } = net;
+    net.status = 200;
+    assert.deepEqual((await ask(`webhooks/${body.id}/test`, "POST")).body, { ok: true, status: 200 });
+    Object.assign(net, { status, looked: 0 });
+    got.length = 0;
+    small.run("UPDATE webhooks SET last_sent_at = last_sent_at - 60");
+    return body;
+  };
   const types = () => got.map(({ body }) => body.type);
   return { ...small, got, net, hook, types };
 }
@@ -173,6 +184,7 @@ test("a call is given up after its last try, and a dead address is switched off"
   await bob("posts", "POST", { body: "three" });
   assert.equal(got.length, 0);
   net.status = 200;
+  run("UPDATE webhooks SET last_sent_at = 1");
   assert.deepEqual((await ann(`webhooks/${id}/test`, "POST")).body, { ok: true, status: 200 });
   assert.equal(got[0].body.type, "ping");
   assert.equal((await ann("webhooks")).body.webhooks[0].isOff, false, "a ping that arrives switches it back on");
@@ -229,7 +241,7 @@ test("an address that starts pointing inside gets nothing", async () => {
 });
 
 test("two each, a limit for everybody, and only your own", async () => {
-  const { ann, bob, hook, run } = await hookForum();
+  const { ann, bob, hook } = await hookForum();
   const { id } = await hook(ann);
   await hook(ann);
   assert.equal((await ann("webhooks", "POST", { url: HOOK_URL, events: EVERYTHING })).status, 409);
@@ -239,8 +251,69 @@ test("two each, a limit for everybody, and only your own", async () => {
   const mine = (await ann("webhooks")).body.webhooks;
   assert.ok(!JSON.stringify(mine).includes("whsec") && !("salt" in mine[0]));
   assert.equal((await ann(`webhooks/${id}`, "DELETE")).status, 200);
-  for (let n = 1; n < MOST_WEBHOOKS; n += 1) run("INSERT INTO webhooks (user_id, url, events, salt, created_at) VALUES (?, ?, 'x', 's', 1)", OWNER, HOOK_URL);
-  assert.equal((await bob("webhooks", "POST", { url: HOOK_URL, events: EVERYTHING })).status, 409, "the forum is full");
+});
+
+test("a new webhook hears nothing until its address answered a test, and tests have a pause", async () => {
+  const { ann, bob, got, net, run } = await hookForum();
+  const { body: { id } } = await ann("webhooks", "POST", { url: HOOK_URL, events: EVERYTHING });
+  assert.equal((await ann("webhooks")).body.webhooks[0].isOff, true);
+  await bob("posts", "POST", { body: "one" });
+  assert.equal(got.length, 0);
+  net.status = 404;
+  assert.deepEqual((await ann(`webhooks/${id}/test`, "POST")).body, { ok: false, status: 404 });
+  assert.equal((await ann("webhooks")).body.webhooks[0].isOff, true, "somebody else's site doesn't say yes");
+  net.status = 200;
+  const tooSoon = await ann(`webhooks/${id}/test`, "POST");
+  assert.equal(tooSoon.status, 429);
+  assert.equal(got.length, 1);
+  run("UPDATE webhooks SET last_sent_at = last_sent_at - 60");
+  assert.equal((await ann(`webhooks/${id}/test`, "POST")).body.ok, true);
+  got.length = 0;
+  await bob("posts", "POST", { body: "two" });
+  assert.equal(got.length, 1);
+});
+
+test("only webhooks that work take one of the forum's places", async () => {
+  const { ann, bob, hook, run } = await hookForum();
+  for (let n = 0; n < MOST_WEBHOOKS; n += 1) run("INSERT INTO webhooks (user_id, url, events, salt, created_at) VALUES (?, ?, 'x', 's', 1)", OWNER, HOOK_URL);
+  const { body: { id } } = await bob("webhooks", "POST", { url: HOOK_URL, events: EVERYTHING });
+  assert.equal((await bob(`webhooks/${id}/test`, "POST")).status, 409, "the forum is full");
+  assert.equal((await bob("webhooks")).body.webhooks[0].isOff, true);
+  run("UPDATE webhooks SET off_at = 1 WHERE id = 1");
+  await hook(ann);
+  run("UPDATE webhooks SET last_sent_at = 1");
+  assert.equal((await bob(`webhooks/${id}/test`, "POST")).status, 409, "Ann got that place");
+  run("INSERT INTO bans (user_id, reason, created_at) VALUES (?, 'x', 1)", OWNER);
+  run("UPDATE webhooks SET last_sent_at = 1");
+  assert.equal((await bob(`webhooks/${id}/test`, "POST")).status, 200, "a banned member's don't count");
+});
+
+test("a slow address doesn't hold up the others: a few at a time, each with its own five seconds", async () => {
+  const { env, bob, run } = await hookForum();
+  for (let n = 0; n < MOST_WEBHOOKS; n += 1) run("INSERT INTO webhooks (user_id, url, events, salt, created_at) VALUES (?, ?, ?, 's', 1)", ANN, HOOK_URL, "post.created");
+  const send = env.WEBHOOK_FETCH;
+  const open = { now: 0, most: 0 };
+  env.WEBHOOK_FETCH = async (...sent) => {
+    open.now += 1;
+    open.most = Math.max(open.most, open.now);
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    open.now -= 1;
+    return send(...sent);
+  };
+  await bob("posts", "POST", { body: "one" });
+  assert.equal(open.most, 6, "a Worker has six connections, and the seventh waits");
+});
+
+test("failing costs little: few second tries at once, few kept, none for an address that keeps failing", async () => {
+  const { env, ann, bob, hook, got, net, run } = await hookForum();
+  await hook(ann);
+  net.status = 500;
+  for (let n = 0; n < 6; n += 1) await bob("posts", "POST", { body: `post ${n}` });
+  assert.equal(run("SELECT COUNT(*) AS n FROM webhook_calls")[0].n, 4, "from the fifth failure on nothing is kept");
+  hurry(run);
+  got.length = 0;
+  await retryWebhooks(env);
+  assert.equal(got.length, MOST_RETRIES);
 });
 
 test("never more outgoing requests than a run may make", async () => {
@@ -266,6 +339,8 @@ test("off, or without its tables, nothing happens and nothing breaks", async () 
   forgetOwnerConfig();
   run("DROP TABLE webhook_calls");
   run("DROP TABLE webhooks");
+  run("DROP TABLE api_key_usage");
+  await pruneKeyUsage(env);
   assert.equal((await bob("posts", "POST", { body: "two" })).status, 201);
   await retryWebhooks(env);
 });

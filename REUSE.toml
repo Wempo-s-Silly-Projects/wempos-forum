@@ -60,6 +60,7 @@ path = [
   "docs/**",
   "handover/**/*.md",
   "handover/*.txt",
+  "clients/bot/README.md",
   "*.md",
 ]
 precedence = "aggregate"

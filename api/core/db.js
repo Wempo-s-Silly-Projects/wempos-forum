@@ -122,6 +122,11 @@ export function wroteRow(result) {
   return Number(result?.meta?.changes) >= 1;
 }
 
+/** For code that can be live before its migration: the work, or undefined while a table whose name starts like that is missing. */
+export const unlessTableMissing = (name, work) => work.catch((error) => {
+  if (!String(error?.message ?? error).replace("main.", "").includes(`no such table: ${name}`)) throw error;
+});
+
 /** A Unix timestamp in seconds. */
 export function nowSeconds() {
   return Math.floor(Date.now() / 1000);
