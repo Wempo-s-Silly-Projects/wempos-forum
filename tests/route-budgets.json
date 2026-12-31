@@ -2270,6 +2270,9 @@
         }
       }
     },
+    "/api/me/line-key": {
+      "path": "/api/me/line-key"
+    },
     "/api/me/notification-prefs": {
       "path": "/api/me/notification-prefs",
       "budget": {

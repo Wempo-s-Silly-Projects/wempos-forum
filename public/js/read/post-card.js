@@ -278,6 +278,7 @@ export function postCard(post, { viewer = null, menu = true, threadId = null } =
   if (threadId) card.id = `reply-${post.id}`;
   // What was typed, for the editor: the text on the page can't be turned back into it.
   card.postBody = String(post.body ?? "");
+  card.postEditedAt = post.editedAt ?? null;
   if (post.author?.profileAccent) card.style.setProperty("--profile-accent", post.author.profileAccent);
   if (menu) addMenu(card);
   // A folded post keeps its text one box further in. Without it the post stays as it was written.

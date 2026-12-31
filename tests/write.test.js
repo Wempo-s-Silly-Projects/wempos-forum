@@ -32,7 +32,6 @@ import { bestMatches, mentionAt } from "../public/js/write/mentions.js";
 import { repeated } from "../public/js/write/poll.js";
 import { quoteLine } from "../public/js/write/quotes.js";
 import { linkTarget } from "../public/js/write/rich-paste.js";
-import { signature } from "../public/js/write/send.js";
 import { emojiModule, readSource } from "../scripts/emoji-data.js";
 import { SPOILER_MASK } from "../public/js/shared/markdown-core.js";
 
@@ -103,13 +102,6 @@ test("a paste is only changed when something in it is formatted", () => {
   assert.equal(formattedHtml(clipboard(`<b>${"x".repeat(200_000)}</b>`)), null);
   assert.equal(linkTarget("https://example.com/a b(c)"), "https://example.com/a%20b%28c%29");
   for (const bad of ["javascript:alert(1)", "//example.com", "data:text/html,hi", "#top", null]) assert.equal(linkTarget(bad), null, String(bad));
-});
-
-test("the same post keeps its key, a changed one doesn't", () => {
-  const picture = { name: "a.png", size: 5, type: "image/png", lastModified: 1 };
-  const post = { body: "hi", board: "general", files: [picture], gifs: [] };
-  assert.equal(signature(post), signature({ ...post, files: [{ ...picture }] }));
-  for (const change of [{ body: "ho" }, { board: "help" }, { targetId: 4 }, { files: [] }, { gifs: ["x"] }]) assert.notEqual(signature(post), signature({ ...post, ...change }));
 });
 
 test("the emoji list is what Unicode's file says", () => {

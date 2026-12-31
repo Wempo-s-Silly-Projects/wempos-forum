@@ -200,7 +200,7 @@ test("a reply that waited: a clear no stays to be thrown away, and one that was 
     await back();
     await eventually("it was tried", async () => tries > 0);
     await page.locator("#before-it-was-tried").waitFor({ state: "detached" });
-    assert.equal(await status.textContent(), say("offline.waitingToSend"));
+    assert.equal(await status.textContent(), say("offline.stillWaiting", { reason: "busy" }));
     me.allow({ method: "POST", path, status: 423 });
     answers((route) => route.fulfill({ status: 423, json: { error: "this post is locked." } }));
     // Nothing starts while the page is still sending, so it's told again until it did.
@@ -208,6 +208,7 @@ test("a reply that waited: a clear no stays to be thrown away, and one that was 
     await page.reload();
     await waiting.waitFor();
     assert.equal(await waiting.locator(".pending-reply-body").textContent(), "first words");
+    page.once("dialog", (dialog) => dialog.accept());
     await waiting.getByRole("button", { name: say("offline.discard") }).click();
     await waiting.waitFor({ state: "detached" });
     await page.reload();

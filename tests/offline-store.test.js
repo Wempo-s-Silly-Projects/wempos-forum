@@ -18,27 +18,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// What a member can read without a line, and the replies that wait: only their
-// own, never a hidden post, and nothing is sent twice.
+// What a member can read without a line: only their own, never a hidden post.
+// What waits to be sent is in tests/outbox.test.js.
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import {
   KEPT_MS, MOST_REPLIES, MOST_THREADS, currentOwner, forgetAuthor, forgetOffline, ownerName, recheckThreads, saveThread, savedThread, savedThreads, setOwner, useStores,
 } from "../public/js/core/offline-store.js";
-import { discardReply, isNetworkFailure, queueReply, sendWaiting, waitingReplies } from "../public/js/core/outbox.js";
+import { isNetworkFailure, waiting, writeDown } from "../public/js/core/outbox.js";
+import { memory } from "./helpers/device.js";
 
-function memory() {
-  const kept = new Map();
-  return {
-    kept,
-    get: async (key) => structuredClone(kept.get(key)),
-    all: async () => [...kept.values()].map((value) => structuredClone(value)),
-    set: async (key, value) => { kept.set(key, structuredClone(value)); },
-    remove: async (key) => { kept.delete(key); },
-    clear: async () => kept.clear(),
-  };
-}
-const broken = () => Object.fromEntries(["get", "all", "set", "remove", "clear"].map((name) => [name, async () => { throw new Error("blocked"); }]));
+const broken = () => Object.fromEntries(["get", "all", "keys", "set", "swap", "remove", "clear"].map((name) => [name, async () => { throw new Error("blocked"); }]));
 
 const NOW = 1_800_000_000_000;
 const post = (id, replies = [], more = {}) => ({ id, body: `post ${id}`, visibility: "public", author: { id: 7 }, replies, ...more });
@@ -47,7 +37,7 @@ const replyIds = async (id) => (await savedThread(id, NOW))?.post.replies.map((o
 
 let stores;
 beforeEach(async () => {
-  stores = { threads: memory(), outbox: memory() };
+  stores = { threads: memory(), outbox: memory(), pictures: memory(), before: memory() };
   useStores(stores);
   await setOwner(1);
 });
@@ -82,11 +72,8 @@ test("the newest ones stay, for two weeks", async () => {
 });
 
 test("somebody else, a guest or signing out: everything goes", async () => {
-  const fill = async () => {
-    await saveThread(post(5), NOW);
-    await queueReply({ threadId: 5, targetId: 5, body: "hi", key: "k1" }, NOW);
-  };
-  const isEmpty = () => [...stores.threads.kept.keys()].filter((key) => key !== "meta:owner").length + stores.outbox.kept.size === 0;
+  const fill = () => saveThread(post(5), NOW);
+  const isEmpty = () => [...stores.threads.kept.keys()].every((key) => key === "meta:owner");
   await fill();
   await setOwner(1);
   assert.ok(!isEmpty(), "the same member keeps them");
@@ -140,84 +127,19 @@ test("the forum says what may stay", async () => {
 });
 
 test("without a database nothing is kept and nothing breaks", async () => {
-  useStores({ threads: broken(), outbox: broken() });
+  useStores({ threads: broken(), outbox: broken(), pictures: broken(), before: broken() });
   await setOwner(1);
   await saveThread(post(5), NOW);
   assert.deepEqual(await savedThreads(NOW), []);
-  assert.deepEqual(await waitingReplies(5), []);
-  await assert.rejects(queueReply({ threadId: 5, targetId: 5, body: "hi", key: "k1" }));
+  assert.deepEqual(await waiting(), []);
+  await assert.rejects(writeDown({ kind: "reply", target: 5, threadId: 5, body: "hi", gifs: [] }));
   await forgetOffline();
-});
-
-// ---- Replies that wait
-
-const queue = (number, threadId = 5) => queueReply({ threadId, targetId: threadId, body: `reply ${number}`, key: `k${number}` }, NOW + number);
-const refusal = (status, message = "no") => Object.assign(new Error(message), { status });
-const bodies = (items) => items.map(({ body }) => body);
-
-/** Like the real one: a key it knows gets the reply it already made. */
-function server() {
-  const made = new Map();
-  return { made, take: async ({ key, body }) => { made.set(key, body); } };
-}
-
-test("a reply waits in its own thread, then goes out once", async () => {
-  await queue(1);
-  await queue(2, 6);
-  assert.deepEqual(bodies(await waitingReplies(5)), ["reply 1"]);
-  const forum = server();
-  assert.deepEqual(bodies(await sendWaiting(forum.take)), ["reply 1", "reply 2"]);
-  assert.deepEqual(await sendWaiting(() => assert.fail("nothing waits")), []);
-  assert.equal(forum.made.size, 2);
-});
-
-test("a line that comes and goes: in order, and each one once", async () => {
-  for (let number = 1; number <= 6; number += 1) await queue(number);
-  const forum = server();
-  let tries = 0;
-  const shaky = async (item) => {
-    tries += 1;
-    if (tries % 3 === 0) throw new TypeError("Failed to fetch");
-    await forum.take(item);
-    if (tries % 4 === 0) throw new TypeError("Failed to fetch"); // it arrived, the answer didn't
-  };
-  for (let round = 0; round < 20; round += 1) await sendWaiting(shaky);
-  assert.deepEqual([...forum.made.values()], [1, 2, 3, 4, 5, 6].map((number) => `reply ${number}`));
-  assert.deepEqual(await waitingReplies(5), []);
-});
-
-test("a clear no is kept to show, trouble waits, and deleted since counts as sent", async () => {
-  for (const number of [1, 2, 3]) await queue(number);
-  const answers = { k1: 403, k2: 410, k3: 503 };
-  const sent = await sendWaiting(async ({ key }) => { throw refusal(answers[key], "this thread is locked"); });
-  assert.deepEqual(bodies(sent), ["reply 2"]);
-  assert.deepEqual((await waitingReplies(5)).map(({ key, state, error }) => [key, state, error]), [["k1", "failed", "this thread is locked"], ["k3", "waiting", undefined]]);
-
-  const again = [];
-  await sendWaiting(async ({ key }) => { again.push(key); });
-  assert.deepEqual(again, ["k3"], "a refused one is never sent by itself");
-  await discardReply("k1");
-  assert.deepEqual(await waitingReplies(5), []);
-});
-
-test("somebody else signs in halfway: nothing more goes out", async () => {
-  await queue(1);
-  await queue(2);
-  const forum = server();
-  await sendWaiting(async (item) => {
-    await forum.take(item);
-    await setOwner(2);
-  });
-  assert.equal(forum.made.size, 1);
-  assert.equal(stores.outbox.kept.size, 0);
-  await setOwner(null);
-  await assert.rejects(queue(3), /signed in/);
 });
 
 test("only a missing answer is a missing line, never a bug of ours", () => {
   for (const words of ["Failed to fetch", "NetworkError when attempting to fetch resource.", "Load failed"]) assert.ok(isNetworkFailure(new TypeError(words), false), words);
   assert.ok(isNetworkFailure(new TypeError("whatever"), true), "the browser says there's no line");
   assert.ok(!isNetworkFailure(new TypeError("x is not a function"), false));
-  assert.ok(!isNetworkFailure(refusal(500), true));
+  assert.ok(!isNetworkFailure(Object.assign(new Error("no"), { status: 500 }), true));
   assert.ok(!isNetworkFailure(new DOMException("stopped", "AbortError"), true));
 });

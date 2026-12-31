@@ -99,3 +99,8 @@ export async function startVitals() {
   document.addEventListener("visibilitychange", () => { if (document.hidden) report(); });
   addEventListener("pagehide", report);
 }
+
+/** What became of things that waited for a signal: only how many. */
+export function reportWaited(name, count) {
+  if (count > 0 && mayReport() && moduleOn("web-vitals")) send("/api/vitals", JSON.stringify({ route: "home", metrics: { [name]: count } }));
+}

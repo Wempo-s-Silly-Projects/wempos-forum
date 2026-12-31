@@ -18,8 +18,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Reading and answering without a line: the posts a member opened, and the
-// replies that wait. The pieces are in core/offline-store.js and core/outbox.js.
+// Reading and writing without a line: the posts a member opened, and what
+// waits to go out. The pieces are in core/offline-store.js and core/outbox.js.
 import { on } from "../core/bus.js";
 import { state } from "../core/state.js";
 
@@ -36,14 +36,18 @@ function sync() {
   return module;
 }
 
+const line = () => import("./waiting.js");
+
 const failed = (error) => console.error("Offline:", error);
-const quietly = (work) => { sync().then(work).catch(failed); };
+const quietly = (work, part = sync) => { part().then(work).catch(failed); };
 
 function onStart() {
-  const catchUp = (options) => { if (state.user) quietly((it) => it.catchUp(options)); };
+  const catchUp = (options) => { if (state.user) quietly((it) => it.catchUp(options), line); };
   on("post-opened", (post) => { if (state.user) quietly((it) => it.keep(post)); });
   on("blocked", (userId) => quietly((it) => it.forgetTheirs(userId)));
-  on("place", (name, box, threadId) => { if (name === "waiting-replies") quietly((it) => it.fillWaiting(box, threadId)); });
+  on("place", (name, box, threadId) => { if (name === "waiting-replies") quietly((it) => it.fillWaiting(box, threadId), line); });
+  on("waiting", () => quietly((it) => it.drawLine(), line));
+  on("cards-drawn", (root) => { if (state.user) quietly((it) => it.markNew(root), line); });
   addEventListener("online", () => catchUp());
   document.addEventListener("visibilitychange", () => { if (!document.hidden) catchUp({ isGlance: true }); });
   navigator.serviceWorker?.addEventListener("message", ({ data }) => { if (data?.type === FLUSH) catchUp(); });
@@ -54,5 +58,6 @@ export default {
   // A guest too: what somebody left behind when their session ran out goes away.
   onSession: async (user) => (await sync()).follow(user?.id ?? null),
   onSignOut: async () => (await sync()).forget(),
-  onPageFailure: async (page) => (await sync()).drawInstead(page),
+  afterPage: async () => { if (state.user) await (await line()).afterPage(); },
+  onPageFailure: async (page) => (await line()).drawInstead(page),
 };

@@ -21,6 +21,7 @@
 // A post on its own page: the post, its replies, and the box to answer in.
 import { api } from "../core/api.js";
 import { emit } from "../core/bus.js";
+import { deliver } from "../core/deliver.js";
 import { el, heading, later, panel, setMessage } from "../core/dom.js";
 import { t } from "../core/i18n.js";
 import { shortcutSheet } from "../core/keys.js";
@@ -196,6 +197,12 @@ async function toggleSubReplies(button) {
   }
 }
 
+/** A vote may wait for a signal; the last one counts. */
+const votePoll = async (request) => {
+  if (state.page.name !== "post") return;
+  const { id } = state.page;
+  if (await deliver({ kind: "set", slot: "poll", target: id, threadId: id, path: "/api/posts/{post}/poll", ...request })) await rerender();
+};
 const changePoll = async (options) => {
   if (state.page.name !== "post") return;
   await api(`/api/posts/${state.page.id}/poll`, options);
@@ -224,8 +231,8 @@ export const ACTIONS = {
   "load-older-replies": loadOlder,
   "reply-to": replyTo,
   "expand-sub-replies": toggleSubReplies,
-  "poll-vote": ({ dataset }) => changePoll({ method: "PUT", body: { optionId: Number(dataset.optionId) } }),
-  "poll-unvote": () => changePoll({ method: "DELETE" }),
+  "poll-vote": ({ dataset }) => votePoll({ method: "PUT", data: { optionId: Number(dataset.optionId) } }),
+  "poll-unvote": () => votePoll({ method: "DELETE" }),
   "poll-close": ({ dataset }) => changePoll({ method: "PATCH", body: { closed: dataset.closed === "true" } }),
   "poll-deadline": changeDeadline,
 };

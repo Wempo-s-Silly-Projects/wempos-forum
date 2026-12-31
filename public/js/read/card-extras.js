@@ -22,7 +22,8 @@
 // anybody can edit, and reminders for saved posts. Each is a switch of the
 // owner's, and asks the server for a whole batch of cards at once.
 import { api } from "../core/api.js";
-import { el } from "../core/dom.js";
+import { deliver } from "../core/deliver.js";
+import { el, setMessage } from "../core/dom.js";
 import { currentLocale, t } from "../core/i18n.js";
 import { moduleOptedIn, setting } from "../core/site.js";
 import { state } from "../core/state.js";
@@ -90,9 +91,10 @@ function reactionBar(postId, first) {
     const again = before.some((row) => row.mine && row.emoji === emoji);
     paint(afterPick(before, emoji));
     try {
-      await api(`/api/post-reactions?post=${postId}`, again ? { method: "DELETE" } : { method: "PUT", body: { emoji } });
-    } catch {
+      await deliver({ kind: "set", slot: "emoji", target: postId, threadId: state.page.id ?? null, path: "/api/post-reactions?post={post}", ...(again ? { method: "DELETE" } : { method: "PUT", data: { emoji } }) });
+    } catch (error) {
       paint(before);
+      setMessage(error.message, true);
     }
     busy = false;
   }

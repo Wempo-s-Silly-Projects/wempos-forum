@@ -105,6 +105,7 @@ export async function keepDraft(form, field, name) {
   });
   running.set(form, {
     forget,
+    keep: () => here.start(),
     finish() {
       live = false;
       return forget();
@@ -129,6 +130,9 @@ export async function keepDraft(form, field, name) {
 
 /** It was sent, so it's no draft any more, and what's still in the box isn't saved again. */
 export const finishDraft = (form) => running.get(form)?.finish();
+
+/** It's in the line of things to send, so its saved copy goes. isPaused false: it came back, so it's kept again. */
+export const pauseDraft = (form, isPaused = true) => (isPaused ? running.get(form)?.forget() : running.get(form)?.keep());
 
 /** Empties the box, and its draft with it. What's typed next is kept again. */
 export async function emptyDraft(form) {

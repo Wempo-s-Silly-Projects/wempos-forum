@@ -18,45 +18,41 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// Keeps the saved posts and the waiting replies in step with who's signed in
-// and with the forum, and draws them when a page can't load.
-import { api } from "../core/api.js";
+// Keeps the saved posts in step with who's signed in. What waits to go out is
+// in waiting.js, which comes after the first page is on screen.
 import { setMessage } from "../core/dom.js";
 import { t } from "../core/i18n.js";
-import { forgetAuthor, forgetOffline, recheckThreads, saveThread, savedThread, savedThreads, setOwner } from "../core/offline-store.js";
-import { discardReply, isNetworkFailure, sendWaiting, waitingReplies } from "../core/outbox.js";
-import { rerender } from "../core/router.js";
-import { state } from "../core/state.js";
-import { postCard } from "../read/post-card.js";
-import { savedList, savedPost, waitingCards } from "./view.js";
+import { forgetAuthor, forgetOffline, hasWaiting, saveThread, setOwner } from "../core/offline-store.js";
+import { tab } from "../core/storage.js";
 
-// Coming back to the tab asks the forum again at most this often.
-const RECHECK_MS = 5 * 60 * 1000;
+const LEFT = "wempo:left-waiting";
 
 let member; // undefined until the first answer about who's here
 let isFollowed = Promise.resolve();
-let checkedAt = 0;
-let running = null;
-let isSavedCopy = false;
+
+/** Settles once it's clear whose things these are. */
+export const followed = () => isFollowed;
 
 /** After every answer about who's signed in. */
 export function follow(userId) {
   if (userId === member) return;
   member = userId;
-  checkedAt = 0;
   isFollowed = setOwner(userId);
-  if (userId !== null) catchUp();
+  if (tab.get(LEFT) === null) return;
+  tab.remove(LEFT);
+  if (userId === null) setMessage(t("offline.staysLocked"));
 }
 
-export function forget() {
+/** Signing out. What still waits stays, locked; the next page says so. */
+export async function forget() {
+  if (await hasWaiting()) tab.set(LEFT, "1");
   member = undefined;
   isFollowed = forgetOffline();
-  return isFollowed;
+  await isFollowed;
 }
 
 /** The post page keeps what it just drew. */
 export async function keep(post) {
-  isSavedCopy = false;
   await isFollowed;
   await saveThread(post);
 }
@@ -64,76 +60,4 @@ export async function keep(post) {
 export async function forgetTheirs(userId) {
   await isFollowed;
   await forgetAuthor(userId);
-}
-
-// ---- With a line
-
-const askForum = (threads) => api("/api/posts/still-visible", { method: "POST", body: { threads }, idempotent: true });
-const sendReply = ({ key, targetId, body }) => api(`/api/posts/${targetId}/replies`, { method: "POST", body: { body }, idempotencyKey: key, retry: false });
-
-async function recheck(isGlance) {
-  if (isGlance && Date.now() - checkedAt < RECHECK_MS) return;
-  await recheckThreads(askForum);
-  checkedAt = Date.now();
-}
-
-async function run(isGlance) {
-  await isFollowed;
-  // Asked again next time.
-  await recheck(isGlance).catch(() => {});
-  const sent = await sendWaiting(sendReply);
-  const { name, id } = state.page ?? {};
-  const isOnPage = name === "post" && sent.some(({ threadId }) => threadId === id);
-  if (isSavedCopy || isOnPage) await rerender();
-  else if (name === "post") await refillWaiting(id);
-  if (sent.length) setMessage(t("offline.repliesSent"));
-}
-
-/** Drops what may not be read any more, then sends what waits. One at a time. isGlance: only somebody looking at the tab. */
-export function catchUp({ isGlance = false } = {}) {
-  if (!navigator.onLine) return null;
-  running ??= run(isGlance).finally(() => { running = null; });
-  return running;
-}
-
-// ---- On the page
-
-async function drawWaiting(box, threadId) {
-  const items = await waitingReplies(threadId);
-  box.replaceChildren(...waitingCards(items, async ({ key }) => {
-    await discardReply(key);
-    await drawWaiting(box, threadId);
-  }));
-}
-
-/** The replies that still wait, above the box to answer in. */
-export async function fillWaiting(box, threadId) {
-  box.dataset.waitingFor = threadId;
-  await isFollowed;
-  await drawWaiting(box, threadId);
-}
-
-// One may have been refused since it was drawn.
-async function refillWaiting(threadId) {
-  const box = document.querySelector(`[data-waiting-for="${Number(threadId)}"]`);
-  if (box) await drawWaiting(box, threadId);
-}
-
-/** A page that couldn't load without a line: a post draws its saved copy, home the list of them. Answers true when it did. */
-export async function drawInstead({ main, route, user, error, signal }) {
-  if (!user || !["post", "home"].includes(route.name) || !isNetworkFailure(error)) return false;
-  await isFollowed;
-  const saved = route.name === "post" ? await savedThread(route.id) : null;
-  const threads = saved ? [] : await savedThreads();
-  if (signal.aborted) return true;
-  isSavedCopy = true;
-  signal.addEventListener("abort", () => { isSavedCopy = false; });
-  if (!saved) {
-    main.replaceChildren(...savedList(threads, { isMissing: route.name === "post" }));
-    return true;
-  }
-  const box = document.createElement("div");
-  main.replaceChildren(...savedPost(saved, (post) => postCard(post, { viewer: user })), box);
-  await fillWaiting(box, saved.id);
-  return true;
 }

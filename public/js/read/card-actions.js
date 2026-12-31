@@ -20,6 +20,7 @@
 
 // The buttons on a post card that work the same wherever the card is.
 import { api } from "../core/api.js";
+import { deliver } from "../core/deliver.js";
 import { askFirst, closeQuestion } from "../core/dialogs.js";
 import { el, setMessage } from "../core/dom.js";
 import { t } from "../core/i18n.js";
@@ -29,6 +30,7 @@ import { timeTag } from "../core/time.js";
 import { safeFeaturedLink } from "../shared/featured-link.js";
 import { maskSpoilers } from "../shared/markdown-core.js";
 
+const threadHere = () => (state.page.name === "post" ? state.page.id : null);
 const postPath = (button, rest) => `/api/posts/${Number(button.dataset.postId)}/${rest}`;
 
 async function change(path, options, message) {
@@ -43,8 +45,20 @@ const switcher = (key, path, method, [added, removed]) => (button) => {
   return change(postPath(button, path), { method: isOn ? "DELETE" : method }, t(isOn ? removed : added));
 };
 
-const react = (button) => change(postPath(button, "reaction"),
-  button.dataset.state === "active" ? { method: "DELETE" } : { method: "PUT", body: { value: button.dataset.value } });
+/** A change that may wait for a signal; the last one per slot counts. */
+async function settle(button, slot, request, message) {
+  const content = { kind: "set", slot, target: Number(button.dataset.postId), threadId: threadHere(), path: `/api/posts/{post}/${slot}`, ...request };
+  if (!await deliver(content)) return;
+  await rerender();
+  if (message) setMessage(message);
+}
+
+const react = (button) => settle(button, "reaction", button.dataset.state === "active" ? { method: "DELETE" } : { method: "PUT", data: { value: button.dataset.value } });
+
+const bookmark = (button) => {
+  const isOn = button.dataset.bookmarked === "1";
+  return settle(button, "bookmark", { method: isOn ? "DELETE" : "PUT" }, t(isOn ? "feed.bookmarkRemoved" : "feed.bookmarkSaved"));
+};
 
 async function changeFeaturedLink(button) {
   const typed = prompt(t("featuredLink.prompt"), button.dataset.featuredLink ?? "");
@@ -63,8 +77,9 @@ function deletePost(button) {
   const postId = Number(button.dataset.postId);
   const kind = button.dataset.deleteScope === "reply" ? "Reply" : "Thread";
   askFirst(t(`profile.delete${kind}Title`), t(`profile.delete${kind}Body`), "delete", async () => {
-    await api(`/api/posts/${postId}`, { method: "DELETE" });
+    const isGone = await deliver({ kind: "delete", target: postId, threadId: threadHere() });
     closeQuestion();
+    if (!isGone) return;
     // Back must not open the page of a post that's gone.
     if (state.page.name === "post" && state.page.id === postId) await navigate("/", { replace: true });
     else await rerender();
@@ -90,7 +105,7 @@ async function showHistory(button) {
 
 export const ACTIONS = {
   reaction: react,
-  "toggle-bookmark": switcher("bookmarked", "bookmark", "PUT", ["feed.bookmarkSaved", "feed.bookmarkRemoved"]),
+  "toggle-bookmark": bookmark,
   "toggle-subscribe": switcher("subscribed", "subscribe", "POST", ["feed.subscribed", "feed.unsubscribed"]),
   "toggle-thread-mute": switcher("muted", "mute", "PUT", ["feed.threadMuted", "feed.threadUnmuted"]),
   "pin-clear": (button) => change(`/api/threads/${Number(button.dataset.postId)}/pin-clear`, { method: "POST" }, t("pinOptions.cleared")),

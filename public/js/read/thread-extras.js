@@ -21,6 +21,7 @@
 // What some forums add to a whole post's page: an answer, something to agree
 // to, votes, and an address of its own. Each is a switch of the owner's.
 import { api } from "../core/api.js";
+import { deliver } from "../core/deliver.js";
 import { el, jumpTo } from "../core/dom.js";
 import { t } from "../core/i18n.js";
 import { moduleOptedIn } from "../core/site.js";
@@ -121,7 +122,7 @@ const policy = async (root) => paintPolicy(root, await api(`${POLICY}?post=${idO
 
 const VOTES = "/api/post-votes";
 
-function paintVotes(card, vote) {
+function paintVotes(card, vote, root) {
   drop(card, ".post-votes");
   const { score, mine, canVote } = vote;
   if (!canVote && score === undefined) return;
@@ -129,12 +130,14 @@ function paintVotes(card, vote) {
     lock(box);
     try {
       const again = mine === (direction === "up" ? 1 : -1);
-      const answer = await api(`${VOTES}?post=${idOf(card)}`, again ? { method: "DELETE" } : { method: "PUT", body: { direction } });
+      const answer = await deliver({ kind: "set", slot: "vote", target: idOf(card), threadId: idOf(root), path: `${VOTES}?post={post}`, ...(again ? { method: "DELETE" } : { method: "PUT", data: { direction } }) });
       say(card, "post-votes-status", "");
-      paintVotes(card, { ...vote, score: answer.score, mine: answer.mine });
+      const wanted = { up: 1, down: -1 }[direction];
+      // While it waits only their own arrow changes; the count is the forum's.
+      paintVotes(card, { ...vote, ...(answer ?? { mine: again ? null : wanted }) }, root);
     } catch {
       say(card, "post-votes-status", t("postVotes.failed"));
-      paintVotes(card, vote);
+      paintVotes(card, vote, root);
     }
   };
   const arrow = (direction, value, text) => canVote && el("button", {

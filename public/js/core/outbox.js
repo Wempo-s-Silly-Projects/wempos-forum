@@ -262,10 +262,10 @@ export async function reword(key, body) {
   return left ? writeDown({ kind: "edit", target: left.target, threadId: left.threadId, body, base: null }) : changed;
 }
 
-/** Try a refused one again. isOver: an edit goes over whatever is there now. */
+/** Try a refused one again. isOver: an edit goes over whatever is there now, and a post does without pictures this device lost. */
 export async function tryAgain(key, { isOver = false, now = Date.now() } = {}) {
   const secret = await lineKey();
-  return update(key, secret, (item) => ({ ...item, writtenAt: now, state: "waiting", error: null, code: null, ...(isOver ? { base: null } : {}) }));
+  return update(key, secret, (item) => ({ ...item, writtenAt: now, state: "waiting", error: null, code: null, ...(isOver ? { base: null, files: item.code === "pictures_gone" ? [] : item.files } : {}) }));
 }
 
 // ---- Sending
@@ -310,6 +310,10 @@ function verdict(item, error, parent) {
 
 const refuse = (item, secret, error, code = null) => update(item.key, secret, (found) => (found.rev === item.rev
   ? { ...found, state: "failed", error: String(error).slice(0, MAX_REASON), code } : null));
+
+/** Still waiting, and this is why. A missing line needs no words. */
+const note = (item, secret, { message, code, status }, parent) => (status === undefined ? null : update(item.key, secret, (found) => (found.rev === item.rev
+  ? { ...found, error: message.slice(0, MAX_REASON), code: parent?.isHeld && status === NOT_FOUND ? "parent_held" : code ?? null } : null)));
 
 /** The forum has it. False: it was changed in the meantime, so there's more to send. */
 async function finish(item, answer, items, secret) {
@@ -396,7 +400,9 @@ async function sendOne(key, ask, owner, secret, now) {
         await refuse(item, secret, error.message, error.code);
         // A newer edit of the same post is waiting: that one counts.
         if (isReplaced) await throwAway(key);
-      }
+        // The post itself is out; only its poll wasn't taken, and that stays in the line.
+        if (answer) return { outcome: "sent", item, answer: { ...answer, isPollRefused: true } };
+      } else if (outcome !== "done") await note(item, secret, error, parent);
       if (outcome !== "done") return { outcome, error };
     }
     if (await finish(item, answer, await itemsOf(owner, secret), secret)) return { outcome: "sent", item, answer };
@@ -452,23 +458,41 @@ export async function sendWaiting(ask, { only = null, now = Date.now() } = {}) {
   return results;
 }
 
+// Tries of things this browser couldn't write down: the same thing again has the same key.
+const unkept = new Map();
+const printOf = (content, files) => JSON.stringify([content, files.map(({ name, size, lastModified }) => [name, size, lastModified])]);
+
+/** Nothing can be kept here (full, or a private window), so it's now or never. */
+async function sendUnkept(ask, content, files) {
+  const print = printOf(content, files);
+  const key = unkept.get(print) ?? crypto.randomUUID();
+  unkept.set(print, key);
+  try {
+    const answer = await carry(ask, { ...content, key }, content.target, files);
+    if (content.poll) await carry(ask, { kind: "poll", poll: content.poll }, answer.id, []).catch((error) => { if (error.status !== CONFLICT) throw error; });
+    unkept.delete(print);
+    return answer;
+  } catch (error) {
+    if (error.status >= 400 && error.status < SERVER_ERROR) unkept.delete(print);
+    throw error;
+  }
+}
+
 /**
  * Does something now if there's a signal, else when it's back.
- * Answers { isWaiting, key } or { answer }; throws the forum's clear no.
+ * Answers { isWaiting, key, reason } or { answer }; throws the forum's clear no.
+ * onKept() runs once it's written down.
  */
-export async function sendOrWait(ask, content, files = []) {
+export async function sendOrWait(ask, content, files = [], onKept = null) {
   let item;
   try {
     await lineKey(() => ask("/api/me/line-key"));
     item = await writeDown(content, files);
-  } catch (unkept) {
-    // Nothing can be kept here (full, or a private window), so it's now or never.
-    if (typeof content.target === "string") throw unkept;
-    const key = crypto.randomUUID();
-    const answer = await carry(ask, { ...content, key }, content.target, files);
-    if (content.poll) await carry(ask, { kind: "poll", poll: content.poll }, answer.id, []).catch((error) => { if (error.status !== CONFLICT) throw error; });
-    return { answer };
+  } catch (error) {
+    if (typeof content.target === "string") throw error;
+    return { answer: await sendUnkept(ask, content, files) };
   }
+  await onKept?.();
   // From here on it's written down, so nothing may say it wasn't.
   const mine = (await sendWaiting(ask, { only: item.key }).catch(() => [])).find((result) => result.item.key === item.key);
   if (mine?.outcome === "refused") {
@@ -480,7 +504,7 @@ export async function sendOrWait(ask, content, files = []) {
     const record = await outboxStore().get(item.key).catch(() => item);
     if (!record?.box && record !== item) return { answer: { id: record?.madeId ?? null, held: record?.isHeld } };
   }
-  return mine?.outcome === "sent" ? { answer: mine.answer } : { isWaiting: true, key: item.key };
+  return mine?.outcome === "sent" ? { answer: mine.answer } : { isWaiting: true, key: item.key, reason: mine?.error?.status ? mine.error.message : null };
 }
 
 // ---- Tidying up

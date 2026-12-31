@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Without a line: a member reads what they opened before, and what they write
-// goes out once, when the line is back. Signing out leaves nothing.
+// goes out once, when the line is back. Signing out leaves nothing anybody can read.
 /* global caches, document, indexedDB */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -90,6 +90,8 @@ async function until(check, what) {
   }
   assert.fail(what);
 }
+/** What waits is locked with a key from the forum, which comes right after the first page. */
+const hasKey = (page) => until(() => page.evaluate(async () => Boolean(await (await import("/js/core/offline-store.js")).lineKey())), "the key never came");
 const isSaved = (page, id) => until(async () => (await savedCopies(page)).some((thread) => thread.id === id), "the post was never saved");
 const worksOffline = (page) => until(() => page.evaluate(async () => {
   const names = (await caches.keys()).filter((name) => name.startsWith("forum-static-"));
@@ -122,6 +124,7 @@ test("inside the forum: the saved list, a saved post, and the real one when the 
 test("a reply without a line waits, then goes out once", async () => {
   const { page, id, get, close } = await memberWithPost("offwriter");
   await isSaved(page, id);
+  await hasKey(page);
   await page.waitForLoadState("networkidle"); // what sends a reply comes in by itself, before anybody presses Send
   await page.context().setOffline(true);
   const box = page.locator('form[data-form="reply"] textarea[name="body"]');
@@ -142,6 +145,107 @@ test("a reply without a line waits, then goes out once", async () => {
   await page.reload();
   await box.waitFor();
   assert.equal(await box.inputValue(), "", "it isn't a draft any more");
+  await close();
+});
+
+const PICTURE = { name: "sea.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") };
+const inLine = (page, text) => page.locator(".pending-reply").filter({ hasText: text }).last();
+const bodiesOf = (posts) => posts.map(({ body }) => body);
+
+test("a whole ride without a line: everything they do waits, and goes out once and in order", async () => {
+  const { page, id, get, close } = await memberWithPost("offrider");
+  const { replies: [{ id: replyId }] } = await get(`/api/posts/${id}`);
+  await isSaved(page, id);
+  await hasKey(page);
+  await page.waitForLoadState("networkidle");
+  await page.context().setOffline(true);
+
+  const card = page.locator(`article[data-post-id="${id}"]`).first();
+  await card.locator("[data-action='reaction'][data-value='like']").click();
+  await card.locator(".pending-note").waitFor();
+  assert.equal(await card.locator("[data-action='reaction'][data-value='like']").getAttribute("aria-pressed"), "true");
+  await card.locator("[data-action='toggle-bookmark']").first().evaluate((button) => button.click());
+  await card.locator("[data-action='edit-post']").first().evaluate((button) => button.click());
+  await card.locator(".edit-composer textarea").fill("a night by the sea");
+  await card.locator(".edit-composer button[type=submit]").click();
+  await card.locator(".edit-composer").waitFor({ state: "detached" });
+  await page.locator(`article[data-post-id="${replyId}"] [data-action='delete-post']`).first().evaluate((button) => button.click());
+  await page.locator("#confirm-delete").click();
+  await page.locator(`article[data-post-id="${replyId}"] .pending-note`).waitFor();
+  const answer = page.locator('form[data-form="reply"]');
+  await answer.locator("textarea").fill("with a picture");
+  await answer.locator('input[type="file"]').setInputFiles(PICTURE);
+  await answer.locator('button[type="submit"]').click();
+  await inLine(page, "with a picture").waitFor();
+
+  await goHome(page);
+  await page.locator(".waiting-box").waitFor();
+  assert.equal(await page.locator(".waiting-box > .pending-replies > .pending-reply").count(), 5);
+
+  // The forum opened from nothing: the offline page can write too.
+  await page.context().setOffline(false);
+  await page.route("**/api/**", (route) => route.abort());
+  await worksOffline(page);
+  await door.close();
+  await page.goto(`${BASE_URL}/`);
+  await page.locator(".offline-writer textarea").fill("written on the offline page");
+  await page.locator('.offline-writer input[type="file"]').setInputFiles(PICTURE);
+  await page.locator(".offline-writer button[type=submit]").click();
+  await page.locator(".waiting-box > summary").click();
+  const mine = inLine(page, "written on the offline page");
+  await mine.getByRole("button", { name: "add a reply" }).click();
+  await mine.locator("textarea").fill("and a reply to it");
+  await mine.locator("button[type=submit]").click();
+  await inLine(page, "and a reply to it").waitFor();
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/offline-page.png`, fullPage: true });
+
+  await door.openAgain();
+  await page.unroute("**/api/**");
+  await page.goto(`${BASE_URL}/`);
+  await until(async () => (await get("/api/posts?board=general")).posts.some(({ body }) => body === "written on the offline page"), "the new post never came");
+  await page.locator(".waiting-box").waitFor({ state: "detached" });
+  const { posts } = await get("/api/posts?board=general");
+  const made = posts.filter(({ body }) => body === "written on the offline page");
+  assert.equal(made.length, 1);
+  const own = await get(`/api/posts/${made[0].id}`);
+  assert.equal(own.attachments.length, 1);
+  assert.deepEqual(bodiesOf(own.replies), ["and a reply to it"]);
+  const first = await get(`/api/posts/${id}`);
+  assert.deepEqual([first.body, first.viewerReaction, Boolean(first.viewerBookmarked), bodiesOf(first.replies)], ["a night by the sea", "like", true, ["with a picture"]]);
+  assert.equal(first.replies[0].attachments.length, 1);
+  await close();
+});
+
+test("somebody else on the same device never sees what waits, and it's still there for who wrote it", async () => {
+  const { page, id, close } = await memberWithPost("offsharer");
+  await hasKey(page);
+  const refuse = (route) => (route.request().method() === "POST" ? route.abort() : route.fallback());
+  await page.route(`**/api/posts/${id}/replies`, refuse);
+  await page.locator('form[data-form="reply"] textarea[name="body"]').fill("a secret plan");
+  await page.locator('form[data-form="reply"] button[type="submit"]').click();
+  await inLine(page, "a secret plan").waitFor();
+  await page.locator('[data-action="logout"]').first().evaluate((button) => button.click());
+  await page.locator('a[href="/signin"]').first().waitFor({ state: "attached" });
+  const kept = await page.evaluate(async () => {
+    const all = await Promise.all((await indexedDB.databases()).map(({ name }) => new Promise((done, failed) => {
+      const request = indexedDB.open(name);
+      request.onerror = () => failed(request.error);
+      request.onsuccess = () => {
+        const stores = [...request.result.objectStoreNames];
+        if (!stores.length) return done([]);
+        const read = request.result.transaction(stores).objectStore(stores[0]).getAll();
+        read.onsuccess = () => {
+          request.result.close();
+          done(read.result);
+        };
+        return undefined;
+      };
+    })));
+    const text = (value) => (value instanceof ArrayBuffer || ArrayBuffer.isView(value) ? new TextDecoder().decode(value) : value && typeof value === "object" ? Object.values(value).map(text).join(" ") : String(value));
+    return { boxes: all.flat().filter((record) => record?.box).length, text: text(all.flat()) };
+  });
+  assert.equal(kept.boxes, 1, "it's still on the device");
+  assert.ok(!kept.text.includes("secret plan"), "but nobody can read it");
   await close();
 });
 

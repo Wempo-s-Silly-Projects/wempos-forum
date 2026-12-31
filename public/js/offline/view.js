@@ -56,18 +56,85 @@ export const savedList = (threads, { isMissing }) => [
   ] : [empty(t("offline.savedListEmpty"))]),
 ];
 
-/** Replies that wait. A refused one says why, and can go. */
-export function waitingCards(items, onDiscard) {
-  if (!items.length) return [];
-  return [el("div", { class: "post-list pending-replies" }, items.map((item) => {
-    const isRefused = item.state === "failed";
-    return el("article", { class: "post-card pending-reply", data: { outboxKey: item.key } },
-      el("p", { class: "post-meta", text: t("offline.yourReply") }),
-      el("p", { class: "post-body pending-reply-body", text: item.body }),
-      el("p", {
-        class: `pending-reply-status${isRefused ? " is-failed" : ""}`, role: "status",
-        text: isRefused ? t("offline.sendFailed", { reason: item.error }) : t("offline.waitingToSend"),
-      }),
-      isRefused && el("button", { type: "button", class: "button button-secondary", icon: "trash", text: t("offline.discard"), on: { click: () => onDiscard(item) } }));
-  }))];
+// ---- What waits to go out
+
+// Each kind of thing, and each thing that sets a state, by its slot.
+const NAMES = {
+  post: "kindPost", reply: "yourReply", edit: "kindEdit", delete: "kindDelete", poll: "kindPoll", "take-back": "kindDelete",
+  reaction: "kindReaction", emoji: "kindReaction", bookmark: "kindBookmark", vote: "kindVote",
+};
+// Reasons this device found itself.
+const REASONS = { parent_gone: "parentGone", too_old: "tooOld", pictures_gone: "picturesGone", parent_held: "parentHeld" };
+const HAS_WORDS = ["post", "reply", "edit"];
+const MAKES_POST = ["post", "reply"];
+
+const nameOf = ({ kind, slot }) => t(`offline.${NAMES[slot === "poll" ? "vote" : slot ?? kind]}`);
+const reasonOf = ({ code, error }) => (Object.hasOwn(REASONS, code ?? "") ? t(`offline.${REASONS[code]}`) : error);
+
+function statusOf(item) {
+  if (item.state === "failed") return t("offline.sendFailed", { reason: reasonOf(item) });
+  if (item.code || item.error) return t("offline.stillWaiting", { reason: reasonOf(item) });
+  return t(typeof item.target === "string" ? "offline.waitsForPost" : "offline.waitingToSend");
 }
+
+const action = (icon, text, click) => el("button", { type: "button", class: "button button-secondary", icon, text, on: { click } });
+
+/** A small box for words, in place of the buttons. save(words) puts them in the line. */
+function wordBox(card, label, words, save) {
+  const area = el("textarea", { rows: 4, required: true, "aria-label": label });
+  area.value = words;
+  const buttons = card.querySelector(":scope > .pending-actions");
+  const close = () => {
+    box.remove();
+    buttons.hidden = false;
+  };
+  const box = el("form", {
+    class: "edit-composer", on: {
+      submit(event) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (area.value.trim()) save(area.value);
+      },
+    },
+  }, area, el("div", { class: "post-actions" }, el("button", { type: "submit", class: "button button-primary", text: t("offline.putInLine") }), action("x", t("common.cancel"), close)));
+  buttons.hidden = true;
+  buttons.after(box);
+  area.focus();
+}
+
+/** One thing that waits, with what hangs on it below. does: { discard, retry, force, reword, reply }. */
+function waitingCard(item, items, does) {
+  const isRefused = item.state === "failed";
+  const hasWords = HAS_WORDS.includes(item.kind);
+  const force = { edit_conflict: "offline.useMine", pictures_gone: "offline.withoutPictures" }[isRefused ? item.code : ""];
+  const again = isRefused && !["parent_gone", "edit_conflict", "pictures_gone"].includes(item.code);
+  const names = (item.files ?? []).map(({ name }) => name).join(", ");
+  const postId = item.madeId ?? (typeof item.target === "number" ? item.target : null);
+  const card = el("article", { class: "post-card pending-reply", data: { outboxKey: item.key } },
+    el("p", { class: "post-meta" }, nameOf(item), postId && [" · ", el("a", { href: `/posts/${postId}`, text: t("offline.seePost") })]),
+    hasWords && item.body && el("p", { class: "post-body pending-reply-body", text: item.body }),
+    item.poll && el("p", { class: "post-meta icon-inline", icon: "chart-column", text: item.poll.question }),
+    names && el("p", { class: "post-meta icon-inline", icon: "paperclip", text: names }),
+    el("p", { class: `pending-reply-status${isRefused ? " is-failed" : ""}`, role: "status", text: statusOf(item) }),
+    el("div", { class: "post-actions pending-actions" },
+      force && action("send", t(force), () => does.force(item)),
+      again && action("refresh-cw", t("offline.tryAgain"), () => does.retry(item)),
+      hasWords && action("pen", t("offline.changeWords"), () => wordBox(card, t("offline.changeWords"), item.body, (words) => does.reword(item, words))),
+      MAKES_POST.includes(item.kind) && !isRefused && action("reply", t("offline.addReply"), () => wordBox(card, t("offline.addReply"), "", (words) => does.reply(item, words))),
+      item.kind !== "take-back" && action("trash", t("offline.discard"), () => does.discard(item))));
+  const below = items.filter(({ target }) => target === item.key);
+  return below.length ? [card, el("div", { class: "sub-replies" }, below.map((one) => waitingCard(one, items, does)))] : card;
+}
+
+/** Everything in items that waits, a reply under its post. A refused one says why. */
+export function waitingCards(items, does) {
+  if (!items.length) return [];
+  const tops = items.filter(({ target }) => typeof target !== "string" || !items.some(({ key }) => key === target));
+  return [el("div", { class: "post-list pending-replies" }, tops.map((item) => waitingCard(item, items, does)))];
+}
+
+/** The same in a box that opens. isOpen: something needs a decision. */
+export const waitingBox = (items, does) => (items.length ? [el("details", { class: "waiting-box", open: items.some(({ state }) => state === "failed") },
+  el("summary", { text: t("offline.waitingTitle", { count: items.length }) }),
+  el("p", { class: "form-note", text: t("offline.waitingNote") }),
+  waitingCards(items, does))] : []);

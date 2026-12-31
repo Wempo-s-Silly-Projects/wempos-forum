@@ -23,7 +23,7 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { closeBrowser, Person } from "./browser.js";
-import { card, expectStatus, freshMember, postAs, unique } from "./kit.js";
+import { card, expectStatus, freshMember, postAs, say, unique } from "./kit.js";
 
 after(closeBrowser);
 
@@ -38,14 +38,14 @@ test("a reply written offline waits, then goes out once the member is back onlin
     await me.context.setOffline(true);
     await page.fill(`#reply-${threadId}-body`, words);
     await page.locator(`form[data-form="reply"][data-post-id="${threadId}"] button[type=submit]`).click();
-    await expectStatus(me, "you're offline, so your reply is waiting to send.");
+    await expectStatus(me, say("offline.queued"));
     await reader.goto(`/posts/${threadId}`);
     await card(reader, threadId).waitFor();
     assert.equal(await reader.page.getByText(words).count(), 0, "nothing went out yet");
 
     const sent = await me.write("POST", new RegExp(`^/api/posts/${threadId}/replies$`), () => me.context.setOffline(false));
     assert.equal(sent.status, 201, sent.text);
-    await expectStatus(me, "your waiting replies went out!");
+    await expectStatus(me, say("offline.allSent"));
     await page.getByText(words).first().waitFor();
     await me.expectClean("sending a waiting reply");
     await reader.goto(`/posts/${threadId}`);

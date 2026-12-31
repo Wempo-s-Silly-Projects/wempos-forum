@@ -37,19 +37,20 @@ async function offerPreviews(root) {
 const PLACES = { "shared-drafts": async (box) => (await import("./shared-drafts.js")).fillSharedDrafts(box) };
 
 const sending = () => import("./send.js");
+const editing = () => import("./edit.js");
 
 export default {
   modules: [
     [sending, { forms: ["post-create", "reply"] }],
-    [() => import("./edit.js"), { actions: ["edit-post", "cancel-edit"], forms: ["post-edit"] }],
+    [editing, { actions: ["edit-post", "cancel-edit"], forms: ["post-edit"] }],
     [() => import("./quotes.js"), { actions: ["quote"] }],
     [() => import("./pictures.js"), { actions: ["composer-attach", "remove-composer-file", "attach-pending-files", "dismiss-pending-files", "remove-gif"] }],
     [() => import("./gallery.js"), { actions: ["open-gif-picker", "confirm-gif-picker", "cancel-gif-picker", "choose-gif-upload"] }],
     [() => import("./poll.js"), { actions: ["open-poll-dialog", "cancel-poll-dialog"], forms: ["poll-dialog"] }],
   ],
   onStart() {
-    // The line may be gone by the time they press Send, and a reply that waits needs this too.
-    on("post-opened", () => { if (state.user) sending().catch(() => {}); });
+    // The line may be gone by the time they press Send or change something.
+    on("post-opened", () => { if (state.user) for (const part of [sending, editing]) part().catch(() => {}); });
     on("cards-drawn", offerPreviews);
     on("mentions", async (field) => (await import("./mentions.js")).attachMentions(field));
     on("place", (name, box) => (Object.hasOwn(PLACES, name) ? PLACES[name](box) : null));

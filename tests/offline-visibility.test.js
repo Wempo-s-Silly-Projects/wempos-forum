@@ -86,3 +86,17 @@ test("the most a browser keeps fits in one request", async () => {
   const threads = Array.from({ length: MOST_THREADS }, (_, thread) => ({ id: 100_000_000 + thread, replies: Array.from({ length: MOST_REPLIES }, (__, one) => 200_000_000 + one) }));
   assert.equal((await ask(ann, [{ id: ROOT, replies: [FINE] }, ...threads.slice(1)])).filter(({ visible }) => visible).length, 1);
 });
+
+test("the key for what waits: always the same for one member, another for everybody else, none for a guest", async () => {
+  const { ann, bob, guest, env } = await world();
+  env.PASSWORD_PEPPER = "a made-up pepper for tests, long enough";
+  const keyOf = async (asker) => (await asker("me/line-key")).body;
+  const first = await keyOf(ann);
+  assert.equal(first.userId, ANN);
+  assert.equal(Buffer.from(first.key, "base64").length, 32);
+  assert.deepEqual(await keyOf(ann), first);
+  assert.notEqual((await keyOf(bob)).key, first.key);
+  assert.equal((await guest("me/line-key")).status, 401);
+  env.PASSWORD_PEPPER = "";
+  assert.equal((await ann("me/line-key")).status, 503);
+});

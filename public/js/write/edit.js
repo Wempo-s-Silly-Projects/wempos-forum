@@ -19,12 +19,14 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Changing your own post, right in its card. Pictures stay as they are.
-import { api } from "../core/api.js";
+import { deliver } from "../core/deliver.js";
 import { el, main, setMessage } from "../core/dom.js";
 import { form, submitButton, textareaField } from "../core/forms.js";
 import { t } from "../core/i18n.js";
+import { baseOf } from "../core/outbox.js";
 import { rerender } from "../core/router.js";
 import { moduleOptedIn } from "../core/site.js";
+import { state } from "../core/state.js";
 import { SPOILER_MASK } from "../shared/markdown-core.js";
 import { longestText } from "./limits.js";
 import { selectedIn } from "./quotes.js";
@@ -41,8 +43,16 @@ const editorIn = (card) => card.querySelector(':scope > form[data-form="post-edi
 // A text box makes every line end "\n", whatever the post had.
 const lines = (text) => text.replace(/\r\n?/g, "\n");
 
-async function save(postId, body) {
-  await api(`/api/posts/${postId}`, { method: "PATCH", body: { body } });
+/** What this member wrote last: an edit that still waits counts (offline/marks.js). */
+const wordsOf = (card) => card.waitingBody ?? card.postBody;
+
+async function save(card, body) {
+  const base = await baseOf(card.postBody, card.postEditedAt ?? null);
+  const threadId = state.page.name === "post" ? state.page.id : null;
+  if (!await deliver({ kind: "edit", target: Number(card.dataset.postId), threadId, body, base })) {
+    if (editorIn(card)) close(card);
+    return;
+  }
   await rerender();
   setMessage(t("post.editSaved"));
 }
@@ -52,7 +62,7 @@ function openEditor(card) {
   const { postId } = card.dataset;
   const editor = form("post-edit", [
     textareaField({
-      id: `post-edit-${postId}-body`, name: "body", label: t("render.editPostLabel"), rows: 4, maxlength: longestText(), required: true, value: card.postBody,
+      id: `post-edit-${postId}-body`, name: "body", label: t("render.editPostLabel"), rows: 4, maxlength: longestText(), required: true, value: wordsOf(card),
       counter: true, shortcut: true, help: true,
     }),
     el("div", { class: "post-actions form-actions" }, submitButton(t("common.save")),
@@ -77,10 +87,11 @@ export function placeOf(body, selected) {
 
 /** Only the words you selected (module fast-edit). False: they couldn't be found, so it takes the whole editor. */
 async function editSelected(card, selected) {
-  const at = placeOf(card.postBody, selected);
+  const words = wordsOf(card);
+  const at = placeOf(words, selected);
   if (at === -1) return false;
   const next = globalThis.prompt(t("fastEdit.prompt"), selected);
-  if (next !== null && next !== selected) await save(card.dataset.postId, card.postBody.slice(0, at) + next + card.postBody.slice(at + selected.length));
+  if (next !== null && next !== selected) await save(card, words.slice(0, at) + next + words.slice(at + selected.length));
   return true;
 }
 
@@ -95,15 +106,20 @@ async function edit(button) {
   openEditor(card);
 }
 
-function cancel(button) {
-  const card = cardOf(button);
-  const editor = card && editorIn(card);
-  if (!editor) return;
-  if (lines(editor.elements.body.value) !== lines(card.postBody) && !globalThis.confirm(t("render.discardEditConfirm"))) return;
+function close(card) {
+  const editor = editorIn(card);
   for (const part of hiddenFor.get(editor)) part.hidden = false;
   editor.remove();
   card.querySelector('[data-action="edit-post"]')?.focus();
 }
 
+function cancel(button) {
+  const card = cardOf(button);
+  const editor = card && editorIn(card);
+  if (!editor) return;
+  if (lines(editor.elements.body.value) !== lines(wordsOf(card)) && !globalThis.confirm(t("render.discardEditConfirm"))) return;
+  close(card);
+}
+
 export const ACTIONS = { "edit-post": edit, "cancel-edit": cancel };
-export const FORMS = { "post-edit": (editor, text) => save(editor.dataset.postId, text("body")) };
+export const FORMS = { "post-edit": (editor, text) => save(cardOf(editor), text("body")) };

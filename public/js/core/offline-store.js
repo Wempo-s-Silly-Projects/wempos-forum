@@ -72,6 +72,9 @@ export async function ownerName(userId) {
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("").slice(0, HASH_CHARS);
 }
 
+/** Does this member have something in the line? Done ones don't count. */
+export const hasWaiting = async () => (await stores.outbox.all().catch(() => [])).some((record) => record.box && record.owner === owner);
+
 /** Signing out: no post stays behind, and nobody can open what waits. */
 export async function forgetOffline() {
   owner = null;
@@ -99,6 +102,11 @@ export async function setOwner(userId) {
     }
   }
   owner = name;
+}
+
+/** The offline page writes things down for whoever was here last: without a line nobody else can have signed in. */
+export async function resumeOwner() {
+  owner = await storedOwner() ?? null;
 }
 
 /** Whose copies may be shown: this tab's member, or on the offline page whoever saved them. */
