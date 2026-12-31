@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-/* global require, __dirname, process, console */
+/* global process, console */
 
 // Adapted from Discourse's .pnpmfile.cjs
 // (https://github.com/discourse/discourse, GPL-2.0-or-later,
@@ -31,11 +31,11 @@
 //   3. pnpm run inside a standalone Discourse-style plugin (one with its own
 //      pnpm-lock.yaml) re-runs itself with --ignore-workspace.
 
-const fs = require("node:fs");
-const path = require("node:path");
-const { execFileSync } = require("node:child_process");
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
 
-const forumRoot = __dirname;
+const forumRoot = import.meta.dirname;
 
 // npm writes .package-lock.json, yarn classic .yarn-integrity, yarn berry's
 // node-modules linker .yarn-state.yml. pnpm writes none of them.
@@ -50,12 +50,12 @@ function clearForeignNodeModules() {
   const marker = FOREIGN_NODE_MODULES_MARKERS.find((name) => fs.existsSync(path.join(nodeModules, name)));
   if (!marker) return;
 
-  console.log(`[.pnpmfile.cjs] node_modules was made by npm or yarn (${marker}). Clearing it once so pnpm starts clean...`);
+  console.log(`[.pnpmfile.mjs] node_modules was made by npm or yarn (${marker}). Clearing it once so pnpm starts clean...`);
   // Empty it but keep the folder itself, in case it is a volume mount (devcontainer).
   for (const entry of fs.readdirSync(nodeModules)) {
     fs.rmSync(path.join(nodeModules, entry), { recursive: true, force: true });
   }
-  console.log("[.pnpmfile.cjs] cleanup done");
+  console.log("[.pnpmfile.mjs] cleanup done");
 }
 
 function hasAnyFile(dir) {
@@ -67,7 +67,7 @@ function cleanRetiredPath(relPath) {
   const full = path.join(forumRoot, relPath);
   if (!fs.existsSync(full)) return;
 
-  console.log(`[.pnpmfile.cjs] Found the retired ${relPath} folder. Cleaning up its git-ignored files...`);
+  console.log(`[.pnpmfile.mjs] Found the retired ${relPath} folder. Cleaning up its git-ignored files...`);
   try {
     execFileSync("git", ["clean", "-f", "-X", "--", relPath], { cwd: forumRoot, stdio: "ignore" });
   } catch {

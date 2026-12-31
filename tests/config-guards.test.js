@@ -47,7 +47,12 @@ test("pnpm is pinned, new versions wait 7 days, and an unknown publish time fail
 
 test("every install checks the lockfile, and only our own pnpmfile is loaded", () => {
   assert.equal(scalar("trustLockfile"), "false");
-  assert.deepEqual(block("pnpmfile"), ["- .pnpmfile.cjs"]);
+  assert.deepEqual(block("pnpmfile"), ["- .pnpmfile.mjs"]);
+});
+
+test("npm is turned away before it installs anything, and both pnpm pins agree", () => {
+  const { devEngines, packageManager } = JSON.parse(read("package.json"));
+  assert.deepEqual(devEngines?.packageManager, { name: "pnpm", version: packageManager.replace(/^pnpm@/, ""), onFail: "download" });
 });
 
 test("exceptions to the wait are few and name one exact version", () => {

@@ -27,12 +27,11 @@
 // packages; they have no package.json, so they come back nameless and crash
 // its sorting. We call its API and leave those folders out instead.
 
-import { createRequire } from "node:module";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import licensee from "licensee";
 
-const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 export function dropStoreFolders(nodes) {
@@ -57,7 +56,6 @@ export function workspacePackageDirs(base) {
 }
 
 export function checkLicenses(dir, configuration) {
-  const licensee = require("licensee");
   // licensee rewrites configuration.licenses in place, so each run gets a copy.
   const config = { ...structuredClone(configuration), filterPackages: dropStoreFolders };
   return new Promise((resolve, reject) => {

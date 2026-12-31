@@ -338,8 +338,8 @@ post_roundtrip() {
 }
 
 make_png() {
-  "$NODE" -e '
-    const { deflateSync, crc32 } = require("node:zlib");
+  "$NODE" --input-type=module -e '
+    import { deflateSync, crc32 } from "node:zlib";
     const [w, h] = [96, 64];
     const chunk = (type, data) => { const out = Buffer.alloc(data.length + 12); out.writeUInt32BE(data.length, 0); out.write(type, 4, "ascii"); data.copy(out, 8); out.writeUInt32BE(crc32(out.subarray(4, data.length + 8)), data.length + 8); return out; };
     const head = Buffer.alloc(13); head.writeUInt32BE(w, 0); head.writeUInt32BE(h, 4); head.set([8, 2, 0, 0, 0], 8);

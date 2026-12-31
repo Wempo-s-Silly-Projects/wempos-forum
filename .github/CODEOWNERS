@@ -9,7 +9,7 @@
 /package.json                   @ItsWempo
 /pnpm-lock.yaml                 @ItsWempo
 /pnpm-workspace.yaml            @ItsWempo
-/.pnpmfile.cjs                  @ItsWempo
+/.pnpmfile.mjs                  @ItsWempo
 
 # Cloudflare Worker config (beta on development, live on production)
 /wrangler.toml                  @ItsWempo

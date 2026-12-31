@@ -30,7 +30,6 @@
 //   "before" is the old filter, "after" the current one. A language with no
 //   list is "not proven".
 import { readFileSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { join } from "node:path";
 import { applyWordFilter } from "../api/filter.js";
 import { BUILTIN_EXTRA_WORDS, BUILTIN_FILTER_WORDS } from "../api/filterstore.js";
@@ -38,7 +37,6 @@ import {
   frequencyWords, HELD_OUT_END, LANGUAGES, RANKS, UNGUARDED_WORDS,
 } from "./build-filter-safe-words.js";
 
-const require = createRequire(import.meta.url);
 // Word list → the frequency list of the same language.
 const LISTS = {
   en: "en", es: "es", fr: "fr", de: "de", pl: "pl", ru: "ru", ru_lat: "", ua: "uk", ch: "zh_cn",
@@ -65,16 +63,15 @@ const VARIANTS = {
   },
 };
 
-function listWords(list) {
-  const loaded = require(`bad-words-next/lib/${list}`);
-  const words = (loaded.default ?? loaded).words;
+async function listWords(list) {
+  const { words } = (await import(`bad-words-next/lib/${list}`)).default;
   const cores = words.map((word) => word.toLowerCase().replace(/[*+]/g, "").replace(/_/g, " "))
     .filter((word) => (list === "ch" || word.length >= 3) && !word.includes(" "));
   return [...new Set(cores)];
 }
 
-function catchRates(list) {
-  const words = listWords(list);
+async function catchRates(list) {
+  const words = await listWords(list);
   const kinds = list === "ch" ? ["plain", "dotted", "spaced"] : Object.keys(VARIANTS);
   return Object.fromEntries(kinds.map((kind) => {
     const variants = words.map((word) => VARIANTS[kind]?.(word)).filter((word) => !!word);
@@ -119,7 +116,7 @@ const directory = process.argv[2];
 const out = process.argv[3];
 const falseRates = {};
 for (const language of LANGUAGES) falseRates[language] = await falseMasks(language, directory);
-const caught = Object.fromEntries(Object.keys(LISTS).map((list) => [list, catchRates(list)]));
+const caught = Object.fromEntries(await Promise.all(Object.keys(LISTS).map(async (list) => [list, await catchRates(list)])));
 const ui = interfaceLines();
 
 const listed = new Set(Object.values(LISTS));

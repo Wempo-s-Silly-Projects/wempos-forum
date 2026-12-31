@@ -6,10 +6,10 @@
 
 # Refuse npm and yarn, and pnpm versions outside package.json "engines".
 engineStrict: true
-# Load only this file. Without it pnpm also picks up a stray .pnpmfile.mjs,
-# which can change any setting here.
+# Load only this file, so nothing else can hook into an install and change
+# the settings here.
 pnpmfile:
-  - .pnpmfile.cjs
+  - .pnpmfile.mjs
 autoInstallPeers: false
 ignoreWorkspaceCycles: true
 updateNotifier: false
@@ -68,19 +68,17 @@ packages:
   - "themes/*"
 
 # Security overrides for licensee's npm internals (@npmcli/arborist, pacote,
-# cacache): Dependabot flags tar < 8.0.2, glob <= 14.0.5 and minimatch
-# 7-11.0.7. licensee only reads node_modules (Arborist.loadActual), so these
+# cacache): old tar, glob and minimatch versions have known holes (`pnpm
+# audit`). licensee only reads node_modules (Arborist.loadActual), so these
 # majors are safe; `pnpm lint:licenses` and tests/run-licensee.test.js
-# exercise it. Drop them once arborist depends on patched versions itself.
+# exercise it. miniflare, wrangler's local server, pins ws 8.23.1. Drop each
+# one once its package asks for a patched version itself. Keep one range per
+# package: when two overlap, pnpm takes the first one.
 overrides:
-  'tar@<8.0.2': ^8.2.1
-  'glob@>=13.0.5 <14.0.6': ^15.0.5
-  'minimatch@>=7.0.0 <11.0.8': ^11.0.25
-  glob@>=10.4.0 <=15.0.4: ^15.0.5
-  minimatch@>=11.0.0 <11.0.25: ^11.0.25
-  tar@<=8.2.0: ^8.2.1
-  tar@>=8.2.0 <=8.2.1: ^8.2.2
-  ws@>=8.0.0 <8.23.2: ^8.23.2
+  'tar@<8.2.2': ^8.2.2
+  'glob@>=10.4.0 <15.0.5': ^15.0.5
+  'minimatch@>=7.0.0 <11.0.25': ^11.0.25
+  'ws@>=8.0.0 <8.23.2': ^8.23.2
 
 allowedDeprecatedVersions:
   # via licensee (npm's own libraries)
