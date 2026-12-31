@@ -18,13 +18,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// What a member can still read without a line: the posts they opened, and the
-// replies that wait to be sent (core/outbox.js).
+// What a member can still read without a line: the posts they opened, and what
+// they wrote that waits to be sent (core/outbox.js).
 //
 // - Only for members. A guest saves nothing.
 // - Every copy says whose it is, by a hash of the member's id. When somebody
-//   else signs in, on signing out, or when the session ran out, everything
-//   goes before anything else happens.
+//   else signs in, on signing out, or when the session ran out, the posts go
+//   before anything else happens.
+// - What waits to be sent is locked with a key only that member gets from the
+//   forum (GET /api/me/line-key). The key goes with the posts, so what's left
+//   can't be read by anybody until the same member signs in again.
 // - Never a hidden post. Only public rows are kept, and with a line the server
 //   is asked which of them this member may still see (POST
 //   /api/posts/still-visible). Blocking somebody drops their posts right away.
@@ -37,21 +40,29 @@ export const MOST_REPLIES = 200; // api/offline-visibility.js has the same
 export const KEPT_MS = 14 * 24 * 60 * 60 * 1000;
 const CLOCK_SLACK_MS = 60_000;
 const OWNER = "meta:owner";
+const KEY = "meta:key";
 const HASH_CHARS = 32;
 
 let stores = {
   threads: openStore("wempos-forum-offline-threads", "threads"),
-  outbox: openStore("wempos-forum-offline-outbox", "outbox"),
+  outbox: openStore("wempos-forum-waiting", "waiting"),
+  pictures: openStore("wempos-forum-waiting-pictures", "pictures"),
+  // Up to version 5.3 replies waited here, for anybody to read.
+  before: openStore("wempos-forum-offline-outbox", "outbox"),
 };
 let owner = null;
+let unlocked = null; // { owner, key }
 
 /** For tests: other stores with the same functions as openStore(). */
 export function useStores(others) {
   stores = others;
   owner = null;
+  unlocked = null;
 }
 
 export const outboxStore = () => stores.outbox;
+export const pictureStore = () => stores.pictures;
+export const oldOutboxStore = () => stores.before;
 /** Whose things this tab keeps, or null for a guest. */
 export const currentOwner = () => owner;
 
@@ -61,10 +72,11 @@ export async function ownerName(userId) {
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("").slice(0, HASH_CHARS);
 }
 
-/** Signing out: nothing stays behind. */
+/** Signing out: no post stays behind, and nobody can open what waits. */
 export async function forgetOffline() {
   owner = null;
-  await Promise.allSettled([stores.threads.clear(), stores.outbox.clear()]);
+  unlocked = null;
+  await Promise.allSettled([stores.threads.clear(), stores.before?.clear()]);
 }
 
 const storedOwner = () => stores.threads.get(OWNER).catch(() => undefined);
@@ -91,6 +103,29 @@ export async function setOwner(userId) {
 
 /** Whose copies may be shown: this tab's member, or on the offline page whoever saved them. */
 export const readingOwner = async () => owner ?? await storedOwner() ?? null;
+
+const bytesOf = (text) => Uint8Array.from(atob(text), (char) => char.charCodeAt(0));
+
+/**
+ * The key for what waits (a CryptoKey), or null when there is none yet.
+ * ask() gets { key, userId } from the forum; it's asked once per sign-in.
+ */
+export async function lineKey(ask = null) {
+  const name = await readingOwner();
+  if (!name) return null;
+  if (unlocked?.owner === name) return unlocked.key;
+  let text = await stores.threads.get(KEY);
+  if (text === undefined) {
+    const answer = await ask?.();
+    // Somebody else may have signed in in another tab.
+    if (!answer || await ownerName(answer.userId) !== name || owner !== name) return null;
+    text = answer.key;
+    await stores.threads.set(KEY, text);
+  }
+  const key = await crypto.subtle.importKey("raw", bytesOf(text), "AES-GCM", false, ["encrypt", "decrypt"]);
+  unlocked = { owner: name, key };
+  return key;
+}
 
 // ---- One thread
 

@@ -55,7 +55,28 @@ export function openStore(database, name) {
     }
   }
 
+  /**
+   * Writes `value` (undefined: removes it) only when the record still has this
+   * `rev` (0: there is none), in one step. False: another tab was faster.
+   */
+  async function swap(key, rev, value) {
+    let isDone = false;
+    await run("readwrite", (store) => {
+      const request = store.get(key);
+      request.addEventListener("success", () => {
+        if ((request.result?.rev ?? 0) !== rev) return;
+        isDone = true;
+        if (value === undefined) store.delete(key);
+        else store.put(value, key);
+      });
+      return request;
+    });
+    return isDone;
+  }
+
   return {
+    swap,
+    keys: () => run("readonly", (store) => store.getAllKeys()),
     get: (key) => run("readonly", (store) => store.get(key)),
     all: () => run("readonly", (store) => store.getAll()),
     set: (key, value) => run("readwrite", (store) => store.put(value, key)),

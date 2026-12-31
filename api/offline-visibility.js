@@ -20,6 +20,16 @@
 
 // POST /api/posts/still-visible { threads: [{ id, replies: [ids] }] }
 //
+// What a member's browser keeps for when there's no signal.
+//
+//   POST /api/posts/still-visible   { threads }   which saved posts may stay
+//   GET  /api/me/line-key           { key, userId }
+//
+// Writing that waits to be sent is locked with that key (AES-256-GCM,
+// public/js/core/outbox.js), so the next person on the same device can't read
+// it. The key is worked out from PASSWORD_PEPPER and the member's number, so
+// it's the same after signing in again, and it's stored nowhere here.
+//
 // A member's browser keeps the posts they opened, for reading without a line
 // (public/js/core/offline-store.js). With a line it asks here which of them
 // this member may still read, and drops the rest: hidden, deleted, by somebody
@@ -27,12 +37,16 @@
 //
 // Staff are checked like any member, so no copy ever holds a hidden post. A
 // reply only counts while it's right under that post.
-import { requireUser } from "./core/auth.js";
+import { requireSignedInRead, requireUser } from "./core/auth.js";
 import { db, rows } from "./core/db.js";
 import { HttpError, json, rateLimit, readJson } from "./core/http.js";
+import { isValidPasswordPepper } from "./core/passwords.js";
 import { canViewPosts } from "./core/visibility.js";
 
 const PATH = "/api/posts/still-visible";
+const KEY_PATH = "/api/me/line-key";
+const KEY_LABEL = "wempos-forum waiting-line v1:";
+const KEY_BITS = 256;
 // public/js/core/offline-store.js keeps no more than this.
 export const MOST_THREADS = 50;
 export const MOST_REPLIES = 200;
@@ -50,7 +64,18 @@ function readThreads({ threads }) {
   });
 }
 
+async function lineKey(request, env) {
+  const { user } = await requireSignedInRead(request, env);
+  await rateLimit(request, env, "read", String(user.id));
+  if (!isValidPasswordPepper(env.PASSWORD_PEPPER)) throw new HttpError(503, "this site has no password pepper set, so nothing can wait for a signal here.");
+  const encoder = new TextEncoder();
+  const secret = await crypto.subtle.importKey("raw", encoder.encode(env.PASSWORD_PEPPER), "HKDF", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt: new Uint8Array(0), info: encoder.encode(KEY_LABEL + user.id) }, secret, KEY_BITS);
+  return json({ key: btoa(String.fromCharCode(...new Uint8Array(bits))), userId: user.id });
+}
+
 export async function handleOfflineVisibilityRoutes(request, env, url, path, method) {
+  if (path === KEY_PATH && method === "GET") return lineKey(request, env);
   if (path !== PATH || method !== "POST") return null;
   const { user } = await requireUser(request, env);
   await rateLimit(request, env, "read", String(user.id));
