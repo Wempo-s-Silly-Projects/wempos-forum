@@ -1246,6 +1246,21 @@ dialog h2 {
   color: var(--error-ink);
 }
 
+/* The way to the plain version (api/plain/), for when the scripts don't arrive.
+   The app takes it away as it starts; it only shows if that takes this long. */
+.plain-offer { max-height: 0; margin: 0; visibility: hidden; animation: plain-offer 0s 10s forwards; }
+@keyframes plain-offer { to { max-height: none; margin: 1rem 0; visibility: visible; } }
+
+/* The plain version itself. */
+.plain-nav { width: min(100% - 2rem, 1180px); margin: 0 auto; padding: 0.75rem 0; }
+.plain-nav p { margin: 0 0 0.5rem; }
+.plain-page .post-actions > * { margin-block: 0.25rem; }
+.plain-row { display: inline-block; margin: 0; }
+.plain-page fieldset { margin: 0 0 1rem; border: 1px solid var(--line, #a79a7a); border-radius: var(--button-radius); }
+.plain-page .post-image { max-width: 100%; height: auto; }
+.plain-problem { padding: 0.75rem 1rem; border: 2px solid var(--error-ink); border-radius: var(--button-radius); background: var(--paper); color: var(--error-ink); }
+.plain-done { padding: 0.75rem 1rem; border: 2px solid currentcolor; border-radius: var(--button-radius); background: var(--paper); }
+
 /* No-module notice (v5.73, B3) and #boot-notice (boot-loader.js): the nomodule one is shown by
    /js/legacy-notice.js, i.e. in browsers that cannot run the forum. */
 .legacy-notice {

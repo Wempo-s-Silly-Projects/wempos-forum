@@ -138,6 +138,7 @@ import { handleRulesRoutes } from "./api/rules.js";
 import { handleAboutRoutes } from "./api/about.js";
 import { handleLegalRoutes } from "./api/legal.js";
 import { LIVE_PATH, openLiveConnection, pokeAfterWrite } from "./api/live/live.js";
+import { handlePlain, isPlain } from "./api/plain/index.js";
 import { runScheduledJobs } from "./api/scheduled.js";
 import { handleAvatarRoutes } from "./api/avatars.js";
 import { handleNotificationsRoutes } from "./api/notifications.js";
@@ -272,6 +273,20 @@ async function adminHandoff(request, env, url) {
   }
 }
 
+/** The pages without scripts. What they ask the API for comes back in through the front door. */
+async function plainPages(request, env, ctx, url) {
+  const ask = async (read) => {
+    const reply = await answerRequest(read, env, ctx);
+    pokeAfterWrite(read, reply, env, ctx);
+    return reply;
+  };
+  try {
+    return await handlePlain(request, env, ctx, url, ask);
+  } catch (error) {
+    return errorReply(error, "plain page failed:");
+  }
+}
+
 async function answerRequest(request, env, ctx) {
   const url = new URL(request.url);
   const canonical = configuredOrigin(env?.SITE_ORIGIN);
@@ -294,8 +309,11 @@ async function answerRequest(request, env, ctx) {
   if (document) return document;
   const anubisPage = await anubisProxy(request, env);
   if (anubisPage) return withChallengeLinks(anubisPage, url.pathname);
-  const gated = await anubisCheck(request, env);
+  const isForm = isPlain(url.pathname) && request.method === "POST";
+  // A plain form is checked with the API request it turns into, like the app's own.
+  const gated = isForm ? null : await anubisCheck(request, env);
   if (gated) return gated;
+  if (isPlain(url.pathname)) return plainPages(request, env, ctx, url);
   return (await adminHandoff(request, env, url)) ?? (await polytoriaSandbox(request, env, url)) ?? serveStatic(request, env, ctx);
 }
 

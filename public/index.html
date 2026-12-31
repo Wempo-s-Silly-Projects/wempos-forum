@@ -354,6 +354,7 @@
     </template>
   </head>
   <body>
+    <noscript><p class="noscript-note">No JavaScript? No problem: <a href="/plain">use the plain version of the forum</a>.</p></noscript>
     <a class="skip-link" href="#main-content" data-i18n="shell.skipToContent">skip to content</a>
     <header class="site-header">
       <div class="header-inner">
@@ -394,6 +395,7 @@
     <main id="main-content" class="main-content" tabindex="-1">
       <h1 class="visually-hidden" data-i18n="shell.tagline">Wempo's Forum: have fun and meet new people!</h1>
       <p data-i18n="shell.loading">loading:3</p>
+      <p class="plain-offer">Is this taking forever? <a href="/plain?late=1">Use the plain version</a>, it needs no JavaScript.</p>
     </main>
     <footer class="site-footer">
       <p><span data-i18n="shell.footer">made by ItsWempo. be chill, be kind, and have fun :3</span> <span id="version-tag"></span> · <a data-source-link data-icon="code-xml" data-i18n="shell.sourceCode" href="https://github.com/Wempo-s-Silly-Projects/wempos-forum">source code</a><span data-emoji-credit hidden> · <a data-i18n="shell.emojiCredit" href="https://github.com/ez-me/twemoji-fork">emoji: Twemoji (CC-BY 4.0)</a> · <a data-i18n="shell.constituentFlagsCredit" href="https://github.com/lrenhrda/twemoji-constituent-flags">twemoji-constituent-flags (ISC)</a> · <a data-i18n="shell.brazilFlagsCredit" href="https://github.com/vincent-caetano/tweemoji-brazil-state-flags">tweemoji-brazil-state-flags (CC-BY 4.0)</a></span> · <a data-i18n="shell.flagsCredit" href="https://github.com/b3yc0d3/twemoji-flags">twemoji-flags (CC-BY 4.0)</a> · <a data-i18n="shell.moremojiCredit" href="https://moremoji.allezsoyez.com/">MOREmoji (CC-BY 4.0)</a></p>
@@ -498,7 +500,6 @@
         </div>
       </form>
     </dialog>
-    <noscript><p class="noscript-note">This forum needs JavaScript to load posts and account actions.</p></noscript>
     <!-- Starts what's in #boot-modules. Keep it last: a plain script waits for
          the stylesheets above it. -->
     <script src="/js/boot-loader.js"></script>

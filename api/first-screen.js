@@ -113,7 +113,8 @@ export function readerLanguage(request, metas) {
   return pickLocale(null, matchLocale(owners) ? [owners] : acceptedLanguages(request.headers.get("Accept-Language")));
 }
 
-async function translatorFor(code, env, metas, own) {
+/** t() for one language. own: the owner's wording, the answer of siteTextsRead. */
+export async function translatorFor(code, env, metas, own) {
   const [english, texts] = await Promise.all(["en", code].map((language) => textsOf(env.ASSETS, language)));
   // Copying all the texts takes a while, so only for an owner who changed some.
   const withOwn = (shipped, changed) => (changed ? { ...shipped, ...changed } : shipped);
@@ -122,7 +123,7 @@ async function translatorFor(code, env, metas, own) {
 
 // ---- Into the page
 
-const MAIN = /(<main id="main-content" class="main-content)("[^>]*>)[\s\S]*?(<\/main>)/;
+const MAIN = /(<main id="main-content" class="main-content)("[^>]*>)[\s\S]*?(<p class="plain-offer">.*<\/p>)?\s*(<\/main>)/;
 
 // The API leaves hidden posts out for members. Staff can get them, and a copy in the page is one too many.
 const holdsHidden = (value) => Boolean(value) && typeof value === "object" && (value.visibility === "hidden" || Object.values(value).some(holdsHidden));
@@ -140,7 +141,8 @@ export async function withFirstScreen(html, page, { env, metas, answers, languag
       const parts = SCREENS[page.name](page, data, user, { url, extra });
       return parts && String(el("div", { class: "first-screen", lang: language, dir: directionOf(language) }, parts));
     });
-    return screen ? html.replace(MAIN, (_, start, end, close) => `${start}${page.name === "home" ? " home-page" : ""}${end}${screen}${close}`) : html;
+    return screen ? html.replace(MAIN, (_, start, end, offer = "", close) =>
+      `${start}${page.name === "home" ? " home-page" : ""}${end}${screen.replace(/<\/div>$/, () => `${offer}</div>`)}${close}`) : html;
   } catch (error) {
     console.error("the first screen is missing:", error instanceof Error ? error.message : "unknown");
     return html;

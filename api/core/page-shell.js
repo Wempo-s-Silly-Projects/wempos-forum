@@ -29,6 +29,8 @@ import { firstReads, readerLanguage, siteTextsRead, withFirstScreen } from "../f
 import { hasSaturdayFools } from "../saturday-fools.js";
 import { MCP_SETUP_PATH, pageAt, pageModule } from "../../public/js/shared/routes.js";
 import { withPageHead } from "../seo.js";
+import { PLAIN, plainPath } from "../plain/address.js";
+import { robotUserAgent } from "./crawler-budget.js";
 import { emojiStylesheet } from "./emoji-set.js";
 import { escapeAttribute } from "./escape.js";
 import { featuresForGuest, GUEST_ROUTES, loginGate, settingsForVisitor } from "./login-required.js";
@@ -89,6 +91,16 @@ function pageMetas(env, { branding, off, on, settings, fools, guest }) {
 // caches every one of them would ask the database for itself.
 const warmUpAnswers = (env) => Promise.all([maintenanceEnabled(env), ensureFilterWords(env)]);
 
+// The way to the plain version (api/plain/): this page's own twin. A browser
+// with scripts off goes there by itself; robots stay on the real address.
+const PLAIN_LINK = /href="\/plain(\?late=1)?"/g;
+function withPlainTwin(html, request, url) {
+  const twin = plainPath(url.pathname, url.search);
+  const linked = html.replace(PLAIN_LINK, (_, late) => `href="${escapeAttribute((twin ?? PLAIN) + (late ? `${twin?.includes("?") ? "&" : "?"}late=1` : ""))}"`);
+  return twin && !robotUserAgent(request)
+    ? linked.replace("</head>", () => `<noscript><meta http-equiv="refresh" content="0;url=${escapeAttribute(twin)}"></noscript></head>`) : linked;
+}
+
 const metaTags = (metas) => Object.entries(metas).map(([name, content]) => `<meta name="${name}" content="${escapeAttribute(content)}">`).join("");
 
 function fillPage(html, env, metas, settings) {
@@ -107,6 +119,16 @@ async function withContent(html, { env, request, page, metas, answer }) {
   const readsOf = (user) => [...firstReads(page, metas, user), siteTextsRead(language, metas)].filter(Boolean);
   const ready = await withBootAnswers(html, request, page, answer, readsOf, () => warmUpAnswers(env));
   return ready.answers ? { ...ready, html: await withFirstScreen(ready.html, page, { env, metas, answers: ready.answers, language, timeZone: request.cf?.timezone, url: new URL(request.url) }) } : ready;
+}
+
+/** What the browser (or api/plain/) needs to know about this forum: { settings, off, metas }. */
+export async function forumFacts(env, request, { guest, stored = readStoredBranding(env) }) {
+  const [branding, off, on, settings, fools] = await Promise.all([
+    stored, offClientModuleIds(env, request), optInClientModuleIds(env, request),
+    publicSettings(env, request).then((all) => settingsForVisitor(request, env, all)),
+    hasSaturdayFools(env),
+  ]);
+  return { settings, off, metas: pageMetas(env, { branding, off, on: guest ? featuresForGuest(on) : on, settings, fools, guest }) };
 }
 
 /**
@@ -128,10 +150,8 @@ export async function stampPage(file, env, request, url, answer) {
   const stored = readStoredBranding(env);
   // A guest behind the sign-in wall never gets another page's head.
   const headUrl = guest ? new URL("/signin", url) : url;
-  const [html, branding, off, on, settings, fools] = await Promise.all([
-    withPageHead(file.text(), stored, { request, env, url: headUrl }), stored, offClientModuleIds(env, request), optInClientModuleIds(env, request),
-    publicSettings(env, request).then((all) => settingsForVisitor(request, env, all)),
-    hasSaturdayFools(env),
+  const [html, { settings, off, metas }] = await Promise.all([
+    withPageHead(file.text(), stored, { request, env, url: headUrl }), forumFacts(env, request, { guest, stored }),
   ]);
   const headers = new Headers(file.headers);
   for (const header of ["Content-Length", "ETag", "Last-Modified"]) headers.delete(header);
@@ -139,8 +159,7 @@ export async function stampPage(file, env, request, url, answer) {
   if (guest) headers.set("X-Robots-Tag", NOINDEX);
   // A switched-off feature's page is a 404 that still opens the app.
   const switchedOff = file.status === 200 && off.includes(pageModule(name));
-  const metas = pageMetas(env, { branding, off, on: guest ? featuresForGuest(on) : on, settings, fools, guest });
-  const filled = fillPage(html, env, metas, settings);
+  const filled = withPlainTwin(fillPage(html, env, metas, settings), request, url);
   const ready = file.status === 200 && !switchedOff ? await withContent(filled, { env, request, page, metas, answer }) : { html: filled, cookies: [] };
   for (const cookie of ready.cookies) headers.append("Set-Cookie", cookie);
   return new Response(ready.html, {

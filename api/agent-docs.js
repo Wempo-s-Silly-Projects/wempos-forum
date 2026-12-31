@@ -38,7 +38,7 @@ export const cardVersion = (env) => (typeof env.VERSION === "string" && env.VERS
 
 // A crawler follows only the one group that fits its name best (RFC 9309), so
 // each group repeats these.
-const PRIVATE_PATHS = ["/api/", "/admin", "/login", "/setup", "/notifications", "/bookmarks"].map((path) => `Disallow: ${path}`).join("\n");
+const PRIVATE_PATHS = ["/api/", "/admin", "/login", "/setup", "/notifications", "/bookmarks", "/plain"].map((path) => `Disallow: ${path}`).join("\n");
 
 export const robotsText = (origin) => `# Wempo's Forum — ${origin}
 # Policy: search engines and AI search/answer tools may index and cite the

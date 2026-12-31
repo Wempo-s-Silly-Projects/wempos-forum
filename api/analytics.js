@@ -91,13 +91,24 @@ export function countPageView(request, env, url, response, ctx) {
   ctx.waitUntil(count());
 }
 
+/**
+ * Counts one thing done with a plain form (api/plain/): "plain-reply",
+ * "plain-reply-late" (the scripts never arrived), "plain-post" or
+ * "plain-signin". A total per day like a page's views, and nothing about who.
+ */
+export function countPlainForm(request, env, ctx, name) {
+  if (!ctx?.waitUntil || !isEnabled(env) || !boundDb(env) || !wantsCounting(request)) return;
+  ctx.waitUntil(isModuleOn(env, "analytics", request).then((isOn) => { if (isOn) addView(name, ""); })
+    .catch((error) => console.error("plain form not counted:", error instanceof Error ? error.name : "unknown")));
+}
+
 async function readCounts(request, env) {
   await requireStaff(request, env, false);
   const asked = new URL(request.url).searchParams.get("days") ?? "7";
   if (asked !== "7" && asked !== "30") throw new HttpError(400, "pick 7 or 30 days.");
   const days = Number(asked);
   const [totals, routes, referrers] = await Promise.all([
-    "SELECT day AS name, SUM(views) AS views FROM page_view_counts WHERE day >= ? GROUP BY day ORDER BY day",
+    "SELECT day AS name, SUM(views) AS views FROM page_view_counts WHERE day >= ? AND route NOT LIKE 'plain-%' GROUP BY day ORDER BY day",
     `SELECT route AS name, SUM(views) AS views FROM page_view_counts WHERE day >= ? GROUP BY route ORDER BY views DESC, route LIMIT ${TOP_LIMIT}`,
     "SELECT referrer_host AS name, SUM(views) AS views FROM referrer_counts WHERE day >= ? " +
       `GROUP BY referrer_host ORDER BY views DESC, referrer_host LIMIT ${TOP_LIMIT}`,

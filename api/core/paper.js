@@ -40,6 +40,16 @@ const ADDRESSES = new Set(["href", "src"]);
 const SWITCHES = ["checked", "disabled", "hidden", "open", "required"];
 const PRESSED = new Set(["checkbox", "radio", "file", "submit", "button"]);
 
+// ---- What a working page has on top (api/plain/): real forms, for browsers without scripts
+
+const LIVE_TAGS = new Set([...TAGS, "br", "dd", "dl", "dt", "fieldset", "footer", "hr", "legend", "main", "option", "select", "textarea"]);
+const LIVE_EMPTY_TAGS = new Set([...EMPTY_TAGS, "br", "hr"]);
+const LIVE_ATTRIBUTES = new Set([...ATTRIBUTES, "action", "cols", "inputmode", "method", "rows", "size"]);
+const LIVE_SWITCHES = [...SWITCHES, "selected"];
+// Forms go to our own pages and nowhere else.
+const isPlainAddress = (value) => /^\/plain(?:[/?#]|$)/.test(value);
+let live = null;
+
 class PaperNode {
   parent = null;
 
@@ -96,7 +106,36 @@ class PaperElement extends PaperNode {
 
   #isLocked() { return this.tag === "button" || (this.tag === "input" && PRESSED.has(this.getAttribute("type"))); }
 
+  #pickOption() {
+    const wanted = this.getAttribute("value");
+    const options = this.children.filter((child) => child.tag === "option");
+    if (wanted !== null) for (const option of options) option.selected = option.value === wanted;
+  }
+
+  #toWorkingHtml() {
+    const { tag } = this;
+    // It would only do something with a script.
+    if (tag === "button" && this.getAttribute("type") === "button") return "";
+    if (tag === "form" && !isPlainAddress(this.getAttribute("action") ?? "")) return this.children.join("");
+    if (tag === "select") this.#pickOption();
+    const isField = tag === "textarea" || tag === "select";
+    const inside = tag === "textarea" ? `\n${escapeAttribute(this.value)}` : this.children.join("");
+    if (!LIVE_TAGS.has(tag)) return inside;
+    const isListedHere = (name) => LIVE_ATTRIBUTES.has(name) || isListed(name);
+    const attributes = [...this.attributes].filter(([name]) => isListedHere(name) && !(isField && name === "value") && name !== "method")
+      .map(([name, value]) => [name, name === "href" ? live.address(value, this) : value])
+      .filter(([name, value]) => !ADDRESSES.has(name) || isSafeLinkUrl(value)).map(([name, value]) => ` ${name}="${escapeAttribute(value)}"`);
+    const { icon } = this.dataset;
+    if (icon) attributes.push(` data-icon="${escapeAttribute(icon)}"`);
+    const switches = LIVE_SWITCHES.filter((name) => this[name]).map((name) => ` ${name}`);
+    // Only a form that says so itself (searching) puts what's typed in the address.
+    const sending = tag === "form" ? ` method="${this.getAttribute("method") === "get" ? "get" : "post"}"` : "";
+    const start = `<${tag}${attributes.join("")}${switches.join("")}${sending}>`;
+    return LIVE_EMPTY_TAGS.has(tag) ? start : `${start}${inside}</${tag}>`;
+  }
+
   toString() {
+    if (live) return this.#toWorkingHtml();
     const inside = this.children.join("");
     if (!TAGS.has(this.tag)) return inside;
     const { kind, icon } = this.dataset;
@@ -121,6 +160,16 @@ const paperDocument = (metas) => ({
 });
 
 const PLAIN = createTranslator("en", {}, {});
+
+/** onPaper for a page whose forms work as they are. address(href, node): where a link really goes. */
+export function onWorkingPaper({ address, ...facts }, draw) {
+  live = { address };
+  try {
+    return onPaper(facts, draw);
+  } finally {
+    live = null;
+  }
+}
 
 /**
  * What `draw` answers, with this page's metas and texts around it. Nodes turn

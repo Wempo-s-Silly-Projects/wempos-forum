@@ -21,7 +21,7 @@
 // How long a text may be (api/core/roles.js and api/post-text.js).
 import { isStaff } from "../core/state.js";
 
-const MEMBER = 4750;
-const STAFF = 50_000;
+export const MEMBER = 4750;
+export const STAFF = 50_000;
 
 export const longestText = () => (isStaff() ? STAFF : MEMBER);

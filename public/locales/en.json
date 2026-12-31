@@ -2715,5 +2715,17 @@
   "ownership.recoverUsername": "username of the account that gets the forum back",
   "ownership.recover": "make this account the owner",
   "ownership.recovered": "{name} owns this forum again.",
-  "ownership.recoverNext": "next: sign in with the new password, turn two-factor sign-in on again, and take the used recovery key off the server."
+  "ownership.recoverNext": "next: sign in with the new password, turn two-factor sign-in on again, and take the used recovery key off the server.",
+  "plain.about": "this is the plain version of the forum. it works without JavaScript :3",
+  "plain.openNormal": "open the normal version",
+  "plain.needsNormal": "signing up, passkeys, pictures and setting up two-factor sign-in need the normal version, with JavaScript on.",
+  "plain.formStale": "this form was open for too long, so nothing was sent. your text is still here: check it and send it again.",
+  "plain.notOurs": "that form came from another website, so nothing was sent.",
+  "plain.yourText": "the text you typed, so you can copy it",
+  "plain.showSpoilers": "show spoilers",
+  "plain.hideSpoilers": "hide spoilers",
+  "plain.newestReplies": "back to the newest replies",
+  "plain.openConversation": "open the whole conversation",
+  "plain.undoReaction": "take it back",
+  "plain.signedOut": "you're signed out. see you soon!"
 }
