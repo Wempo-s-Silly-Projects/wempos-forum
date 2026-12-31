@@ -477,6 +477,8 @@ GET /api/leaderboard period
 POST /api/posts/{post}/reports illegal
 
 ## after 5.1XTENDED
+GET /api/admin/import/packed/missing
+GET /api/admin/import/packed/status
 GET /api/live
 POST /api/auth/owner-recovery
 GET /api/admin/actions
