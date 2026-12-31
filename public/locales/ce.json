@@ -1439,6 +1439,7 @@
   "search.fullBuild": "Лахаран индекс кхолла",
   "search.fullBuilding": "Лахаран индекс кхуллуш ю…",
   "search.fullBuilt": "Лахаран индекс керла ю.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "Жоп дала",
   "wall.replyAria": "{name} жоп дала",
   "admin.section.branding": "Брендинг",

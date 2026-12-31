@@ -1439,6 +1439,7 @@
   "search.fullBuild": "Δημιουργία ευρετηρίου αναζήτησης",
   "search.fullBuilding": "Δημιουργείται το ευρετήριο αναζήτησης…",
   "search.fullBuilt": "Το ευρετήριο αναζήτησης είναι ενημερωμένο.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "Απάντηση",
   "wall.replyAria": "Απάντηση στον/στην {name}",
   "admin.section.branding": "Ταυτότητα",

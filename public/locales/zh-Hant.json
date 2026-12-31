@@ -1439,6 +1439,7 @@
   "search.fullBuild": "建立搜尋索引",
   "search.fullBuilding": "正在建立搜尋索引…",
   "search.fullBuilt": "搜尋索引已是最新。",
+  "search.busy": "搜尋現在不能用。過幾分鐘再試試吧 :3",
   "wall.reply": "回覆",
   "wall.replyAria": "回覆 {name}",
   "admin.section.branding": "品牌",

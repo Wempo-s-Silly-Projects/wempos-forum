@@ -1493,6 +1493,7 @@
   "search.fullBuild": "Sestavit vyhledávací index",
   "search.fullBuilding": "Vyhledávací index se sestavuje…",
   "search.fullBuilt": "Vyhledávací index je aktuální.",
+  "search.busy": "hledání teď nefunguje. zkus to znovu za pár minut :3",
   "wall.reply": "Odpovědět",
   "wall.replyAria": "Odpovědět uživateli {name}",
   "admin.section.branding": "Značka",

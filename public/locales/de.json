@@ -1439,6 +1439,7 @@
   "search.fullBuild": "Suchindex aufbauen",
   "search.fullBuilding": "Suchindex wird aufgebaut…",
   "search.fullBuilt": "Der Suchindex ist aktuell.",
+  "search.busy": "die suche klappt gerade nicht. probier's in ein paar minuten nochmal :3",
   "wall.reply": "Antworten",
   "wall.replyAria": "{name} antworten",
   "admin.section.branding": "Branding",

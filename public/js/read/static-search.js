@@ -33,6 +33,7 @@ import {
   ABOUT_PER_FILE, CARDS_PER_FILE, DATES_PER_FILE, IN_TITLE, SEARCH_DIR, WEIGHTS, authorTerm, boardTerm, groupOf,
   groupsNear, isPlainWord, postsIn, readMore, readShard, readWords, termsOf, titleWordsIn,
 } from "../shared/search-index.js";
+import { highlightTerms } from "./search-address.js";
 
 const FRESH_MS = 5000;
 const MAX_TERMS = 24;
@@ -349,6 +350,15 @@ function excerptOf({ text, values }) {
   const start = from <= EXCERPT_LEAD ? 0 : (places.find(({ at }) => at >= from - EXCERPT_LEAD)?.at ?? from);
   const piece = text.slice(start, start + EXCERPT_CHARS).toWellFormed().trim();
   return `${start ? "\u2026" : ""}${piece}${start + EXCERPT_CHARS < text.length ? "\u2026" : ""}`;
+}
+
+/** Cuts a text up by the words that were found (a search's `terms`): [{ text, hit }]. */
+export function markWords(text, terms) {
+  return text.split(/([\p{L}\p{N}\p{M}]+(?:\+\+|#(?![\p{L}\p{N}]))?)/u).filter(Boolean).flatMap((piece) => {
+    const own = termsOf(piece);
+    const found = own.filter((term) => terms.includes(term));
+    return own.length > 1 ? highlightTerms(piece, found) : [{ text: piece, hit: found.length > 0 }];
+  });
 }
 
 /** Opens the search. `fetch` and `base` can be replaced in tests. */

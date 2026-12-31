@@ -1439,6 +1439,7 @@
   "search.fullBuild": "Costruisci l'indice di ricerca",
   "search.fullBuilding": "Costruzione dell'indice di ricerca…",
   "search.fullBuilt": "L'indice di ricerca è aggiornato.",
+  "search.busy": "la ricerca non funziona in questo momento. riprova tra qualche minuto :3",
   "wall.reply": "Rispondi",
   "wall.replyAria": "Rispondi a {name}",
   "admin.section.branding": "Identità",

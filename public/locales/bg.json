@@ -1439,6 +1439,7 @@
   "search.fullBuild": "Изграждане на индекса за търсене",
   "search.fullBuilding": "Индексът за търсене се изгражда…",
   "search.fullBuilt": "Индексът за търсене е актуален.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "Отговор",
   "wall.replyAria": "Отговор на {name}",
   "admin.section.branding": "Облик",

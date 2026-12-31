@@ -1439,6 +1439,7 @@
   "search.fullBuild": "Xây dựng chỉ mục tìm kiếm",
   "search.fullBuilding": "Đang xây dựng chỉ mục tìm kiếm…",
   "search.fullBuilt": "Chỉ mục tìm kiếm đã được cập nhật.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "Trả lời",
   "wall.replyAria": "Trả lời {name}",
   "admin.section.branding": "Nhận diện",

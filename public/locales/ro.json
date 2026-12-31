@@ -1465,6 +1465,7 @@
   "search.fullBuild": "Construiește indexul de căutare",
   "search.fullBuilding": "Se construiește indexul de căutare…",
   "search.fullBuilt": "Indexul de căutare este la zi.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "Răspunde",
   "wall.replyAria": "Răspunde-i lui {name}",
   "admin.section.branding": "Identitate",

@@ -1439,6 +1439,7 @@
   "search.fullBuild": "Axtarış indeksini qur",
   "search.fullBuilding": "Axtarış indeksi qurulur…",
   "search.fullBuilt": "Axtarış indeksi aktualdır.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "Cavab ver",
   "wall.replyAria": "Cavab: {name}",
   "admin.section.branding": "Brendinq",

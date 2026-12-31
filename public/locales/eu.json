@@ -1439,6 +1439,7 @@
   "search.fullBuild": "Sortu bilaketa-indizea",
   "search.fullBuilding": "Bilaketa-indizea sortzen…",
   "search.fullBuilt": "Bilaketa-indizea eguneratuta dago.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "Erantzun",
   "wall.replyAria": "Erantzun honi: {name}",
   "admin.section.branding": "Marka",

@@ -1439,6 +1439,7 @@
   "search.fullBuild": "ساخت نمایهٔ جستجو",
   "search.fullBuilding": "در حال ساخت نمایهٔ جستجو…",
   "search.fullBuilt": "نمایهٔ جستجو به‌روز است.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "پاسخ",
   "wall.replyAria": "پاسخ به {name}",
   "admin.section.branding": "هویت",

@@ -1439,6 +1439,7 @@
   "search.fullBuild": "Arama dizinini oluştur",
   "search.fullBuilding": "Arama dizini oluşturuluyor…",
   "search.fullBuilt": "Arama dizini güncel.",
+  "search.busy": "arama şu anda çalışmıyor. birkaç dakika sonra tekrar dene :3",
   "wall.reply": "Yanıtla",
   "wall.replyAria": "{name} adlı kişiye yanıt ver",
   "admin.section.branding": "Marka",

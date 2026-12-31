@@ -1439,6 +1439,7 @@
   "search.fullBuild": "Կառուցել որոնման ինդեքսը",
   "search.fullBuilding": "Որոնման ինդեքսը կառուցվում է…",
   "search.fullBuilt": "Որոնման ինդեքսը արդիական է։",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "Պատասխանել",
   "wall.replyAria": "Պատասխանել {name}-ին",
   "admin.section.branding": "Բրենդավորում",

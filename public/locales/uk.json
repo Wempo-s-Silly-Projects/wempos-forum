@@ -1493,6 +1493,7 @@
   "search.fullBuild": "Побудувати пошуковий індекс",
   "search.fullBuilding": "Пошуковий індекс будується…",
   "search.fullBuilt": "Пошуковий індекс актуальний.",
+  "search.busy": "пошук зараз не працює. спробуй ще раз за кілька хвилин :3",
   "wall.reply": "Відповісти",
   "wall.replyAria": "Відповісти {name}",
   "admin.section.branding": "Оформлення",

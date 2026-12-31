@@ -1439,6 +1439,7 @@
   "search.fullBuild": "Koosta otsinguindeks",
   "search.fullBuilding": "Otsinguindeksi koostamine…",
   "search.fullBuilt": "Otsinguindeks on ajakohane.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "Vasta",
   "wall.replyAria": "Vasta kasutajale {name}",
   "admin.section.branding": "Bränding",

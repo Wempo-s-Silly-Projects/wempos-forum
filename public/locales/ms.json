@@ -1439,6 +1439,7 @@
   "search.fullBuild": "Bina indeks carian",
   "search.fullBuilding": "Sedang membina indeks carian…",
   "search.fullBuilt": "Indeks carian sudah terkini.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
   "wall.reply": "Balas",
   "wall.replyAria": "Balas kepada {name}",
   "admin.section.branding": "Identiti",
