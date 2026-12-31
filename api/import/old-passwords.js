@@ -389,6 +389,8 @@ function work(plan, from) {
  *   (argon2, too much work, or a broken row), so offer a link by email
  * - { done: true, ok: false, expired: true }: `sealed` is over two minutes old
  *   or isn't for this row and password; start again without it
+ * A quick hash has no second call, so any `sealed` for one is `expired` too:
+ * a made-up one must never get a password looked at.
  * It never throws on a bad row, only when PASSWORD_PEPPER is missing.
  */
 export async function checkOldPassword(stored, password, sealed, env) {
@@ -396,7 +398,10 @@ export async function checkOldPassword(stored, password, sealed, env) {
   const text = (value) => (typeof value === "string" ? value : "");
   const row = { scheme: text(scheme), hash: text(hash), salt: text(salt), name: text(name), password };
   const needsLink = { done: true, ok: false, needsLink: true };
-  if ([row.hash, row.salt, row.name].some((value) => value.length > MAX_STORED)) return needsLink;
+  const expired = { done: true, ok: false, expired: true };
+  const isNextCall = sealed !== undefined && sealed !== null;
+  if (isNextCall && !Object.hasOwn(SLOW, row.scheme)) return expired;
+  if ([row.hash, row.salt, row.name].some((value) => value.length > MAX_STORED)) return isNextCall ? expired : needsLink;
   // PHP's bcrypt stops reading at a zero byte, so "a\0b" would pass for "a".
   if (typeof password !== "string" || password === "" || password.length > MAX_PASSWORD || password.includes("\0")) {
     return { done: true, ok: false };
@@ -406,11 +411,9 @@ export async function checkOldPassword(stored, password, sealed, env) {
     return ok === null ? needsLink : { done: true, ok };
   }
   const plan = Object.hasOwn(SLOW, row.scheme) ? SLOW[row.scheme](row) : null;
-  if (plan === null) return needsLink;
-  const place = sealed === undefined || sealed === null
-    ? { ...beginStage(plan, 0, 0), until: Date.now() + SEAL_MS }
-    : await unseal(env, row, sealed);
-  if (place === null) return { done: true, ok: false, expired: true };
+  if (plan === null) return isNextCall ? expired : needsLink;
+  const place = isNextCall ? await unseal(env, row, sealed) : { ...beginStage(plan, 0, 0), until: Date.now() + SEAL_MS };
+  if (place === null) return expired;
   const { ok, place: next } = work(plan, place);
   return next === undefined ? { done: true, ok } : { done: false, sealed: await seal(env, row, { ...next, until: place.until }) };
 }

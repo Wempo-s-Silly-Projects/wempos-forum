@@ -66,9 +66,9 @@ export function requireForumConsent(consent) {
   }
 }
 
-export function readStart(body) {
+export function readStart(body, sources = null) {
   const { source, oldSiteUrl } = body;
-  if (!isUploaded(source)) refuse(400, "import_source", "pick where your community is now: phpBB, XenForo, Discourse, MyBB or Flarum.");
+  if (!(sources ? sources.includes(source) : isUploaded(source))) refuse(400, "import_source", "that kind of forum can't come over yet. pick one from the list.");
   const communityName = trimmed(body.communityName);
   if (!communityName || communityName.length > MAX_NAME) refuse(400, "import_name", "give your community a name (200 letters at most).");
   const address = trimmed(oldSiteUrl);

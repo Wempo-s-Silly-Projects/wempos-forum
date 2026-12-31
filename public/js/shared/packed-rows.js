@@ -30,12 +30,21 @@ import { gunzipCapped, gzipBytes } from "../import-readers/upload-format.js";
 const KEYS_PER_ROW = 4000;
 const THREADS_PER_LIST_ROW = 1000;
 const MAX_ROW_TEXT_BYTES = 4 * 1024 * 1024;
+const MAX_TEXT_BYTES = 16 * 1024 * 1024;
 const NUMBER_DIGITS = 15;
 const IS_NUMBER = /^(?:0|[1-9]\d{0,14})$/;
 
 /** An old id or name as a sortable ASCII key: numbers by size, then everything else. */
 export const packKey = (text) =>
   (IS_NUMBER.test(text) ? text.padStart(NUMBER_DIGITS, "0") : "~" + encodeURIComponent(text.toWellFormed()));
+
+/** A gzipped text sent as hex. */
+export async function readPackedText(hex) {
+  const bytes = Uint8Array.fromHex?.(hex) ?? Uint8Array.from({ length: hex.length / 2 }, (_, at) => Number.parseInt(hex.slice(at * 2, at * 2 + 2), 16));
+  const text = await gunzipCapped(bytes, MAX_TEXT_BYTES);
+  if (!text) throw new Error("this packed text is damaged.");
+  return new TextDecoder().decode(text);
+}
 
 const toRow = async (value) => gzipBytes(new TextEncoder().encode(JSON.stringify(value)));
 

@@ -29,7 +29,8 @@ import { assertNewUsernameAllowed } from "../api/session.js";
 import { UNLISTED_ADDONS } from "../public/js/import-readers/addons.js";
 import { readForum } from "../public/js/import-readers/pack-forum.js";
 import { runPackedUpload, sendForum } from "../public/js/import-readers/upload-run.js";
-import { answer, call, count, fileOf, importWorld, row, seedPost, seedUser, session } from "./helpers/import.js";
+import { wakeForWrite } from "../api/packed/wake.js";
+import { answer, call, count, fileOf, importWorld, ORIGIN, row, seedPost, seedUser, send as sendRaw, session } from "./helpers/import.js";
 
 const MYBB = readFileSync(new URL("./fixtures/import-mybb/mybb18-phpmyadmin.sql", import.meta.url));
 const REQUEST = {
@@ -273,6 +274,67 @@ test("a slow old password takes more requests, and a wrong one still fails", asy
   const right = await signIn(env, "ben", "correct horse");
   assert.deepEqual([right.status, right.body.user?.username, right.steps > 5], [200, "ben", true]);
   assert.equal((await signIn(env, "cat", "wrong horse")).status, 401);
+});
+
+const post = (env, as, body) => call(env, "/api/auth/login", { method: "POST", as, body });
+
+test("made-up steps never get a password looked at", async () => {
+  for (const [hash, status] of [[{ scheme: "mybb-md5", hash: md5(md5("salty") + md5("hunter2")), salt: "salty" }, 200], [{ scheme: "argon2", hash: "$argon2id$x" }, 409]]) {
+    const { env } = await passwordWorld(hash);
+    const as = await session(env);
+    for (const keepGoing of ["0.x", "0.0.x"]) assert.equal((await post(env, as, { username: "ann", password: "hunter2", keepGoing })).status, 409, keepGoing);
+    assert.equal((await signIn(env, "ann", "hunter2")).status, status);
+    if (status === 200) assert.equal((await post(env, as, { username: "ann", password: "hunter2", keepGoing: "0.x" })).status, 409, "that account isn't on its old password anymore");
+  }
+});
+
+test("one name is one name for the limit on tries, however it's spelled", async () => {
+  const { env } = await topicWorld([{}]);
+  const as = await session(env);
+  const keys = new Set();
+  env.LOGIN_RATE_LIMITER = { limit: async ({ key }) => { keys.add(key); return { success: true }; } };
+  for (const username of ["Zo\u00e9", "Zoe\u0301"]) await post(env, as, { username, password: "x", keepGoing: "0." });
+  assert.equal(keys.size, 2, "one for the address, one for the account");
+});
+
+test("one member can't wake the whole archive in a day", async () => {
+  const { env, live, send, first } = await topicWorld([FAMILY[0], {}]);
+  const setShare = (member, amount) => row(env, "INSERT OR REPLACE INTO packed_wakes (day, member_id, amount) VALUES (?, ?, ?)", Math.floor(Date.now() / 86_400_000), member, amount);
+  setShare(live, 200);
+  assert.equal((await save(send, first)).status, 200);
+  assert.equal(count(env, "SELECT is_whole AS n FROM packed_awake"), 0, "past the first share only what's needed wakes");
+  setShare(live, 500);
+  const second = first + FAMILY[0].replies.length + 1;
+  assert.equal((await save(send, second)).status, 429);
+  const asleep = Number(row(env, "SELECT id FROM (SELECT first_member + 3 AS id FROM packed_forums)").id);
+  assert.equal((await send(`/api/users/${asleep}/block`)).status, 429, "members count too");
+  const other = await session(env, seedUser(env, { username: "patient" }));
+  assert.equal((await save(send, second, other)).status, 200, "somebody else still can");
+  assert.equal(count(env, "SELECT COUNT(*) AS n FROM packed_wakes WHERE member_id <> ?", live), 1);
+});
+
+test("a body with no length isn't read to the end before the route looks at it", async () => {
+  const { env, first } = await topicWorld([{}]);
+  let sent = 0;
+  const body = new ReadableStream({
+    pull(controller) {
+      sent += 65_536;
+      controller.enqueue(new Uint8Array(65_536).fill(32));
+      if (sent > 20_000_000) controller.close();
+    },
+  });
+  const request = new Request(`https://wempos-forum.com/api/posts/${first}/bookmark`, { method: "PUT", headers: { "Content-Type": "application/json" }, body, duplex: "half" });
+  await wakeForWrite(request, env, new URL(request.url));
+  assert.ok(sent < 1_000_000, String(sent));
+});
+
+test("a damaged piece of passwords is refused without saying what's in it", async () => {
+  const { env, owner } = await topicWorld([{}]);
+  for (const body of ["$H$9abcdefg", "[[1,2,\"$H$9abcdefg\"]]", "{}"]) {
+    const res = await sendRaw(env, new Request(ORIGIN + "/api/admin/import/packed/rows?id=1&table=secrets", { method: "PUT", headers: owner, body }));
+    assert.equal(res.status, 400);
+    assert.ok(!(await res.text()).includes("$H$"));
+  }
 });
 
 test("nobody new gets the name of an old member", async () => {

@@ -21,7 +21,7 @@
 // Bringing a community in, with the forum's answers played: where it is now,
 // a whole phpBB backup read in the browser, what the owner is asked before
 // anything goes up, how far it is and what couldn't come.
-/* global document, MutationObserver */
+/* global document */
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { deflateRawSync, gunzipSync, gzipSync } from "node:zlib";
@@ -282,18 +282,19 @@ function zip(files) {
   end.writeUInt32LE(at, 16);
   return Buffer.concat([...parts, list, end]);
 }
-/** The lines of the pieces that went up. */
-const linesOf = (asked) => asked.filter(({ path }) => path.startsWith(`${BASE}/upload/chunk`)).flatMap(({ body }) => gunzipSync(body).toString().trim().split("\n").map((line) => JSON.parse(line)));
-const startsWith = (what) => ({ path }) => path.startsWith(`${BASE}/upload/${what}`);
+/** What the packs that went up say, as text. Each row ends in its gzip, as hex. */
+const textOf = (asked) => asked.filter(startsWith("rows")).flatMap(({ body }) => JSON.parse(body.toString()).map((row) => gunzipSync(Buffer.from(row.at(-1), "hex")).toString())).join("\n");
+const startsWith = (what) => ({ path }) => path.startsWith(`${BASE}/packed/${what}`);
+const packedServer = ({ path }) => {
+  if (path === `${BASE}/packed/start`) return { id: 7, key: "secret-key" };
+  if (path === `${BASE}/packed/names`) return { refused: [] };
+  if (path === `${BASE}/packed/reserve`) return { firstPost: 100, firstMember: 50, places: { 1: { board: "general", tagId: null } } };
+  return path.startsWith(BASE) ? {} : undefined;
+};
 
 test("a phpBB backup in a .zip: one question about an add-on nobody knows, then only what visitors could read goes up", async () => {
   let refused = 0;
-  await onAPlayedPage("page2-import-backup", ({ path }) => {
-    if (path === `${BASE}/upload/start`) return { jobId: 7 };
-    if (path.startsWith(`${BASE}/upload/chunk`)) return refused++ === 0 ? [400, {}] : {};
-    if (path === `${BASE}/status`) return job({ status: "scanned" });
-    return path.startsWith(BASE) ? {} : undefined;
-  }, async (page, asked) => {
+  await onAPlayedPage("page2-import-backup", (request) => (startsWith("rows")(request) && refused++ === 0 ? [400, {}] : packedServer(request)), async (page, asked) => {
     const open = () => page.evaluate(async () => {
       const { uploadSetup } = await import("/js/desk/import-upload.js");
       document.querySelector("#main-content").replaceChildren(uploadSetup("phpbb", () => { document.body.dataset.started = "yes"; }));
@@ -304,10 +305,6 @@ test("a phpBB backup in a .zip: one question about an add-on nobody knows, then 
     const start = () => press(upload, say("import.upload.start"));
     await start();
     await says(status, say("import.upload.file"));
-    const saidWhileReading = () => status.evaluate((node) => {
-      globalThis.saidWhileReading = [];
-      new MutationObserver(() => globalThis.saidWhileReading.push(node.textContent)).observe(node, { childList: true, characterData: true, subtree: true });
-    });
     const file = page.getByLabel(say("import.upload.file"));
     const backup = zip([["readme.txt", "hello"], ["__MACOSX/dump/backup.sql", "\u0000\u0001 not sql at all'"], ["dump/backup.sql", phpbb()]]);
     await file.setInputFiles({ name: "notes.zip", mimeType: "application/zip", buffer: zip([["readme.txt", "hello"]]) });
@@ -316,48 +313,44 @@ test("a phpBB backup in a .zip: one question about an add-on nobody knows, then 
     await page.getByLabel(say("import.upload.ownerOfForum")).check();
     await start();
     await says(status, say("import.upload.badFile"));
-    assert.deepEqual(asked.find(startsWith("start")).body.consent, { ownerOfForum: true, membersTold: false }, "one tick is one tick");
-    const { communityName, source, oldSiteUrl } = asked.find(startsWith("start")).body;
-    assert.deepEqual([communityName, source, oldSiteUrl], ["Old Place", "phpbb", "https://old.example/forum/"]);
+    assert.equal(asked.filter(startsWith("start")).length, 0, "a file nobody can read starts nothing");
 
-    await open();
     await file.setInputFiles({ name: "backup.zip", mimeType: "application/zip", buffer: backup });
     await start();
     await says(status, say("import.addons.stopped"));
     const ticks = upload.locator("[name=harmlessAddon]");
     assert.deepEqual(await textsOf(upload.locator("label", { has: page.locator("[name=harmlessAddon]") })), [say("import.addons.harmless", { name: "odd/hider" })], "known ones and ones that were off aren't asked about");
-    await file.setInputFiles({ name: "other.zip", mimeType: "application/zip", buffer: zip([["a.sql", "x"]]) });
-    await start();
-    await says(status, say("import.upload.otherFile"));
-    await file.setInputFiles({ name: "backup.zip", mimeType: "application/zip", buffer: backup });
     await start();
     await says(status, say("import.addons.stopped"), "without the tick");
     assert.equal(await ticks.count(), 1, "asked once");
     await ticks.check();
-    assert.equal(linesOf(asked).length, 0, "nothing went up yet");
-    await saidWhileReading();
+    assert.equal(asked.filter(startsWith("start")).length, 0, "nothing went up yet");
     await start();
     await says(status, say("import.upload.failed", { why: say("api.requestFailed", { status: 400 }) }));
-    assert.equal(asked.filter(startsWith("chunk")).length, 1, "a clear no isn't asked again");
+    assert.equal(asked.filter(startsWith("rows")).length, 1, "a clear no isn't asked again");
+    const { consent, communityName, source, oldSiteUrl } = asked.find(startsWith("start")).body;
+    assert.deepEqual(consent, { ownerOfForum: true, membersTold: false }, "one tick is one tick");
+    assert.deepEqual([communityName, source, oldSiteUrl], ["Old Place", "phpbb", "https://old.example/forum/"]);
+    await file.setInputFiles({ name: "other.zip", mimeType: "application/zip", buffer: zip([["a.sql", "x"]]) });
     await start();
-    await eventually("it's all up", () => page.evaluate(() => document.body.dataset.started === "yes"));
-    assert.equal(await status.textContent(), say("import.upload.progress", { pass: 2, passes: 2, percent: 100, posts: 5, members: 2, missing: 3 }));
-    assert.deepEqual(await upload.locator("progress").evaluate(({ value, max }) => value === max), true);
-    const steps = await page.evaluate(() => globalThis.saidWhileReading.map((words) => /^step (\d)/.exec(words)?.[1]).filter(Boolean));
-    assert.deepEqual([...new Set(steps)], ["2"], "posts come the second time through the backup");
-    const { summary, pieces } = asked.find(startsWith("done")).body;
-    assert.deepEqual([summary.posts, summary.members, summary.places.map(({ name, posts }) => [name, posts]), pieces], [5, 2, [["Open board", 5]], { records: 1, images: 0 }]);
-    const up = JSON.stringify(linesOf(asked));
+    await says(status, say("import.upload.otherFile"), "it carries on with the file it began with");
+    await file.setInputFiles({ name: "backup.zip", mimeType: "application/zip", buffer: backup });
+    await start();
+    await says(upload.locator(".import-report > p"), say("import.packed.ready", { posts: "5", members: "2", missing: "3" }));
+    assert.equal(asked.filter(startsWith("start")).length, 1, "and with the import it began");
+    assert.equal(asked.filter(startsWith("open")).length, 0, "it stays shut until the owner says go");
+    await press(upload, say("import.go"));
+    await eventually("it's open", () => page.evaluate(() => document.body.dataset.started === "yes"));
+    const { id, summary } = asked.find(startsWith("open")).body;
+    assert.deepEqual([id, summary.posts, summary.topics, summary.members], [7, 5, 3, 2]);
+    const up = textOf(asked);
     assert.match(up, /oldest words/);
     assert.doesNotMatch(up, /secret words|not approved/);
   });
 });
 
 test("a backup that names no add-ons: posts from every board to compare, with their addresses, and only 'the same' goes on", async () => {
-  await onAPlayedPage("page2-import-sample", ({ path }) => {
-    if (path === `${BASE}/upload/start`) return { jobId: 7, key: "secret-key" };
-    return path.startsWith(BASE) ? {} : undefined;
-  }, async (page, asked) => {
+  await onAPlayedPage("page2-import-sample", packedServer, async (page, asked) => {
     const open = () => draw(page, "desk/import-upload", "uploadSetup", "phpbb");
     await open();
     const upload = page.locator(".import-upload");
@@ -384,10 +377,11 @@ test("a backup that names no add-ons: posts from every board to compare, with th
       await start();
       await says(status, say("import.sample.no"));
     }
-    assert.equal(asked.filter(startsWith("chunk")).length, 0, "nothing went up");
+    assert.equal(asked.filter(startsWith("rows")).length, 0, "nothing went up");
     await sample.locator("[value=same]").check();
     await start();
-    await eventually("it goes up", () => asked.some(startsWith("done")));
+    await press(upload, say("import.go"));
+    await eventually("it goes up", () => asked.some(startsWith("open")));
 
     await open();
     await page.locator(".import-command summary").click();
@@ -398,7 +392,7 @@ test("a backup that names no add-ons: posts from every board to compare, with th
     assert.equal(await page.locator(".import-command-line").textContent(), `pnpm import:run backup.sql ${new URL(page.url()).origin}`);
     assert.equal(asked.filter(startsWith("start")).at(-1).body.command, true);
     assert.equal(await upload.getByRole("button", { name: say("import.upload.start") }).isDisabled(), true, "one way or the other");
-    await draw(page, "desk/import-upload", "uploadSetup", "phpbb", null, { id: 9, fileBytes: 3, communityName: "Old Place", oldSiteUrl: "https://old.example" });
+    await draw(page, "desk/import-upload", "uploadSetup", "phpbb", null, { id: 9, fileBytes: 3, name: "Old Place", oldSiteUrl: "https://old.example" });
     assert.equal(await page.locator(".import-command").count(), 0);
     assert.equal(await page.getByLabel(say("import.upload.name")).inputValue(), "Old Place");
     await page.getByLabel(say("import.upload.file")).setInputFiles({ name: "b.sql", mimeType: "text/plain", buffer: Buffer.from("longer") });

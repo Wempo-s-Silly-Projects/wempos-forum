@@ -32,7 +32,7 @@ import { openLines, tallyOf } from "../../public/js/shared/thread-pack.js";
 import { idsForKey, packKey, readPackedRow } from "../../public/js/shared/packed-rows.js";
 import { requireUser } from "../core/auth.js";
 import { db, nowSeconds } from "../core/db.js";
-import { HttpError } from "../core/http.js";
+import { HttpError, rateLimit, readLimitedBody } from "../core/http.js";
 import { ROLE_OWNER_DB, isStaffViewer } from "../core/roles.js";
 import { NO_PASSWORD } from "../import/writer.js";
 import { indexInserts } from "../search-index.js";
@@ -43,10 +43,15 @@ import { bytesFromHex, hasPackedForums, isPackedMemberId, isPackedPostId, packed
 const WHOLE_UP_TO = 50;
 const REPLIES_ALONG = 50;
 const TRIES = 8;
-/** Posts a day before threads stop waking whole, and before members have to wait. A post is about 16 written rows. */
-const WHOLE_A_DAY = 1500;
-const MEMBERS_A_DAY = 2500;
+/**
+ * How many posts and members wake in a day before threads stop waking whole,
+ * and before the rest has to wait: for one member and for everybody together.
+ * A post is about 16 written rows.
+ */
+const MINE = { whole: 200, most: 500 };
+const EVERYBODY = { whole: 1500, most: 2500 };
 const DAY_SECONDS = 86_400;
+const dayOf = (seconds) => Math.floor(seconds / DAY_SECONDS);
 const MOST_IDS = 5;
 const MAX_BODY_BYTES = 256 * 1024;
 const LOCK_REASON = "closed on the old forum";
@@ -96,6 +101,38 @@ async function memberStatement(env, ids) {
 
 export async function wakeMembers(env, ids) {
   if (ids.length) await (await memberStatement(env, ids)).run();
+}
+
+// ---- the daily share ---------------------------------------------------------------
+
+/** What was woken today: { mine, all }. */
+async function wokenToday(env, day, memberId) {
+  const { mine, all } = await db(env).prepare("SELECT COALESCE(SUM(amount) FILTER (WHERE member_id = ?), 0) AS mine, COALESCE(SUM(amount), 0) AS \"all\" FROM packed_wakes WHERE day = ?")
+    .bind(memberId, day).first();
+  return { mine: Number(mine), all: Number(all) };
+}
+
+const refuseTired = () => {
+  throw new HttpError(429, "lots of old threads got woken up today, so this one has to sleep in. try again tomorrow?", { headers: { "Retry-After": "3600" } });
+};
+const isTired = (today, viewer) => !isStaffViewer(viewer) && (today.mine >= MINE.most || today.all >= EVERYBODY.most);
+
+const countStatements = (env, day, memberId, amount) => [
+  db(env).prepare("DELETE FROM packed_wakes WHERE day < ?").bind(day),
+  db(env).prepare("INSERT INTO packed_wakes (day, member_id, amount) VALUES (?, ?, ?) ON CONFLICT (day, member_id) DO UPDATE SET amount = amount + excluded.amount")
+    .bind(day, memberId, amount),
+];
+
+/** Wakes the members somebody wrote about, as part of that somebody's share. */
+async function wakeMentioned(env, ids, viewer) {
+  if (!ids.length) return;
+  const { results } = await db(env).prepare("SELECT id FROM users WHERE id IN (SELECT value FROM json_each(?))").bind(JSON.stringify(ids)).all();
+  const awake = new Set(results.map(({ id }) => Number(id)));
+  const asleep = ids.filter((id) => !awake.has(id));
+  if (!asleep.length) return;
+  const day = dayOf(nowSeconds());
+  if (isTired(await wokenToday(env, day, viewer.id), viewer)) refuseTired();
+  await db(env).batch([await memberStatement(env, asleep), ...countStatements(env, day, viewer.id, asleep.length)]);
 }
 
 // ---- threads ---------------------------------------------------------------------
@@ -169,9 +206,6 @@ async function wakeStatements(env, thread, waking, now) {
   ];
 }
 
-const wokenToday = async (env, now) => Number((await db(env).prepare("SELECT COALESCE(SUM(posts), 0) AS n FROM packed_awake WHERE woken_at > ?")
-  .bind(now - DAY_SECONDS).first()).n);
-
 /**
  * Makes this packed post an ordinary one, if this member may see it. Answers
  * whether it did. Every other post, and one that is awake already, is left alone.
@@ -184,13 +218,11 @@ export async function wakePost(env, id, viewer) {
     const unseen = await unseenBy(env, viewer);
     if (unseen.has(post.authorId) || !(await hasOpenParents(thread, post, unseen, isStaffViewer(viewer)))) return false;
     const now = nowSeconds();
-    const today = await wokenToday(env, now);
-    if (today >= MEMBERS_A_DAY && !isStaffViewer(viewer)) {
-      throw new HttpError(429, "lots of old threads got woken up today, so this one has to sleep in. try again tomorrow?", { headers: { "Retry-After": "3600" } });
-    }
-    const waking = await wakingWith(thread, post, today < WHOLE_A_DAY);
+    const today = await wokenToday(env, dayOf(now), viewer.id);
+    if (isTired(today, viewer)) refuseTired();
+    const waking = await wakingWith(thread, post, today.mine < MINE.whole && today.all < EVERYBODY.whole);
     try {
-      await db(env).batch(await wakeStatements(env, thread, waking, now));
+      await db(env).batch([...await wakeStatements(env, thread, waking, now), ...countStatements(env, dayOf(now), viewer.id, waking.posts.length)]);
     } catch (error) {
       if (round < TRIES && /NOT NULL constraint failed: packed_awake/i.test(String(error?.message))) continue;
       throw error;
@@ -225,13 +257,11 @@ function mentionsIn(url, body) {
 
 async function jsonBody(request) {
   if (!/^application\/json\b/i.test(request.headers.get("Content-Type") ?? "") || Number(request.headers.get("Content-Length") ?? 0) > MAX_BODY_BYTES) return null;
-  const text = await request.clone().text();
-  if (text.length > MAX_BODY_BYTES) return null;
   try {
-    const body = JSON.parse(text);
+    const body = JSON.parse(new TextDecoder().decode(await readLimitedBody(request.clone(), MAX_BODY_BYTES)));
     return typeof body === "object" ? body : null;
   } catch {
-    return null; // the route says what is wrong with it
+    return null; // too long or not JSON: the route says what is wrong with it
   }
 }
 
@@ -251,9 +281,10 @@ export async function wakeForWrite(request, env, url) {
   // Whoever may not write at all wakes nothing. The route tells them why.
   const session = await requireUser(request, env).catch((error) => { if (error instanceof HttpError) return null; throw error; });
   if (!session) return;
+  await rateLimit(request, env, "wake", `user:${session.user.id}`);
   for (const id of posts) await wakePost(env, id, session.user);
   for (const name of names.slice(0, MOST_IDS)) members.push(...await packedIdsNamed(env, name));
-  await wakeMembers(env, [...new Set(members)]);
+  await wakeMentioned(env, [...new Set(members)], session.user);
 }
 
 /** Pins the topics that were pinned on the old forum, when the owner opens an import. */

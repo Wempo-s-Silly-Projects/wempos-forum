@@ -39,6 +39,8 @@ export const RATE_LIMIT_BINDINGS = Object.freeze({
   "avatar-upload": "AVATAR_UPLOAD_RATE_LIMITER",
   "image-upload": "IMAGE_UPLOAD_RATE_LIMITER",
   reaction: "REACTION_RATE_LIMITER",
+  // Posts and members of an imported forum becoming ordinary ones (api/packed/wake.js).
+  wake: "WRITE_RATE_LIMITER",
   vitals: "READ_RATE_LIMITER",
   "link-preview": "WRITE_RATE_LIMITER",
   "fediverse-lookup": "POST_WRITE_RATE_LIMITER",

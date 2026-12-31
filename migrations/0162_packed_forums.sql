@@ -29,7 +29,8 @@ CREATE TABLE packed_forums (
   last_post INTEGER,
   first_member INTEGER,
   last_member INTEGER,
-  summary_json TEXT NOT NULL DEFAULT '{}'
+  summary_json TEXT NOT NULL DEFAULT '{}',
+  key_json TEXT NOT NULL DEFAULT '{}' -- the hash of the one-time key of `pnpm import:run`, while it fills
 );
 
 -- The threads. A pack is found by any post id in it: the last one that starts
@@ -115,7 +116,15 @@ CREATE TABLE packed_awake (
   woken_at INTEGER NOT NULL
 );
 CREATE INDEX idx_packed_awake_dirty ON packed_awake(root_id) WHERE is_clean = 0;
-CREATE INDEX idx_packed_awake_day ON packed_awake(woken_at, posts);
+
+-- How many old posts and members each member woke today, for their daily share.
+-- Yesterday's lines go when the next one wakes something.
+CREATE TABLE packed_wakes (
+  day INTEGER NOT NULL,
+  member_id INTEGER NOT NULL,
+  amount INTEGER NOT NULL,
+  PRIMARY KEY (day, member_id)
+) WITHOUT ROWID;
 
 -- Posts that were removed while their pack still holds a copy.
 CREATE TABLE packed_gone (

@@ -232,7 +232,9 @@ const PACKED = "/api/admin/import/packed";
 
 /**
  * Packs a forum that was read (pack-forum.js), sends it and opens it. `request`
- * is { source, communityName, oldSiteUrl, consent, fileBytes, packedId? }.
+ * is { source, communityName, oldSiteUrl, consent, fileBytes, packedId?,
+ * approve?(summary) }: `approve` is asked right before it opens, and a no
+ * leaves everything there, closed. Answers { id, summary, isOpen }.
  */
 export async function sendForum(forum, request, io, onProgress = () => {}) {
   const ask = (path, body) => withRetry(io, () => io.json(`${PACKED}/${path}`, body));
@@ -244,9 +246,10 @@ export async function sendForum(forum, request, io, onProgress = () => {}) {
     reserve: (counts) => ask("reserve", { id, ...counts }),
     rows: (table, text) => withRetry(io, () => io.put(`${PACKED}/rows?id=${id}&table=${table}`, new TextEncoder().encode(text))),
   }, { onProgress });
+  if (request.approve && !(await request.approve(summary))) return { id, summary, isOpen: false };
   onProgress({ step: "open" });
   await ask("open", { id, summary, pinned });
-  return { id, summary };
+  return { id, summary, isOpen: true };
 }
 
 /**

@@ -23,7 +23,8 @@
 import { api } from "../core/api.js";
 import { el } from "../core/dom.js";
 import { t } from "../core/i18n.js";
-import { BACKUPS, FORUMS, nodebbSetup, uploadSetup } from "./import-upload.js";
+import { BACKUPS } from "../import-readers/sources.js";
+import { FORUMS, nodebbSetup, uploadSetup } from "./import-upload.js";
 import { button, copyText, errorText, labelled, muted, picker, statusLine, tick, whileBusy } from "./parts.js";
 
 const PORTAL = "https://discord.com/developers/applications";

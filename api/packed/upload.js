@@ -23,24 +23,31 @@
 // rows, so a request here is one INSERT and a million posts are a few hundred
 // requests. Nobody sees anything until the owner's browser says it is complete.
 //
-//   POST /api/admin/import/packed/start    { source, communityName, oldSiteUrl?, fileBytes, consent }
+//   POST /api/admin/import/packed/start    { source, communityName, oldSiteUrl?, fileBytes, consent, command? }
 //   POST /api/admin/import/packed/names    { names }          the ones that can't be had
 //   POST /api/admin/import/packed/reserve  { id, posts, members, places }
 //   PUT  /api/admin/import/packed/rows?id=&table=              [[...], ...]
 //   POST /api/admin/import/packed/open     { id, summary, pinned }
 //   POST /api/admin/import/packed/remove   { id }             again until left is false
 //   GET  /api/admin/import/packed/status
+//   GET  /api/admin/import/packed/missing?id=&after=           what couldn't come, gzipped lines
+//
+// With `command`, start answers with a one-time key too. names, reserve, rows
+// and open take that key instead of a sign-in, and this takes nothing else:
+//   POST /api/admin/import/packed/attach   { fileBytes }
 import { tagLabel, tagSlug } from "../../public/js/import-readers/names.js";
-import { requireAdmin } from "../core/auth.js";
+import { BACKUPS } from "../../public/js/import-readers/sources.js";
+import { assertNotBanned, requireAdmin } from "../core/auth.js";
 import { db, nowSeconds, parsedRow, rows, wroteRow } from "../core/db.js";
 import { dropGuestCopies } from "../core/edge-cache.js";
-import { json, readJson, readLimitedBody } from "../core/http.js";
+import { json, rateLimit, readJson, readLimitedBody } from "../core/http.js";
 import { routesFrom } from "../core/routes.js";
 import { isAiAgentLookalike } from "../core/username-rules.js";
 import { MAX_DATABASE_BYTES, databaseBytes, sizeAfter } from "../import/budget.js";
 import { startOwnerWrite } from "../import/owner.js";
 import { refuse, refuseActive, refuseState, refuseSummary } from "../import/refusals.js";
 import { listOf } from "../import/source.js";
+import { hasImportKey, keyOpens, newImportKey, refuseKey } from "../import/upload-key.js";
 import { readStart } from "../import/uploads.js";
 import { bytesFromHex, forgetPackedForums } from "./store.js";
 import { sealSecrets } from "./secrets.js";
@@ -58,8 +65,21 @@ const REMOVE_PER_CALL = 200;
 
 const isCount = (value, most) => Number.isSafeInteger(value) && value >= 0 && value <= most;
 
-// Only the owner. No rate limit on these: a big forum is hundreds of them.
-const ownerOnly = (request, env) => requireAdmin(request, env);
+/** The forum that is filling, if this request brings its key. */
+async function forumForKey(request, env) {
+  await rateLimit(request, env, "write");
+  const database = db(env);
+  const forum = await database.prepare("SELECT * FROM packed_forums WHERE status = 'filling' ORDER BY id DESC LIMIT 1").first();
+  if (!forum || !(await keyOpens(request, database, { ...parsedRow(forum.key_json), createdBy: Number(forum.created_by) }))) refuseKey();
+  await assertNotBanned(env, Number(forum.created_by));
+  return forum;
+}
+
+/** Only the owner, or the command with the owner's key. No limit for the owner: a big forum is hundreds of these. */
+async function ownerOnly(request, env) {
+  if (!hasImportKey(request)) return requireAdmin(request, env);
+  return { user: { id: Number((await forumForKey(request, env)).created_by), role: "admin" } };
+}
 
 const forumRow = (env, id) => db(env).prepare("SELECT * FROM packed_forums WHERE id = ?").bind(isCount(id, Number.MAX_SAFE_INTEGER) ? id : 0).first();
 
@@ -69,15 +89,28 @@ async function fillingForum(env, id) {
 }
 
 async function start(request, env) {
-  const { user } = await startOwnerWrite(request, env);
+  const { user, tokenHash } = await startOwnerWrite(request, env);
   const body = await readJson(request);
-  const { source, communityName, oldSiteUrl } = readStart(body);
-  const made = await db(env).prepare(
-    "INSERT INTO packed_forums (source, engine, name, old_site, created_by, created_at, file_bytes) SELECT ?, ?, ?, ?, ?, ?, ? " +
+  const { source, communityName, oldSiteUrl } = readStart(body, Object.keys(BACKUPS));
+  const made = body.command === true ? await newImportKey(tokenHash) : null;
+  const fileBytes = !made && isCount(body.fileBytes, Number.MAX_SAFE_INTEGER) ? body.fileBytes : 0;
+  const started = await db(env).prepare(
+    "INSERT INTO packed_forums (source, engine, name, old_site, created_by, created_at, file_bytes, key_json) SELECT ?, ?, ?, ?, ?, ?, ?, ? " +
       "WHERE NOT EXISTS (SELECT 1 FROM packed_forums WHERE status = 'filling') " +
       "AND NOT EXISTS (SELECT 1 FROM import_jobs WHERE status IN ('scanning', 'scanned', 'importing', 'paused')) RETURNING id",
-  ).bind(source, source, communityName, oldSiteUrl, Number(user.id), nowSeconds(), isCount(body.fileBytes, Number.MAX_SAFE_INTEGER) ? body.fileBytes : 0).first();
-  return json({ ok: true, id: made ? Number(made.id) : refuseActive() }, 201);
+  ).bind(source, source, communityName, oldSiteUrl, Number(user.id), nowSeconds(), fileBytes, JSON.stringify(made?.settings ?? {})).first() ?? refuseActive();
+  return json({ ok: true, id: Number(started.id), ...(made ? { key: made.key } : {}) }, 201);
+}
+
+/** The command's hello. The first file it names is the one: another can't be mixed in. */
+async function attach(request, env) {
+  if (!hasImportKey(request)) refuseKey();
+  const { id, source, name, old_site: oldSiteUrl } = await forumForKey(request, env);
+  const { fileBytes } = await readJson(request);
+  if (!isCount(fileBytes, Number.MAX_SAFE_INTEGER) || !fileBytes) refuse(400, "import_file", "that file looks empty.");
+  const tied = await db(env).prepare("UPDATE packed_forums SET file_bytes = ? WHERE id = ? AND status = 'filling' AND file_bytes IN (0, ?)").bind(fileBytes, id, fileBytes).run();
+  if (!wroteRow(tied)) refuse(409, "import_other_file", "that's not the file this import started with. use the same one, or cancel on the import page.");
+  return json({ ok: true, id: Number(id), source, communityName: name, oldSiteUrl });
 }
 
 async function names(request, env) {
@@ -157,7 +190,11 @@ const TABLES = Object.freeze({
 });
 
 async function sealed(env, text) {
-  const packs = JSON.parse(text);
+  // What is wrong stays out of the log: this is password hashes.
+  const damaged = () => refuse(400, "import_piece_format", "that piece arrived damaged. try again?");
+  let packs;
+  try { packs = JSON.parse(text); } catch { damaged(); }
+  if (!Array.isArray(packs) || !packs.every((pack) => Array.isArray(pack) && /^(?:[0-9a-f]{2})+$/i.test(pack[2]))) damaged();
   const boxes = await Promise.all(packs.map(async ([first, last, hex]) => {
     const box = await sealSecrets(env, { first, last, bytes: bytesFromHex(hex) });
     return [first, last, box.toHex?.() ?? Array.from(box, (byte) => byte.toString(16).padStart(2, "0")).join("")];
@@ -201,7 +238,7 @@ async function open(request, env) {
   const here = await database.prepare("SELECT COALESCE(SUM(last_id - first_id + 1), 0) AS posts FROM packed_threads WHERE first_id BETWEEN ? AND ?")
     .bind(forum.first_post, forum.last_post).first();
   if (Number(here.posts) !== summary.posts) refuse(409, "import_pieces_missing", "some pieces didn't arrive. keep this page open and try again.");
-  const opened = await database.prepare("UPDATE packed_forums SET status = 'open', opened_at = ?, summary_json = ? WHERE id = ? AND status = 'filling'")
+  const opened = await database.prepare("UPDATE packed_forums SET status = 'open', opened_at = ?, summary_json = ?, key_json = '{}' WHERE id = ? AND status = 'filling'")
     .bind(nowSeconds(), JSON.stringify(summary), forum.id).run();
   if (!wroteRow(opened)) refuseState();
   forgetPackedForums(env);
@@ -244,8 +281,21 @@ async function status(request, env) {
   })) });
 }
 
+const MISSING_PER_ANSWER = 5;
+
+/** The list of what couldn't come, still packed: the owner's browser unzips it. */
+async function missing(request, env) {
+  await requireAdmin(request, env, false);
+  const { searchParams } = new URL(request.url);
+  const found = await rows(db(env).prepare(`SELECT seq, hex(data) AS data FROM packed_missing WHERE forum_id = ? AND seq > ? ORDER BY seq LIMIT ${MISSING_PER_ANSWER}`)
+    .bind(Number(searchParams.get("id")) || 0, Number(searchParams.get("after")) || 0));
+  return json({ pieces: found.map(({ data }) => data), next: found.length === MISSING_PER_ANSWER ? Number(found.at(-1).seq) : null });
+}
+
 export const handlePackedUploadRoutes = routesFrom([
   { path: /^\/api\/admin\/import\/packed\/start$/, POST: start },
+  { path: /^\/api\/admin\/import\/packed\/attach$/, POST: attach },
+  { path: /^\/api\/admin\/import\/packed\/missing$/, GET: missing },
   { path: /^\/api\/admin\/import\/packed\/names$/, POST: names },
   { path: /^\/api\/admin\/import\/packed\/reserve$/, POST: reserve },
   { path: /^\/api\/admin\/import\/packed\/rows$/, PUT: takeRows },
