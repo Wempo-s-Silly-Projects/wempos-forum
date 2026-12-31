@@ -80,8 +80,8 @@ pub struct Look<'a> {
     pub member: bool,
     /// What the reader looked up behind links. None: links have no button for that.
     pub previews: Option<&'a HashMap<String, Preview>>,
-    /// The forum's own name on the internet.
-    pub host: &'a str,
+    /// Where the forum is on the internet.
+    pub origin: &'a Url,
     /// A poll can be closed and opened again.
     pub runs_polls: bool,
 }
@@ -113,7 +113,9 @@ fn add_previews(blocks: &mut Value, look: &Look) {
         return;
     };
     for block in blocks.as_array_mut().into_iter().flatten() {
-        let Some(href) = only_link(block, look.host).map(str::to_owned) else {
+        let Some(href) =
+            only_link(block, look.origin.host_str().unwrap_or_default()).map(str::to_owned)
+        else {
             continue;
         };
         let text = |found: &Value, name: &str| filled(&found[name]).map(str::to_owned);
@@ -376,6 +378,7 @@ pub fn card(post: &Value, look: &Look) -> Value {
         pressed: look.pressed,
         copied: look.copied,
         paper: look.paper,
+        players: look.site.is_on("embeds").then_some(look.origin),
     };
     let [likes, dislikes, views] =
         ["likeCount", "dislikeCount", "viewCount"].map(|name| post[name].as_u64());
@@ -474,7 +477,7 @@ mod tests {
             starter: Some(3),
             member: false,
             previews: None,
-            host: "",
+            origin: &"https://forum.example".parse().expect("an address"),
             runs_polls: true,
         };
         card(&post, &look)

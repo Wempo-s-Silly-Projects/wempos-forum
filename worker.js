@@ -44,6 +44,7 @@ import { handleVersionRoutes } from "./api/version.js";
 import { handleAuthRoutes } from "./api/session.js";
 import { handleAccountsV2Routes } from "./api/accounts-v2.js";
 import { handleAccountSecurityRoutes } from "./api/account-security.js";
+import { handleAppSignInRoutes } from "./api/app-signin.js";
 import { handleTotpRoutes } from "./api/twofa.js";
 import { handlePasskeyRoutes } from "./api/passkeys.js";
 import { handleBrandingRoutes } from "./api/branding.js";
@@ -62,7 +63,7 @@ import { handleProfilePinRoutes } from "./api/profile-pin.js";
 import { handleApiKeyRoutes } from "./api/api-keys.js";
 import { handleRecoveryEmailRoutes } from "./api/recovery-email.js";
 import { handleExportRoutes } from "./api/export.js";
-import { handleMaintenanceRoutes, maintenancePage, maintenanceRefusal, maintenanceScene } from "./api/maintenance.js";
+import { closedPage, handleMaintenanceRoutes, maintenancePage, maintenanceRefusal, maintenanceScene } from "./api/maintenance.js";
 import { siteLock } from "./api/site-lock.js";
 import { handleSiteSettingsRoutes } from "./api/site-settings.js";
 import { handleSiteTextRoutes } from "./api/site-texts.js";
@@ -172,7 +173,7 @@ export { AnubisRuntime } from "./api/core/anubis.js";
 export { LiveHub } from "./api/live/hub.js";
 
 const API_HANDLERS = [
-  handleVersionRoutes, handleAuthRoutes, handleAccountsV2Routes, handleAccountSecurityRoutes, handleTotpRoutes, handlePasskeyRoutes, handleBrandingRoutes, handleNotificationsRoutes, handlePushRoutes,
+  handleVersionRoutes, handleAuthRoutes, handleAccountsV2Routes, handleAccountSecurityRoutes, handleAppSignInRoutes, handleTotpRoutes, handlePasskeyRoutes, handleBrandingRoutes, handleNotificationsRoutes, handlePushRoutes,
   handleFilterAdminRoutes, handleInviteCodeRoutes, handleInviteRoutes, handleWelcomeRoutes,
   handleAutoTranslateRoutes, handleHideProfileRoutes, handlePronounsRoutes, handleStatusRoutes, handleProfilePinRoutes, handleAvatarRoutes, handleProfileRoutes, handleProfileThemeRoutes, handleProfileReportRoutes, handleApiKeyRoutes, handleWebhookRoutes,
   handleWallRoutes, handleFollowRoutes, handleUserCardRoutes, handleUserSummaryRoutes, handleUserFieldRoutes, handleUserDirectoryRoutes,
@@ -215,6 +216,8 @@ async function serveStatic(request, env, ctx) {
   if (!env.ASSETS) return json({ error: "static assets are not configured." }, 503);
   try {
     const url = new URL(request.url);
+    const down = await closedPage(request, env, url);
+    if (down) return down;
     const file = honestStatus(await env.ASSETS.fetch(unconditional(request)), url);
     const page = await stampPage(file, env, request, url, (read) => answerRequest(read, env, ctx));
     // An old address may have moved; only a 404 is looked up.

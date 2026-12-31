@@ -21,7 +21,7 @@ without the parts that made Phoenix hard for them (voice, video, calls).
 |---|----------|----------|
 | 1 | Framework | Rust shared core + GPUI on desktop. **No Electron, no webview, no Tauri.** |
 | 2 | Challenge | Desktop clients self-declare with a header and get an **Altcha proof-of-work** instead of Anubis. Browsers keep Anubis untouched. |
-| 3 | Auth | **Cookie jar.** Sign in with username + password (+ Altcha PoW), hold the `__Host-` session cookie like a browser. API keys stay a later option, not v1. |
+| 3 | Auth | **Through the browser** (Wempo, 2026-12-31): the app opens the website, the person signs in there, and the website hands the app its own session. The app still holds it in a cookie jar, like a browser. Forums without that page keep username + password (+ Altcha PoW). API keys stay a later option, not v1. |
 | 4 | Scope | **Full parity v1**: read, write (composer), uploads, settings, moderation views. No chat or DMs: the forum doesn't have them anymore. |
 | 5 | Mobile | **Rust core first.** iOS (SwiftUI) and Android (Kotlin) come later through UniFFI bindings of the same core. The Capacitor scaffold is parked, not shipped. |
 | 6 | GPUI tracking | **Track releases**, not a pin. The crate is pre-1.0 with breaking changes between versions; bump deliberately, eat the churn consciously. |
@@ -237,6 +237,63 @@ A native client that signs in once holds its session like a browser tab
 does: it expires, it gets re-login. API keys (`/api/key/`, exempt from
 Anubis by path) stay available as the headless-client door for scripts and
 bots; the desktop app doesn't need them in v1.
+
+### Signing in through the browser
+
+Module `app-sign-in` (off until the owner switches it on, needs migration
+0300). `GET /api/app-signin` answers `{ "version": 1 }` where it works and 404
+where it doesn't; there the app asks for the username and password itself.
+
+1. The app makes a secret `verifier` (32 random bytes, base64url), its SHA-256
+   as `challenge`, and a random `state`. New ones for every try.
+2. It opens the system browser, never a web view of its own, at
+   `/app-signin?app=<cli|desktop|mobile|admin>&challenge=…&state=…`, with
+   `port` (it listens on 127.0.0.1), `device` (what the person calls this
+   machine) and `desk=1` (the admin tools) where they apply.
+3. The person signs in on the website if they have to, with whatever they use
+   there: password, two-step code or passkey. Then the page asks.
+4. The answer goes to `http://127.0.0.1:<port>/`, `wempos-forum://app-signin`
+   or `wempos-forum-admin://app-signin`, and nowhere else: `code` and `state`
+   for yes, `error=denied` and `state` for no. The app drops an answer with
+   another `state`. A command line without a browser gives no port, and the
+   person types the code from the page into it.
+5. `POST /api/app-signin/redeem` with `X-Wempo-Client` and
+   `{ "verifier", "code" }` gives `{ user, csrfToken, app }` and the cookie.
+   `api/core/anubis.js` lets this address through, because an app has no
+   browser to solve a challenge with. A signed-in app is let through like
+   everybody who is signed in.
+
+What keeps it safe:
+
+- The code is useless without the verifier, works once, and runs out after 2
+  minutes (typed: 5 minutes and 5 tries). Only its hash is stored.
+- An app's session is a member's session, for staff too. `desk` takes an admin
+  or the owner, two-step sign-in, and the password and a code on the page. It
+  lasts 7 days instead of 30, goes in the staff log, and never works with a
+  typed code.
+- An app can't change the password, two-step sign-in, passkeys or the recovery
+  email, move ownership, delete the account, sign everything else out, make API
+  keys or webhooks, make somebody an admin, or let another app in. `WEBSITE_ONLY` in `api/core/app-sessions.js` is the list; the
+  answer is 403 `app_session_not_allowed`.
+- Every new app sends its owner a notification. Settings > security lists them,
+  and signing one out works at once. So do a new password, signing out
+  everywhere and a ban, and the first two take back a yes no app has picked up
+  yet. While the module is off no app gets in; phone notifications an app turned
+  on go on until its session runs out.
+- Kid accounts can't use the typed code, the one part somebody could be talked
+  into passing on.
+
+Known limits:
+
+Somebody can send a link with a `port` nothing listens on, and ask for the
+address of the page that then doesn't open: the code is in it. The page warns
+about that, and it only works for 2 minutes.
+
+Until the phone apps have a signing key, another app on the phone
+can claim the `wempos-forum:` or `wempos-forum-admin:` address. It can't use a
+code from our app's try, but it could start a try of its own and hope for a
+yes. So the page says to go on only if you pressed "sign in" yourself, and the
+admin app isn't given out before it uses verified https links.
 
 ## Desktop-only features (the web can't have these)
 

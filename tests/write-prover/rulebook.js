@@ -117,6 +117,14 @@ export const RULES = Object.freeze({
   "DELETE /api/me/passkeys/:id": own(SIGNED_IN, UNLIMITED),
   "POST /api/api-keys": can(MEMBERS, "write"),
   "DELETE /api/api-keys/:anything": own(SIGNED_IN, "write"),
+  // An app gets in as the member who says yes on the website.
+  "POST /api/app-signin/approve": can(MEMBERS, "write"),
+  // A code can be passed on, so a kid account never gets one.
+  "POST /api/app-signin/approve | with a code to type": can(but(MEMBERS, "kid", "paused-kid"), "write"),
+  "POST /api/app-signin/approve | with the admin tools": can(DESK, "write password-change"),
+  "POST /api/app-signin/redeem": can(EVERYONE, "login"),
+  "POST /api/app-signin/redeem | by an app that never asked": guess(EVERYONE, "login"),
+  "DELETE /api/me/apps/:id": own(SIGNED_IN, "write"),
   // Not for kid accounts, and an admin's could carry reports.
   "POST /api/webhooks": can(but(MEMBERS, "kid", "paused-kid", "admin-no-2fa"), "write write"),
   "DELETE /api/webhooks/:id": own(SIGNED_IN, "write"),
@@ -705,6 +713,7 @@ const GATES = Object.freeze({
   "POST /api/appeals": "origin",
   "POST /api/client-errors": "origin",
   "POST /api/vitals": "open",
+  "POST /api/app-signin/redeem": "key",
 });
 const KEYED = /^POST \/(?:api\/(?:(?:automod|relay)\/|admin\/import\/upload\/(?:attach|go)$)|mcp\b|a2a\b)| \| with the import key$/;
 export const gateOf = (action) => GATES[action.split(" | ")[0]] ?? (KEYED.test(action) ? "key" : "browser");

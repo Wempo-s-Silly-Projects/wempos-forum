@@ -842,7 +842,7 @@ impl App {
     }
 
     /// The question about deleting the account or unblocking somebody: yes.
-    pub(super) fn drop_account(&mut self) -> Vec<Step> {
+    pub(super) fn leave_for_good(&mut self) -> Vec<Step> {
         let Some(body) = self.proof("delete", false) else {
             return vec![];
         };

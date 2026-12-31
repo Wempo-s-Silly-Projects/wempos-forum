@@ -2499,7 +2499,7 @@ impl App {
             }
             Some(Asking::StopPolicy(post)) => self.stop_policy(post),
             Some(Asking::Unblock { member, name }) => self.unblock(member, &name),
-            Some(Asking::DropAccount) => self.drop_account(),
+            Some(Asking::DropAccount) => self.leave_for_good(),
             None => vec![],
         }
     }
@@ -3071,7 +3071,7 @@ impl App {
             starter,
             member: self.me.is_some(),
             previews: self.has_previews().then_some(&self.tools.previews),
-            host: self.origin.host_str().unwrap_or_default(),
+            origin: &self.origin,
             runs_polls: self.server().has("PATCH /api/posts/{post}/poll"),
         };
         let (translated, line) = self.translated(post);

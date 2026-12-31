@@ -276,7 +276,7 @@ test("maintenance: everybody but the owner is out, feeds included, and only the 
       for (const path of ["/api/posts", "/api/site", "/feed.xml", "/llms.txt"]) assert.deepEqual(await lookAt(person, path), closed, `${path} for ${person.name}`);
       assert.equal((await lookAt(person, "/api/version"))[0], 200);
     }
-    assert.deepEqual([(await lookAt(guest, "/api/session"))[0], await lookAt(me.person, "/api/session")], [200, closed]);
+    assert.deepEqual([(await lookAt(guest, "/api/session"))[0], (await lookAt(me.person, "/api/session"))[0]], [200, 200]);
     assert.equal((await asks(owner, "GET", "/api/posts")).posts.length > 0, true, "the owner looks around");
     for (const name of [me.username, "admin_c"]) {
       const no = await signIn(guest, name);
@@ -290,6 +290,33 @@ test("maintenance: everybody but the owner is out, feeds included, and only the 
     for (const person of [admin, me.person, guest]) assert.equal((await lookAt(person, "/api/posts"))[0], 200, `open again for ${person.name}`);
   } finally {
     for (const person of [owner, admin, me.person, guest, back]) await person.close();
+    await cleanUp((person) => callAs(person, "PUT", PATH, { enabled: false }));
+  }
+});
+
+test("maintenance: the owner still finds the sign-in form, and everybody can read the legal pages and ask for a takedown", async () => {
+  const PATH = "/api/admin/maintenance";
+  const [owner, me, guest] = [await openOwner(), await newMember("closedreader"), await Person.open("closed-guest")];
+  try {
+    await asks(owner, "PUT", PATH, { enabled: true });
+    await guest.goto("/signin");
+    await guest.page.locator('form[data-form="signin"] #signin-password').waitFor();
+    for (const person of [guest, me.person]) {
+      for (const page of ["terms", "privacy", "copyright", "take-it-down"]) {
+        await person.goto(`/${page}`);
+        assert.ok((await person.page.locator("main").innerText()).length > 500, `${page} for ${person.name}`);
+      }
+      const form = person.page.locator('form[data-form="take-it-down"]');
+      await form.locator('[name="locations"]').fill("a picture on the front page");
+      await form.locator('[name="actingFor"][value="self"]').check();
+      await form.locator('[name="goodFaith"]').check();
+      await form.locator('[name="signature"]').fill("Somebody");
+      await form.locator('[name="contact"]').fill("somebody@example.com");
+      await form.locator('button[type="submit"]').click();
+      await person.page.locator(".take-it-down-receipt").waitFor();
+    }
+  } finally {
+    for (const person of [owner, me.person, guest]) await person.close();
     await cleanUp((person) => callAs(person, "PUT", PATH, { enabled: false }));
   }
 });

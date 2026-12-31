@@ -147,7 +147,7 @@ export async function altchaGate(request, env, signedIn) {
   // The same unchecked prefixes api/core/anubis.js exempts, spelled out
   // here so altcha stays readable without importing the Anubis module (and
   // its runtime class) with it.
-  if (["/api/automod/", "/api/chat-link/", "/api/key/"].some((prefix) => pathname.startsWith(prefix))) return null;
+  if (["/api/automod/", "/api/chat-link/", "/api/key/", "/api/app-signin"].some((prefix) => pathname.startsWith(prefix))) return null;
   if (!declaredClient(request)) return null;
   if (await signedIn(request, env).catch(() => false)) return ALTCHA_PASS;
   if (await verifySolution(env, request.headers.get(ALTCHA_SOLUTION_HEADER))) return ALTCHA_PASS;

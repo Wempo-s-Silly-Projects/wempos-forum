@@ -68,7 +68,7 @@ class PostsPicture {
     val words = example.field("words").field(state.getValue("language").asText().orEmpty()) as Value.Object
     val own = state.getValue("words") as Value.Object
     val screen = posts(Value.Object(state + ("words" to Value.Object(words.fields + own.fields)) + ("dark" to Value.Bool(dark))))
-    Screen(STYLES, dark, mapOf("Wempos Forum Icons" to icons), { if (it == "art:crown") crown else picture }, still, onAct = { _, _ -> }).Draw(screen, TextStyle(fontFamily = text))
+    Screen(STYLES, dark, mapOf("Wempos Forum Icons" to icons), { if (it == "art:crown") crown else picture }, still = still, onAct = { _, _ -> }).Draw(screen, TextStyle(fontFamily = text))
   }
 
   @Test fun light() = phone.snapshot { Posts("phone", dark = false) }

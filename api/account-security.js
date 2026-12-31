@@ -23,6 +23,7 @@
 // passkeys, so a lost device can't sign back in). Changing the password and
 // deleting the account live here too.
 import { accountDeletionStatements } from "./core/account-deletion.js";
+import { dropWaitingCodes } from "./core/app-sessions.js";
 import { db, nowSeconds, wroteRow } from "./core/db.js";
 import { assertNotBanned, assertStaffTwoFactor, requireSignedInRead, requireUser } from "./core/auth.js";
 import { HttpError } from "./core/errors.js";
@@ -54,6 +55,7 @@ async function securityCard(request, env) {
 async function signOutOthers(request, env) {
   const session = await requireUser(request, env);
   await rateLimit(request, env, "write", String(session.user.id));
+  await dropWaitingCodes(request, env, session.user.id);
   const [result] = await db(env).batch([
     db(env).prepare("DELETE FROM sessions WHERE user_id = ? AND token_hash != ? RETURNING token_hash").bind(session.user.id, session.tokenHash),
     db(env).prepare("DELETE FROM passkeys WHERE user_id = ?").bind(session.user.id),
@@ -79,6 +81,7 @@ async function changePassword(request, env) {
     throw new HttpError(401, "your current password isn't right.");
   }
   const { salt, hash, version } = await hashPassword(newPassword, env.PASSWORD_PEPPER);
+  await dropWaitingCodes(request, env, user.id);
   // Other sessions, every passkey, API key, webhook and waiting email links and a waiting ownership offer go only if the new password landed.
   const landed = "EXISTS (SELECT 1 FROM users WHERE id = ? AND password_salt = ? AND password_hash = ?)";
   const [changed] = await db(env).batch([

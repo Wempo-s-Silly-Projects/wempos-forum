@@ -21,7 +21,8 @@
 // Maintenance, both kinds:
 //
 // - The owner's switch in the admin panel. API and agent routes answer 503,
-//   the page shell still loads, and only the owner can sign in and look around.
+//   everybody else sees the maintenance page, and only the owner can sign in and
+//   look around.
 // - The whole-site page: MAINTENANCE_MODE ("moving" for the database move,
 //   "on" for upkeep) or the automatic monitor. Nobody gets past it.
 
@@ -31,6 +32,7 @@ import { isAutoMaintenanceActive } from "./core/auto-maintenance.js";
 import { db, nowSeconds, saveSettingRow } from "./core/db.js";
 import { HttpError, json, negotiateApiError, rateLimit, readJson, securityHeaders } from "./core/http.js";
 import { MAINTENANCE_SETTING, maintenanceEnabled, setMaintenanceCache } from "./core/maintenance-state.js";
+import { pageAt } from "../public/js/shared/routes.js";
 
 // ---- the owner's switch -----------------------------------------------------
 
@@ -64,6 +66,10 @@ export async function handleMaintenanceRoutes(request, env, url, path, method) {
 const ALWAYS_OPEN = new Set([
   "/api/admin/maintenance", "/api/admin/client-errors", "/api/client-errors", "/api/vitals", "/api/version",
   "/api/version/schema",
+  // Without these two no page draws at all, the owner's sign-in included. The
+  // rest is what the legal pages and the takedown form ask for.
+  "/api/session", "/api/setup/status",
+  "/api/legal/terms", "/api/legal/privacy", "/api/legal/copyright", "/api/legal/take-it-down", "/api/take-it-down",
   // Wempo Accounts' "sign out everywhere" and password reset end sessions and
   // never start one.
   "/api/relay/session-revoke-all", "/api/relay/password-set",
@@ -72,18 +78,22 @@ const ALWAYS_OPEN = new Set([
 // the owner through.
 const SIGN_IN_PATHS = new Set([
   "/api/auth/login", "/api/auth/totp", "/api/auth/passkey/options", "/api/auth/passkey",
-  "/api/relay/password-verify", "/api/auth/owner-recovery",
+  "/api/relay/password-verify", "/api/auth/owner-recovery", "/api/app-signin", "/api/app-signin/redeem",
 ]);
 const AGENT_SURFACE = /^\/(?:mcp|a2a|llms\.txt|(?:c\/[a-z0-9-]+\/)?feed\.xml)$/;
+
+// Pages that stay up while the switch is on: the owner's way back in, and the
+// ones people have to be able to read.
+const OPEN_PAGES = new Set(["signin", "recover-owner", "admin", "setup", "terms", "privacy", "copyright", "take-it-down"]);
+
+// A session that can't be read counts as nobody.
+const visitor = async (request, env) => (await readSession(request, env).catch(() => null))?.user;
 
 /** The 503 for API and agent routes while the owner's switch is on, or null. */
 export async function maintenanceRefusal(request, env, path) {
   const isApi = path.startsWith("/api/");
   if (ALWAYS_OPEN.has(path) || !(isApi || AGENT_SURFACE.test(path)) || !(await maintenanceEnabled(env))) return null;
-  // A session that can't be read counts as nobody.
-  const user = (await readSession(request, env).catch(() => null))?.user;
-  if (user?.role === "owner") return null;
-  if (SIGN_IN_PATHS.has(path) || (path === "/api/session" && !user)) return null;
+  if (SIGN_IN_PATHS.has(path) || (await visitor(request, env))?.role === "owner") return null;
   return json({ error: "the forum is temporarily unavailable for maintenance", code: "maintenance_mode" }, 503, { "Retry-After": "60" });
 }
 
@@ -99,7 +109,7 @@ export async function maintenanceScene(env) {
 const RETRY_LATER = Object.freeze({ "Retry-After": "300" });
 const DOWN_MESSAGE = "the forum is temporarily unavailable for maintenance...";
 // What the page itself loads, the visitor's language file included.
-const PAGE_FILES = new Set(["/maintenance.css", "/maintenance.js", "/Gentle%20Stories.mp3"]);
+const PAGE_FILES = new Set(["/maintenance.css", "/maintenance.js", "/img/maintenance-music.mp3"]);
 const LOCALE_FILE = /^\/locales\/[A-Za-z]{2,3}(?:-[A-Za-z]{2,4})?\.json$/;
 const PAGE_CSP = "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; media-src 'self'; " +
   "base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
@@ -118,6 +128,13 @@ function pageHeaders(from) {
 const withScene = (page, scene) => (typeof HTMLRewriter === "function"
   ? new HTMLRewriter().on("body", { element: (body) => { body.setAttribute("data-scene", scene); } }).transform(page)
   : page);
+
+/** The same page while the owner's switch is on, for a page somebody other than the owner asked for, or null. */
+export async function closedPage(request, env, url) {
+  const { name } = pageAt(url.pathname, url.search);
+  if (name === "not-found" || name === "mcp-setup" || OPEN_PAGES.has(name) || !(await maintenanceEnabled(env))) return null;
+  return (await visitor(request, env))?.role === "owner" ? null : maintenancePage(request, env, "upkeep");
+}
 
 /** What every request gets while the whole site is down. */
 export async function maintenancePage(request, env, scene) {
