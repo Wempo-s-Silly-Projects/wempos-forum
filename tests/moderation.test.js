@@ -120,7 +120,7 @@ test("enough reports hide a post by themselves until the last one is dismissed",
 });
 
 test("illegal-content reports come first, and both sides hear what was decided", async () => {
-  const { ann, blocked, admin, switchOn, run } = await setup();
+  const { ann, blocked, bob, admin, switchOn, run } = await setup();
   switchOn("dsa-reporting");
   await blocked("posts/10/reports", "POST", WHY);
   assert.equal((await ann("posts/10/reports", "POST", { ...WHY, illegal: { law: "UK" } })).status, 400);
@@ -129,7 +129,10 @@ test("illegal-content reports come first, and both sides hear what was decided",
   assert.deepEqual(first.illegal, { law: "UK law" });
   await admin(`admin/reports/${first.id}/resolve`, "POST", { action: "hide_post" });
   assert.deepEqual(run("SELECT user_id, label FROM notifications ORDER BY id").map(({ user_id: id, label }) => [id, label]),
-    [[ANN, "dsa:received"], [ANN, "dsa:actioned"], [BOB, "dsa:hidden:10:UK law"]]);
+    [[ANN, "dsa:received"], [ANN, "dsa:actioned"], [BOB, "dsa:hidden:10:"]]);
+  // A row saved with more behind it reads the same.
+  run("UPDATE notifications SET label = 'dsa:hidden:10:UK law' WHERE user_id = ?", BOB);
+  assert.deepEqual((await bob("me/notifications")).body.notifications.map(({ label }) => label), ["dsa:hidden:10:"]);
   const [listed] = (await admin("admin/dsa-reports")).body.reports;
   assert.deepEqual([listed.postId, listed.decision, listed.decidedBy], [10, "action_taken", "Mia"]);
 });
