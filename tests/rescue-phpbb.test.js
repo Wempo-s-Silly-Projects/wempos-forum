@@ -270,3 +270,12 @@ test("broken and hostile pages give an answer, quickly", () => {
   }
   assert.ok(Date.now() - start < 20_000);
 });
+
+test("a mobile look: the button box is not a guest's name, the page's heading is not the forum's", () => {
+  const box = (id, name) => `<div id="p${id}" class="post"><div class="post-author"><a href="javascript:void(0);">&nbsp;</a><ul><li><a href="./posting.php?mode=quote&amp;f=4&amp;p=${id}">Reply with quote</a></li></ul></div>
+    <div class="post-author">${name}</div><p class="post-time">Sat Aug 22, 2009 11:21 am</p><div class="postbody">Tea ${id}</div></div>`;
+  const facts = at("viewtopic.php?f=4&t=9", page3(HEAD + box(41, user(7, "Mia")) + box(42, "Passing Guest"), { title: "Kettle Forum • View topic - Old kettles" }));
+  assert.deepEqual(plain(facts.posts.map((post) => post.author.name)), ["Mia", "Passing Guest"]);
+  const index = at("index.php", `<html><head><title>Kettle Forum • Index page</title></head><body id="phpbb"><h1>Index page</h1>${GUEST}<ul><li><a href="./viewforum.php?f=3" class="forumtitle">Kitchen</a></li></ul></body></html>`);
+  assert.deepEqual([index.kind, index.siteName], ["index", "Kettle Forum"]);
+});

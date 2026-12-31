@@ -213,7 +213,7 @@ function siteNameOf(root, title, page) {
   if (doc === "") return undefined;
   // "Lab Forum - View topic - The topic's name"
   if (title && doc.endsWith(` - ${title}`)) return doc.slice(0, -title.length - 3).split(/ (?:-|::|•|~|»|›|\|) /)[0];
-  for (const el of root.all("h1")) if (el.text !== "" && el.text !== title && (doc.startsWith(el.text) || doc.endsWith(el.text))) return el.text;
+  for (const el of root.all("h1")) if (el.text !== "" && el.text !== title && (doc.startsWith(el.text) || (doc.endsWith(el.text) && page.kind !== "index"))) return el.text;
   const front = /^(.{1,100}?) (?:::|•) /.exec(doc) ?? (title && doc.endsWith(title) ? OLD_TITLE.exec(doc) : null);
   if (front) return front[1];
   if (title && doc.startsWith(title)) return /(?:^| )- ([^-].*)$/.exec(doc.slice(title.length))?.[1].replace(/^.* \d+ - /, "") || undefined;
@@ -562,7 +562,7 @@ function authorsOf(regions, bodies, markers, links) {
       const marker = markers[i].el;
       const beside = marker.is("a") && digits(marker.id || marker.attr("name")) ? marker.up.text : "";
       name = pick((el) => el.hasClass("username", "username-coloured"))
-        ?? pick((el) => el.hasClass("postauthor", "name", "post-author", "author-name"))
+        ?? pick((el) => el.hasClass("postauthor", "name", "post-author", "author-name") && !el.first('a[href*="posting."]'))
         ?? pick((el) => el.is("strong", "b") && el.up?.hasClass("author"))
         ?? (beside !== "" && beside.length < 60 ? beside : undefined)
         ?? pick((el, path) => ways.has(path) && names(el.text))
