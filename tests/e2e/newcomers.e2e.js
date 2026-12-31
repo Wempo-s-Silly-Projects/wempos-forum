@@ -24,8 +24,8 @@
 // thousands of them.
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
-import { closeBrowser } from "./browser.js";
-import { unique } from "./kit.js";
+import { Person, closeBrowser } from "./browser.js";
+import { eventually, unique } from "./kit.js";
 import { newcomer } from "./newcomers-people.js";
 import { visit } from "./newcomers.js";
 
@@ -59,3 +59,11 @@ for (const who of UNWELCOME) {
     assert.deepEqual({ joined, toldWhy }, { joined: false, toldWhy: true }, walls.join(", "));
   });
 }
+
+test("an old invite link to the sign-in page still ends up at the sign-up form", async () => {
+  const guest = await Person.open("old invite link");
+  await guest.goto("/signin?invite=ABCDEFGHIJKLMNOPQRST");
+  await guest.page.locator("[data-form=signup]").waitFor();
+  await eventually("on the new page, code and all", async () => new URL(guest.page.url()).pathname + new URL(guest.page.url()).search === "/register?invite=ABCDEFGHIJKLMNOPQRST");
+  await guest.close();
+});

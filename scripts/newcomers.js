@@ -83,6 +83,7 @@ try {
   const everyone = (await whoComes()).filter(({ id }) => id.includes(values.only));
   if (values.pictures) mkdirSync(values.pictures, { recursive: true });
   const visits = [];
+  const keep = () => { if (values.out) writeFileSync(values.out, JSON.stringify(visits, null, 1)); };
   const send = async (people) => {
     const waiting = [...people];
     await Promise.all(Array.from({ length: Number(values.once) }, async () => {
@@ -90,7 +91,10 @@ try {
         visits.push(await visit(who, { postId, tag: `n${everyone.indexOf(who).toString(36)}`, pictures: values.pictures }));
         const { id, ended, seconds, tries, walls } = visits.at(-1);
         if (everyone.length <= 100) process.stderr.write(`${id}: ${ended}, ${seconds} s, ${tries} tries. ${walls.join(" / ")}\n`);
-        else if (visits.length % 50 === 0) process.stderr.write(`${visits.length} of ${everyone.length}\n`);
+        else if (visits.length % 50 === 0) {
+          process.stderr.write(`${visits.length} of ${everyone.length}\n`);
+          keep();
+        }
       }
     }));
   };
@@ -104,7 +108,7 @@ try {
       ["INSERT INTO banned_ips (ip_hash, ban_id, created_at) SELECT DISTINCT ip_hash, 900001, 1 FROM known_ips"]);
     await send(banned);
   }
-  if (values.out) writeFileSync(values.out, JSON.stringify(visits, null, 1));
+  keep();
   process.stdout.write(JSON.stringify(score(visits), null, 2) + "\n");
 } finally {
   await closeBrowser();
