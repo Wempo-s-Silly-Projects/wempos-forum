@@ -655,7 +655,7 @@ export function read(source) {
   const { signedIn } = page;
   const lite = page.address.lite || tree.first('link[href*="/archive/screen.css"]') !== null;
   let { address } = page;
-  const base = known({ engine: id, kind: "other", signedIn, siteName: page.siteName, now: page.now });
+  const base = known({ engine: id, kind: "other", signedIn, siteName: page.siteName, clock: page.now?.text });
   if (lite) return readLite(page, base);
   // The topic after this one: without posts it says nothing about this one.
   if (OTHER.has(address.file) || (page.bodies.size === 0 && /^next(newest|oldest)$/.test(address.action))) return base;

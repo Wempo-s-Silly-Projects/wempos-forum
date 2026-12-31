@@ -143,7 +143,7 @@ test("poll, closed topic, and the page's own clock", () => {
   const facts = readPage("showthread.php?tid=9", wrap(`<form action="polls.php" method="post"><input type="hidden" name="pid" value="2" /><table><tr><td class="thead"><strong>Poll: Tea: "yes"?</strong></td></tr><tr><td><input type="radio" name="option" value="1" /></td><td>Yes</td></tr></table></form><a href="newreply.php?tid=9" class="button closed_button"><span>x</span></a>${post}<span id="current_time"><strong>Now:</strong> 01-02-2016, 03:04 AM</span>`));
   assert.equal(facts.topic.poll, 'Tea: "yes"?');
   assert.equal(facts.topic.locked, true);
-  assert.equal(facts.now.text, "01-02-2016, 03:04 AM");
+  assert.equal(facts.clock, "01-02-2016, 03:04 AM");
 });
 
 test("the results of a poll nobody can vote in", () => {

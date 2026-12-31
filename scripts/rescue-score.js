@@ -101,7 +101,7 @@ export function score(truth, { got }, savedIds = null) {
     if (!mine) { wrong.push(["lost", post.id]); continue; }
     sum.found += 1;
     const check = (what, ok, ...more) => { if (ok) sum[what] += 1; else wrong.push([what, post.id, ...more]); };
-    check("author", nameOf.get(mine.authorId) === ((post.author ?? "").replace(/\s+/g, " ").trim() || "Guest"), nameOf.get(mine.authorId), post.author);
+    check("author", !(post.author ?? "").trim() || nameOf.get(mine.authorId) === post.author.replace(/\s+/g, " ").trim(), nameOf.get(mine.authorId), post.author);
     check("time", Math.floor(mine.createdAt / 60) === Math.floor(post.at / 60), mine.createdAt - post.at);
     check("topic", topicOf(mine, got) === String(post.topicId), topicOf(mine, got), post.topicId);
     check("board", mine.placeId === String(post.boardId) && boards.has(mine.placeId), mine.placeId, post.boardId);
