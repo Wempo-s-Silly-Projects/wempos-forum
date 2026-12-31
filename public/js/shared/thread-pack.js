@@ -150,6 +150,11 @@ export async function packLines(lines) {
 export class PackWriter {
   #lines = [];
   #size = 0;
+  #most;
+
+  constructor(most = PACK_TEXT_BYTES) {
+    this.#most = most;
+  }
 
   add(thread) {
     return this.addLines(threadLines(thread));
@@ -158,7 +163,7 @@ export class PackWriter {
   async addLines(lines) {
     const packs = [];
     for (const line of lines) {
-      if (this.#lines.length && this.#size + line.bytes.length > PACK_TEXT_BYTES) packs.push(...await this.finish());
+      if (this.#lines.length && this.#size + line.bytes.length > this.#most) packs.push(...await this.finish());
       this.#lines.push(line);
       this.#size += line.bytes.length;
     }

@@ -26,7 +26,7 @@
 // lib/system/user/authentication/password/algorithm/, Vanilla's:
 // https://github.com/vanilla/garden-password src/, both read 2026-12-31.
 const SAME = new Map(Object.entries({
-  "vbulletin-md5": "vbulletin", "vbulletin-argon2": "argon2", "vbulletin5-crypt": "vbulletin-bcrypt",
+  "vbulletin-md5": "vbulletin", "vbulletin5-crypt": "vbulletin-bcrypt",
   "ipb-md5": "invision", "flarum-bcrypt": "bcrypt", "wp-bcrypt": "wordpress-bcrypt", "smf-md5-hmac": "smf-md5",
   wcf1: "wcf1es1b1", wcf2: "woltlab-bcrypt",
   "wcf-argon2": "argon2", "wcf-phpass": "phpass", "wcf-phpbb3": "phpbb-phpass", "wcf-xf12": "bcrypt",

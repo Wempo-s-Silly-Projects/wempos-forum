@@ -31,10 +31,10 @@
 // and only for two minutes from the first call. Sending an old one again
 // repeats work whose answer the sender would get anyway.
 //
-// argon2 (phpBB 3.3, some vBulletin 5) can't be done here: it fills 64 MB or
-// more on purpose, a Worker has 128 MB for all its requests at once, and that
-// memory can't travel between requests. Letting the browser fill it would mean
-// trusting its answer. Those members get `needsLink`: a sign-in link by email.
+// argon2 (phpBB 3.3, some vBulletin 5) can't be cut in pieces: it fills 64 MB
+// on purpose, and that memory can't travel between requests. Letting the browser
+// fill it would mean trusting its answer. So a Durable Object does it in one go
+// (argon2.js). A forum without that object answers `needsLink`: a sign-in link.
 //
 // For the caller: count the call without `sealed` as a sign-in attempt, not the
 // last one, or someone could guess for free by never finishing.
@@ -54,6 +54,7 @@ import { Buffer } from "node:buffer";
 import { createHash, createHmac, hash as digest, pbkdf2Sync } from "node:crypto";
 import { equalConstantTime } from "../core/crypto.js";
 import { isValidPasswordPepper } from "../core/passwords.js";
+import { checkArgon2 } from "./argon2.js";
 import { finishBcrypt, keyWords, readState, runBcrypt, startBcrypt, writeState } from "./bcrypt-steps.js";
 import { withKnownName } from "./old-password-names.js";
 import { runPbkdf2, startPbkdf2 } from "./pbkdf2-steps.js";
@@ -410,13 +411,19 @@ function work(plan, from) {
   }
 }
 
+const ARGON2 = {
+  // phpBB cleans what was typed first; for most passwords that changes nothing.
+  argon2: ({ password }) => unique([password, phpbbText(password)]),
+  "vbulletin-argon2": ({ password }) => unique(byteForms(password).slice(0, 2).map((form) => md5(form))),
+};
+
 /**
  * Is `password` the one behind this old row? Answers one of
  * - { done: true, ok }
  * - { done: false, sealed }: call again in a new request, with the same row and
  *   password and this `sealed`
  * - { done: true, ok: false, needsLink: true }: a hash nobody can check here
- *   (argon2, too much work, or a broken row), so offer a link by email
+ *   (too much work, or a broken row), so offer a link by email
  * - { done: true, ok: false, expired: true }: `sealed` is over two minutes old
  *   or isn't for this row and password; start again without it
  * A quick hash has no second call, so any `sealed` for one is `expired` too:
@@ -438,6 +445,10 @@ export async function checkOldPassword(stored, password, sealed, env) {
   }
   if (Object.hasOwn(QUICK, row.scheme)) {
     const ok = quickCheck(QUICK[row.scheme], row);
+    return ok === null ? needsLink : { done: true, ok };
+  }
+  if (Object.hasOwn(ARGON2, row.scheme) && !isNextCall) {
+    const ok = await checkArgon2(env, row.hash, ARGON2[row.scheme](row));
     return ok === null ? needsLink : { done: true, ok };
   }
   const plan = Object.hasOwn(SLOW, row.scheme) ? SLOW[row.scheme](row) : null;
