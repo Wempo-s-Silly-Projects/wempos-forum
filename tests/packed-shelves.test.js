@@ -413,8 +413,8 @@ test("a forum without shelves asks no more questions than before there were any"
   const clean = await cost(async () => { while (isDirty(env)) await cleanPacks(env); });
   const idle = await cost(() => cleanPacks(env));
   const remove = await cost(() => made.post("packed/remove", { id: 1 }));
-  // Counted on the commit before the shelves (ac60b7de).
-  assert.deepEqual({ upload, read, wake, clean, idle, remove }, BEFORE_SHELVES);
+  // Counted on the commit before the shelves (ac60b7de). Since then a removal asks one more: is anything on legal hold?
+  assert.deepEqual({ upload, read, wake, clean, idle, remove }, { ...BEFORE_SHELVES, remove: BEFORE_SHELVES.remove + 1 });
 });
 
 // ------------------------------------------------ pnpm import:shelves

@@ -284,6 +284,34 @@ test("an import leaves a line for its start, its opening and its removal, not on
   assert.deepEqual(log(), ["start", "open", "remove"]);
 });
 
+test("what's on legal hold can be held asleep, and its old forum stays until the hold is lifted", async () => {
+  const w = await world([{ by: "ann", replies: [["ben", 0, "yes"]] }]);
+  const { env, first, owner, memberId, send } = w;
+  const hold = async (kind, target) => answer(await send("/api/admin/legal-holds", { kind, target }, owner));
+  const remove = () => send("/api/admin/import/packed/remove", { id: 1 }, owner);
+  const lift = () => row(env, "DELETE FROM legal_holds");
+  assert.equal((await hold("post", first + 1)).targetId, first + 1);
+  assert.equal(count(env, "SELECT COUNT(*) AS n FROM posts WHERE id = ?", first + 1), 1, "a held post is an ordinary one, so the database guards it");
+  const packs = () => count(env, "SELECT COUNT(*) AS n FROM packed_threads") + count(env, "SELECT COUNT(*) AS n FROM packed_members");
+  const before = packs();
+  const refused = async () => {
+    const response = await remove();
+    assert.deepEqual([response.status, (await response.json()).code], [409, "legal_hold"]);
+    assert.equal(packs(), before);
+    assert.equal(row(env, "SELECT status FROM packed_forums").status, "open", "and visitors still see it");
+  };
+  await refused();
+  lift();
+  for (const name of ["ben", "@ann"]) {
+    assert.equal((await hold("user", name)).targetId, memberId(name.replace("@", "")));
+    await refused();
+    lift();
+  }
+  await hold("user", "newcomer");
+  for (let left = true; left;) ({ left } = await answer(await remove()));
+  assert.equal(count(env, "SELECT COUNT(*) AS n FROM packed_forums"), 0, "somebody else's hold is no reason to keep it");
+});
+
 test("a forum that opens or goes makes every saved page old, once", async () => {
   const w = await world(FAMILY, { before: (env) => pageChanges(env, { isThere: true }) });
   const { env, owner, send } = w;

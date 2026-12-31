@@ -326,12 +326,21 @@ const REMOVALS = [
   ["packed_pictures", "post_id", "post"], ["packed_shelf_moves", "first_id", "post"],
 ];
 
+/** The triggers behind a legal hold (0129) guard ordinary rows; a pack holds many people's posts at once. */
+async function refuseHeld(database, forum) {
+  const held = await database.prepare(
+    "SELECT 1 FROM legal_holds WHERE (target_kind = 'post' AND target_id BETWEEN ?1 AND ?2) OR (target_kind = 'user' AND target_id BETWEEN ?3 AND ?4) LIMIT 1",
+  ).bind(forum.first_post ?? 0, forum.last_post ?? 0, forum.first_member ?? 0, forum.last_member ?? 0).first();
+  if (held) refuse(409, "legal_hold", "something from this old forum is on legal hold, so it has to stay for now. lift the hold first, then take it out.");
+}
+
 async function remove(request, env) {
   await startOwnerWrite(request, env);
   const { id } = await readJson(request);
   const forum = await forumRow(env, id);
   if (!forum) refuseState();
   const database = db(env);
+  await refuseHeld(database, forum);
   // Only the first of these requests takes anything away from visitors, and only that one is worth a line in the staff log.
   await database.batch([
     database.prepare("UPDATE packed_forums SET status = 'removing' WHERE id = ?").bind(id),

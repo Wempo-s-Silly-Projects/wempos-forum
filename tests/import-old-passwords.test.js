@@ -376,7 +376,8 @@ test("a forum without the object asks for a link for argon2", async () => {
   for (const kind of ["argon2id", "argon2i"]) {
     const hash = hasPhp ? php(`return password_hash("pony", PASSWORD_${kind.toUpperCase()}, ["memory_cost" => 64, "time_cost" => 1]);`)
       : ["", kind, "v=19", "m=64,t=1,p=1", "c2FsdHNhbHQ", "aGFzaA"].join("$");
-    for (const engine of ["phpbb", "vbulletin", "flarum"]) assert.equal(schemeFrom(hash, engine), "argon2");
+    for (const engine of ["phpbb", "flarum"]) assert.equal(schemeFrom(hash, engine), "argon2");
+    assert.equal(schemeFrom(hash, "vbulletin"), "vbulletin-argon2", "it hashes the md5 of a password, as with its bcrypt");
     await link({ scheme: "argon2", hash });
   }
 });

@@ -42,7 +42,7 @@ const HEX64_OF = { xenforo: "xenforo-sha256", discourse: "pbkdf2" };
 export function schemeFrom(hash, engine) {
   if (typeof hash !== "string" || hash.length > MAX_STORED) return null;
   const of = (names) => (Object.hasOwn(names, engine) ? names[engine] : null);
-  if (/^\$argon2(id|i|d)\$/.test(hash)) return "argon2";
+  if (/^\$argon2(id|i|d)\$/.test(hash)) return engine === "vbulletin" ? "vbulletin-argon2" : "argon2";
   if (engine === "phpbb" && hash.startsWith("$CP$")) return isHex(hash.slice(4), 32) ? "phpbb-md5" : "phpbb2-phpass";
   if (engine === "phpbb" && /^\$H\\2[ay]\$/.test(hash)) return "phpbb-phpass-bcrypt";
   if (/^\$2[abxy]\$/.test(hash)) return of(BCRYPT_OF) ?? "bcrypt";

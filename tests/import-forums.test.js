@@ -265,6 +265,9 @@ INSERT INTO \`xf_user_authenticate\` (\`user_id\`, \`scheme_class\`, \`data\`) V
     assert.equal(await signsIn(found, "pony"), true, known);
     assert.equal(await signsIn(found, "Pony"), false);
   }
+  // vBulletin 5 hashes the md5 of a password: taken for a plain argon2, that md5 would be the password.
+  const argon2 = "$argon2id$v=19$m=1024,t=2,p=1$SUxScXFuLmFIYmVnNUxqNA$QC4Hkg/ze1LoTBgtCmz0dkvP13PoBbDgphCv0eikgZ4";
+  assert.deepEqual((await member("XF:vBulletin5", php({ token: argon2 }))).passwordHash, { scheme: "vbulletin-argon2", hash: argon2 });
   const hash = bcrypt("pony");
   for (const [scheme, data] of [
     ["XF:NoPassword", "a:0:{}"], ["Evil:vBulletin", php({ hash: hex("md5", "x"), salt: "abc" })], ["XF:constructor", php({ hash })], ["XF:Core12", ""], ["XF:Core12", "a:1:{"],
