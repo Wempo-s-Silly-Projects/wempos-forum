@@ -34,6 +34,8 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 - With the forum closed from the admin panel, a signed-out owner couldn't get to
   the sign-in form, and the legal pages and the takedown form didn't load. They
   do now.
+- Closing the forum from the admin panel also closes what programs read: the
+  markdown and fediverse versions of the pages, and the sitemap.
 - The search box in the header isn't squeezed to almost nothing anymore in
   windows between 900 and 1160 pixels wide. It gets a row of its own there.
 - With math switched on, a few odd spellings of a spoiler could show up without

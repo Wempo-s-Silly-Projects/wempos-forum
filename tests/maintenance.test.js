@@ -114,6 +114,28 @@ test("with the switch on, visitors get the maintenance page and the owner's way 
   assert.deepEqual(await read(guest, "/"), [200, false]);
 });
 
+test("with the switch on, programs don't get the pages either", async () => {
+  const { env, run, as } = await forum();
+  run("INSERT INTO posts (id, author_id, parent_id, body, created_at) VALUES (1, ?, NULL, 'the post itself', 1)", MEMBER);
+  const [owner, guest] = await Promise.all([OWNER, null].map(as));
+  const ask = async (path, accept) => {
+    const answer = await worker.fetch(new Request(ORIGIN + path, { headers: { Accept: accept } }), env, {});
+    return [answer.status, (await answer.text()).includes("the post itself")];
+  };
+  assert.deepEqual(await ask("/posts/1", "text/markdown"), [200, true]);
+  await owner("/api/admin/maintenance", "PUT", { enabled: true });
+  for (const type of ["text/markdown", "application/activity+json"]) {
+    for (const path of ["/", "/c/general", "/posts/1", "/users/ann"]) assert.deepEqual(await ask(path, type), [503, false], `${path} as ${type}`);
+  }
+  for (const path of ["/sitemap.xml", "/ap/p/1", "/ap/inbox", "/nodeinfo/2.1", "/.well-known/webfinger", "/.well-known/nodeinfo"]) {
+    assert.equal((await guest(path)).status, 503, path);
+  }
+  // Nothing from the forum in it, and a crawler that can't read this one may stay away for good.
+  assert.equal((await guest("/robots.txt")).status, 200);
+  await owner("/api/admin/maintenance", "PUT", { enabled: false });
+  assert.deepEqual(await ask("/posts/1", "text/markdown"), [200, true]);
+});
+
 test("three failed checks put the page up and three good ones take it down", async () => {
   const { env, as } = await forum();
   const guest = await as(null);
