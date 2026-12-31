@@ -208,3 +208,33 @@ test("what is removed is in no file afterwards, whatever happened before", async
     }
   }
 });
+
+test("the list of which parts are in which tier always matches the files", async () => {
+  const roll = dice(9);
+  const thread = (id, word) => ({ id, board: "general", tags: [], title: `${COMMON[roll(18)]} ${COMMON[roll(18)]}`, posts: [{ id, author: `m${id % 9}`, at: 1_600_000_000 + id, body: `${COMMON[roll(18)]} ${word}` }] });
+  let files = new Map();
+  const reached = new Set();
+  let next = 1;
+  const live = new Set();
+  for (let turn = 0; turn < 24; turn++) {
+    const put = Array.from({ length: turn % 6 === 0 ? 300 : 1 + roll(30) }, () => thread(next++, "extra"));
+    const old = [...live];
+    const remove = Array.from({ length: roll(20) }, () => old[roll(old.length || 1)]).filter(Boolean);
+    const again = [...new Set(Array.from({ length: roll(10) }, () => old[roll(old.length || 1)]))].filter((id) => id && !remove.includes(id)).map((id) => thread(id, "changed"));
+    files = apply(files, await update(files, { put: [...put, ...again], remove }));
+    for (const { id } of put) live.add(id);
+    for (const id of remove) live.delete(id);
+
+    const fresh = JSON.parse(new TextDecoder().decode(files.get("search-state/fresh.json")));
+    const { tiers } = JSON.parse(new TextDecoder().decode(files.get("ready/search/index.json")));
+    const inTier = tiers.map(({ files: names }) => new Set(names.filter(Boolean).flatMap((name) => {
+      const shard = readShard(files.get(`ready/search/${name}.bin`));
+      return shard.terms.flatMap((_, at) => shard.list(at).filter((__, place) => place % 2 === 0));
+    })));
+    assert.deepEqual(inTier.map(({ size }) => size), tiers.map(({ parts }) => parts), `turn ${turn}`);
+    for (const tier of [0, 1]) assert.deepEqual([...inTier[tier]].sort(), [...fresh[tier]].sort(), `turn ${turn}, tier ${tier}`);
+    assert.equal(inTier.reduce((sum, { size }) => sum + size, 0), live.size);
+    for (const [tier, { size }] of inTier.entries()) if (size) reached.add(tier);
+  }
+  assert.deepEqual([...reached].sort(), [0, 1, 2]);
+});
