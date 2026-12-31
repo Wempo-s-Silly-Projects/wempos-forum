@@ -102,7 +102,8 @@ class ForumOnAForum {
   private fun fromMenu(text: String) {
     screen.onAllNodes(hasContentDescription("more")).onFirst().performClick()
     waitFor(text)
-    tap(text)
+    // A forum with much switched on has a menu that's longer than the phone.
+    screen.onAllNodesWithText(text).onLast().performScrollTo().performClick()
   }
 
   /** From the menu in the bar below. */
@@ -358,6 +359,7 @@ class ForumOnAForum {
       screen.onAllNodesWithText("post to wall").onLast().performScrollTo().performClick()
       waitFor(said)
       waitFor("posted to the wall!")
+      waitFor(said)
       screen.onAllNodesWithText(said).onLast().performScrollTo()
       picture("44-wall")
       screen.onNode(hasContentDescription("back")).performClick()
