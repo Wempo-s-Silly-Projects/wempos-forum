@@ -27,16 +27,16 @@ import { disclosure, el } from "./dom.js";
 import { LOCALES } from "../shared/locales.js";
 import { currentLocale, setLocale, t } from "./i18n.js";
 import { icon, iconButton } from "./icons.js";
+import { SIGN_IN_PATH, SIGN_UP_PATH, signInLink, signUpLink } from "./join-panel.js";
 import { loadMenuLinks, menuLinkGroups, menuLinksVersion } from "./menu-links.js";
 import { shortcutSheet } from "./keys.js";
 import { deskHref } from "./site.js";
 import { isStaff, state } from "./state.js";
 import { paintTitle } from "./tabs.js";
 
-export const SIGN_IN_PATH = "/signin";
+export { SIGN_IN_PATH } from "./join-panel.js";
 
-// who:    all, guest, member or staff; onPhones: guests get it on a phone too
-//         (the page asks them to sign in)
+// who:    all, guest, member or staff
 // header: brand (the logo, in index.html), direct, browse (menu), account (menu)
 // phone:  bar, more (menu)
 // label, then phoneLabel (its name in the bar) and short (the words under its icon)
@@ -47,9 +47,10 @@ export const NAV_ITEMS = Object.freeze([
   { id: "rules", href: "/rules", icon: "scroll", who: "all", header: "browse", phone: "more", label: "nav.rules" },
   { id: "tags", href: "/tags", icon: "tag", who: "all", header: "browse", phone: "more", label: "nav.tags" },
   { id: "saved", href: "/bookmarks", icon: "bookmarks", who: "member", header: "direct", phone: "more", label: "nav.savedPosts" },
-  { id: "mine", href: "/mine", icon: "list", who: "member", onPhones: true, header: "direct", phone: "bar", label: "feed.myPosts", phoneLabel: "shell.myPosts", short: "shell.myPosts" },
+  { id: "mine", href: "/mine", icon: "list", who: "member", header: "direct", phone: "bar", label: "feed.myPosts", phoneLabel: "shell.myPosts", short: "shell.myPosts" },
   { id: "settings", href: "/?settings", icon: "sliders", who: "member", header: "direct", phone: "more", label: "settings.title" },
-  { id: "notifications", href: "/notifications", icon: "bell", who: "member", onPhones: true, header: "direct", phone: "bar", label: "bell.label", phoneLabel: "shell.notifications", short: "shell.alertsShort" },
+  { id: "notifications", href: "/notifications", icon: "bell", who: "member", header: "direct", phone: "bar", label: "bell.label", phoneLabel: "shell.notifications", short: "shell.alertsShort" },
+  { id: "signup", href: SIGN_UP_PATH, icon: "user-plus", who: "guest", header: "direct", phone: "bar", label: "join.signUp", phoneLabel: "join.signUp", short: "join.signUp" },
   { id: "signin", href: SIGN_IN_PATH, icon: "log-in", who: "guest", header: "direct", phone: "bar", label: "common.signIn", phoneLabel: "shell.signIn", short: "shell.signIn" },
   { id: "profile", icon: "person", who: "member", header: "account", phone: "bar", label: "nav.profileOf", phoneLabel: "common.profile", short: "common.profile" },
   { id: "desk", href: "/admin", icon: "shield", who: "staff", header: "account", phone: "more", label: "nav.moderationDesk" },
@@ -57,12 +58,12 @@ export const NAV_ITEMS = Object.freeze([
   { id: "logout", action: "logout", icon: "logout", who: "member", header: "account", phone: "more", label: "common.signOut" },
 ].map(Object.freeze));
 
-/** The items this viewer has on "header" or "phone". */
-export function itemsFor(user, surface) {
+/** The items this viewer has, in the header and on a phone alike. */
+export function itemsFor(user) {
   const shown = {
     all: () => true,
     guest: () => !user,
-    member: (item) => Boolean(user) || (surface === "phone" && item.onPhones === true),
+    member: () => Boolean(user),
     staff: () => isStaff(user),
   };
   return NAV_ITEMS.filter((item) => shown[item.who](item));
@@ -72,10 +73,11 @@ const hrefOf = ({ id, href }) => {
   if (id === "profile") return "/users/" + encodeURIComponent(state.user?.username ?? "");
   return id === "desk" ? deskHref() : href;
 };
+const DOORS = ["signin", "signup"];
 // Signing in is a real page load, and so is a desk on another host.
-const staysHere = (item) => item.id !== "signin" && hrefOf(item).startsWith("/");
+const staysHere = (item) => !DOORS.includes(item.id) && hrefOf(item).startsWith("/");
 function isCurrent(item) {
-  if (item.id === "signin") return false;
+  if (DOORS.includes(item.id)) return false;
   if (item.id === "home") return location.pathname === "/" && !new URLSearchParams(location.search).has("settings");
   return location.pathname === hrefOf(item);
 }
@@ -126,12 +128,13 @@ const bell = () => el("a", { id: "notification-bell", class: "button button-seco
 
 function headerItem(item) {
   if (item.id === "notifications") return bell();
-  if (item.id === "signin") return el("a", { class: "button button-secondary", icon: "log-in", href: SIGN_IN_PATH, text: t(item.label) });
+  if (item.id === "signup") return signUpLink();
+  if (item.id === "signin") return signInLink();
   return iconButton(item.icon, { class: "button button-secondary icon-button", href: hrefOf(item), label: t(item.label), "data-app-link": true });
 }
 
 function drawHeader() {
-  const items = itemsFor(state.user, "header");
+  const items = itemsFor(state.user);
   const inPlace = (place) => items.filter(({ header }) => header === place);
   const group = groupIn("header");
   const menus = [menu("browse", [icon("compass"), t("nav.browse")], "button button-secondary", null,
@@ -145,12 +148,12 @@ function drawHeader() {
 
 function barItem(item) {
   const label = t(item.phoneLabel);
-  return el("a", { class: "mobile-bar-item", id: ["signin", "profile"].includes(item.id) ? `mobile-${item.id}` : null, "aria-label": label, title: label, ...linkTo(item) },
+  return el("a", { class: "mobile-bar-item", id: ["signup", "signin", "profile"].includes(item.id) ? `mobile-${item.id}` : null, "aria-label": label, title: label, ...linkTo(item) },
     icon(item.icon), el("span", { text: t(item.short) }));
 }
 
 function drawPhoneBar() {
-  const items = itemsFor(state.user, "phone");
+  const items = itemsFor(state.user);
   const more = items.filter(({ phone }) => phone === "more");
   const [browse, account] = [more.filter(({ header }) => header === "browse"), more.filter(({ header }) => header !== "browse")];
   const group = groupIn("mobile");

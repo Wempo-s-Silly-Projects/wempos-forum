@@ -289,6 +289,8 @@
     <link rel="modulepreload" href="/js/read/board-hint.js">
     <link rel="modulepreload" href="/js/read/feed-top.js">
     <link rel="modulepreload" href="/js/read/post-list.js">
+    <link rel="modulepreload" href="/js/core/arrive.js">
+    <link rel="modulepreload" href="/js/core/join-panel.js">
     <link rel="modulepreload" href="/js/core/time.js">
     <link rel="modulepreload" href="/js/read/card-extras.js">
     <link rel="modulepreload" href="/js/read/live-replies.js">
@@ -300,7 +302,6 @@
     <link rel="modulepreload" href="/js/read/thread-extras.js">
     <link rel="modulepreload" href="/js/read/thread-tools.js">
     <link rel="modulepreload" href="/js/shared/locales.js">
-    <link rel="modulepreload" href="/js/core/join-panel.js">
     <link rel="modulepreload" href="/js/core/icons.js">
     <link rel="modulepreload" href="/js/core/menu-links.js">
     <link rel="modulepreload" href="/js/shared/routes.js">
@@ -376,10 +377,11 @@
         <nav class="account-nav" aria-label="site and account navigation" data-i18n-aria-label="shell.accountNav" id="account-actions"></nav>
       </div>
     </header>
-    <!-- Drawn by js/core/nav.js. Until then these two work. -->
+    <!-- Drawn by js/core/nav.js. Until then these three work. -->
     <nav class="mobile-bar" aria-label="mobile navigation" data-i18n-aria-label="shell.mobileNav">
       <a class="mobile-bar-item" href="/" data-nav-fallback="home" aria-label="home" data-i18n-aria-label="shell.home"><span data-i18n="shell.home">home</span></a>
-      <a class="mobile-bar-item" href="/login" data-nav-fallback="signin" aria-label="sign in" data-i18n-aria-label="shell.signIn"><span data-i18n="shell.signIn">sign in</span></a>
+      <a class="mobile-bar-item" href="/register" data-nav-fallback="signup" aria-label="sign up" data-i18n-aria-label="join.signUp"><span data-i18n="join.signUp">sign up</span></a>
+      <a class="mobile-bar-item" href="/signin" data-nav-fallback="signin" aria-label="sign in" data-i18n-aria-label="shell.signIn"><span data-i18n="shell.signIn">sign in</span></a>
     </nav>
     <div class="status-bar">
       <p id="status-message" role="status"></p>

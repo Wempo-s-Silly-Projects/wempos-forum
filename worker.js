@@ -148,6 +148,7 @@ import { handleWelcomeRoutes } from "./api/welcome.js";
 import { handleAutoTranslateRoutes, handleHideProfileRoutes } from "./api/core/member-prefs.js";
 import { adminHostRouting, envForHost, handleAdminHandoff, markAdminHost } from "./api/admin-host.js";
 import { countPageView, handleAnalyticsRoutes } from "./api/analytics.js";
+import { handleNewcomerRoutes } from "./api/newcomers.js";
 import { handleClientErrorRoutes } from "./api/client-errors.js";
 import { handleExperimentRoutes } from "./api/experiments.js";
 import { handleFediverse, handleFediverseApiRoutes } from "./api/fediverse/routes.js";
@@ -190,7 +191,7 @@ const API_HANDLERS = [
   handleReportRoutes, handleDsaReportRoutes, handleCaseRoutes, handleAppealRoutes, handleBanRoutes, handleAutoModRoutes, handlePostTranslationRoutes, handleTranslateModelRoutes,
   handleStaffPostRoutes, handleMemberAdminRoutes, handleMemberFactsRoutes, handleOwnershipRoutes, handlePepperCopyRoutes, handleSilenceRoutes, handleBlockRoutes,
   handleLeaderboardRoutes, handleTraditionRoutes, handleTutorialRoutes, handleRewindRoutes, handleSidebarLinkRoutes, handleExperimentRoutes,
-  handleAnalyticsRoutes, handleClientErrorRoutes, handleVitalsRoutes, handleSaturdayFoolsRoutes,
+  handleAnalyticsRoutes, handleNewcomerRoutes, handleClientErrorRoutes, handleVitalsRoutes, handleSaturdayFoolsRoutes,
   handleRelayRoutes, handleFediverseApiRoutes,
   handleImportRoutes, handleImportUploadRoutes, handleClaimRoutes,
   handleKidRoutes, handleRemovalDeskRoutes, handleTakeItDownRoutes, handleLegalHoldRoutes, handleMemberApprovalRoutes, handleRulesRoutes, handleAboutRoutes, handleLegalRoutes,

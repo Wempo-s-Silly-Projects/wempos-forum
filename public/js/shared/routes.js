@@ -25,10 +25,10 @@ import { BOARDS } from "./boards.js";
 export const MCP_SETUP_PATH = "/.well-known/mcp-setup";
 const NOT_FOUND = Object.freeze({ name: "not-found" });
 
-// Pages with nothing to read from the address. The old password pages open
-// home, which shows a guest the sign-in door.
+// Pages with nothing to read from the address. The old sign-in page opens
+// home, which shows a guest the door.
 const PLAIN_PAGES = Object.freeze({
-  "/setup": "setup", "/login": "home", "/register": "home", "/signin": "signin", "/notifications": "notifications",
+  "/setup": "setup", "/login": "home", "/register": "register", "/signin": "signin", "/notifications": "notifications",
   "/mine": "mine", "/leaderboard": "leaderboard", "/rules": "rules", "/about": "about", "/tags": "tags",
   "/terms": "terms", "/privacy": "privacy", "/copyright": "copyright", "/take-it-down": "take-it-down",
   "/kids/consent": "kids-consent", "/kids/setup": "kids-setup", "/kids/parent": "kids-parent", "/kids/review": "kids-review",

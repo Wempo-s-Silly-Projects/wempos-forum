@@ -20,9 +20,11 @@
 
 // A post on its own page: the post, its replies, and the box to answer in.
 import { api } from "../core/api.js";
+import { justCame } from "../core/arrive.js";
 import { emit } from "../core/bus.js";
-import { el, heading, later, panel, setMessage } from "../core/dom.js";
+import { el, heading, jumpTo, later, panel, setMessage } from "../core/dom.js";
 import { t } from "../core/i18n.js";
+import { guestDoor } from "../core/join-panel.js";
 import { shortcutSheet } from "../core/keys.js";
 import { rerender } from "../core/router.js";
 import { moduleOptedIn } from "../core/site.js";
@@ -120,7 +122,7 @@ async function post({ main, route, user, signal }) {
     !parent && moduleOptedIn("topic-timers") && later(staffTools().then(({ timerParts }) => timerParts(opened, user, signal))), parts,
     opened.repliesNextBefore && olderReplies(id, opened.repliesNextBefore),
     moduleOptedIn("fediverse") && later(outside().then(({ outsideReplies }) => outsideReplies(id, user, signal))),
-    waiting, canReply && replyBox(id, id, t("post.replyPlaceholder")),
+    waiting, canReply && replyBox(id, id, t("post.replyPlaceholder")), !user && !locked && guestDoor(),
     !parent && moduleOptedIn("suggested-topics") && later(suggested(id, signal)),
   ].flat().filter(Boolean));
 
@@ -136,6 +138,8 @@ async function post({ main, route, user, signal }) {
   followReplies({ main, postId: id, starterId, locked, emptyNote, signal });
   readingLine(main, signal);
   showLinkedReply(main);
+  // They made an account to answer this.
+  if (canReply && justCame(location.pathname)) jumpTo(main.querySelector(`#reply-${id}-body`), "center");
   addEventListener("hashchange", () => showLinkedReply(main), { signal });
 }
 

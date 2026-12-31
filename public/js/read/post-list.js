@@ -23,7 +23,7 @@ import { api } from "../core/api.js";
 import { emit } from "../core/bus.js";
 import { el, heading, jumpTo } from "../core/dom.js";
 import { t } from "../core/i18n.js";
-import { SIGN_IN_PATH } from "../core/nav.js";
+import { joinLinks } from "../core/join-panel.js";
 import { moduleOptedIn } from "../core/site.js";
 import { state } from "../core/state.js";
 import { postCard } from "./post-card.js";
@@ -72,5 +72,4 @@ export const feedEnd = (root) => el("div", { class: "feed-end" },
   el("button", { type: "button", class: "button button-quiet feed-end-top", icon: "arrow-up", on: { click: () => jumpTo(root.querySelector("h1, h2")) }, text: t("feed.backToTop") }));
 
 /** For a guest on a page that's about them: a heading, why, and the way in. */
-export const signInPrompt = (title, text) => [heading(title, 2), el("p", { class: "muted", text }),
-  el("a", { class: "button button-secondary", icon: "log-in", href: SIGN_IN_PATH, text: t("common.signIn") })];
+export const signInPrompt = (title, text) => [heading(title, 2), el("p", { class: "muted", text }), joinLinks()];

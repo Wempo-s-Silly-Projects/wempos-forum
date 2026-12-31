@@ -19,7 +19,8 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // What the forum's own counters share: page views (api/analytics.js), page
-// speed (api/vitals.js) and browser errors (api/client-errors.js).
+// speed (api/vitals.js), browser errors (api/client-errors.js) and refused
+// sign-ups (api/newcomers.js).
 //
 // They only ever keep totals per UTC day. No address, member, browser or link
 // is stored, and nothing about a single visit.
@@ -27,7 +28,7 @@ import { db } from "./db.js";
 
 const DAY_MS = 86_400_000;
 export const RETENTION_DAYS = 90;
-const TABLES = Object.freeze(["page_view_counts", "referrer_counts", "web_vitals_daily", "client_errors_daily"]);
+const TABLES = Object.freeze(["page_view_counts", "referrer_counts", "web_vitals_daily", "client_errors_daily", "signup_refusals"]);
 
 /** The UTC day as YYYY-MM-DD, `daysAgo` days back. */
 export const utcDay = (daysAgo = 0) => new Date(Date.now() - daysAgo * DAY_MS).toISOString().slice(0, 10);
