@@ -38,7 +38,8 @@ import { isPostId, isReply } from "./core/post-access.js";
 import { viewerOrGuest } from "./core/profile-gate.js";
 import { viewableBySql } from "./core/visibility.js";
 import { startStaffWrite } from "./core/writers.js";
-import { isXenforoPostPath, oldLinkLocation } from "./import/old-links.js";
+import { isXenforoPostPath } from "../public/js/shared/old-paths.js";
+import { oldLinkLocation } from "./import/old-links.js";
 import { pageAt } from "../public/js/shared/routes.js";
 
 const PREFIX = "permalink.";
