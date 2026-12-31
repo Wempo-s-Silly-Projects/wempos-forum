@@ -426,12 +426,22 @@ SPDX-FileCopyrightText = ["2026 ItsWempo", "2014 Twitter, Inc and other contribu
 SPDX-License-Identifier = "AGPL-3.0-or-later AND CC-BY-4.0"
 
 # The clients' Rust workspace files, and our list of awesome lists with the
-# script that copies them (only names and addresses, nobody's text).
+# script that copies them (only names and addresses, nobody's text). And the
+# files of the command line version that can't hold a comment.
 [[annotations]]
-path = ["clients/**/Cargo.toml", "clients/Cargo.toml", "clients/Cargo.lock", "clients/**/*.json", "clients/**/*.kts", "clients/**/gradle.properties", "clients/translator/pnpm-lock.yaml", "clients/translator/README.md", "awesome/awesome-index.md", "awesome/pull-all.sh", "awesome/repo-list.txt"]
+path = ["clients/**/Cargo.toml", "clients/Cargo.toml", "clients/Cargo.lock", "clients/**/*.json", "clients/cli/README.md", "clients/**/*.kts", "clients/**/gradle.properties", "clients/translator/pnpm-lock.yaml", "clients/translator/README.md", "awesome/awesome-index.md", "awesome/pull-all.sh", "awesome/repo-list.txt"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 ItsWempo"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# franc-min 6.2.0 (https://github.com/wooorm/franc), the same files the website
+# loads from jsDelivr, for telling which language a post is in. Kept as they are
+# (their hashes are tested) in the command line version, which has no import map.
+[[annotations]]
+path = "clients/cli/src/vendor/franc-min/**"
+precedence = "override"
+SPDX-FileCopyrightText = ["2014 Titus Wormer", "2008 Kent S Johnson", "2006 Jacob R Rideout", "2004 Maciej Ceglowski"]
+SPDX-License-Identifier = "MIT"
 
 # Our own drawings for the native apps: the crown and the W on the badge.
 [[annotations]]

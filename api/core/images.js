@@ -73,7 +73,12 @@ function assemble(bytes, keep) {
   return output;
 }
 
-const PNG_DROP_CHUNKS = new Set(["tEXt", "zTXt", "iTXt", "eXIf", "tIME"]);
+// What a picture needs to look right. Anything else could carry a note, so it goes.
+const PNG_KEEP_CHUNKS = new Set([
+  "IHDR", "PLTE", "IDAT", "tRNS", "bKGD", "hIST", "sPLT", "pHYs", // the picture itself
+  "gAMA", "cHRM", "sRGB", "iCCP", "sBIT", "cICP", "mDCV", "cLLI", // its colours
+  "acTL", "fcTL", "fdAT", // its animation
+]);
 
 function sanitizePng(bytes) {
   const keep = [[0, 8]];
@@ -88,7 +93,7 @@ function sanitizePng(bytes) {
     seenHeader = true;
     const end = offset + 12 + length;
     if (type === "IEND") return assemble(bytes, [...keep, [offset, end]]);
-    if (!PNG_DROP_CHUNKS.has(type)) keep.push([offset, end]);
+    if (PNG_KEEP_CHUNKS.has(type)) keep.push([offset, end]);
     offset = end;
   }
   return null; // never reached IEND
@@ -151,6 +156,17 @@ function gifSubBlocksEnd(bytes, from) {
 
 const gifColorTable = (packed) => ((packed & 0x80) ? 3 * 2 ** ((packed & 0x07) + 1) : 0);
 
+const GIF_LOOPS = new Set(["NETSCAPE2.0", "ANIMEXTS1.0"]);
+
+// A frame's timing and the "play it again" note. Comments, text and other
+// programs' notes (XMP) aren't needed to draw it.
+function isGifExtensionNeeded(bytes, offset) {
+  const label = at(bytes, offset + 1);
+  if (label === 0xf9) return true;
+  if (label !== 0xff || bytes[offset + 2] !== 11) return false;
+  return GIF_LOOPS.has(String.fromCharCode(...bytes.subarray(offset + 3, offset + 14)));
+}
+
 function sanitizeGif(bytes) {
   let offset = 13 + gifColorTable(at(bytes, 10));
   const keep = [[0, offset]];
@@ -159,10 +175,9 @@ function sanitizeGif(bytes) {
     if (block === 0x3b) return assemble(bytes, [...keep, [offset, offset + 1]]); // trailer
     if (block === 0x21) {
       if (offset + 1 >= bytes.length) return null;
-      const label = bytes[offset + 1];
       const end = gifSubBlocksEnd(bytes, offset + 2);
       if (end === -1) return null;
-      if (label !== 0xfe && label !== 0x01) keep.push([offset, end]); // drop comments + plain text
+      if (isGifExtensionNeeded(bytes, offset)) keep.push([offset, end]);
       offset = end;
       continue;
     }
@@ -179,6 +194,8 @@ function sanitizeGif(bytes) {
   return null;
 }
 
+const WEBP_KEEP_CHUNKS = new Set(["VP8 ", "VP8L", "VP8X", "ALPH", "ANIM", "ANMF", "ICCP"]);
+
 function sanitizeWebp(bytes) {
   const riffSize = le32(bytes, 4);
   const riffEnd = 8 + riffSize;
@@ -192,7 +209,7 @@ function sanitizeWebp(bytes) {
     const total = 8 + size + (size % 2); // chunks pad to even sizes
     if (offset + total > riffEnd) return null;
     if (tag === "VP8 " || tag === "VP8L" || tag === "VP8X") sawFrame = true;
-    if (tag !== "EXIF" && tag !== "XMP ") keep.push([offset, offset + total]);
+    if (WEBP_KEEP_CHUNKS.has(tag)) keep.push([offset, offset + total]);
     offset += total;
   }
   if (offset !== riffEnd || !sawFrame) return null;

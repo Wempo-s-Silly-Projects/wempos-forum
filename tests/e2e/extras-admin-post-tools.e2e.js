@@ -24,7 +24,7 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { closeBrowser, Person } from "./browser.js";
 import { deskGo, openAdminDesk, say, seeNotification, seeStatus, staffControl } from "./admin-kit.js";
-import { answering, card, cardControl, freshMember, postAs, refused, saves, unique } from "./kit.js";
+import { answering, card, cardControl, freshMember, isListed, postAs, refused, saves, unique } from "./kit.js";
 
 after(closeBrowser);
 
@@ -75,28 +75,23 @@ test("unlisting takes a post off the lists but not its link, and relisting bring
   onPost("extras-admin-unlist", async (admin, author, id) => {
     const path = new RegExp(`^/api/admin/threads/${id}/unlist$`);
     const reader = await Person.open("member_b", "member_b");
-    // A later post in the same board shows that the list itself is there.
-    const later = await postAs(author, unique("still listed"));
-    const inFeed = (post) => reader.page.locator(`article.post-card[data-post-id="${post}"]`);
     const listed = async () => {
-      await reader.goto("/c/general");
-      await inFeed(later).first().waitFor();
-      const count = await inFeed(id).count();
+      const found = await isListed(reader, id, "/c/general");
       await reader.expectClean("reading the board");
-      return count;
+      return found;
     };
     try {
-      assert.equal(await listed(), 1, "on the lists to begin with");
+      assert.equal(await listed(), true, "on the lists to begin with");
       await saves(admin, "unlisting", "PUT", path, async () => (await staffControl(admin, id, '[data-action="thread-unlist"]')).click());
       await seeStatus(admin, "unlist.unlisted");
-      assert.equal(await listed(), 0, "off the lists");
+      assert.equal(await listed(), false, "off the lists");
       await reader.goto(`/posts/${id}`);
       await card(reader, id).waitFor();
       await refused(reader, "a member unlisting", "PUT", `/api/admin/threads/${id}/unlist`, {}, 403);
       await admin.goto(`/posts/${id}`);
       await saves(admin, "relisting", "DELETE", path, async () => (await staffControl(admin, id, '[data-action="thread-relist"]')).click());
       await seeStatus(admin, "unlist.relisted");
-      assert.equal(await listed(), 1, "back on the lists");
+      assert.equal(await listed(), true, "back on the lists");
     } finally {
       await reader.close();
     }
