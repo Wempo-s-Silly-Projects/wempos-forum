@@ -42,6 +42,7 @@ import { runMediaTick } from "./media-tick.js";
 import { refreshMemberCounts } from "./member-counts.js";
 import { DUE_TIMERS_SQL, runDueTimers } from "./post-timers.js";
 import { checkReady } from "./ready/ready.js";
+import { prunePageChanges } from "./ready/source.js";
 import { pruneEmailTokens } from "./recovery-email.js";
 import { isClockReady, runPictureSearch, runRemovalClock } from "./removal-clock.js";
 import { runRemovalDrills } from "./removal-drill.js";
@@ -113,6 +114,7 @@ const JOBS = Object.freeze([
   { name: "sealing old 2FA secrets", when: daily, run: sealLegacyTotpSecrets },
   { name: "staff action log clean-up", when: daily, run: pruneStaffActions },
   { name: "fediverse clean-up", when: daily, run: pruneFediverse },
+  { name: "page change log clean-up", when: daily, run: prunePageChanges },
   { name: "saving counts", when: always, run: (env) => flushCounts(env) },
   { name: "daily counts clean-up", when: daily, run: pruneDailyCounts },
   { name: "API key counts clean-up", when: daily, run: (env) => pruneKeyUsage(env) },

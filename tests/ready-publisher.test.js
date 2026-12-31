@@ -21,6 +21,7 @@
 // banned, deleted or unlisted is gone after one look, whatever else happens.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { prunePageChanges } from "../api/ready/source.js";
 import { ANN, BOB, NOW, OWNER } from "./helpers/forum.js";
 import { readyForum } from "./helpers/ready.js";
 
@@ -139,6 +140,26 @@ test("a change the log doesn't explain takes everything away", async () => {
   f.stamp.value = "2";
   await f.settle();
   assert.ok(isUp(f, 10));
+});
+
+test("emptying the log forgets names after a day, and a publisher that missed something starts from nothing", async () => {
+  const f = await smallForum();
+  const age = () => f.run("UPDATE page_changes SET at = at - 100000");
+  const about = (id) => f.run("UPDATE users SET bio = 'new' WHERE id = ?", id);
+  about(ANN);
+  await f.settle();
+  age();
+  await prunePageChanges(f.env);
+  assert.deepEqual(f.run("SELECT ref, word FROM page_changes").map(({ ref, word }) => [ref, word]), [[null, null]]);
+  assert.equal((await f.look()).removed, 0, "nothing missed, nothing taken away");
+
+  // Two changes, and the first is thrown away before the publisher saw it.
+  about(ANN);
+  age();
+  about(BOB);
+  await prunePageChanges(f.env);
+  await f.look();
+  assert.equal(f.place.up.size, 0);
 });
 
 test("pictures: up with their page, gone when shut out by hash, member or post", async () => {

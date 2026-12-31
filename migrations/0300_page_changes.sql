@@ -236,6 +236,7 @@ WHEN NEW.key NOT LIKE 'hide\_profile.%' ESCAPE '\'
   AND NEW.key NOT LIKE 'ai.%' ESCAPE '\'
   AND NEW.key NOT LIKE 'signup\_ip.%' ESCAPE '\'
   AND NEW.key NOT LIKE 'member\_counts.%' ESCAPE '\'
+  AND NEW.key NOT LIKE 'demo\_seed%' ESCAPE '\'
   AND NEW.key NOT LIKE 'solved.%' ESCAPE '\'
   AND NEW.key NOT LIKE 'featured\_link.%' ESCAPE '\'
 BEGIN
@@ -268,6 +269,7 @@ WHEN OLD.value IS NOT NEW.value AND NEW.key NOT LIKE 'hide\_profile.%' ESCAPE '\
   AND NEW.key NOT LIKE 'ai.%' ESCAPE '\'
   AND NEW.key NOT LIKE 'signup\_ip.%' ESCAPE '\'
   AND NEW.key NOT LIKE 'member\_counts.%' ESCAPE '\'
+  AND NEW.key NOT LIKE 'demo\_seed%' ESCAPE '\'
   AND NEW.key NOT LIKE 'solved.%' ESCAPE '\'
   AND NEW.key NOT LIKE 'featured\_link.%' ESCAPE '\'
 BEGIN
@@ -300,6 +302,7 @@ WHEN OLD.key NOT LIKE 'hide\_profile.%' ESCAPE '\'
   AND OLD.key NOT LIKE 'ai.%' ESCAPE '\'
   AND OLD.key NOT LIKE 'signup\_ip.%' ESCAPE '\'
   AND OLD.key NOT LIKE 'member\_counts.%' ESCAPE '\'
+  AND OLD.key NOT LIKE 'demo\_seed%' ESCAPE '\'
   AND OLD.key NOT LIKE 'solved.%' ESCAPE '\'
   AND OLD.key NOT LIKE 'featured\_link.%' ESCAPE '\'
 BEGIN

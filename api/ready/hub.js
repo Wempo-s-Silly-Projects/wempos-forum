@@ -25,7 +25,7 @@
 //
 // Looks run in alarms: there is never more than one alarm running, and one set
 // while it runs starts right after it.
-import { nowSeconds, withRequestDb } from "../core/db.js";
+import { withRequestDb } from "../core/db.js";
 import { buildPicture, buildReady } from "./build.js";
 import { wordMention } from "./mentions.js";
 import { Publisher } from "./publisher.js";
@@ -35,7 +35,6 @@ const MAKERS = 6;
 const PAGES_PER_LOOK = 60;
 const RETRY_MS = 3_000;
 const MOST_RETRY_MS = 60_000;
-const DAY_MS = 86_400_000;
 // A free Durable Object may read 5 million rows a day and write 100,000. The
 // list of files is read at every start and written a little at a time, so it's
 // in this many parts.
@@ -83,7 +82,6 @@ export function readyPublisher(answerRequest, targetOf) {
   return class ReadyPublisher {
     #publisher = null;
     #failures = 0;
-    #tidiedAt = 0;
 
     constructor(ctx, env) {
       this.ctx = ctx;
@@ -163,7 +161,6 @@ export function readyPublisher(answerRequest, targetOf) {
         await this.ctx.storage.put("done", { seen: publisher.seen, at: Date.now() });
         this.#failures = 0;
         wait = again;
-        await this.#tidy();
       } catch (error) {
         say("a look failed", error);
         // Start again from what was saved.
@@ -172,12 +169,6 @@ export function readyPublisher(answerRequest, targetOf) {
         this.#failures += 1;
       }
       if (wait !== null) await this.#lookBy(Date.now() + wait);
-    }
-
-    async #tidy() {
-      if (Date.now() - this.#tidiedAt < DAY_MS) return;
-      this.#tidiedAt = Date.now();
-      await forumSource(this.env, "").tidy(nowSeconds());
     }
   };
 }
