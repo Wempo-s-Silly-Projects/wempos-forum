@@ -77,7 +77,7 @@ async function setup() {
     return { answer, app: appWith(answer) };
   };
   const proof = () => ({ currentPassword: PASSWORD, code: totpCode() });
-  const freshCode = () => f.run("UPDATE users SET totp_last_step = NULL");
+  const freshCode = () => f.run("DELETE FROM totp_used_steps");
   return { ...f, send, redeem, approve, codeFrom, appWith, signIn, proof, freshCode };
 }
 
@@ -117,6 +117,21 @@ test("a member says yes, and the app gets a session of its own", async () => {
   assert.doesNotMatch(JSON.stringify(run("SELECT * FROM app_sessions")), /app_[\w-]{43}/, "the token itself is never stored");
   assert.equal((await app("auth/logout", "POST")).status, 204);
   assert.equal((await app("session")).body.user, null);
+});
+
+test("however long a device's name is, the notice still says what to do if it wasn't you", async () => {
+  const { owner, signIn, run, proof, freshCode } = await setup();
+  for (const [device, begins] of [["W".repeat(40), "WWW"], ["\u{1F600}".repeat(40), "\u{1F600}"]]) {
+    for (const ask of [{ app: "desktop", desk: "1" }, { app: "cli" }]) {
+      freshCode();
+      await signIn(owner, { ...ask, device }, ask.desk ? proof() : {});
+      const { label } = run("SELECT label FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 1", OWNER)[0];
+      assert.ok(label.length <= 200, `${label.length}: ${label}`);
+      assert.ok(label.includes(`(it calls itself "${begins}`), label);
+      assert.match(label, /"\) just signed in .* wasn't you\? sign it out in settings > security and change your password\.$/);
+      assert.ok(label.isWellFormed(), "no half of a letter");
+    }
+  }
 });
 
 test("a code works once, for the app that asked, and only for a while", async () => {

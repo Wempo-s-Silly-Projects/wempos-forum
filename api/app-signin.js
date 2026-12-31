@@ -42,7 +42,7 @@ import { isAdminOrOwner, publicRole } from "./core/roles.js";
 import { routesFrom } from "./core/routes.js";
 import { noteStaffAction } from "./core/staff-log.js";
 import { publicUser, userById } from "./core/shapers.js";
-import { notifyStatement } from "./notifications.js";
+import { LABEL_MAX, notifyStatement } from "./notifications.js";
 import { APP_COUNT_SQL, MOST_APPS } from "./core/app-sessions.js";
 import { assertPasswordAndCode } from "./recovery-email.js";
 import { assertNoActiveBan } from "./session.js";
@@ -136,9 +136,15 @@ async function takeTry(env, verifier, code) {
   return waiting;
 }
 
+/** The app picks its device's name, so a long one gets cut, never the warning after it. */
 function noticeText({ app, device, desk }) {
-  const where = device ? ` (it calls itself "${device}")` : "";
-  return `${APP_NAMES[app]}${where} just signed in to your account${desk ? ", with admin tools" : ""}. wasn't you? sign it out in settings > security and change your password.`;
+  const text = (where) => `${APP_NAMES[app]}${where} just signed in to your account${desk ? ", with admin tools" : ""}. wasn't you? sign it out in settings > security and change your password.`;
+  const named = (name) => text(` (it calls itself "${name}")`);
+  if (!device) return text("");
+  if (named(device).length <= LABEL_MAX) return named(device);
+  const letters = [...device];
+  while (letters.length > 0 && named(`${letters.join("")}…`).length > LABEL_MAX) letters.pop();
+  return named(`${letters.join("")}…`);
 }
 
 async function redeem(request, env) {

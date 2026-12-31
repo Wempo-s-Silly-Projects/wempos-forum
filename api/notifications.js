@@ -29,7 +29,7 @@ import { maskedExcerpt } from "./core/spoilers.js";
 import { ACTIVE_BAN_SQL, VIEWABLE_POST_BINDS, viewablePostSql } from "./core/visibility.js";
 
 const NOTIFICATIONS_PER_USER = 50;
-const LABEL_MAX = 200;
+export const LABEL_MAX = 200;
 const PREVIEW_CHARS = 80;
 
 // The kinds a member can mute (migration 0068), one per creating path:
