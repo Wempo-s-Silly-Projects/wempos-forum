@@ -594,8 +594,9 @@ export function coverage(all) {
       if (why === "taken-down") sum.takenDown += 1;
       if (why === "asked") sum.asked += 1;
       if (why === null && dateUnsure) sum.datesUnsure += 1;
-      if (why === null && noZone) sum.datesNoZone += 1;
-      else if (why === null && at !== null && !zoneSure) sum.datesHourOff += 1; // in the other half of the year
+      const mayCome = why === null || why === "not-shown"; // the zone and the boards are asked about at the same time
+      if (mayCome && noZone) sum.datesNoZone += 1;
+      else if (mayCome && at !== null && !zoneSure) sum.datesHourOff += 1; // in the other half of the year
     }
   }
   return { ...sum, engine: all.engine, siteName: siteNameOf(all.siteNames), ask: boardsToAsk(all), ...all.counts };

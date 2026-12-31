@@ -395,8 +395,8 @@ function readPosts(page, signedIn) {
 
 function readPoll(page) {
   const HEAD = '.thead, [class*="header"], th, legend';
-  const signs = [page.tree.first('[class*="pollbar"], img[src*="pollbar"]'), page.tree.first('form[action*="polls.php"]'),
-    page.outer.find((l) => l.file === "polls.php" && l.action === "showresults")?.el];
+  const signs = [page.tree.first('[class*="pollbar"], img[src*="pollbar"]'), page.tree.first('form[action*="polls"]'),
+    page.outer.find((l) => /^polls\.php$/.test(l.file) && l.action === "showresults")?.el];
   for (const sign of signs) {
     const box = sign?.closest((up) => up.first(HEAD) !== null);
     if (!box || box.first('[id^="pid_"]')) continue;
