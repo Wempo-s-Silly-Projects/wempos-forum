@@ -312,3 +312,16 @@ test("a post that is one long run of spaces converts quickly", () => {
   assert.ok(convertDiscourseRaw(body).text.endsWith("b\nc"));
   assert.ok(performance.now() - started < 1500, "the slow version took seconds");
 });
+
+const holes = (r) => r.batches.flatMap((b) => b.holes ?? []);
+
+test("phpBB and XenForo: an empty post keeps its place, a forum its word, and pages their length", async () => {
+  assert.deepEqual(holes(await run(readPhpbb, fixture("phpbb33-backup.sql"))).map((h) => [h.topic, h.sourceId]), [["2", "10"]]);
+  const options = "\nCREATE TABLE `xf_option` (`option_id` varchar(50), `option_value` mediumblob);\nINSERT INTO `xf_option` VALUES ('boardTitle','x'),('messagesPerPage','35');\n";
+  const named = fixture("xenforo2-phpmyadmin.sql").replace("`description` text NOT NULL,", "`description` text NOT NULL, `node_name` varchar(50),")
+    .replace("`title`, `description`, `node_type_id`", "`title`, `description`, `node_name`, `node_type_id`").replace("anything; really', ", "anything; really', 'chatter', ")
+    .replace("(1, 'Main', '', ", "(1, 'Main', '', NULL, ").replace("'News & Updates', '', ", "'News & Updates', '', '', ").replace("'About us', '', ", "'About us', '', NULL, ").replace("'Our shop', '', ", "'Our shop', '', NULL, ");
+  const r = await run(readXenforo, named + options);
+  assert.equal(r.batches.find((b) => b.perPage)?.perPage, 35);
+  assert.deepEqual(r.places.map((p) => [p.sourceId, p.slugs]), [["2", ["chatter"]], ["3", undefined]]);
+});

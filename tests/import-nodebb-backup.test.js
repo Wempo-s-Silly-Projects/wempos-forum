@@ -281,3 +281,10 @@ test("the owner is asked about plugins nobody here has read", async () => {
   delete noList.zset["plugins:active"];
   await assert.rejects(upload(noList), isAsked(UNLISTED_ADDONS));
 });
+
+test("members keep their address, pages their length, and the empty post its place", async () => {
+  const r = await readForum(changed({ hash: { config: { ...FORUM.hash.config, postsPerPage: 25 } } }));
+  assert.deepEqual([byId(r.members, "1").handle, byId(r.members, "2").handle], ["zoë-pony", undefined]);
+  assert.equal(r.batches.find((b) => b.perPage)?.perPage, 25);
+  assert.deepEqual(r.batches.flatMap((b) => b.holes ?? []), [{ topic: "10", sourceId: "106", createdAt: at(60) / 1000 }]);
+});

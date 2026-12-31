@@ -207,6 +207,7 @@ function collect(c, suffix, row, base) {
     c.codes.addMgwHide(row);
   } else if (suffix === "settings") {
     if (str(row.name) === "mgw_hide_enabled") c.mgwHideOff = num(row.value) !== 1;
+    if (str(row.name) === "postsperpage") c.perPage = str(row.value);
     if (str(row.name) === "google_seo_url_lowercase") c.seoLowercase = num(row.value) === 1;
     if (str(row.name) === "google_seo_url_threads" && str(row.value).includes("{url}")) c.seoScheme = str(row.value);
   } else if (suffix === "privatemessages") {
@@ -334,6 +335,7 @@ function emitPolls(ctx) {
 export async function* readMybb(reopen, options = {}) {
   const { prefix, data } = await firstPass(reopen, options);
   const out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
+  out.perPage(data.perPage);
   const members = new MemberBook();
   for (const m of data.users.values()) members.add(m);
   const places = new Places(data.forums, data.guest);
@@ -399,6 +401,7 @@ function convertPost(row, thread, ctx) {
   extra.forEach((m) => ctx.out.missing(m));
   if (rendered.text === "" && images.length === 0 && !isFirst) {
     ctx.out.missing({ kind: "post", reason: "empty_message", sourceId: id, place: place.name });
+    ctx.out.hole(thread.id, id, num(row.dateline));
     return [];
   }
   const editedAt = num(row.edittime);

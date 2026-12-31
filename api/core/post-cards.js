@@ -63,18 +63,24 @@ export async function loadPosts(env, viewer, ids, select = POST_SELECT) {
 // total per post. A card's count is the total minus the rows with an author
 // the viewer shouldn't see replies from, so a busy post costs a read or two.
 
-/** { blockedIds: Set, all: [ids] }: whose replies this viewer never sees in a list or under a post. */
-export async function hiddenAuthors(env, viewer) {
+/** What hiddenAuthors asks, for a batch that asks more. hiddenAuthorsFrom reads the answers. */
+export function hiddenAuthorStatements(env, viewer) {
   const blocks = blockBinds(viewer);
-  const [banned, blocked] = await Promise.all([
-    rows(db(env).prepare(`SELECT DISTINCT o.user_id AS id FROM bans o WHERE ${ACTIVE_BAN_SQL("o.user_id")}`)),
-    blocks.length
-      ? rows(db(env).prepare("SELECT blocked_id AS id FROM blocks WHERE blocker_id = ? UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?").bind(...blocks))
-      : [],
-  ]);
+  return [
+    db(env).prepare(`SELECT DISTINCT o.user_id AS id FROM bans o WHERE ${ACTIVE_BAN_SQL("o.user_id")}`),
+    ...(blocks.length
+      ? [db(env).prepare("SELECT blocked_id AS id FROM blocks WHERE blocker_id = ? UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?").bind(...blocks)]
+      : []),
+  ];
+}
+
+export function hiddenAuthorsFrom([banned, blocked = []]) {
   const blockedIds = new Set(blocked.map(({ id }) => Number(id)));
   return { blockedIds, all: [...new Set([...banned.map(({ id }) => Number(id)), ...blockedIds])] };
 }
+
+/** { blockedIds: Set, all: [ids] }: whose replies this viewer never sees in a list or under a post. */
+export const hiddenAuthors = async (env, viewer) => hiddenAuthorsFrom(await Promise.all(hiddenAuthorStatements(env, viewer).map((statement) => rows(statement))));
 
 const TALLY_SUM = "SELECT root_id, lvl, SUM(n) AS n FROM";
 // Reads each post's whole tally. Binds the posts, then the authors twice.

@@ -108,11 +108,12 @@ function topicThumbs(json) {
 function collectObject(c, kind, id, fields) {
   if (kind === "user") {
     const name = str(fields.username);
+    const slug = str(fields.userslug);
     const joinedAt = seconds(fields.joindate);
     const isWrapped = isOn(fields["password:shaWrapped"]);
     if (name === "") return;
     c.users.set(id, {
-      sourceId: id, displayName: name, sourceUsername: name, ...(joinedAt > 0 ? { joinedAt } : {}),
+      sourceId: id, displayName: name, sourceUsername: name, ...(slug ? { handle: slug } : {}), ...(joinedAt > 0 ? { joinedAt } : {}),
       ...withPasswordHash(str(fields.password), "nodebb", isWrapped ? {} : { scheme: "bcrypt" }),
     });
   } else if (kind === "category") {
@@ -258,7 +259,10 @@ function convertPost(id, fields, ctx) {
   if (data.thumbs.has(topic.id)) for (const file of rendered.attachments) ctx.inPosts.add(`${topic.id}:${file.id}`);
   const { images, missing } = pictureParts(rendered.attachments, id, place.name, data);
   for (const item of [...missing, ...markupMissing({ ...rendered, embeds: [] }, id, place.name)]) out.missing(item);
-  if (rendered.text === "" && images.length === 0 && !isMain) return lost("empty_message", "", place.name);
+  if (rendered.text === "" && images.length === 0 && !isMain) {
+    out.hole(topic.id, id, seconds(fields.timestamp));
+    return lost("empty_message", "", place.name);
+  }
   const editedAt = seconds(fields.edited);
   const toPid = str(fields.toPid);
   return {
@@ -291,6 +295,7 @@ export async function* readNodebb(reopen, options = {}) {
   const { db, data } = await firstPass(reopen);
   options.onAddons?.(data.plugins);
   const out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
+  out.perPage(data.config.postsPerPage);
   const members = new MemberBook();
   for (const member of data.users.values()) members.add(member);
   const places = new Places(data);

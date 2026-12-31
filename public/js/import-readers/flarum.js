@@ -90,7 +90,7 @@ function collect(c, suffix, row) {
     c.users.set(str(row.id), { name: nick || username, username, password: str(row.password), ...(joinedAt ? { joinedAt } : {}) });
   } else if (suffix === "tags") {
     c.tags.set(str(row.id), {
-      id: str(row.id), name: str(row.name), parentId: str(row.parent_id), primary: isSet(row.position), restricted: flagOn(row.is_restricted),
+      id: str(row.id), name: str(row.name), slug: str(row.slug), parentId: str(row.parent_id), primary: isSet(row.position), restricted: flagOn(row.is_restricted),
     });
   } else if (suffix === "discussion_tag") {
     const d = str(row.discussion_id);
@@ -213,6 +213,7 @@ class Places {
     const p = {
       sourceId: id === UNTAGGED ? UNTAGGED : `tag:${id}`, name, kind: NEWS_NAME.test(name) ? "announcements" : "forum",
       ...(parent ? { category: parent.name } : {}),
+      ...(t?.slug ? { slugs: [t.slug] } : {}),
     };
     this.sent.set(id, p);
     out.place(p);
@@ -249,7 +250,7 @@ function emitPolls(ctx) {
 function addMembers(data, members) {
   for (const [id, u] of data.users) {
     members.add({
-      sourceId: id, displayName: u.name, sourceUsername: u.username,
+      sourceId: id, displayName: u.name, sourceUsername: u.username, handle: u.username,
       ...(u.joinedAt ? { joinedAt: u.joinedAt } : {}),
       ...withPasswordHash(u.password, "flarum"),
     });
@@ -338,7 +339,7 @@ function convertPost(row, d, ctx) {
     body: rendered.text,
     topicId: null,
     images,
-    ...(number !== "" ? { oldPaths: [`/d/${d.id}/${number}`] } : {}),
+    ...(number !== "" ? { position: num(number), oldPaths: [`/d/${d.id}/${number}`] } : {}),
     ...(editedAt ? { editedAt } : {}),
     ...(replyToId !== undefined ? { replyToId } : {}),
   };

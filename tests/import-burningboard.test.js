@@ -336,3 +336,10 @@ test("Burning Board: old addresses of every version lead to the topic or the pos
   for (const path of posts) assert.deepEqual(hits(path), ["post:99"], path);
   for (const path of ["/user/12-ann/", "/index.php?user/12-ann/", "/index.php/User/12-Ann/", "/board/12-news/", "/index.php?board/12-news/", "/index.php?page=Board&boardID=12", "/index.php?attachment/12/", "/index.php", "/forum/user/12-ann/", "/news/12-a-cms-page/"]) assert.deepEqual(hits(path), [], path);
 });
+
+test("Burning Board: the empty post keeps its place, and pages their length", async () => {
+  const option = (cols, list) => [cols, [...list, { optionID: 9, optionName: "thread_posts_per_page", optionValue: "30" }]];
+  const r = await collect(readBurningboard, wbb3({ change: { wcf1_option: option } }));
+  assert.deepEqual(r.batches.flatMap((b) => b.holes ?? []), [{ topic: "10", sourceId: "106", createdAt: 1300000106 }]);
+  assert.equal(r.batches.find((b) => b.perPage)?.perPage, 30);
+});

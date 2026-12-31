@@ -56,6 +56,10 @@ export async function packedAttachments(env, postIds) {
 export const packedPicture = async (env, id) => (await hasPackedForums(env)
   ? db(env).prepare(`SELECT k.id, k.post_id, k.mime, k.hash FROM packed_pictures k WHERE k.id = ? AND ${NOT_SHUT_OUT}`).bind(id).first() : null);
 
+/** The id of one numbered picture of a post, if it is here. */
+export const packedPictureId = async (env, postId, n) => (await db(env)
+  .prepare(`SELECT k.id FROM packed_pictures k WHERE k.post_id = ? AND k.n = ? AND k.id IS NOT NULL AND ${NOT_SHUT_OUT}`).bind(postId, n).first())?.id ?? null;
+
 export function packedPictureBytes(env, id) {
   const database = db(env);
   return storedBytes(env, attachmentKey(id), {

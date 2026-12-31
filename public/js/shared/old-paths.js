@@ -159,7 +159,7 @@ function applyRules(rules, path, query, search) {
 }
 
 /** "/forum/t/12" -> itself, "/t/12", "/12". */
-function withoutFolders(path) {
+export function withoutFolders(path) {
   const parts = path.split("/").filter(Boolean);
   const end = path.endsWith("/") ? "/" : "";
   return Array.from({ length: Math.min(MAX_FOLDERS + 1, Math.max(1, parts.length)) }, (_, drop) => `/${parts.slice(drop).join("/")}${end}`);
@@ -173,19 +173,25 @@ function decoded(path) {
   }
 }
 
-/** Everything the address may mean, best guess first: [{ source, kind, id }]. */
-export function parseOldPath(pathname, search) {
+/** An address with the path where it belongs: { path, rest, query }, or null. `rest` is what is left of the query. */
+export function readAddress(pathname, search) {
   const plain = search.replaceAll("&amp;", "&"); // copied out of a page's source
   // XenForo, Invision and MyBB's archive can hold the path in the query: /index.php?threads/slug.12/, "index.php" or not. Vanilla too: ?p=/discussion/12
   const [whole, inQuery] = (/(^|\/)(?:index\.php)?$/.test(pathname) && /^\?(?:p=(?:\/|%2F))?(\/?[a-z][a-z0-9_-]*(?:\/|%2F)[^&=?]*|thread-[\d-]+\.html)/i.exec(plain)) ||
     // vBulletin 4: /showthread.php?12-title/page2&p=99
     (/\/(?:showthread|printthread)\.php$/.test(pathname) && /^\?(\d{1,15}(?:-[^&=]*)?)(?=&|$)/.exec(plain)) || [""];
   const path = decoded(inQuery ? pathname.replace(/index\.php$/, "").replace(/\.php$/, "$&/") + inQuery : pathname);
-  if (path === null) return [];
-  // MyBB's plain-text copy of every topic: only what follows says which one.
-  const short = path.replace(/^.*\/archive\/index\.php(?=\/thread-)/, "");
+  if (path === null) return null;
   const rest = plain.slice(whole.length);
-  const query = new URLSearchParams(rest);
+  // MyBB's plain-text copy of every topic: only what follows says which one.
+  return { path: path.replace(/^.*\/archive\/index\.php(?=\/thread-)/, ""), rest, query: new URLSearchParams(rest) };
+}
+
+/** Everything the address may mean, best guess first: [{ source, kind, id }]. */
+export function parseOldPath(pathname, search) {
+  const address = readAddress(pathname, search);
+  if (!address) return [];
+  const { path: short, rest, query } = address;
   const hits = [RULES, RENAMED].flatMap((sources) => withoutFolders(short).flatMap((shorter) =>
     Object.entries(sources).map(([source, rules]) => ({ source, ...applyRules(rules, shorter, query, rest) })))).filter((hit) => hit.id)
     // A topic that vBulletin 5 took over from 4 is known by its old number first.

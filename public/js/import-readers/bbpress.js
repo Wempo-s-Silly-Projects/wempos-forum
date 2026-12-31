@@ -70,7 +70,7 @@ const NO_FORUM = "0";
 const NEWS_NAME = /announce|news|updates/i;
 const FILES_PLUGIN = "gd-bbpress-attachments";
 const BBCODE_PLUGINS = new Set(["bbpress-bbcode", "bbpress2-bbcode"]);
-const OPTIONS = new Set(["active_plugins", "blog_public", "home", "siteurl", "permalink_structure", "gd-bbpress-attachments", "_bbp_super_sticky_topics", "_bbp_root_slug", "_bbp_include_root", "_bbp_topic_slug"]);
+const OPTIONS = new Set(["active_plugins", "blog_public", "home", "siteurl", "permalink_structure", "gd-bbpress-attachments", "_bbp_super_sticky_topics", "_bbp_root_slug", "_bbp_include_root", "_bbp_topic_slug", "_bbp_forum_slug", "_bbp_replies_per_page"]);
 
 function emptySite() {
   return {
@@ -92,7 +92,7 @@ function collectPost(site, row) {
   const parentId = str(row.post_parent);
   if (type === "forum") {
     site.encoding.see(str(row.post_title));
-    site.forums.set(id, { id, name: str(row.post_title), parentId, open: str(row.post_status) === "publish" && str(row.post_password) === "" });
+    site.forums.set(id, { id, name: str(row.post_title), slug: str(row.post_name), parentId, open: str(row.post_status) === "publish" && str(row.post_password) === "" });
   } else if (type === "topic") {
     site.encoding.see(str(row.post_title));
     if (parentId === "0" || parentId === "") site.orphans.add(id);
@@ -138,7 +138,7 @@ function collectUser(book, suffix, row) {
   const [name, username] = [str(row.display_name) || login, login].map((n) => (n.includes("@") && n.includes(".") ? nice || "member" : n));
   const joinedAt = utcTime(str(row.user_registered));
   const passwordHash = wordpressPasswordHash(row.user_pass);
-  book.users.set(str(row.ID), { sourceId: str(row.ID), displayName: name, sourceUsername: username, ...(joinedAt > 0 ? { joinedAt } : {}), ...(passwordHash ? { passwordHash } : {}) });
+  book.users.set(str(row.ID), { sourceId: str(row.ID), displayName: name, sourceUsername: username, ...(nice ? { handle: nice } : {}), ...(joinedAt > 0 ? { joinedAt } : {}), ...(passwordHash ? { passwordHash } : {}) });
 }
 
 /** "wp_2_" of "wp_2_posts" or a plugin's "wp_2_likes"; "" for the main site. */
@@ -216,6 +216,7 @@ class Places {
     // A forum in a private forum is private too, whatever it says itself.
     this.closed = new ClosedBoards(site.forums, (id) => !wholeSiteClosed && site.forums.get(id)?.open === true && !marked.has(id));
     this.wholeSiteClosed = wholeSiteClosed;
+    this.folder = folderOf(site, "_bbp_forum_slug", "forum");
   }
 
   isClosed(id) {
@@ -237,6 +238,17 @@ class Places {
     return false;
   }
 
+  /** Its address: forums/forum/parent/child. */
+  path(id) {
+    const words = [];
+    const seen = new Set();
+    for (let at = id; this.site.forums.has(at) && !seen.has(at); at = this.site.forums.get(at).parentId) {
+      seen.add(at);
+      words.unshift(decodedSlug(this.site.forums.get(at).slug));
+    }
+    return this.folder !== null && words.length && words.every(Boolean) ? [this.folder, ...words].filter(Boolean).join("/") : null;
+  }
+
   all(out) {
     for (const { id } of this.site.forums.values()) {
       if (this.isClosed(id)) out.missing(closedBoardItem(id, this.name(id)));
@@ -249,9 +261,11 @@ class Places {
     if (known) return known;
     const parentId = this.site.forums.get(id)?.parentId ?? NO_FORUM;
     const name = this.name(id);
+    const path = this.path(id);
     const place = {
       sourceId: id, name, kind: NEWS_NAME.test(name) ? "announcements" : "forum",
       ...(this.site.forums.has(parentId) && !this.isClosed(parentId) ? { category: this.name(parentId) } : {}),
+      ...(path ? { slugs: [path] } : {}),
     };
     this.sent.set(id, place);
     out.place(place);
@@ -279,10 +293,10 @@ function filesShown(site, plugins, forumId) {
 }
 
 /** "forums/topic/" by default; both words can be changed or left out. */
-function topicFolder({ options }) {
+function folderOf({ options }, setting, usual) {
   if ((options.get("permalink_structure") ?? "") === "") return null;
   const root = options.get("_bbp_include_root") === "0" || options.get("_bbp_include_root") === "" ? "" : options.get("_bbp_root_slug") || "forums";
-  return [root, options.get("_bbp_topic_slug") || "topic"].map((part) => part.replace(/^\/+|\/+$/g, "")).filter(Boolean).join("/");
+  return [root, options.get(setting) || usual].map((part) => part.replace(/^\/+|\/+$/g, "")).filter(Boolean).join("/");
 }
 
 function decodedSlug(slug) {
@@ -312,6 +326,7 @@ export async function* readBbpress(reopen, options = {}) {
   await findParents(reopen, prefix, site);
 
   const out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
+  out.perPage(site.options.get("_bbp_replies_per_page"));
   const members = new MemberBook();
   const { encoding } = site;
   for (const m of book.users.values()) encoding.see(m.displayName);
@@ -336,7 +351,7 @@ export async function* readBbpress(reopen, options = {}) {
   }
   const base = siteBase(options.oldSiteUrl) ?? siteBase(site.options.get("home")) ?? siteBase(site.options.get("siteurl"));
   const ctx = {
-    site, members, places, marked, plugins, out, orderer: new TopicOrderer(), folder: topicFolder(site), text: { base, codes, bbcode },
+    site, members, places, marked, plugins, out, orderer: new TopicOrderer(), folder: folderOf(site, "_bbp_topic_slug", "topic"), text: { base, codes, bbcode },
     pinned: new Set([...site.sticky, ...listIds(site.options.get("_bbp_super_sticky_topics"))]),
   };
   emitPolls(ctx);
@@ -406,11 +421,12 @@ function convertPost(row, isStart, ctx) {
   const { images, missing } = attachmentParts([...rendered.files, ...(shown ? attached.filter((file) => !inText.has(file.url)) : [])], id, place.name, rendered.hiddenFiles);
   missing.push(...(shown ? [] : attached).filter((file) => !inText.has(file.url)).map((file) => ({ kind: "file", reason: "unsupported", sourceId: id, place: place.name, detail: `${file.filename} (${HIDDEN_DETAIL})` })));
   [...missing, ...markupMissing(rendered, id, place.name)].forEach((item) => out.missing(item));
+  const createdAt = utcTime(str(row.post_date_gmt)) ?? utcTime(str(row.post_date)) ?? 0;
   if (rendered.text === "" && images.length === 0 && !isStart) {
     out.missing({ kind: "post", reason: "empty_message", sourceId: id, place: place.name });
+    out.hole(topicId, id, createdAt);
     return [];
   }
-  const createdAt = utcTime(str(row.post_date_gmt)) ?? utcTime(str(row.post_date)) ?? 0;
   const changedAt = utcTime(str(row.post_modified_gmt)) ?? 0;
   // Closing a topic counts as a change too, and says nothing about its text.
   const editedAt = changedAt > createdAt && (site.revised.has(id) || str(row.post_status) !== "closed") ? changedAt : 0;

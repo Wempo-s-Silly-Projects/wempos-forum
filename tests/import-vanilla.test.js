@@ -242,3 +242,10 @@ test("Vanilla: a 50 MB backup streams, with the comments before their discussion
   assert.equal(posts, TOPICS + COMMENTS);
   assert.ok(megabytes < 30, `${megabytes} MB`);
 });
+
+test("Vanilla: a category keeps the word in its address, and the empty comment its place", async () => {
+  const tables = forum();
+  const r = await read({ ...tables, GDN_Category: tables.GDN_Category.map((row) => ({ ...row, UrlCode: `code-${row.CategoryID}` })) });
+  assert.deepEqual(r.places.find((p) => p.sourceId === "2").slugs, ["code-2"]);
+  assert.deepEqual(r.batches.flatMap((b) => b.holes ?? []).map((h) => [h.topic, h.sourceId]), [["12", "15"]]);
+});

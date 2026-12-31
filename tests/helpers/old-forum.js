@@ -37,7 +37,7 @@ export const source = (text, size = 97) => async function* () {
 
 /** Reads it all, and checks what must be true of every import. */
 export async function readAll(reader, reopen, options = {}) {
-  const all = { members: [], places: [], posts: [], missing: [], addons: undefined };
+  const all = { members: [], places: [], posts: [], missing: [], holes: [], perPage: undefined, addons: undefined };
   const started = new Set();
   const seen = { member: new Set(), place: new Set() };
   for await (const b of reader(reopen, { oldSiteUrl: "https://old.example/forum/", ...options, onAddons: (on) => { all.addons = on; } })) {
@@ -52,6 +52,8 @@ export async function readAll(reader, reopen, options = {}) {
       assert.ok(seen.place.has(p.placeId), `place of ${p.sourceId} sent first`);
     }
     for (const key of ["members", "places", "posts", "missing"]) all[key].push(...b[key]);
+    all.holes.push(...b.holes ?? []);
+    all.perPage ??= b.perPage;
   }
   const lost = all.missing.filter((m) => m.kind === "post");
   const ids = [...all.posts, ...lost].map((p) => p.sourceId);

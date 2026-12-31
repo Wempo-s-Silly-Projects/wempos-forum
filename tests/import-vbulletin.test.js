@@ -480,3 +480,9 @@ test("vBulletin: old addresses of every version lead to the topic or the post", 
   for (const path of posts) assert.deepEqual(hits(path), ["post:99"], path);
   for (const path of ["/members/12-ann", "/members/12-ann/", "/forums/12-general", "/blogs/12-ann", "/showthread.php", "/forumdisplay.php?f=12", "/about", "/member.php?u=12", "/forum/members/12-ann", "/calendar/12-party"]) assert.deepEqual(hits(path), [], path);
 });
+
+test("vBulletin: the empty post keeps its place, and pages their length", async () => {
+  const r = await read3({ change: { setting: (cols, list) => [cols, [...list, { varname: "maxposts", value: "40" }]] } });
+  assert.deepEqual(r.batches.flatMap((b) => b.holes ?? []), [{ topic: "10", sourceId: "106", createdAt: 1100000006 }]);
+  assert.equal(r.batches.find((b) => b.perPage)?.perPage, 40);
+});

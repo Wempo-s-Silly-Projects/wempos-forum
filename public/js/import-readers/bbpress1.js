@@ -62,7 +62,7 @@ function collect(c, suffix, row) {
     });
   } else if (suffix === "forums") {
     c.encoding.see(str(row.forum_name));
-    c.forums.set(str(row.forum_id), { id: str(row.forum_id), name: str(row.forum_name), parentId: str(row.forum_parent) });
+    c.forums.set(str(row.forum_id), { id: str(row.forum_id), name: str(row.forum_name), parentId: str(row.forum_parent), slug: str(row.forum_slug) });
   } else if (suffix === "meta") {
     const type = str(row.object_type);
     if (type === "bb_option") c.options.set(str(row.meta_key), str(row.meta_value));
@@ -119,7 +119,7 @@ function memberOf(row, encoding) {
   const joinedAt = utcTime(str(row.user_registered));
   const passwordHash = wordpressPasswordHash(row.user_pass);
   return {
-    sourceId: str(row.ID), displayName: htmlText(encoding.mend(name.includes("@") ? nice : name)), sourceUsername: login.includes("@") ? nice : login,
+    sourceId: str(row.ID), handle: nice, displayName: htmlText(encoding.mend(name.includes("@") ? nice : name)), sourceUsername: login.includes("@") ? nice : login,
     ...(joinedAt > 0 ? { joinedAt } : {}), ...(passwordHash ? { passwordHash } : {}),
   };
 }
@@ -128,6 +128,8 @@ export async function* readBbpress1(reopen, options = {}) {
   const data = await firstPass(reopen, options);
   options.onAddons?.(activePlugins(data.options));
   const out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
+  // 30 unless it says otherwise, 2026-12-31: https://github.com/bbpress/bbPress/blob/1.1/bb-includes/functions.bb-meta.php
+  out.perPage(data.options.get("page_topics") ?? 30);
   const members = new MemberBook();
   for (const row of data.users) members.add(memberOf(row, data.encoding));
   const base = siteBase(options.oldSiteUrl) ?? siteBase(data.options.get("uri"));
@@ -146,13 +148,13 @@ export async function* readBbpress1(reopen, options = {}) {
   if (last) yield last;
 }
 
-function placeOf(id, { data, places, out }) {
+function placeOf(id, { data, places, out, slugs }) {
   if (places.has(id)) return places.get(id);
   const nameOf = (forum) => htmlText(data.encoding.mend(forum.name));
   const forum = data.forums.get(id);
   const parent = data.forums.get(forum.parentId);
   const name = nameOf(forum);
-  const place = { sourceId: id, name, kind: NEWS_NAME.test(name) ? "announcements" : "forum", ...(parent ? { category: nameOf(parent) } : {}) };
+  const place = { sourceId: id, name, kind: NEWS_NAME.test(name) ? "announcements" : "forum", ...(parent ? { category: nameOf(parent) } : {}), ...(slugs && forum.slug !== "" ? { slugs: [`forum/${forum.slug}`] } : {}) };
   places.set(id, place);
   out.place(place);
   return place;
@@ -189,6 +191,7 @@ function convertPost(row, ctx) {
   [...missing, ...markupMissing(rendered, id, place.name)].forEach((item) => out.missing(item));
   if (rendered.text === "" && images.length === 0 && id !== topic.firstPostId) {
     out.missing({ kind: "post", reason: "empty_message", sourceId: id, place: place.name });
+    out.hole(topic.id, id, utcTime(str(row.post_time)) ?? 0);
     return [];
   }
   const poster = str(row.poster_id);

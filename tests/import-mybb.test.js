@@ -207,3 +207,10 @@ test("MyBB: members sign in with their old password", async () => {
     assert.equal(await signsIn(member, "Pony"), false);
   }
 });
+
+test("MyBB: the empty post keeps its place, and pages their length", async () => {
+  const settings = "\nCREATE TABLE `mybb_settings` (`name` varchar(120), `value` text);\nINSERT INTO `mybb_settings` VALUES ('postsperpage','15');\n";
+  const r = await run(FIXTURE + settings);
+  assert.deepEqual(r.batches.flatMap((b) => b.holes ?? []).map((h) => [h.topic, h.sourceId]), [["2", "5"]]);
+  assert.equal(r.batches.find((b) => b.perPage)?.perPage, 15);
+});
