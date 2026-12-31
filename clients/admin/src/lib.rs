@@ -561,6 +561,10 @@ impl App {
             trouble.text
         };
         match ask {
+            // Asked for a page that's closed since, maybe by somebody who
+            // is signed out by now: says nothing about who is here.
+            Ask::Page { turn, .. } | Ask::Older { turn, .. }
+                if self.pages.iter().all(|page| page.turn != *turn) => {}
             // The page with the forum's name; everything works without.
             Ask::Site => {}
             Ask::Who => self.who = Who::Unknown(text),
