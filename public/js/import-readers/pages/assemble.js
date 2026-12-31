@@ -38,6 +38,7 @@ export const PAGES_NEVER_SAVED_DETAIL = "pages of this topic were never saved";
 export const TAKEN_DOWN_DETAIL = "taken down on the old forum before the last save";
 export const ASKED_DETAIL = "left out because the person asked";
 export const NO_DATE_DETAIL = "the page doesn't say when";
+const NO_BODY_DETAIL = "the post's text couldn't be found on the page";
 const HIDDEN_PART_DETAIL = "parts only some members could read";
 const UNSORTED = "unsorted";
 const SURE = 0.5;
@@ -104,26 +105,26 @@ class Facts {
   topic(id) {
     let topic = this.topics.get(id);
     if (!topic) {
-      topic = { id, title: "", boardId: undefined, pages: 0, seen: new Set(), postCount: 0, at: -1, posts: new Map() };
+      topic = { id, title: "", boardId: undefined, pages: 0, seen: new Set(), postCount: 0, at: -1, boardAt: -1, boardSure: false, posts: new Map() };
       this.topics.set(id, topic);
     }
     return topic;
   }
 
   /** What a page says about a topic. The newest page wins on title, board and state. */
-  aboutTopic({ id, title, boardId, page, pages, postCount, pinned, locked, poll, movedTo }, at) {
-    if (!id || (movedTo !== undefined && movedTo !== id)) return null; // "" = moved, nobody says where
+  aboutTopic({ id, title, boardId, page, pages, postCount, pinned, locked, poll, movedTo }, at, isOwnPage = false) {
+    if (!id || movedTo !== undefined) return null; // the row left behind in the old board
     const topic = this.topic(id);
     const when = at ?? 0;
     if (when >= topic.at) {
       if (title) topic.title = title;
-      if (boardId) topic.boardId = boardId;
       if (pinned !== undefined) topic.pinned = pinned;
       if (locked !== undefined) topic.locked = locked;
       topic.at = when;
     }
     topic.title ||= title ?? "";
-    topic.boardId ??= boardId;
+    // The topic's own page beats a list: announcements are listed in every board.
+    if (boardId && (isOwnPage || !topic.boardSure) && (when >= topic.boardAt || (isOwnPage && !topic.boardSure))) Object.assign(topic, { boardId, boardAt: when, boardSure: isOwnPage });
     topic.poll ??= poll;
     topic.pages = Math.max(topic.pages, pages ?? 0);
     topic.postCount = Math.max(topic.postCount, postCount ?? 0);
@@ -150,18 +151,25 @@ function isSureZone(zone, at, pageAt) {
   return !zone || zone.name !== undefined || Math.abs((pageAt ?? 0) - at) < 28 * 86_400;
 }
 
+/** Archive and print pages number their posts but give no ids. */
+const withId = (post, topicId) => (post.id || post.number === undefined ? post : { ...post, id: `${topicId}n${post.number}`, isNumberOnly: true });
+
+/** Boards without a number (renamed addresses, vBulletin 5) go by their name. */
+const boardWithId = (board) => (!board || board.id || !board.name ? board : { ...board, id: `n:${board.name.trim().toLowerCase()}` });
+
 /** One topic page of the first round. */
 function takeTopicPage(all, facts, page, save, member) {
-  const topic = all.aboutTopic({ ...facts.topic, boardId: facts.board?.id }, page.at);
+  const topic = all.aboutTopic({ ...facts.topic, boardId: facts.board?.id }, page.at, true);
   if (!topic) return;
   const ids = [];
   const zone = noteZone(facts, page);
-  for (const [index, post] of (facts.posts ?? []).entries()) {
+  for (const [index, one] of (facts.posts ?? []).entries()) {
+    const post = withId(one, topic.id);
     if (!post.id || post.ignored) continue;
     ids.push(post.id);
     const found = {
       id: post.id, topicId: topic.id, number: post.number, index, page: facts.topic.page ?? 1, author: post.author, rawAt: post.at, rawEdited: post.edited,
-      pageAt: page.at, zone, save, member, gone: post.deleted === true,
+      pageAt: page.at, zone, save, member, gone: post.deleted === true, isNumberOnly: post.isNumberOnly === true,
     };
     const known = all.posts.get(post.id);
     if (!known || isBetter(found, known)) all.posts.set(post.id, found);
@@ -241,7 +249,8 @@ export async function surveyPages(open, options = {}) {
   return all;
 }
 
-function takePage(all, facts, page, save) {
+function takePage(all, read, page, save) {
+  const facts = { ...read, board: boardWithId(read.board), parents: read.parents?.map(boardWithId), boards: read.boards?.map(boardWithId) };
   const { counts } = all;
   if (facts.clock) all.dates.noteClock(facts.clock, page.at);
   const member = facts.signedIn === true || facts.signedInUnsure === true;
@@ -267,6 +276,14 @@ function takePage(all, facts, page, save) {
   } else if (facts.kind === "other") counts.unread += 1;
 }
 
+/** A post known by its number alone goes when the topic's own page has it too. */
+function dropDoubles(topic) {
+  const real = [...topic.posts.values()].filter(({ isNumberOnly }) => !isNumberOnly);
+  if (real.length === 0) return;
+  const numbers = new Set(real.map(({ number }) => number));
+  for (const [id, post] of topic.posts) if (post.isNumberOnly && (numbers.has(undefined) || numbers.has(post.number))) topic.posts.delete(id);
+}
+
 /** After the first round: dates, order, and what may come. */
 function settle(all, { leaveOut = {}, keepTakenDown = false }) {
   const people = new Set((leaveOut.members ?? []).map(String));
@@ -282,6 +299,7 @@ function settle(all, { leaveOut = {}, keepTakenDown = false }) {
     post.authorId = id || (!guest && idOf.get(name)) || guestId(clean(name));
   }
   for (const topic of all.topics.values()) {
+    dropDoubles(topic);
     const gone = keepTakenDown ? new Set() : takenDown(topic, all.posts);
     const boardId = topic.boardId ?? UNSORTED;
     const open = all.view.topic(topic.id, topic.boardId);
@@ -392,6 +410,10 @@ class Second {
     const id = known.id;
     const place = this.placeName(topic.placeId);
     this.place(topic.placeId);
+    if (!post.body) {
+      out.missing({ kind: "post", reason: "unsupported", sourceId: id, place, detail: NO_BODY_DETAIL });
+      return;
+    }
     const made = bodyToMarkup(post.body, { drop: post.drop, memberOnly: post.memberOnly, engine: all.engine, pageUrl: page.url });
     const files = (post.attachments ?? []).map((file) => ({
       id: String(file.id ?? file.url), filename: clean(file.name) || "file", size: 0, mime: file.image ? "image/jpeg" : "", url: file.url,
@@ -437,7 +459,9 @@ export async function* rescuedBatches(open, all, options = {}) {
     save += 1;
     if (!wanted.has(save)) continue;
     page.tree = parseHtml(page.html);
-    for (const post of all.readers.read(page)?.posts ?? []) {
+    const facts = all.readers.read(page);
+    for (const one of facts?.posts ?? []) {
+      const post = withId(one, facts.topic?.id);
       const known = all.posts.get(post.id);
       if (known?.save !== save || known.why !== null || done.has(post.id)) continue;
       done.add(post.id);
