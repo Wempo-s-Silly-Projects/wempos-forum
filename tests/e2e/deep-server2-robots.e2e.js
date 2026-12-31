@@ -61,7 +61,7 @@ test("documents may be read from anywhere and cost nothing twice; a reload alway
     assert.equal(other.status, 200, `${path}, another version`);
     assert.deepEqual([head.status, head.text, head.header("ETag")], [200, "", etag], `${path}, only the head`);
   }
-  assert.match(JSON.parse((await ask("/openapi.json")).text).info.title, /^\S.* public read API$/, "whose API it is");
+  assert.match(JSON.parse((await ask("/openapi.json")).text).info.title, /^\S.* API$/, "whose API it is");
 });
 
 test("a wrong address, a wrong method and a wrong body each get their own answer, with a code a program knows", async () => {

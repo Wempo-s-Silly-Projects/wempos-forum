@@ -359,6 +359,19 @@ export const GROUPS = Object.freeze({
 export const OPERATIONS = Object.freeze(Object.entries(GROUPS).flatMap(([group, operations]) =>
   operations.map((operation) => Object.freeze({ ...operation, group }))));
 
+const postData = shape({
+  id: whole, threadId: note("the post at the top", whole), parentId: note("what it answers, or null for a post", maybe(whole)),
+  board: text, author: note("a username", text), path: note("the page, on this forum", text),
+});
+/** What a webhook sends: name -> what happened and the shape of `data` (api/webhook-calls.js). */
+export const EVENTS = Object.freeze({
+  "post.created": { summary: "Somebody made a post", data: postData },
+  "reply.created": { summary: "Somebody replied, anywhere on the forum", data: postData },
+  "mention.created": { summary: "Somebody wrote your @name", data: postData },
+  "report.created": { summary: "Somebody reported a post or a profile. Only for admins.", data: shape({ id: whole, about: words("post", "profile") }) },
+  ping: { summary: "You pressed \"send a test\" in the settings", data: shape({}) },
+});
+
 const PARTS = Object.freeze({ id: "[0-9]+", "file*": ".+" });
 const patternOf = (path) => new RegExp("^" + path.replaceAll(".", "\\.").replace(/\{([^}]+)\}/g, (_, name) => PARTS[name] ?? "[^/]+") + "$");
 const FINDERS = OPERATIONS.map((operation) => ({ operation, pattern: patternOf(operation.path) }));

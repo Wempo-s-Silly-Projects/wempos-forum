@@ -24,6 +24,8 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
 import { MOST_ATTEMPTS, MOST_WEBHOOKS, OFF_AFTER_FAILURES, retryWebhooks } from "../api/webhook-calls.js";
+import { EVENTS } from "../api/public-api/operations.js";
+import { problems } from "./helpers/contract.js";
 import { ADMIN, ANN, BANNED, BLOCKED, BOB, NOW, OWNER, forum } from "./helpers/forum.js";
 
 const PEPPER = "made-up pepper ".repeat(4);
@@ -45,7 +47,9 @@ async function hookForum() {
       const isV4 = url.searchParams.get("type") === "A";
       return Response.json({ Status: 0, Answer: isV4 ? net.addresses.map((data) => ({ type: 1, data })) : [] });
     }
-    got.push({ href, init, body: JSON.parse(init.body) });
+    const body = JSON.parse(init.body);
+    assert.deepEqual(problems(EVENTS[body.type].data, body.data), [], `${body.type} is what /openapi.json says`);
+    got.push({ href, init, body });
     if (net.status === 0) throw new TypeError("no answer");
     return new Response(net.status === 204 ? null : "thanks", { status: net.status });
   };

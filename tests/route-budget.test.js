@@ -26,6 +26,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { bootRequestsFor, FREE_PLAN_QUERIES, gapLines, overBudget, readBudgets, runBudget, withMargin } from "../scripts/cost/route-budget.js";
+import { contractProblems } from "./helpers/contract.js";
 import { samplePath } from "../scripts/cost/routes.js";
 
 const MOST_COLD_QUERIES = FREE_PLAN_QUERIES - 10;
@@ -36,6 +37,11 @@ test("every GET route stays within its budget, and every one has a budget", asyn
   const run = await runBudget({ scale: "ci", routes: data.routes });
   assert.deepEqual(overBudget(data, run, "ci"), [], "over budget" + HINT);
   assert.deepEqual(gapLines(run.gaps), [], "add these to tests/route-budgets.json: node scripts/cost/route-budget.js --discover, then --write");
+  // Every address there is, on a full forum: what guests and members get is what /openapi.json says.
+  const unwritten = run.answers.filter(({ viewer }) => ["guest", "member", "blocker"].includes(viewer)).flatMap(({ viewer, path, status, type, body }) =>
+    contractProblems({ method: "GET", path, status, type, body: type.includes("json") ? JSON.parse(body) : body, isGuest: viewer === "guest" })
+      .map((problem) => `${path} [${viewer}]: ${problem}`));
+  assert.deepEqual([...new Set(unwritten)], [], "say it in api/public-api/operations.js");
   // The free plan's limit with room to spare, also when no cache has anything yet.
   const cold = Object.entries(run.cold).flatMap(([name, byViewer]) => Object.entries(byViewer).map(([viewer, queries]) => ({ name, viewer, queries })));
   assert.ok(cold.length > 0);

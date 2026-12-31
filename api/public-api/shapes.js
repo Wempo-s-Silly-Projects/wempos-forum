@@ -185,7 +185,6 @@ export const SCHEMAS = Object.freeze({
     createdAt: date, read: yesNo, postPreview: text, label: note("set for everything that isn't a plain reply", maybe(text)),
   }),
   LegalPage: shape({ body: text, updated: text }),
-  Ok: shape({ ok: always(true) }),
 });
 
 export const Schema = Object.freeze(Object.fromEntries(Object.keys(SCHEMAS).map((name) => [name, ref(name)])));

@@ -27,9 +27,13 @@ import { EFFECTS } from "./effects.js";
 import { attempt, didSomething, wentThrough } from "./prover.js";
 import { RECIPES } from "./recipes.js";
 import { ANSWERS_ONLY, RULES, UNSETTLED } from "./rulebook.js";
-import { VIEWERS, effectOf } from "./world.js";
+import { PEOPLE, VIEWERS, effectOf } from "./world.js";
 
 const told = ({ status, changes, sent }) => `${status}, changed ${[...new Set(changes.map(({ table }) => table))].join(", ") || "nothing"}${sent.length ? ", sent something" : ""}`;
+
+/** Answers that /openapi.json doesn't tell guests and members about. Staff get answers of their own, and another build has a document of its own. */
+const unwritten = new Set();
+const isStaff = (by) => PEOPLE[by]?.role !== undefined;
 
 /** What each action really changed, whoever was allowed to ask: { action: Set of "changed posts body, edited_at" }. */
 const seen = Object.fromEntries(Object.keys(RULES).map((action) => [action, new Set()]));
@@ -38,6 +42,7 @@ const seen = Object.fromEntries(Object.keys(RULES).map((action) => [action, new 
 async function judge(action, by, side) {
   const allowed = RULES[action][side].includes(by);
   const result = await attempt(action, by, side, { withBystander: allowed });
+  if (!isStaff(by) && !process.env.WRITE_PROVER_BUILD) for (const problem of result.unwritten) unwritten.add(`${action}: ${problem}`);
   const cell = `${action} as ${by} (${side}): `;
   const limits = result.limits.join(" ");
   const limitsWrong = limits === RULES[action].limits.join(" ") ? null : `${cell}should spend [${RULES[action].limits.join(" ")}], but spent [${limits}]`;
@@ -89,4 +94,8 @@ test("a yes changes what it always changed, no more and no less", async () => {
     return [...[...noted].filter((effect) => !effects.has(effect)).map((effect) => `${action}: not any more: ${effect}`), ...[...effects].filter((effect) => !noted.has(effect)).map((effect) => `${action}: new: ${effect}`)];
   });
   assert.equal(wrong.length, 0, `\n${wrong.join("\n")}\nOn purpose? WRITE_PROVER_NOTE=1 node --test tests/write-prover/cells.test.js`);
+});
+
+test("what they got back is what the API's document says", () => {
+  assert.deepEqual([...unwritten], []);
 });

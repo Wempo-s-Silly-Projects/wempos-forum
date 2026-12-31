@@ -74,7 +74,7 @@ export async function startCostForum(root, sqliteFile, workDir, { bindings = {},
     const reply = await worker.fetch(new Request(ORIGIN + path, { method, headers: sent, ...(body === undefined ? {} : { body }) }), env, context);
     const text = await reply.text();
     await Promise.allSettled(pending);
-    return { status: reply.status, body: text, cost: { ...counter } };
+    return { status: reply.status, type: reply.headers.get("Content-Type") ?? "", body: text, cost: { ...counter } };
   };
   return { meta, db, ask, dispose };
 }

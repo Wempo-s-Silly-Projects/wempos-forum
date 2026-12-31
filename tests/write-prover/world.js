@@ -25,6 +25,7 @@ import { pathToFileURL } from "node:url";
 import { createECDH, createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { contractProblems } from "../helpers/contract.js";
 import { TestD1, testEnv } from "../helpers/d1.js";
 import { readChanges } from "./changes.js";
 
@@ -196,7 +197,7 @@ export function browserHeaders(who, { withCsrf = true } = {}) {
   };
 }
 
-async function send({ method, path, body, headers }, env) {
+async function send({ method, path, body, headers, isGuest }, env) {
   const isRaw = body instanceof FormData || ArrayBuffer.isView(body);
   const background = [];
   const reply = await worker.fetch(new Request(ORIGIN + path, {
@@ -206,7 +207,9 @@ async function send({ method, path, body, headers }, env) {
   }), env, { waitUntil: (task) => background.push(task) });
   const text = await reply.text();
   await Promise.allSettled(background);
-  return { status: reply.status, text: text.slice(0, 300) };
+  const type = reply.headers.get("Content-Type") ?? "";
+  const unwritten = contractProblems({ method, path, status: reply.status, type, body: type.includes("json") ? JSON.parse(text) : text, isGuest });
+  return { status: reply.status, text: text.slice(0, 300), unwritten };
 }
 
 const NAMES_SOMEBODY = /(?:^|_)(?:user|member|author|creator|reporter|blocker|blocked|follower|followed|owner|from|to|actor|by)(?:_id)?$|^user_[ab]$|^created_by$/;
@@ -338,7 +341,8 @@ export async function rowsOf(work, taken = []) {
 /**
  * One try. `prepare(ask)` writes what the request needs, or asks for it with
  * `ask(request)`, and returns the request ({ method, path, body, headers }). `web(url)` is what other
- * websites answer, and `after()` is asked about the forum when it said yes. Gives { status, text, changes, limits, sent, leftOver }.
+ * websites answer, and `after()` is asked about the forum when it said yes. Gives { status, text, unwritten (what the API's
+ * document doesn't say, see helpers/contract.js), changes, limits, sent, leftOver }.
  */
 export async function trying(prepare, { limitersRefuse = false, web = () => ({ id: "1" }), after } = {}) {
   clock += STEP_MS;

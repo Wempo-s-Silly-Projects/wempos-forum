@@ -83,7 +83,7 @@ export async function attempt(action, by, side = "theirs", { headers = (all) => 
     wrote = made;
     const own = valueOf(recipe.headers, asker) ?? {};
     return {
-      method, path: address(path, made),
+      isGuest: by === "guest", method, path: address(path, made),
       body: spoil(made.body ?? valueOf(recipe.body, { ...made, by })),
       headers: headers({ ...(recipe.noBrowser ? {} : browserHeaders(by)), ...own }),
     };

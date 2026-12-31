@@ -85,6 +85,10 @@ const phone = (user) => add("push_subscriptions", {
   user_id: user, session_hash: get("SELECT token_hash FROM sessions WHERE user_id = ?", user).token_hash, endpoint: PHONE.endpoint, ...PHONE.keys, created_at: now(),
 });
 
+/** What a name server says about any name: a public address. */
+const publicName = () => ({ Status: 0, Answer: [{ type: 1, data: "93.184.215.14" }] });
+const aWebhook = ({ whose }) => ({ id: add("webhooks", { user_id: whose, url: "https://bot.example/hook", events: "post.created", salt: "salty", created_at: now() }) });
+
 /** The six digits an authenticator app shows right now. */
 export function totpCode() {
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -228,6 +232,9 @@ export const RECIPES = {
   "DELETE /api/me/passkeys/:id": plain(undefined, ({ whose }) => ({ id: add("passkeys", { user_id: whose, credential_id: "cmVk", public_key: "k", name: "laptop", created_at: now() }) })),
   "POST /api/api-keys": plain({ name: "robot", scopes: ["whoami"] }),
   "DELETE /api/api-keys/:anything": plain(undefined, async ({ whose }) => ({ anything: add("api_keys", { user_id: whose, name: "robot", token_hash: await sha256Hex("k"), token_prefix: "wk_abc", scopes: "whoami", created_at: now() }) })),
+  "POST /api/webhooks": { ...plain({ url: "https://bot.example/hook", events: ["post.created"] }), web: publicName },
+  "DELETE /api/webhooks/:id": plain(undefined, aWebhook),
+  "POST /api/webhooks/:id/test": { ...plain(undefined, aWebhook), web: publicName },
   "PUT /api/me/auto-translate": plain({ on: false }),
   "PUT /api/me/hide-profile": plain({ hidden: true }),
   "PUT /api/me/notification-prefs": plain({ muted: ["mention"] }),
