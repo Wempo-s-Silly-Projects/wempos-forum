@@ -7,7 +7,7 @@
     "app-build": "5.3XTENDED@1a2b3c4",
     "site-name": "Demo forum",
     "site-modules-off": "search",
-    "site-modules-on": "hashtags,top-lists,list-filter,user-directory,discourse-gamification,featured-link,discourse-cakeday,suggested-topics,composer-messages,topic-templates,discourse-templates,user-summary,user-fields,user-card,discourse-rewind",
+    "site-modules-on": "hashtags,top-lists,list-filter,user-directory,discourse-gamification,featured-link,discourse-cakeday,suggested-topics,composer-messages,topic-templates,discourse-templates,user-summary,user-fields,user-card,discourse-rewind,welcome",
     "site-settings": "{\"canned_replies_groups\": \"members\", \"global_notice\": \"snack night is on friday, bring snacks\", \"topic_views_heat_low\": 20, \"topic_views_heat_medium\": 100, \"topic_views_heat_high\": 500, \"topic_post_like_heat_low\": 0.5, \"topic_post_like_heat_medium\": 1, \"topic_post_like_heat_high\": 2}"
   },
   "people": {
@@ -773,6 +773,7 @@
   "hint": { "message": { "id": "dominating_topic" } },
   "preview": { "ok": true, "preview": { "url": "https://snacks.example/soup", "title": "soup, ranked", "description": "every soup there is, from fine to very good.", "siteName": "Snacks", "host": "snacks.example" } },
   "settings": {
+    "welcome": { "banner": { "text": "", "name": "pixelpickle" } },
     "fields": { "fields": [
       { "id": 1, "label": "favorite soup", "kind": "text", "editable": true, "showOnProfile": true },
       { "id": 2, "label": "tea or cocoa", "kind": "dropdown", "options": ["tea", "cocoa"], "editable": true, "showOnProfile": true },

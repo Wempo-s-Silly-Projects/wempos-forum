@@ -101,7 +101,7 @@ class PostsPicture {
 
   /** What waits is at the end of a post. */
   @Test fun waiting() {
-    phone.unsafeUpdateConfig(DeviceConfig.PIXEL_6.copy(screenHeight = 9000, softButtons = false))
+    phone.unsafeUpdateConfig(DeviceConfig.PIXEL_6.copy(screenHeight = 15000, softButtons = false))
     phone.snapshot { Posts("waiting", dark = false) }
   }
 

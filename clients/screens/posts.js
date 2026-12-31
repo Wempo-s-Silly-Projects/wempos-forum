@@ -192,7 +192,7 @@ function byline(post, words) {
     chipsOf(author.chips));
 }
 
-function marks(post, words) {
+function marks(post, words, fresh) {
   return el("div", { class: "marks" },
     el("span", { class: "time", title: post.full, text: post.ago }),
     post.edited && el("button", { class: "time time-link", text: `${words["render.edited"]} ${words["render.history"]}`, on: { click: () => act.toggleHistory(post.id) } }),
@@ -204,7 +204,8 @@ function marks(post, words) {
     post.decided && el("span", { class: `chip decided-${post.decided}`, text: words[post.decided === "resolved" ? "render.resolved" : "render.declined"] }),
     post.solved && el("span", { class: "chip decided-resolved", text: words["solved.badge"] }),
     post.more && post.more.answer && el("span", { class: "chip answer-chip", text: words["solved.answer"] }),
-    post.more && post.more.wiki && el("span", { class: "chip", text: words["wiki.badge"] }));
+    post.more && post.more.wiki && el("span", { class: "chip", text: words["wiki.badge"] }),
+    fresh && el("span", { class: "new-chip", text: words["catchUp.newChip"] }));
 }
 
 // ---- Under the text
@@ -338,8 +339,7 @@ function card(post, about, state) {
   const here = thread && thread.at === post.id;
   const look = `card ${wide ? "" : "card-narrow"} ${post.hidden ? "card-hidden" : ""} ${fresh ? "strip-new" : STRIPS[index % 3]} ${here ? "card-here" : post.more && post.more.answer ? "card-answer" : ""}`;
   const inside = [
-    el("div", { class: wide ? "top-line" : "top-line top-line-narrow" }, byline(post, words), marks(post, words),
-      fresh && el("span", { class: "new-chip", text: words["catchUp.newChip"] })),
+    el("div", { class: wide ? "top-line" : "top-line top-line-narrow" }, byline(post, words), marks(post, words, fresh)),
     post.notice && note(ICONS.hourglass, post.notice, "note-red"),
     written(post, words),
     post.inReplyTo && el("button", { class: "in-reply-to", on: { click: () => act.openLink(post.inReplyTo.href) } }, icon(ICONS.reply), el("span", { class: "two-lines grow", text: post.inReplyTo.text })),
@@ -408,6 +408,11 @@ const greeting = ({ words, greeting: card, touch }) => card && el("section", { c
   el("div", { class: "buttons" },
     card.tour && el("button", { class: "button secondary", on: { click: () => act.startTour() } }, countIcon(ICONS.compass), words["newcomer.tourStart"]),
     el("button", { class: "button quiet", on: { click: () => act.hideCard(card.id) } }, countIcon(ICONS.cross), card.hide)));
+
+/** The owner's hello to guests and new members. */
+const hello = ({ words, hello: text }) => text && el("section", { class: "note hello", "aria-label": words["welcome.label"] },
+  icon(ICONS.sparkles), el("p", { class: "grow", text }),
+  el("button", { class: "button quiet small-button", on: { click: () => act.hideHello() } }, countIcon(ICONS.cross), words["banner.dismiss"]));
 
 const door = ({ words, me }) => !me && el("section", { class: "panel" },
   heading(ICONS.chat, words["auth.doorTitle"], "panel-title"),
@@ -1113,7 +1118,7 @@ function content(state) {
   return el("div", { class: "column" },
     happened(state),
     here && note(boardIcon(here.id), here.blurb, ""),
-    !here && !own && el("div", { class: "opening" }, introduction(state), wide && door(state), greeting(state)),
+    !here && !own && el("div", { class: "opening" }, hello(state), introduction(state), wide && door(state), greeting(state)),
     !wide && newPost(state, ""),
     el("div", { class: "list-top" }, inRow(heading(letter, label, wide ? "heading" : "pile-title")), !own && board !== "suggestions" && views(state)),
     savedTools(state),
@@ -1185,7 +1190,7 @@ function desk(state) {
   if (room === "two") return el("div", { class: "desk" }, sidebar(state), el("main", { class: "page", "data-place": thread ? state.pagePlace : state.listPlace }, content(state)));
   return el("div", { class: "desk" }, sidebar(state), pile(state),
     el("main", { class: "page", "data-place": thread ? state.pagePlace : "welcome" }, el("div", { class: "column" }, happened(state),
-      reader ? readerPage(state) : state.group ? settingsPage(state) : profile ? memberPage(state) : thread ? page(state) : el("div", { class: "opening" }, introduction(state), door(state), greeting(state)), footer(state))));
+      reader ? readerPage(state) : state.group ? settingsPage(state) : profile ? memberPage(state) : thread ? page(state) : el("div", { class: "opening" }, hello(state), introduction(state), door(state), greeting(state)), footer(state))));
 }
 
 // ---- The phone: a bar at both ends, and sheets from below

@@ -26,7 +26,7 @@
 use jiff::Timestamp;
 use serde_json::{json, Value};
 
-use super::settings::text_of;
+use super::settings::{text_of, HELLO};
 use super::{App, Step, Window};
 
 const DAY_MS: i64 = 24 * 60 * 60 * 1000;
@@ -34,6 +34,8 @@ const FIRST_DAYS: i64 = 9;
 /// New tips get a new name, so everybody sees that card once more.
 const TIPS: &str = "tips-2026-11-21";
 const OFF: &str = "onboarding-off";
+/// Before the hello that was put away. Another text shows again.
+const HELLO_AWAY: &str = "hello: ";
 /// A card, the first and the last account day it's for.
 const CARDS: [(&str, i64, i64); 6] = [
     ("welcome", 0, 0),
@@ -103,7 +105,9 @@ impl App {
         }
         // This clock may run a little behind the server's.
         let today = day.max(0);
-        let mut away = self.put_away().filter(|(id, _)| *id != OFF);
+        let mut away = self
+            .put_away()
+            .filter(|(id, _)| *id != OFF && !id.starts_with(HELLO_AWAY));
         if away.any(|(_, at)| day_of(joined, at) == today) {
             return None;
         }
@@ -135,6 +139,15 @@ impl App {
                 }
                 Some(vec![Step::Keep])
             }
+            "hideHello" => {
+                let text = self.hello();
+                if let (Some(text), Some(place)) = (text, self.place_mut()) {
+                    place.away.retain(|id, _| !id.starts_with(HELLO_AWAY));
+                    let now = window.now.as_millisecond();
+                    place.away.insert(HELLO_AWAY.to_owned() + &text, now);
+                }
+                Some(vec![Step::Keep])
+            }
             "startTour" => {
                 self.tour = Some(0);
                 Some(vec![])
@@ -158,7 +171,22 @@ impl App {
             && !self.pages.iter().any(|page| !page.is_read())
     }
 
-    pub(super) fn show_home(&self, window: &Window) -> [(&'static str, Value); 3] {
+    /// The owner's own words, or the forum's.
+    fn hello(&self) -> Option<String> {
+        let banner = &self.known(HELLO)["banner"];
+        if !banner.is_object() || self.sources(HELLO).is_empty() {
+            return None;
+        }
+        let text = match (text_of(&banner["text"]).trim(), text_of(&banner["name"])) {
+            ("", "") => self.say("welcome.bannerGuest"),
+            ("", name) => self.words.fill("welcome.bannerMember", &[("name", name)]),
+            (own, _) => own.to_owned(),
+        };
+        let away = HELLO_AWAY.to_owned() + &text;
+        self.put_away().all(|(id, _)| id != away).then_some(text)
+    }
+
+    pub(super) fn show_home(&self, window: &Window) -> [(&'static str, Value); 4] {
         let card = self.next_card(window.now).filter(|_| self.is_home());
         let tour = self.tour.map(|at| {
             let (place, text) = STOPS[at];
@@ -171,6 +199,7 @@ impl App {
         });
         [
             ("notices", self.show_notices().into()),
+            ("hello", self.hello().filter(|_| self.is_home()).into()),
             ("greeting", card.map(|card| self.show_card_for(card)).into()),
             ("tour", tour.into()),
         ]
@@ -394,6 +423,39 @@ mod tests {
         act(&mut app, "startTour", json!([]));
         act(&mut app, "close", json!([]));
         assert!(place(&app).is_null(), "Escape ends it");
+    }
+
+    #[test]
+    fn the_owner_says_hello_until_it_is_put_away() {
+        let mut app = app();
+        app.receive(&Ask::Who, Ok(Answer::Member(None)));
+        let page = "<meta name=\"site-modules-on\" content=\"welcome\">";
+        let steps = app.receive(&Ask::Site, Ok(Answer::Site(Site::read(page))));
+        let ask = steps.iter().find_map(|step| match step {
+            Step::Ask(ask @ Ask::Setting { source: HELLO, .. }) => Some(ask.clone()),
+            _ => None,
+        });
+        let ask = ask.expect("guests get it too");
+        let say = |app: &mut App, banner: Value| {
+            let answer = json!({ "banner": banner });
+            app.receive(&ask, Ok(Answer::Setting(answer)));
+            app.view(&WINDOW)["hello"].clone()
+        };
+        assert!(say(&mut app, Value::Null).is_null());
+        let forums = say(&mut app, json!({ "text": " ", "name": null }));
+        assert!(forums.as_str().is_some_and(|text| text.contains("welcome")));
+        let own = json!({ "text": "soup is at six", "name": null });
+        assert_eq!(say(&mut app, own.clone()), "soup is at six");
+        act(&mut app, "openBoard", json!(["general"]));
+        assert!(
+            app.view(&WINDOW)["hello"].is_null(),
+            "only on the first page"
+        );
+        act(&mut app, "openBoard", json!([null]));
+        act(&mut app, "hideHello", json!([]));
+        assert!(say(&mut app, own).is_null());
+        let other = json!({ "text": "soup is at seven", "name": null });
+        assert_eq!(say(&mut app, other), "soup is at seven");
     }
 
     #[test]

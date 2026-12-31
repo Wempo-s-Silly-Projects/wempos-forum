@@ -318,6 +318,7 @@
 .empty { display: flex; flex-direction: column; align-items: center; gap: 0.8rem; padding: 2rem 1rem; border: 2px dashed var(--dash); border-radius: 0.65rem 1rem 0.6rem 0.9rem; color: var(--muted); text-align: center; }
 .empty-icon { color: var(--green); font-size: 2rem; }
 .note { display: flex; align-items: flex-start; gap: 0.6rem; padding: 0.5rem 0.8rem; background: var(--soft-green); border: 1.5px solid var(--quiet-line); border-radius: 0.45rem 0.65rem 0.4rem 0.55rem; color: var(--green-ink); font-size: 0.92rem; line-height: 1.45; }
+.hello { align-items: center; }
 .note-red { background: var(--error-soft); border: 1.5px solid var(--coral); color: var(--error-ink); }
 .said { display: flex; align-items: center; gap: 0.35rem; color: var(--muted); font-size: 0.9rem; }
 .box-title { display: flex; align-items: center; gap: 0.4rem; color: var(--muted); font-size: 0.85rem; font-weight: 700; }

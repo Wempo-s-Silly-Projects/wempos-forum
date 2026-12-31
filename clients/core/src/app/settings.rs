@@ -45,6 +45,8 @@ const EMOJI: &str = "set-emoji-picture";
 pub(super) const LINKS: &str = "links";
 /// The group with the moderator's decisions. They're above the page too.
 const CASES: &str = "moderation";
+/// The owner's hello to guests and new members, on the first page.
+pub(super) const HELLO: &str = "welcome";
 /// The rest you tick yourself: they read as you or write as you.
 const TICKED: [&str; 2] = ["whoami", "unread"];
 
@@ -81,7 +83,7 @@ impl App {
 
     /// The questions behind a group, that this forum can answer.
     pub(super) fn sources(&self, group: &str) -> Vec<&'static str> {
-        if self.me.is_none() {
+        if self.me.is_none() && group != HELLO {
             return vec![];
         }
         let site = &self.site;
@@ -106,6 +108,7 @@ impl App {
             "notifications" => vec![("kinds", true)],
             "people" => vec![("blocks", true), ("following", true), ("presence", true)],
             CASES => vec![("cases", true)],
+            HELLO => vec![(HELLO, site.opted_in(HELLO))],
             _ => vec![],
         };
         let there = |source: &&'static str| self.server().has(self.address_of(source).1);
@@ -138,6 +141,7 @@ impl App {
             "blocks" => "GET /api/me/blocks",
             "following" => "GET /api/me/following",
             "presence" => "POST /api/presence",
+            HELLO => "GET /api/welcome",
             _ => "GET /api/me/cases",
         };
         let path = known.rsplit(' ').next().unwrap_or_default();
@@ -164,11 +168,14 @@ impl App {
     }
 
     /// What's there without the settings too: the member's own links in the
-    /// menu, and what a moderator decided.
+    /// menu, what a moderator decided, and the owner's hello.
     fn ask_for_outside(&mut self) -> Vec<Step> {
         let has = self.sources("appearance").contains(&LINKS);
         let links = has.then(|| self.ask_setting(LINKS));
-        links.into_iter().chain(self.ask_for_cases()).collect()
+        let mut steps: Vec<Step> = links.into_iter().collect();
+        steps.extend(self.ask_for_cases());
+        steps.extend(self.ask_group(HELLO));
+        steps
     }
 
     pub(super) fn ask_for_cases(&mut self) -> Vec<Step> {
