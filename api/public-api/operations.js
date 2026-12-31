@@ -182,7 +182,7 @@ const FORUM = [
     }), gone),
   get("/api/welcome", "getWelcome", "The welcome message for new members", shape({ banner: maybe(shape({ text, name: maybe(text) })) }), gone),
   get("/api/board-watch", "getWatchedBoards", "The boards you watch or mute; nothing for a guest", shape({ signedIn: yesNo, levels: map(text) }), gone),
-  get("/api/experiments", "getExperiments", "Which side of each experiment you're on; nothing for a guest", shape({ arms: map(text) }), gone),
+  get("/api/experiments", "getExperiments", "Which side of each experiment you're on", shape({ arms: map(text) }), gone),
   get("/api/translate-models/index", "listTranslateModels", "The files a browser needs to translate posts by itself", map({}), { errors: [404, 502] }),
   get("/api/translate-models/worker.js", "getTranslateWorker", "The script that runs them", "text/javascript", { errors: [404, 502] }),
   get("/api/translate-models/{pair}/{hash}/{file}", "getTranslateModel", "One of those files", "*/*", { errors: [404, 502] }),

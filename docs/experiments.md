@@ -5,8 +5,8 @@ Try a change on part of the forum before everyone gets it. Code:
 (results), `api/experiments.js` (routes), `public/js/desk/experiments.js`
 (Desk > Experiments, owner only).
 
-There are no experiments right now: the registry is empty. Flatmoji v2 was
-the first candidate and got scrapped on 2026-12-16 (Twemoji stays).
+There is one experiment, `open-signups`, off until the owner starts it (see
+[below](#open-signups)).
 
 ## Where they run
 
@@ -17,7 +17,10 @@ normal forum and the desk says so.
 
 ## How members are split
 
-- Signed-in members only. Guests always get group A (the normal forum).
+- Signed-in members only, and guests get group A (the normal forum), unless
+  the experiment is about visitors (`splits: "visitors"`). Those split people
+  without an account by a hash of their peppered network hash. That isn't
+  stored, and members are never in one.
 - A member's group comes from a hash of the experiment id, the run's start
   time and the user id, so it stays the same on every visit. Nothing is stored
   per member.
@@ -56,6 +59,23 @@ The verdict line says "too few members" until each group has
 two "posted" ranges overlap (no clear difference yet) or not (probably real).
 It never names a winner on raw numbers alone.
 
+## open-signups
+
+While `invite_only` is on, group B can sign up without a code. Group A still
+needs one, and the sign-up page tells them that sign-ups are limited right now.
+With `invite_only` off it does nothing.
+
+- Every other check is the same for both groups: banned networks, age,
+  country, names, the per-network limit and the approval queue.
+- The group goes with the internet connection, so a private window or a second
+  device on the same wifi doesn't change it. Another connection can. It slows
+  people down, it doesn't keep a banned person out. For that, use the
+  `must-approve-users` module, which holds every new account until an admin
+  lets it in.
+- Only people who joined are counted: group A with a code, group B without
+  one. Visitors who are refused leave nothing behind.
+- If the experiment can't be read, the door stays closed.
+
 ## Adding an experiment
 
 1. Add an entry to `EXPERIMENTS` with an id, `labelKey` and `descriptionKey`
@@ -71,7 +91,7 @@ It never names a winner on raw numbers alone.
 
 | Route | Who | What |
 |---|---|---|
-| `GET /api/experiments` | anyone | the member's arms (`{}` for guests or when not live) |
+| `GET /api/experiments` | anyone | the member's arms, or the visitor's in experiments about visitors (`{}` when not live) |
 | `POST /api/experiments/:id/seen` | members | logs exposure, once per run |
 | `POST /api/experiments/:id/vote` | members | `{vote: "up"\|"down"}`, once per run |
 | `GET /api/admin/experiments` | owner | every experiment, its state and results |

@@ -20,7 +20,7 @@
 
 // A/B experiments (the rules are in api/core/experiments.js).
 //
-//   GET  /api/experiments            the member's groups; nothing for guests
+//   GET  /api/experiments            the member's groups, or the visitor's
 //   POST /api/experiments/<id>/seen  the member saw their group
 //   POST /api/experiments/<id>/vote  { vote: "up" | "down" }
 //   GET  /api/admin/experiments      the owner's list, with results
@@ -29,12 +29,12 @@
 // Experiments are blind: members only get a group letter, never what it means.
 // Only the owner sees results, and only as totals. Once a run has started its
 // split is locked; a restart begins a new run with new groups.
-import { assertNotBanned, readSession, requireAdmin, requireUser } from "./core/auth.js";
+import { assertNotBanned, readSession, requestIpHash, requireAdmin, requireUser } from "./core/auth.js";
 import { isoTime, nowSeconds } from "./core/db.js";
 import { MIN_EXPOSED_PER_ARM, results } from "./core/experiment-results.js";
 import {
-  ARMS, BUCKETS, VOTES, armFor, armsForUser, clearRunMarkers, experimentById, experimentsFor, experimentsLive, readState,
-  recordExposure, recordVote, writeState,
+  ARMS, BUCKETS, VOTES, armFor, armsForUser, armsForVisitor, clearRunMarkers, experimentById, experimentsFor, experimentsLive, readState,
+  recordExposure, recordVote, splitsVisitors, writeState,
 } from "./core/experiments.js";
 import { HttpError, json, rateLimit, readJson } from "./core/http.js";
 import { routesFrom } from "./core/routes.js";
@@ -52,12 +52,13 @@ function knownExperiment(env, id) {
 
 async function myArms(request, env) {
   const session = await readSession(request, env);
-  return json({ arms: await armsForUser(env, session?.user?.id ?? null) });
+  const userId = session?.user?.id;
+  return json({ arms: userId ? await armsForUser(env, userId) : await armsForVisitor(env, await requestIpHash(request, env)) });
 }
 
 async function myRun(env, experiment, userId) {
   const state = await readState(env, experiment.id);
-  if (!experimentsLive(env) || !experiment.ready || !state.on) throw new HttpError(409, "that's not running right now.");
+  if (!experimentsLive(env) || !experiment.ready || splitsVisitors(experiment) || !state.on) throw new HttpError(409, "that's not running right now.");
   return { state, arm: await armFor(experiment.id, state, userId) };
 }
 

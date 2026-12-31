@@ -96,6 +96,45 @@ test("with sign-in required a visitor sees the door and nothing behind it", asyn
   });
 });
 
+test("invite-only with the open door: one group joins without a code, the other is told why not", async () => {
+  const owner = await Person.open("owner-open-door", "owner");
+  await owner.run("open-door", async () => {
+    const letIn = async (change) => {
+      const { status, error } = await callAs(owner, "PUT", "/api/admin/experiments/open-signups", change);
+      assert.equal(status, 200, JSON.stringify(error));
+    };
+    await withSettings({ invite_only: true }, async () => {
+      try {
+        await letIn({ on: true, share: 0, restart: true });
+        const closed = await Person.open("visitor-closed-group");
+        await closed.run("closed-group", async () => {
+          await closed.goto("/register");
+          await closed.page.getByText("sign-ups are limited right now").waitFor();
+          await closed.page.locator("#signup-invite").waitFor();
+          await fillSignUp(closed, { username: unique("shut") });
+          await closed.page.fill("#signup-invite", "not-a-real-code-at-all");
+          closed.allow({ method: "POST", path: /^\/api\/auth\/register$/, status: 403 });
+          await expectRefusal(closed, await submitSignUp(closed), 403, /working invite code/, "the closed group with a made-up code");
+          await expectSignedOut(closed);
+        });
+        await letIn({ on: true, share: 100, restart: true });
+        const open = await Person.open("visitor-open-group");
+        await open.run("open-group", async () => {
+          const username = unique("walkin");
+          await open.goto("/register");
+          await fillSignUp(open, { username });
+          assert.equal(await open.page.locator("#signup-invite").count(), 0, "no code asked");
+          assert.equal((await submitSignUp(open)).status, 201);
+          await expectSignedInAs(open, username);
+          await open.expectClean("joining through the open door");
+        });
+      } finally {
+        await letIn({ on: false });
+      }
+    });
+  });
+});
+
 test("invite-only: joining takes a working code, and each use counts", async () => {
   const admin = await Person.open("admin-inviting", "admin_c");
   await admin.run("invite-only", async () => {

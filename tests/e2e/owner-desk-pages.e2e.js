@@ -103,10 +103,16 @@ test("visits, site health and experiments show their numbers", async () => {
     await owner.settle();
     await owner.expectClean("switching the visits page to 30 days");
 
-    // No experiment ships right now, and they only run on the live site.
     await deskPage(owner, "experiments", "experiments");
-    await page.getByText("experiments only run on the live site.").waitFor();
-    await page.getByText("no experiments right now.").waitFor();
-    await owner.expectClean("reading the experiments page");
+    const card = page.locator('[data-experiment-id="open-signups"]');
+    await card.getByRole("heading", { name: "open the door to some visitors" }).waitFor();
+    const run = card.getByLabel("run it");
+    assert.equal(await run.isChecked(), false, "off until the owner starts it");
+    for (const [isOn, standing] of [[true, /^running since /], [false, /^off$/]]) {
+      await run.setChecked(isOn);
+      await card.getByRole("button", { name: "save" }).click();
+      await card.locator("p.experiment-status").filter({ hasText: standing }).waitFor();
+    }
+    await owner.expectClean("starting an experiment and stopping it again");
   });
 });
