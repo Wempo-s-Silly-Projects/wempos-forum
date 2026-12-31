@@ -10,6 +10,11 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ## [Unreleased]
 
+### Added
+
+- Saturday Fools is back: on Saturday, January 2 every profile picture stands on
+  its head. Point at one and it gets back up. Gone at midnight.
+
 ### Fixed
 
 - The search box in the header isn't squeezed to almost nothing anymore in
