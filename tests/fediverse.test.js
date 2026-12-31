@@ -151,6 +151,8 @@ test("boards, members and the forum itself can be found", async (t) => {
   assert.match(group.publicKey.publicKeyPem, /BEGIN PUBLIC KEY/);
   assert.equal((await (await ap(l, "/ap/actor")).json()).type, "Application");
   assert.equal((await (await ap(l, "/nodeinfo/2.1")).json()).openRegistrations, true);
+  l.setting("setting.owner_details_asked", "1");
+  assert.equal((await (await ap(l, "/nodeinfo/2.1")).json()).openRegistrations, false, "a new copy that doesn't say who runs it");
   assert.equal((await ap(l, "/ap/c/constructor")).status, 404);
   assert.equal((await ap(l, "/users/%E0%A4%A")).status, 404);
 });

@@ -323,6 +323,7 @@ make_owner() {
   code="$("${web[@]}" -o "$tmp/reply" -w '%{http_code}' -H "Content-Type: application/json" -H "X-CSRF-Token: $token" --data-binary "@$tmp/body" "https://$host/api/setup")"
   if [ "$code" = 201 ]; then
     say "owner $name made. sign in at https://${address:-localhost}/ (the first post asks for country and birth month once)"
+    say "nobody else can join until you fill in who runs the forum and a contact email: moderation desk, site settings"
   else
     die "the forum said no ($code): $("$NODE" -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).error))}catch{process.stdout.write(s.slice(0,200))}})' < "$tmp/reply")"
   fi

@@ -243,7 +243,7 @@ const SIGNING_IN = [
   send("POST", "/api/auth/owner-recovery", "recoverOwner", "Get the owner's account back with the recovery key",
     shape({ key: text, username: text, password }), { 200: shape({ recovered: always(true), username: text }) }, { ...csrf, errors: [404, 409] }),
   get("/api/setup/status", "getSetupStatus", "Whether this forum still needs an owner",
-    shape({ required: yesNo, secretConfigured: yesNo, passwordSecurityConfigured: yesNo, selfHosted: yesNo })),
+    shape({ required: yesNo, secretConfigured: yesNo, passwordSecurityConfigured: yesNo, selfHosted: yesNo, needsOwnerDetails: yesNo })),
   send("POST", "/api/setup", "setUpForum", "Make the owner's account on a new forum",
     shape({ setupKey: text, username: text, password, "siteName?": text, "locale?": text, "region?": region, "age?": age, "consent?": consent }),
     { 201: Schema.SignedIn }, { ...csrf, errors: [409] }),

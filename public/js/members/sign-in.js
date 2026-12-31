@@ -26,7 +26,7 @@ import { form, inputField, selectField } from "../core/forms.js";
 import { t } from "../core/i18n.js";
 import { SIGN_IN_PATH } from "../core/nav.js";
 import { navigate } from "../core/router.js";
-import { setting } from "../core/site.js";
+import { deskHref, setting } from "../core/site.js";
 import { safeLegalUrl } from "../shared/legal-url.js";
 import { LOCALES } from "../shared/locales.js";
 import { showBanned } from "./banned.js";
@@ -241,7 +241,8 @@ const parentalControls = () => el("p", { class: "muted parental-controls" }, `${
 
 const heldNotice = () => el("p", { class: "empty-state signup-held", text: t("errors.ageBlocked") });
 
-function signUpPanel(questions) {
+function signUpPanel(questions, setup) {
+  if (setup?.needsOwnerDetails) return panel({ icon: "user-plus", text: t("auth.signUpTitle") }, t("auth.notOpenYet"));
   if (questions.signUpHeld()) return panel({ icon: "user-plus", text: t("auth.signUpTitle") }, "", heldNotice());
   const shortest = setting("min_username_length");
   return addStrengthMeter(panel({ icon: "user-plus", text: t("auth.signUpTitle") }, "", form("signup", [
@@ -301,7 +302,7 @@ async function signUp(sent, text, values) {
 
 // ---- the page ------------------------------------------------------------------------------
 
-async function signInPage({ main: root, user, signal }) {
+async function signInPage({ main: root, user, setup, signal }) {
   const mail = mailLink();
   if (mail?.kind === "verify") {
     // The key alone proves whose mailbox it is, signed in or not.
@@ -319,7 +320,7 @@ async function signInPage({ main: root, user, signal }) {
   }
   root.append(signInPanel());
   // Signing in has to work without the sign-up form.
-  const signUpPart = await aboutYou().then(signUpPanel, signUpFailed);
+  const signUpPart = await aboutYou().then((questions) => signUpPanel(questions, setup), signUpFailed);
   if (!signal.aborted) root.append(signUpPart);
 }
 
@@ -331,6 +332,12 @@ function setupPanel(selfHosted) {
     selectField({
       id: "setup-locale", name: "locale", label: t("auth.forumLanguage"), description: t("auth.forumLanguageHelp"),
       options: [{ value: "", label: t("auth.forumLanguageAuto") }, ...LOCALES.map(({ code, name }) => ({ value: code, label: name }))],
+    }),
+    inputField({
+      id: "setup-owner-name", name: "ownerName", label: t("auth.ownerName"), description: t("auth.ownerNameHelp"), autocomplete: "off", required: true, maxlength: 80,
+    }),
+    inputField({
+      id: "setup-owner-contact", name: "ownerContact", type: "email", label: t("auth.ownerContact"), description: t("auth.ownerContactHelp"), autocomplete: "off", required: true, maxlength: 254,
     }),
     inputField({ id: "setup-username", name: "username", label: t("auth.ownerUsername"), autocomplete: "username", required: true, minlength: 3, maxlength: 24 }),
     newPassword("setup-password", t("auth.password"), 12),
@@ -355,7 +362,7 @@ function firstRun(setup) {
 }
 
 async function setUp(_sent, text) {
-  const fields = ["username", "password", "setupKey", "siteName", "locale"];
+  const fields = ["username", "password", "setupKey", "siteName", "locale", "ownerName", "ownerContact"];
   const answer = await api("/api/setup", { method: "POST", body: Object.fromEntries(fields.map((name) => [name, text(name)])) });
   // The forum's name and language come with the page, so those need a full load.
   if (text("siteName").trim() || text("locale")) {
@@ -367,9 +374,13 @@ async function setUp(_sent, text) {
   setMessage(t("auth.ownerCreated"));
 }
 
-/** On home: how a guest comes in, or the first-run form when there's no owner yet. */
+const missingDetails = () => panel({ icon: "user-plus", text: t("auth.ownerName") }, t("auth.detailsNeeded"),
+  el("a", { class: "button button-primary", icon: "settings", href: deskHref("/admin/settings"), text: t("admin.section.siteSettings") }));
+
+/** On home: how a guest comes in, the first-run form when there's no owner yet, or what a new copy's owner still has to do. */
 export function homeAccess(setup, user) {
   if (setup?.required) return firstRun(setup);
+  if (setup?.needsOwnerDetails && user?.role === "owner") return missingDetails();
   return user ? null : panel({ icon: "log-in", text: t("auth.doorTitle") }, t("auth.signInBody"),
     el("a", { class: "button button-primary", icon: "log-in", href: SIGN_IN_PATH, text: t("common.signIn") }), passkeySignIn());
 }

@@ -129,6 +129,10 @@ export const SETTINGS = Object.freeze([
   setting("password_unique_characters", "users", INT, 0, "passwordUniqueCharacters", { min: 0, max: 20, public: true }),
   // New accounts per sign-up address per day. 0 = no cap. Only a peppered hash is kept.
   setting("max_new_accounts_per_registration_ip", "users", INT, 0, "maxAccountsPerIp", { min: 0, max: 100 }),
+  // Who runs this copy and how to reach them. The first-run form asks for both,
+  // and a new copy takes no members without them (api/core/owner-details.js).
+  setting("forum_operator", "basic", STRING, "", "forumOperator", { maxLength: 80 }),
+  setting("forum_contact", "basic", STRING, "", "forumContact", { format: "email", maxLength: 254 }),
   // Legal links. Terms and privacy default to the built-in pages.
   setting("tos_url", "basic", STRING, "/terms", "tosUrl", { format: "url", maxLength: 500, public: true }),
   setting("privacy_policy_url", "basic", STRING, "/privacy", "privacyPolicyUrl", { format: "url", maxLength: 500, public: true }),

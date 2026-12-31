@@ -46,6 +46,8 @@ import { invitedBy } from "./invites.js";
 import { blockFilterSql } from "./core/blocks.js";
 import { ACTIVE_BAN_SQL } from "./core/visibility.js";
 import { accountsV2Status, readAccountVersion } from "./core/accounts-v2.js";
+import { OWNER_ASKED_KEY, assertOpenToNewMembers, ownerDetailsMissing } from "./core/owner-details.js";
+import { isOurSite } from "./core/site.js";
 import { cleanValue, forgetSettingStates, getSetting, settingByKey, storedKey } from "./core/settings.js";
 import { cleanSiteName, saveSiteName } from "./branding.js";
 import { applyDefaultHideProfile, readAutoTranslate } from "./core/member-prefs.js";
@@ -192,20 +194,27 @@ async function readSessionRoute(request, env) {
   return json({ user: null, csrfToken: created.csrfToken }, 200, { "Set-Cookie": created.setCookie });
 }
 
-const setupStatus = async (env) => json({
+const setupStatus = async (request, env) => json({
   required: await setupRequired(env),
   secretConfigured: isValidSetupSecret(env.SETUP_SECRET),
   passwordSecurityConfigured: isValidPasswordPepper(env.PASSWORD_PEPPER),
   selfHosted: env.SELF_HOSTED === "true",
+  needsOwnerDetails: await ownerDetailsMissing(env, request),
 });
 
-/** The forum's name and language from the first-run form. Both can be left out, and changed later. */
+const FIRST_RUN_SETTINGS = Object.freeze({ locale: "default_locale", ownerName: "forum_operator", ownerContact: "forum_contact" });
+
+/** What the first-run form says about the forum and its owner. All of it can be changed later. */
 function firstRunChoices(env, body) {
   const name = body.siteName === undefined ? "" : cleanSiteName(env, body.siteName);
-  const locale = body.locale === undefined ? "" : cleanValue(settingByKey("default_locale"), body.locale);
+  const settings = Object.entries(FIRST_RUN_SETTINGS)
+    .filter(([field]) => body[field] !== undefined)
+    .map(([field, key]) => [key, cleanValue(settingByKey(key), body[field])])
+    .filter(([, value]) => value);
   return [
+    ...(isOurSite(env) ? [] : [saveSettingRow(db(env), OWNER_ASKED_KEY, "1")]),
     ...(name ? [saveSiteName(env, name)] : []),
-    ...(locale ? [saveSettingRow(db(env), storedKey("default_locale"), locale)] : []),
+    ...settings.map(([key, value]) => saveSettingRow(db(env), storedKey(key), value)),
   ];
 }
 
@@ -261,6 +270,7 @@ async function register(request, env) {
   await rateLimit(request, env, "register");
   await assertNetworkNotBanned(request, env);
   if (await setupRequired(env)) throw new HttpError(403, "This forum isn't open yet: its owner still has to set it up.");
+  await assertOpenToNewMembers(env, request);
   const body = await readJson(request);
   // Declared native clients prove their proof-of-work here, before any
   // credential work (api/core/altcha.js); browsers send no field.
@@ -364,7 +374,7 @@ async function logout(request, env) {
 
 const ROUTES = Object.freeze({
   "GET /api/session": readSessionRoute,
-  "GET /api/setup/status": (request, env) => setupStatus(env),
+  "GET /api/setup/status": setupStatus,
   "POST /api/setup": firstOwnerSetup,
   "GET /api/auth/consent": (request) => json(consentRegionReply(request), 200, { "Cache-Control": "private, no-store" }),
   "POST /api/auth/register": register,

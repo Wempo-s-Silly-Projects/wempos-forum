@@ -173,7 +173,7 @@ test("install, run, ban, stop, back up, restore", async (t) => {
     const call = await arrive(forum.url, "192.0.2.10");
     const { selfHosted, required } = ok(await call("/api/setup/status"));
     assert.deepEqual({ selfHosted, required }, { selfHosted: true, required: true });
-    ok(await call("/api/setup", { ...owner, setupKey: ctlOk(data, ["setup-key"]).trim() }));
+    ok(await call("/api/setup", { ...owner, ownerName: "Kermit", ownerContact: "hello@frog-pond.example", setupKey: ctlOk(data, ["setup-key"]).trim() }));
     await call("/api/session");
     ok(await call("/api/me/facts", { country: "US", region: "CA", age: { birthYear: 1990, birthMonth: 1 } }));
     ok(await call("/api/posts", picture("images", { body: "a frog" })));

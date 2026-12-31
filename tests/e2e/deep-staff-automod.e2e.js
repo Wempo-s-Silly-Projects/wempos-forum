@@ -70,7 +70,7 @@ const acts = (status, action, type, id, more = {}) => program(status, "POST", "a
 before(async () => {
   forum = await startForum({ AUTOMOD_KEY: KEY });
   const [owner, member, other] = [somebody(), somebody(), somebody()];
-  await owner(201, "POST", "/api/setup", { username: "e2eowner", password: PASSWORD, setupKey: forum.setupSecret });
+  await owner(201, "POST", "/api/setup", { username: "e2eowner", password: PASSWORD, ownerName: "Kermit", ownerContact: "hello@frog-pond.example", setupKey: forum.setupSecret });
   await owner(200, "POST", "/api/me/facts", { country: "CA", age: { birthYear: 1990, birthMonth: 5 } });
   const join = async (who, username) => Number((await who(201, "POST", "/api/auth/register", {
     username, password: PASSWORD, age: { birthYear: 1990, birthMonth: 5 }, consent: { country: "CA", agree: true },

@@ -292,7 +292,7 @@ accounts() {
   key="$(forumctl setup-key)"
   [ -n "$key" ] || die "forumctl setup-key printed nothing"
   new_actor owner
-  req owner POST /api/setup "$(jq -cn --arg u "$OWNER" --arg p "$OWNER_PW" --arg k "$key" '{username: $u, password: $p, setupKey: $k}')"
+  req owner POST /api/setup "$(jq -cn --arg u "$OWNER" --arg p "$OWNER_PW" --arg k "$key" '{username: $u, password: $p, setupKey: $k, ownerName: "Kermit", ownerContact: "hello@frog-pond.example"}')"
   key=""
   expect 201 "owner setup"
   keep_csrf owner

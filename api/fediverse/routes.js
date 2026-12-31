@@ -44,6 +44,7 @@ import { BOARDS } from "../core/boards.js";
 import { db, isoTime, nowSeconds, rows } from "../core/db.js";
 import { HttpError, json, rateLimit, readJson } from "../core/http.js";
 import { assertNotKidAccount, isKidAccount } from "../core/kid-limits.js";
+import { ownerDetailsMissing } from "../core/owner-details.js";
 import { requireViewablePost } from "../core/post-access.js";
 import { routesFrom } from "../core/routes.js";
 import { getSetting } from "../core/settings.js";
@@ -108,7 +109,7 @@ const nodeinfo = async (env, origin) => openJson(`application/json; profile="${N
   version: "2.1",
   software: { name: "wempos-forum", version: String(env.VERSION || "dev").toLowerCase(), repository: DEFAULT_SOURCE_REPO, homepage: origin },
   protocols: ["activitypub"], services: { inbound: [], outbound: [] },
-  openRegistrations: !(await getSetting(env, "invite_only")),
+  openRegistrations: !(await getSetting(env, "invite_only")) && !(await ownerDetailsMissing(env)),
   usage: { users: {} }, metadata: { nodeName: await siteName(env) },
 });
 

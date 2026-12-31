@@ -100,6 +100,10 @@ the setup page can also name your forum and pick its language (`make-owner`
 skips that). change either one later in the **moderation desk**, which is in
 the **account** menu: the name is under **branding**.
 
+the setup page also asks who runs the forum and for a contact email. a new
+forum takes no new members until both are filled in. after `make-owner`, or to
+change them later, find them in the **moderation desk** under **site settings**.
+
 ### HTTPS
 
 - **with `--domain`**: Caddy gets a real certificate for your domain by
