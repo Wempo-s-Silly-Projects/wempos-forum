@@ -100,6 +100,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -290,7 +291,7 @@ class Screen(
   @Composable
   private fun Piece(piece: Value, given: Modifier, around: Words, room: Room) {
     piece.asText()?.let { text ->
-      BasicText(text, given, around.style.forText(text), overflow = TextOverflow.Ellipsis, maxLines = around.lines)
+      BasicText(text, if (isSign(text)) given.clearAndSetSemantics {} else given, around.style.forText(text), overflow = TextOverflow.Ellipsis, maxLines = around.lines)
       return
     }
     val touch = remember { MutableInteractionSource() }
@@ -573,6 +574,9 @@ class Screen(
     }
     return Modifier.onGloballyPositioned { here[0] = it }
   }
+
+  /** Only letters of an icon font: nothing to read out loud. */
+  private fun isSign(text: String) = text.isNotEmpty() && text.all { it in '\uE000'..'\uF8FF' }
 
   /** Everything about a piece except its children and the room around them. The order counts: what comes first is drawn around the rest. */
   @Composable
