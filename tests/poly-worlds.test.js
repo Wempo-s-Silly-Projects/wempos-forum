@@ -29,6 +29,8 @@ import { addPictures } from "../public/js/core/composer-files.js";
 import { prepareImageUploads } from "../public/js/core/upload-prep.js";
 import { exportPictures } from "../public/js/members/account.js";
 import { readWorld } from "../public/js/text/poly-world.js";
+import { layout } from "../public/polytoria/world/layout.js";
+import { shapeName } from "../public/polytoria/world/viewer.js";
 import { resolveModules } from "../api/core/modules.js";
 import { scanStoredPictures } from "../api/image-scan-job.js";
 import { TestD1 } from "./helpers/d1.js";
@@ -70,9 +72,9 @@ const stored = (run) => run("SELECT * FROM attachments ORDER BY rowid");
 test("a world is known by its name and its first bytes", () => {
   assert.ok(["a.poly", "A.POLY", " a.poly "].every(isPolyWorldName));
   assert.ok(![undefined, "", "poly", "a.poly.png", "a.polyx"].some(isPolyWorldName));
-  const starts = { zip: [0x50, 0x4b, 3, 4], zstd: [0x28, 0xb5, 0x2f, 0xfd], json: [0x7b, 0x7d], xml: [0x3c, 0x61], bomXml: [0xef, 0xbb, 0xbf, 0x3c] };
+  const starts = { zstd: [0x28, 0xb5, 0x2f, 0xfd], json: [0x7b, 0x7d], xml: [0x3c, 0x61], bomXml: [0xef, 0xbb, 0xbf, 0x3c] };
   for (const [name, bytes] of Object.entries(starts)) assert.ok(sniffPolyWorld(new Uint8Array(bytes)), name);
-  for (const bytes of [[], [0x7b], [0x50, 0x4b, 5, 6], [0x4d, 0x5a, 0, 0], [0xef, 0xbb, 0xbf]]) assert.ok(!sniffPolyWorld(new Uint8Array(bytes)), String(bytes));
+  for (const bytes of [[], [0x7b], [0x50, 0x4b, 3, 4], [0x50, 0x4b, 5, 6], [0x4d, 0x5a, 0, 0], [0xef, 0xbb, 0xbf]]) assert.ok(!sniffPolyWorld(new Uint8Array(bytes)), String(bytes));
 });
 
 test("the migration leaves what's there alone and lets nothing but a yes or no in", () => {
@@ -277,4 +279,13 @@ test("reading a world always ends, and always stops its worker", async () => {
   const endless = read(null);
   await assert.rejects(endless.answer, { name: "TimeoutError" });
   assert.deepEqual([good, broken, endless].map(({ worker }) => worker.stopped), [1, 1, 1]);
+});
+
+test("made-up shapes and numbers from a file stay small and harmless", () => {
+  assert.equal(shapeName("Sphere"), "Sphere");
+  for (const odd of [["Sphere"], "toString", { a: 1 }, 7, null]) assert.equal(shapeName(odd), "Brick");
+  const node = (props, children = []) => ({ className: "Part", name: "p", props, children });
+  const child = node({ LocalSize: [1e308, 1e308, 1e308], LocalPosition: [1e308, -1e308, { toString: 1, valueOf: 1 }] });
+  const placed = layout(node({ Size: [1e308, 1, "x"], Position: [{ toString: 1 }, "2", null] }, [child]));
+  for (const { pos, size } of placed.values()) assert.ok([...pos, ...size].every((n) => Number.isFinite(n) && Math.abs(n) <= 1e6), `${pos} ${size}`);
 });

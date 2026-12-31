@@ -24,11 +24,17 @@ import { layout, parseColor, drawKind } from './layout.js';
 import { SHAPE_MESHES } from './shapes.js';
 
 const MAX_LABELS = 100;
+// More than this and turning the view would hang a phone.
+const MAX_MESHES = 10000;
+const MAX_TRIANGLES = 2e6;
 const STAND_IN = 0x8c8c8c;
+
+/** The shape's own name, or Brick for anything a file made up. */
+export const shapeName = (shape) => (typeof shape === 'string' && Object.hasOwn(SHAPE_MESHES, shape) ? shape : 'Brick');
 
 /** Non-indexed positions and normals for one engine shape, re-wound counter-clockwise. */
 export function shapeArrays(name) {
-	const mesh = SHAPE_MESHES[Object.hasOwn(SHAPE_MESHES, name) ? name : 'Brick'];
+	const mesh = SHAPE_MESHES[shapeName(name)];
 	const at = (i) => [mesh.p[3 * i] / 1e4, mesh.p[3 * i + 1] / 1e4, mesh.p[3 * i + 2] / 1e4];
 	const faces = [];
 	const around = new Map();
@@ -76,6 +82,8 @@ function standInLabel(THREE) {
 }
 
 export function createViewer(THREE, container, world, { onSelect } = {}) {
+	// First: a file can be odd enough to stop here, and then nothing is left open.
+	const placed = layout(world.root);
 	const renderer = new THREE.WebGLRenderer({ antialias: true });
 	renderer.setPixelRatio(window.devicePixelRatio || 1);
 	const canvas = renderer.domElement;
@@ -115,17 +123,19 @@ export function createViewer(THREE, container, world, { onSelect } = {}) {
 		return m;
 	};
 
-	const placed = layout(world.root);
 	const meshes = new Map();
 	const bounds = new THREE.Box3();
-	let labelMaterial = null, labels = 0;
+	let labelMaterial = null, labels = 0, triangles = 0;
 	for (const [node, t] of placed) {
 		const kind = drawKind(node);
 		if (!kind || t.hidden) continue;
+		const shape = kind === 'part' ? shapeName(node.props.Shape ?? (node.className === 'Truss' ? 'Truss' : 'Brick')) : 'Brick';
+		triangles += SHAPE_MESHES[shape].i.length / 3;
+		if (meshes.size >= MAX_MESHES || triangles > MAX_TRIANGLES) break;
 		let mesh;
 		if (kind === 'part') {
 			const { rgb, alpha } = parseColor(node.props.Color);
-			mesh = new THREE.Mesh(geometry(node.props.Shape ?? (node.className === 'Truss' ? 'Truss' : 'Brick')), material(rgb, alpha, node.props.Material === 'Neon', false));
+			mesh = new THREE.Mesh(geometry(shape), material(rgb, alpha, node.props.Material === 'Neon', false));
 			mesh.visible = alpha > 0;
 		} else {
 			mesh = new THREE.Mesh(geometry('Brick'), material(STAND_IN, 1, false, false));
@@ -170,7 +180,9 @@ export function createViewer(THREE, container, world, { onSelect } = {}) {
 	camera.far = reach * 40;
 	let selected = null, outline = null, drag = null;
 
-	const render = () => {
+	let frame = 0;
+	const draw = () => {
+		frame = 0;
 		camera.position.set(
 			target.x + radius * Math.cos(pitch) * Math.sin(yaw),
 			target.y + radius * Math.sin(pitch),
@@ -179,6 +191,8 @@ export function createViewer(THREE, container, world, { onSelect } = {}) {
 		camera.lookAt(target);
 		renderer.render(scene, camera);
 	};
+	// Once per picture on the screen, however often the mouse moves.
+	const render = () => { frame ||= requestAnimationFrame(draw); };
 	const resize = () => {
 		const w = container.clientWidth || 640, h = container.clientHeight || 480;
 		renderer.setSize(w, h, false);
@@ -252,6 +266,7 @@ export function createViewer(THREE, container, world, { onSelect } = {}) {
 		dispose() {
 			observer.disconnect();
 			select(null);
+			cancelAnimationFrame(frame);
 			for (const g of geometries.values()) g.dispose();
 			for (const m of materials.values()) m.dispose();
 			labelMaterial?.map.dispose();

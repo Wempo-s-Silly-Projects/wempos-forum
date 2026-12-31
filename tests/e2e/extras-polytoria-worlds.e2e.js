@@ -126,6 +126,26 @@ test("a world waits for staff, and then everybody can open it in 3D", async () =
   }
 });
 
+test("a file made to freeze the page opens in a moment", async () => {
+  const { person: member } = await freshMember("trickster");
+  await member.run("polytoria-world-hostile", async () => {
+    const parts = Array.from({ length: 12_000 }, (_, n) => ({ ClassName: "Part", Name: `p${n}`, Properties: { Shape: ["Sphere"], Position: [n % 100, 0, Math.floor(n / 100)] }, Children: [] }));
+    const world = JSON.stringify({ Objects: [{ ClassName: "World", Name: randomUUID(), Children: [{ ClassName: "Environment", Name: "Environment", Children: parts }] }] });
+    const id = await send(member, unique("too many balls"), poly(world));
+    await member.goto(`/posts/${id}`);
+    const shown = card(member, id).locator(".embed-world");
+    await shown.locator(".embed-world-load").click();
+    await shown.locator(".embed-world-status", { hasText: "12002 objects, 10000 drawn" }).waitFor();
+    await shown.locator(".embed-world-tree .toggle", { hasText: "+" }).first().click();
+    const rows = shown.locator(".embed-world-tree .label");
+    assert.equal(await rows.count(), 202, "a big folder comes in pieces");
+    await shown.locator(".embed-world-tree .more").click();
+    assert.equal(await rows.count(), 402);
+    await member.expectClean("a file made to freeze the page");
+  });
+  await member.close();
+});
+
 test("a broken world says so, and one that's too big never leaves the browser", async () => {
   const { person: member } = await freshMember("breaker");
   await member.run("polytoria-world-broken", async () => {

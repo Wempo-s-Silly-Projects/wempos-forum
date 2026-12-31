@@ -21,14 +21,15 @@
 // Polytoria worlds (.poly files) on posts. The server never opens one: that's
 // for the reader's browser (public/js/text/poly-world.js). Here a file has to
 // be named .poly, fit in 2 MB and start like one of the formats the viewer
-// reads. It goes out as a download under a policy that runs nothing, so a
+// reads. A packed project (a zip) is refused: it can carry pictures and other
+// files that the viewer never shows, so staff would say yes to something they
+// couldn't see. It goes out as a download under a policy that runs nothing, so a
 // world that happens to be XML can never be drawn as a page.
 import { securityHeaders } from "./http.js";
 
 export const POLY_WORLD_MIME = "application/x-poly-world";
 export const MAX_POLY_WORLD_BYTES = 2 * 1024 * 1024;
 
-const ZIP = [0x50, 0x4b, 0x03, 0x04];
 const ZSTD = [0x28, 0xb5, 0x2f, 0xfd];
 const BYTE_ORDER_MARK = [0xef, 0xbb, 0xbf];
 const [OPEN_BRACE, OPEN_ANGLE] = [0x7b, 0x3c];
@@ -49,10 +50,10 @@ const startsWith = (bytes, start) => start.every((byte, index) => bytes[index] =
 
 export const isPolyWorldName = (name) => /\.poly$/i.test(String(name ?? "").trim());
 
-/** Do these bytes start like a zip, zstd, JSON or XML world? */
+/** Do these bytes start like a zstd, JSON or XML world? */
 export function sniffPolyWorld(bytes) {
   if (bytes.length < MIN_BYTES || bytes.length > MAX_POLY_WORLD_BYTES) return false;
-  if (startsWith(bytes, ZIP) || startsWith(bytes, ZSTD)) return true;
+  if (startsWith(bytes, ZSTD)) return true;
   const first = bytes[startsWith(bytes, BYTE_ORDER_MARK) ? BYTE_ORDER_MARK.length : 0];
   return first === OPEN_BRACE || first === OPEN_ANGLE;
 }
