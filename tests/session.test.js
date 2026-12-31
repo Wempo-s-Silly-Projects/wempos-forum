@@ -208,6 +208,14 @@ test("sign-up while invite-only: the experiment lets one group in without a code
   assert.equal(await saw(0), null, "a refused visitor leaves nothing behind");
   assert.equal((await join("opened", ip.b)).status, 201);
   assert.equal(JSON.parse((await saw(0)).value).arm, "b");
+  run("INSERT INTO site_settings (key, value, updated_at) VALUES ('setting.max_new_accounts_per_registration_ip', '1', ?)", NOW);
+  forgetOwnerConfig();
+  await rejects(join("closed", ip.a), 403);
+  assert.equal(await one("SELECT key FROM site_settings WHERE key LIKE 'signup_ip.%'"), null, "nor its network");
+  run("DELETE FROM site_settings WHERE key = 'setting.max_new_accounts_per_registration_ip'");
+  forgetOwnerConfig();
+  run("CREATE TRIGGER no_counting BEFORE INSERT ON site_settings WHEN NEW.key LIKE 'experiment_seen.%' BEGIN SELECT RAISE(ABORT, 'no'); END");
+  assert.equal((await join("uncounted", ip.b)).status, 201, "a count that fails doesn't take the account down");
   await rejects(join("tiny", ip.b, { age: { birthYear: new Date().getUTCFullYear() - 5, birthMonth: 1 } }), 403);
 
   run("INSERT INTO bans (id, user_id, reason, created_at) VALUES (77, (SELECT id FROM users WHERE username_key = 'opened'), 'test', ?)", NOW);

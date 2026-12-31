@@ -73,7 +73,9 @@ With `invite_only` off it does nothing.
   `must-approve-users` module, which holds every new account until an admin
   lets it in.
 - Only people who joined are counted: group A with a code, group B without
-  one. Visitors who are refused leave nothing behind.
+  one. A visitor who is refused only adds one to the daily refusal totals.
+- Set `max_new_accounts_per_registration_ip` before starting: it's off (0) by
+  default, and one person on a group B connection could make many accounts.
 - If the experiment can't be read, the door stays closed.
 
 ## Adding an experiment

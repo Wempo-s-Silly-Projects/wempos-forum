@@ -182,13 +182,15 @@ async function readDoor() {
   return { needsCode: group !== "b", isLimited: group === "a" };
 }
 
+const inviteField = () => inputField({
+  id: "signup-invite", name: "inviteCode", label: t("auth.inviteCode"), autocomplete: "off", required: true,
+  minlength: 16, maxlength: 64, value: invitedWith(), description: t("auth.inviteCodeHelp"),
+});
+
 function signUpPanel(questions, { needsCode, isLimited }) {
   if (questions.signUpHeld()) return box(heldNotice());
   return addStrengthMeter(box(isLimited && el("p", { class: "notice", text: t("auth.signupsLimited") }), form("signup", [
-    needsCode && inputField({
-      id: "signup-invite", name: "inviteCode", label: t("auth.inviteCode"), autocomplete: "off", required: true,
-      minlength: 16, maxlength: 64, value: invitedWith(), description: t("auth.inviteCodeHelp"),
-    }),
+    needsCode && inviteField(),
     ...signUpFields().map(explain), questions.askBirth(), consentFields(questions), parentalControls(),
   ], t("join.signUp"))), "#signup-password");
 }
@@ -259,6 +261,8 @@ async function signUp(sent, text, values) {
       holdSignUp();
       sent.replaceWith(heldNotice());
     }
+    // The door closed while they were typing: now there's a box for a code.
+    if (error.code === "invite_needed" && !sent.querySelector("#signup-invite")) sent.prepend(inviteField());
     pointAt(error.code, sent);
     throw error;
   }

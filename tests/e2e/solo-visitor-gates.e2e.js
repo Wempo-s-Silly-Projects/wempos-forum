@@ -128,6 +128,16 @@ test("invite-only with the open door: one group joins without a code, the other 
           await expectSignedInAs(open, username);
           await open.expectClean("joining through the open door");
         });
+        const late = await Person.open("visitor-door-closed-midway");
+        await late.run("door-closed-midway", async () => {
+          await late.goto("/register");
+          await fillSignUp(late, { username: unique("toolate") });
+          await letIn({ on: true, share: 0, restart: true });
+          late.allow({ method: "POST", path: /^\/api\/auth\/register$/, status: 403 });
+          await expectRefusal(late, await submitSignUp(late), 403, /working invite code/, "the door closed while typing");
+          await late.page.locator("#signup-invite").waitFor();
+          await expectSignedOut(late);
+        });
       } finally {
         await letIn({ on: false });
       }

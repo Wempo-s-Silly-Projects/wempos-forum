@@ -48,8 +48,11 @@ export async function takeSignupSlot(env, request) {
   return wroteRow(result) ? key : false;
 }
 
-/** Gives the slot back when the account couldn't be made after all. */
+/** Gives the slot back when the account couldn't be made after all. A network with none left isn't kept. */
 export async function giveSignupSlotBack(env, key) {
   if (!key) return;
-  await db(env).prepare("UPDATE site_settings SET value = CAST(MAX(CAST(value AS INTEGER) - 1, 0) AS TEXT) WHERE key = ?").bind(key).run();
+  await db(env).batch([
+    db(env).prepare("UPDATE site_settings SET value = CAST(MAX(CAST(value AS INTEGER) - 1, 0) AS TEXT) WHERE key = ?").bind(key),
+    db(env).prepare("DELETE FROM site_settings WHERE key = ? AND CAST(value AS INTEGER) <= 0").bind(key),
+  ]);
 }

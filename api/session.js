@@ -257,6 +257,15 @@ async function assertSignupAge(env, request, body, consent) {
   }
 }
 
+// The account is made by now, so a count that fails mustn't take it down.
+async function countOpenDoor(env, { state, arm }, userId) {
+  try {
+    await recordExposure(env, OPEN_SIGNUPS, state, userId, arm);
+  } catch (error) {
+    console.error("couldn't count a sign-up for the open-signups experiment:", error?.name ?? "error");
+  }
+}
+
 // Every check runs before anything is stored. If storing fails part-way, the
 // invite use and the network's sign-up slot are handed back.
 async function register(request, env) {
@@ -295,7 +304,7 @@ async function register(request, env) {
     await giveSignupSlotBack(env, signupSlot);
     throw error;
   }
-  if (openDoor) await recordExposure(env, OPEN_SIGNUPS, openDoor.state, Number(user.id), openDoor.arm);
+  if (openDoor) await countOpenDoor(env, openDoor, Number(user.id));
   await sendWelcomeMessage(env, Number(user.id), request);
   await applyDefaultHideProfile(env, Number(user.id), request);
   if (holdForApproval) return json({ user: null, approval: "pending", message: PENDING_APPROVAL_MESSAGE }, 202);
