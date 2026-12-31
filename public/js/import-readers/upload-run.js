@@ -250,6 +250,7 @@ export async function sendForum(forum, request, io, onProgress = () => {}, entri
   const ask = (path, body) => withRetry(io, () => io.json(`${PACKED}/${path}`, body));
   const id = request.packedId ?? (await io.json(`${PACKED}/start`, {
     source: request.source, communityName: request.communityName, oldSiteUrl: request.oldSiteUrl ?? "", fileBytes: request.fileBytes, consent: request.consent,
+    ...(request.engine ? { engine: request.engine } : {}),
   })).id;
   const { summary, pinned, pictures } = await packForum(forum, {
     names: (names) => refusedNames(names, ask),
