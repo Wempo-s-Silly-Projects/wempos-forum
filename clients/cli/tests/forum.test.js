@@ -21,6 +21,7 @@
 // The program itself, run like somebody would, against the real forum's code.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -235,4 +236,96 @@ test("only this computer may go without https", () => {
   assert.equal(siteOrigin("http://localhost:8787"), "http://localhost:8787");
   assert.throws(() => siteOrigin("http://wempos-forum.com"), /https/);
   assert.throws(() => siteOrigin("file:///etc/passwd"), /isn't a website/);
+});
+
+/** A small stand-in for an older forum: `answer(request, body)` gives { status, json, cookie }. */
+async function olderForum(t, answer) {
+  const seen = [];
+  const server = createServer(async (incoming, outgoing) => {
+    const parts = [];
+    for await (const part of incoming) parts.push(part);
+    const text = Buffer.concat(parts).toString();
+    const request = { method: incoming.method, path: incoming.url, headers: incoming.headers, body: text ? JSON.parse(text) : undefined };
+    seen.push(request);
+    const { status = 200, json, cookie } = answer(request) ?? { status: 404, json: { error: "That API endpoint does not exist." } };
+    outgoing.writeHead(status, { "Content-Type": "application/json", ...(cookie && { "Set-Cookie": cookie }) });
+    outgoing.end(JSON.stringify(json));
+  });
+  await new Promise((resolve) => { server.listen(0, "127.0.0.1", resolve); });
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  return { site: `http://127.0.0.1:${server.address().port}`, seen };
+}
+
+test("another forum has its own sign-in, and nothing of one goes to the other", async (t) => {
+  const { ok, run, site, seen, home } = await setup(t);
+  const elsewhere = { WEMPOS_FORUM_SITE: "" };
+  const second = await startForum();
+  t.after(second.close);
+  assert.match(await ok("forums", { env: elsewhere }), /^\* https:\/\/wempos-forum\.com/);
+  await ok("forums", "add", site, { env: elsewhere });
+  await ok("signin", "Ann", { input: `${PASSWORD}\n`, env: elsewhere });
+  assert.match(await ok("forums", "add", second.site, { env: elsewhere }), /sign in with/);
+  assert.equal(JSON.parse(await ok("me", "--json", { env: elsewhere })).user, null);
+  await ok("signin", "Bob", { input: `${PASSWORD}\n`, env: elsewhere });
+  const kept = JSON.parse(readFileSync(join(home, "wempos-forum", "sessions.json"), "utf8"));
+  assert.notEqual(kept[site].cookie, kept[second.site].cookie);
+  assert.ok(!JSON.stringify(second.seen).includes(kept[site].cookie) && !JSON.stringify(seen).includes(kept[second.site].cookie));
+  assert.ok(!JSON.stringify(second.seen).includes(kept[site].csrf));
+
+  assert.doesNotMatch(await ok("forums", "use", site, { env: elsewhere }), /sign in with/);
+  assert.match(await ok("me", { env: elsewhere }), /Ann/);
+  await ok("forums", "remove", site, { env: elsewhere });
+  assert.ok(!readFileSync(join(home, "wempos-forum", "sessions.json"), "utf8").includes(site));
+  assert.match((await run(["forums", "use", site], { env: elsewhere })).trouble, /don't know/);
+  assert.match(await ok("forums", { env: elsewhere }), /^\* https:\/\/wempos-forum\.com/);
+});
+
+test("an older forum: its cookie name, its token without a code, its captcha, and what it lacks", async (t) => {
+  let token = "first";
+  let isStaleOnce = true;
+  const salt = "salt?expires=9999999999";
+  const old = await olderForum(t, ({ method, path, headers, body }) => {
+    const isIn = headers.cookie === "wempo_session=in";
+    switch (`${method} ${path}`) {
+      case "GET /api/version": return { json: { version: "5.96.0", commit: "" } };
+      case "GET /api/branding": return { json: { name: "An \u001bold\none" } };
+      case "GET /api/session": return { json: { user: isIn ? { id: 3, username: "Ann" } : null, csrfToken: token }, cookie: isIn ? undefined : "wempo_session=guest; Path=/; HttpOnly" };
+      case "GET /api/altcha/challenge": return { json: { algorithm: "SHA-256", salt, maxnumber: 50, signature: "s", challenge: createHash("sha256").update(`${salt}7`).digest("hex") } };
+      case "POST /api/auth/login":
+        if (!body.altcha) return { status: 403, json: { error: "Human verification is required." } };
+        assert.equal(JSON.parse(Buffer.from(body.altcha, "base64").toString()).number, 7);
+        return { json: { user: { id: 3 }, csrfToken: token }, cookie: "wempo_session=in; Path=/; HttpOnly" };
+      case "PUT /api/posts/1/reaction":
+        if (isStaleOnce) { isStaleOnce = false; token = "second"; return { status: 403, json: { error: "Your security token is out of date. Reload the page and try again." } }; }
+        assert.deepEqual([headers["x-csrf-token"], headers.cookie], ["second", "wempo_session=in"]);
+        return { json: { ok: true } };
+      default: return undefined;
+    }
+  });
+  const env = { WEMPOS_FORUM_SITE: "" };
+  const mine = computer(old.site, program);
+  t.after(mine.remove);
+  const run = async (typed, input) => { const { code, out, trouble } = await mine.run(typed, { env, input }); return { code, said: out + trouble }; };
+  assert.match((await run(["forums", "add", old.site])).said, /version 5\.96\.0/);
+  assert.match((await run(["forums"])).said, /\n\* http.* {2}An old · version 5\.96\.0\n$/);
+  assert.match((await run(["signin", "Ann"], `${PASSWORD}\n`)).said, /hi Ann/);
+  assert.equal((await run(["like", "1"])).code, 0);
+  const asked = old.seen.length;
+  const { said } = await run(["top"]);
+  assert.match(said, /this forum runs 5\.96\.0\. that came with 5\.1XTENDED/);
+  // Only asked whether it's still that old, never for what it lacks.
+  assert.deepEqual(old.seen.slice(asked).map(({ path }) => path), ["/api/version"]);
+  assert.match((await run(["help", "solve"])).said, /doesn't have it/);
+  assert.match((await run(["leaderboard", "week"])).said, /doesn't have|too|more than|came with/);
+  assert.match((await run(["help"])).said, /newer commands aren't here/);
+});
+
+test("something that isn't a Wempo's Forum doesn't get added", async (t) => {
+  const other = await olderForum(t, () => ({ json: { hello: "there" } }));
+  const mine = computer(other.site, program);
+  t.after(mine.remove);
+  const { code, trouble } = await mine.run(["forums", "add", other.site]);
+  assert.equal(code, 1);
+  assert.match(trouble, /doesn't look like a Wempo's Forum/);
+  assert.match((await mine.run(["forums"], { env: { WEMPOS_FORUM_SITE: "" } })).out, /^\* https:\/\/wempos-forum\.com\n$/);
 });

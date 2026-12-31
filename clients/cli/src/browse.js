@@ -169,6 +169,12 @@ export async function browse(cli) {
     if (fresh || isAsked) message = fresh ? `${fresh} new ${fresh === 1 ? "reply" : "replies"}, G for the last one` : "no new replies.";
   }
 
+  /** The keys, without what this forum is too old for. */
+  const keysHere = () => KEYS
+    .replace(/^.*the next board\n/m, cli.has("GET", "/api/posts", "board") ? "$&" : "")
+    .replace(/^.*your notifications\n/m, cli.has("GET", "/api/me/notifications") ? "$&" : "")
+    .replace("l, s                 like, save", cli.has("PUT", "/api/posts/{post}/bookmark") ? "$&" : "l                    like");
+
   /** Leaves the full screen for something that prints or asks. */
   async function outside(work, { waits = true } = {}) {
     isOutside = true;
@@ -242,6 +248,7 @@ export async function browse(cli) {
   const openMarked = () => current() && (!view.open || view.at) && openPost(current());
   const change = async (path, json, said) => {
     if (!current()) return;
+    await cli.check("PUT", `/api/posts/{post}/${path}`);
     await cli.forum.ask({ method: "PUT", path: `/api/posts/${current()}/${path}`, json });
     message = said;
   };
@@ -258,7 +265,12 @@ export async function browse(cli) {
       view = { ...view, word, at: 0, top: 0 };
     }, { waits: false }),
     return: openMarked, right: openMarked, b: back, left: back, escape: back, backspace: back,
-    tab: () => { board = (board + 1) % BOARDS.length; return loadBoard(BOARDS[board]); },
+    tab: async () => {
+      await cli.check("GET", "/api/posts", "board", "a board");
+      const boards = BOARDS.filter((one) => cli.has("GET", "/api/posts", `board=${one}`));
+      board = (board + 1) % boards.length;
+      return loadBoard(boards[board]);
+    },
     g: () => (view.open ? refresh({ isAsked: true }) : loadList(view.title, view.path)),
     n: () => command(["post", "new", ...(BOARDS[board] ? ["--board", BOARDS[board]] : [])]),
     r: () => current() && write(["reply", String(current())]), ">": () => current() && write(["quote", String(current())]),
@@ -267,7 +279,7 @@ export async function browse(cli) {
     o: () => current() && command(["open", String(current())]),
     x: () => { cli.options.spoilers = !cli.options.spoilers; message = cli.options.spoilers ? "spoilers are showing." : "spoilers are covered."; },
     u: () => command(["notifications"]),
-    "?": () => outside(async () => { stdout.write(`${KEYS}\n\n`); }),
+    "?": () => outside(async () => { stdout.write(`${keysHere()}\n\n`); }),
     "/": () => outside(async () => {
       const query = await askLine("search for:");
       if (query.trim()) await loadList(`search: ${cleanText(query)}`, `/api/search?q=${encodeURIComponent(query)}`);
@@ -335,7 +347,7 @@ export async function browse(cli) {
   }
   // Only replies come over the live connection; new posts are looked for.
   let isGreeted = false;
-  const live = cli.forum.listen(({ t, root, parent }) => {
+  const live = cli.listen(({ t, root, parent }) => {
     // After a break something may have been missed.
     const isBack = t === "hello" && isGreeted;
     if (t === "hello") isGreeted = true;

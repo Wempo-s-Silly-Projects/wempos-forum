@@ -26,17 +26,20 @@ import { basename, extname } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { askLine, askLongText, askSecret, askSure, endDraft, isAtKeyboard } from "./ask.js";
 import { findCommand, plainUsage, readCatalogue, sortInputs } from "./commands.js";
-import { Forum, siteOrigin } from "./forum.js";
-import { keepSession, readKept } from "./keep.js";
+import { Forum, NO_ADDRESS, siteOrigin } from "./forum.js";
+import { dropForum, keepForums, keepSession, readForums, readKept } from "./keep.js";
 import { Oops } from "./oops.js";
 import { quoteLine, sharePage } from "./pass-on.js";
 import { makeShow, safeJson } from "./show.js";
 import { cleanText } from "./text.js";
 import { buildRequest, readPost, readValue } from "./values.js";
+import { cameWith, missingSince, readVersions } from "./versions.js";
 
 const HOME = "https://wempos-forum.com";
 /** Two minutes: everyone shares the forum's requests for the day. */
 const WATCH_MS = 120_000;
+/** How long a forum's version is remembered. */
+const DAY_MS = 86_400_000;
 const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 const ENDINGS = { "image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif", "text/css": ".css", "text/csv": ".csv", "application/json": ".json" };
 const ASKED_FOR = { currentPassword: "your password:", password: "password:", newPassword: "the new password:", token: "the bot's token:" };
@@ -82,9 +85,50 @@ function openPage(site, path) {
 export class Cli {
   constructor({ site, json = false, yes = false, spoilers = false }) {
     this.catalogue = readCatalogue();
+    this.versions = readVersions();
     this.site = site;
     this.options = { json, yes, spoilers };
     this.forum = new Forum(site, { kept: readKept()[site], keep: (change) => keepSession(site, change), version });
+  }
+
+  /** Which version this forum runs. Asked once a day. */
+  async #version({ isFresh = false } = {}) {
+    const known = readForums().forums[this.site];
+    if (!isFresh && Date.now() - known?.seen < DAY_MS) return known.version;
+    const said = cleanText(await this.forum.version()).split("\n")[0];
+    keepForums((all) => ({ ...all, forums: { ...all.forums, [this.site]: { ...known, version: said, seen: Date.now() } } }));
+    return said;
+  }
+
+  /** The version from last time, without asking. */
+  get #knownVersion() { return readForums().forums[this.site]?.version ?? ""; }
+
+  /** Whether this forum has an address, and takes an input there, as far as we know. */
+  has(method, path, input) {
+    return missingSince(this.versions, this.#knownVersion, method === "SAVE" ? "GET" : method, path, input) === null;
+  }
+
+  /** Stops with plain words when this forum is too old for something. */
+  async check(method, path, input, what = "that") {
+    await this.#version();
+    if (this.has(method, path, input)) return;
+    // It may have moved on since it last said so.
+    const version = await this.#version({ isFresh: true });
+    if (this.has(method, path, input)) return;
+    const came = missingSince(this.versions, version, method === "SAVE" ? "GET" : method, path, input);
+    throw new Oops(version.endsWith("classic") ? `this forum is Forum Classic, and that one doesn't have ${what}.` : `this forum runs ${version}. ${what} ${cameWith(came)}.`);
+  }
+
+  /** The live connection, or on a forum without one something that never says a word. */
+  listen(hear) {
+    return this.has("GET", "/api/live") ? this.forum.listen(hear) : { isOn: () => false, watch: () => {}, stop: () => {} };
+  }
+
+  /** A command without the inputs this forum is too old for. */
+  #fitting(command) {
+    if (!command.path.startsWith("/api/")) return command;
+    const isIn = ({ field, name }) => command.path.includes(`{${name}}`) || this.has(command.method, command.path, field.split(".")[0]);
+    return { ...command, args: command.args.filter(isIn), usage: command.usage.split(" ").filter((word, index) => index < command.words.length || isIn(command.args[index - command.words.length])).join(" ") };
   }
 
   show(value, starter) {
@@ -189,9 +233,14 @@ export class Cli {
   async #run(typed) {
     const command = findCommand(this.catalogue.commands, typed);
     if (!command) throw new Oops(`there's no "${typed.join(" ")}". see what there is with: help`);
-    const raw = sortInputs(command, typed.slice(command.words.length));
-    if (command.method === "SELF") return this.#self(command, raw);
+    const inputs = typed.slice(command.words.length);
+    if (command.method === "SELF") return this.#self(command, sortInputs(command, inputs));
     if (command.method === "WEB") return openPage(this.site, command.path);
+    await this.check(command.method, command.path);
+    for (const { name, field, isOption } of command.args) {
+      if (isOption && inputs.some((word) => word === `--${name}` || word.startsWith(`--${name}=`))) await this.check(command.method, command.path, field.split(".")[0], `--${name}`);
+    }
+    const raw = sortInputs(this.#fitting(command), inputs);
     const values = await this.#values(command, raw);
     if (command.asksFirst && !this.options.yes && !(await askSure(`${command.help}. sure?`))) return whisper("okay, nothing happened.");
     if (command.method === "SAVE") return this.#save(command, raw, values);
@@ -200,6 +249,7 @@ export class Cli {
     try {
       reply = await this.forum.ask(request);
     } catch (error) {
+      if (error.status === 404 && error.body?.body?.error === NO_ADDRESS) throw new Oops("this forum doesn't have that.");
       if (error.status === 404 && error.body?.body?.code === "not_found" && !command.path.includes("{")) throw new Oops("this forum has that switched off.");
       return this.#guestPage(command, values, error);
     }
@@ -208,12 +258,43 @@ export class Cli {
 
   #self(command, raw) {
     const does = {
-      signin: () => this.#signIn(raw.username), signout: () => this.#signOut(), help: () => this.#showHelp(raw.words),
+      forums: () => this.#forums(command.words[1], raw.address), signin: () => this.#signIn(raw.username), signout: () => this.#signOut(), help: () => this.#showHelp(raw.words),
       watch: () => this.#watch(raw.post), quote: () => this.#quote(raw), share: () => this.#share(command, raw), open: () => openPage(this.site, /^#?\d+$/.test(raw.page ?? "") ? `/posts/${readPost(raw.page, this.site)}` : raw.page ?? "/"),
       api: () => this.#api(raw), browse: async () => (await import("./browse.js")).browse(this),
       completion: () => say(readFileSync(new URL("../bash/wempos-forum.bash", import.meta.url), "utf8").replace("@COMMANDS@", () => this.catalogue.commands.map(({ usage }) => usage.replaceAll("'", "")).join("\n"))),
     };
     return does[command.words[0]]();
+  }
+
+  async #forums(what, typed) {
+    const { at = HOME, forums } = readForums();
+    if (!what) {
+      const kept = readKept();
+      for (const address of new Set([HOME, ...Object.keys(forums), at])) {
+        const { name, version: runs } = forums[address] ?? {};
+        const about = [name && cleanText(name), runs && `version ${cleanText(runs)}`, kept[address]?.me && "signed in"].filter(Boolean).join(" · ");
+        say(`${address === at ? "*" : " "} ${address}${about ? `  ${about}` : ""}`);
+      }
+      return;
+    }
+    const site = siteOrigin(typed);
+    if (what !== "add" && site !== HOME && !forums[site]) throw new Oops(`you don't know ${site} yet. add it with: forums add ${typed}`);
+    const there = new Cli({ site });
+    if (what === "remove") {
+      // Signed out there too, when it answers.
+      if (readKept()[site]?.me) await there.forum.ask({ method: "POST", path: "/api/auth/logout", json: {} }).catch((error) => { if (!(error instanceof Oops)) throw error; });
+      dropForum(site);
+      say(`forgot ${site}.`);
+      return;
+    }
+    let about = forums[site];
+    if (what === "add") {
+      const runs = cleanText(await there.forum.version()).split("\n")[0];
+      const name = cleanText(await there.forum.name(!missingSince(this.versions, runs, "GET", "/api/branding"))).split("\n")[0];
+      about = { version: runs, name, seen: Date.now() };
+    }
+    keepForums((all) => ({ at: site, forums: about ? { ...all.forums, [site]: about } : all.forums }));
+    say(`you're on ${site} now${about?.version ? ` (version ${cleanText(about.version)})` : ""}.${readKept()[site]?.me ? "" : " sign in with: signin"}`);
   }
 
   async #signIn(typedName) {
@@ -243,7 +324,9 @@ export class Cli {
 
   #showHelp(words = "") {
     const wanted = words.toLowerCase().split(" ").filter(Boolean);
-    const found = this.catalogue.commands.filter(({ usage, help, section }) => wanted.every((word) => `${usage} ${help} ${section}`.toLowerCase().includes(word)));
+    const here = this.catalogue.commands.filter(({ method, path }) => !path.startsWith("/api/") || this.has(method, path));
+    const found = here.map((command) => this.#fitting(command)).filter(({ usage, help, section }) => wanted.every((word) => `${usage} ${help} ${section}`.toLowerCase().includes(word)));
+    if (!found.length && this.catalogue.commands.some(({ words: [first] }) => first === wanted[0])) throw new Oops(`this forum runs ${this.#knownVersion}, and that one doesn't have it.`);
     if (!found.length) throw new Oops(`nothing about "${words}". try one word, or just: help`);
     const isShort = !wanted.length;
     if (isShort) say("wempos-forum: the forum, but in your terminal\n\nthe start of every command. for more about one: help <word>");
@@ -253,6 +336,8 @@ export class Cli {
       if (isShort) say(`  ${[...new Set(inHere.map(({ words: [first, second] }) => (section.startsWith("Desk") && second ? `${first} ${second}` : first)))].join(", ")}`);
       else for (const { usage, help } of inHere) say(`  ${plainUsage(usage)}\n      ${help}`);
     }
+    const hidden = this.catalogue.commands.length - here.length;
+    if (hidden) say(`\nthis forum runs ${this.#knownVersion}, so ${hidden} newer commands aren't here.`);
     say("\nwith every command: --json (the raw answer), --yes (don't ask if I'm sure), --spoilers (show them), --site <address>");
   }
 
@@ -333,7 +418,7 @@ export class Cli {
       }
     };
     await look();
-    const live = this.forum.listen(({ t }) => { if (["hello", post ? "reply" : "unread"].includes(t)) { isDue = true; wake(); } });
+    const live = this.listen(({ t }) => { if (["hello", post ? "reply" : "unread"].includes(t)) { isDue = true; wake(); } });
     if (post) live.watch(post);
     try {
       for (;;) {
@@ -363,7 +448,7 @@ export async function main(argv) {
       say(version);
       return 0;
     }
-    cli = new Cli({ site: siteOrigin(site ?? process.env.WEMPOS_FORUM_SITE ?? HOME), ...options });
+    cli = new Cli({ site: siteOrigin(site ?? (process.env.WEMPOS_FORUM_SITE || readForums().at || HOME)), ...options });
     if (help) await cli.run(["help", ...rest]);
     else await cli.run(rest.length ? rest : [isAtKeyboard() && process.stdout.isTTY ? "browse" : "help"]);
     return 0;

@@ -24,7 +24,8 @@ import { randomUUID } from "node:crypto";
 import { solve } from "./altcha.js";
 import { Oops } from "./oops.js";
 
-const COOKIE = "__Host-wempo_session";
+/** What forums call the session cookie: 4.5.0 and up, everything before that, and Classic. */
+const COOKIES = ["__Host-wempo_session", "wempo_session", "wempos_forum_classic_session"];
 const TIMEOUT_MS = 30_000;
 // The forum says something at least every 50 seconds.
 const SILENCE_MS = 130_000;
@@ -37,6 +38,8 @@ const LOCAL = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const NEEDS_BROWSER = "the forum has its browser captcha on, and this app can't do that one. "
   + "until the forum lets apps in, you can read without signing in: feed, board and post work.";
 
+const OLD_CAPTCHA = "this forum has a captcha there that needs a browser, and this app can't do that one. reading works without it: feed, board and post.";
+
 /** "wempos-forum.com" or a whole address, as an origin. Plain http only on this computer. */
 export function siteOrigin(text) {
   const address = /^[a-z]+:\/\//i.test(text) ? text : `https://${text}`;
@@ -46,8 +49,16 @@ export function siteOrigin(text) {
   return url.origin;
 }
 
+/** An older forum's captcha, that goes along with a sign-in or a post: 2.0 to 5.97.1, and Classic. */
+const wantsHuman = ({ status, body }) => status === 403 && (body?.code === "human_check_required" || /^human verification/i.test(body?.error ?? ""));
+/** Before 5.97 the token had no code when it ran out, only words. */
+const isStale = ({ status, body }) => status === 403 && (body?.code === "csrf_stale" || /^your security token is out of date/i.test(body?.error ?? ""));
+/** What a forum up to 5.97 says about an address it doesn't have. */
+export const NO_ADDRESS = "That API endpoint does not exist.";
+
 /** What a reply says went wrong, in words. */
 function troubleIn({ status, body, retryAfter }) {
+  if (wantsHuman({ status, body })) return OLD_CAPTCHA;
   if (status === 401 && body?.error === "captcha required") return NEEDS_BROWSER;
   const words = typeof body?.error === "string" ? body.error : `the forum answered ${status} and didn't say why.`;
   const details = [
@@ -61,7 +72,7 @@ export class Forum {
   #kept;
   #keep;
 
-  /** `kept` is { cookie, csrf, altcha } from last time; `keep({ cookie, changes })` saves it. */
+  /** `kept` is { cookie, name (of the cookie), csrf, altcha } from last time; `keep({ cookie, changes })` saves it. */
   constructor(site, { kept = {}, keep = () => {}, version = "0", silenceMs = SILENCE_MS } = {}) {
     this.site = site;
     this.silenceMs = silenceMs;
@@ -94,7 +105,7 @@ export class Forum {
   #who() {
     return {
       "X-Wempo-Client": this.client, "User-Agent": `wempos-forum-cli (${this.client})`,
-      ...(this.#kept.cookie && { Cookie: `${COOKIE}=${this.#kept.cookie}` }),
+      ...(this.#kept.cookie && { Cookie: `${this.#kept.name ?? COOKIES[0]}=${this.#kept.cookie}` }),
       ...(this.#kept.altcha && { "X-Altcha-Solution": this.#kept.altcha }),
     };
   }
@@ -191,10 +202,14 @@ export class Forum {
   }
 
   #takeCookie(cookies) {
-    const line = cookies.find((cookie) => cookie.startsWith(`${COOKIE}=`));
-    if (!line) return;
-    const value = line.slice(COOKIE.length + 1).split(";")[0];
-    this.#remember(value && !/;\s*max-age=0\b/i.test(line) ? { cookie: value } : { cookie: undefined, csrf: undefined, me: undefined });
+    for (const line of cookies) {
+      const name = COOKIES.find((one) => line.startsWith(`${one}=`));
+      if (!name) continue;
+      const value = line.slice(name.length + 1).split(";")[0];
+      const isGone = !value || /;\s*max-age=0\b/i.test(line);
+      this.#remember(isGone ? { cookie: undefined, name: undefined, csrf: undefined, me: undefined } : { cookie: value, name: name === COOKIES[0] ? undefined : name });
+      return;
+    }
   }
 
   /** Who's signed in here: { user, unreadNotifications }. Also gets the token that writes need. */
@@ -213,7 +228,15 @@ export class Forum {
       this.#remember({ altcha: solve(reply.body) });
       reply = await this.#once(request, key);
     }
-    if (reply.status === 403 && reply.body?.code === "csrf_stale") {
+    if (wantsHuman(reply)) {
+      // Some of them have a captcha an app can do. The answer goes in with the rest.
+      const asked = await this.#once({ method: "GET", path: "/api/altcha/challenge" }, key);
+      if (asked.status === 200 && asked.body?.challenge) {
+        const altcha = solve(asked.body);
+        reply = await this.#once({ ...request, ...(request.files ? { fields: { ...request.fields, altcha } } : { json: { ...request.json, altcha } }) }, key);
+      }
+    }
+    if (isStale(reply)) {
       await this.session();
       reply = await this.#once(request, key);
     }
@@ -228,8 +251,27 @@ export class Forum {
     return this.#answered(request);
   }
 
+  /** Its version, like "5.97.14" or "3.1.0classic". "" when it won't say. */
+  async version() {
+    const path = (at) => this.#once({ method: "GET", path: at }, "");
+    const { status, body } = await path("/api/version");
+    if (status === 200 && typeof body?.version === "string") return body.version.slice(0, 40);
+    if (status !== 404 || body?.error !== NO_ADDRESS) return "";
+    // Older than 2.2.0. Notifications came with 2.0.0.
+    return (await path("/api/me/notifications")).status === 404 ? "1.0.0" : "2.0.0";
+  }
+
+  /** Its name, or a trouble when it isn't a Wempo's Forum. */
+  async name(hasBranding) {
+    const { status, body } = await this.#once({ method: "GET", path: "/api/session" }, "");
+    const isClosed = (status === 401 && body?.error === "captcha required") || (status === 503 && typeof body?.error === "string");
+    if (!isClosed && !(status === 200 && typeof body?.csrfToken === "string")) throw new Oops(`${this.site} doesn't look like a Wempo's Forum.`);
+    const branding = hasBranding && !isClosed ? (await this.#once({ method: "GET", path: "/api/branding" }, "")).body : null;
+    return typeof branding?.name === "string" ? branding.name.slice(0, 60) : "";
+  }
+
   /** Signs out here, whatever the forum says. */
   forget() {
-    this.#remember({ cookie: undefined, csrf: undefined, me: undefined });
+    this.#remember({ cookie: undefined, name: undefined, csrf: undefined, me: undefined });
   }
 }

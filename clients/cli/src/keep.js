@@ -18,16 +18,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// The sessions this computer is signed in with, one for each forum. Never a
-// password: only the cookie a browser would keep too, in a file only you can read.
+// The sessions this computer is signed in with, one for each forum, and the
+// forums it knows. Never a password: only the cookie a browser would keep too,
+// in a file only you can read.
 import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { Oops } from "./oops.js";
 
-export function keptFile(env = process.env) {
+export function keptFile(env = process.env, name = "sessions.json") {
   const base = env.XDG_CONFIG_HOME || (process.platform === "win32" && env.APPDATA) || join(homedir(), ".config");
-  return join(base, "wempos-forum", "sessions.json");
+  return join(base, "wempos-forum", name);
 }
 
 export function readKept(file = keptFile()) {
@@ -48,10 +49,31 @@ export function keepSession(site, { cookie, changes }, file = keptFile()) {
   const all = readKept(file);
   const before = all[site] ?? {};
   if (before.cookie !== cookie || Object.entries(changes).every(([key, value]) => before[key] === value)) return;
-  const next = { ...all, [site]: { ...before, ...changes } };
+  save(file, { ...all, [site]: { ...before, ...changes } });
+}
+
+function save(file, value) {
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
   const fresh = `${file}.${process.pid}`;
-  writeFileSync(fresh, JSON.stringify(next, null, 2) + "\n", { mode: 0o600 });
+  writeFileSync(fresh, JSON.stringify(value, null, 2) + "\n", { mode: 0o600 });
   chmodSync(fresh, 0o600);
   renameSync(fresh, file);
+}
+
+const forumsFile = () => keptFile(process.env, "forums.json");
+
+/** { at, forums: { address: { version, name, seen } } }: `at` is the one you're on, `seen` when it said its version. */
+export function readForums() {
+  const { at, forums } = readKept(forumsFile());
+  return { at: typeof at === "string" ? at : undefined, forums: forums && typeof forums === "object" ? forums : {} };
+}
+
+/** `change` gets what's there now and gives what it becomes. */
+export const keepForums = (change) => save(forumsFile(), change(readForums()));
+
+/** Forgets a forum and the sign-in there. */
+export function dropForum(site) {
+  const without = (all) => Object.fromEntries(Object.entries(all).filter(([address]) => address !== site));
+  keepForums(({ at, forums }) => ({ at: at === site ? undefined : at, forums: without(forums) }));
+  save(keptFile(), without(readKept()));
 }

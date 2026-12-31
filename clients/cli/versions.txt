@@ -1,0 +1,514 @@
+# SPDX-FileCopyrightText: 2026 ItsWempo
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# What every version of the forum can do, for the terminal, desktop and mobile
+# apps: they hide what an older forum doesn't have. Oldest version first.
+#
+# "## 2.4.1" and the lines under it are what that version added:
+#   METHOD path              a new address, written like in commands.txt
+#   METHOD path name name    something new to send to an address that was there
+#   METHOD path name=value   a new value for it
+# A number in between has what the last one before it had. A version that isn't
+# here counts as the newest, so nothing gets hidden by mistake.
+#
+# "## x like y" is a forum of its own: what y has, without the "-" lines.
+#
+# Checked by starting every one of these versions and asking it for every
+# address; the ones with an id in them were read from its code. A new address goes under the last "after" heading.
+# Never started, because its code is broken: 6.0 Alpha 1.
+
+## 1.0.0
+GET /api/admin/bans
+GET /api/admin/reports
+POST /api/admin/reports/{report}/resolve
+DELETE /api/admin/users/{member}/bans
+POST /api/admin/users/{member}/bans
+POST /api/auth/login
+POST /api/auth/logout
+POST /api/auth/register
+GET /api/avatars/{member}
+PATCH /api/me
+POST /api/me/avatar
+PATCH /api/me/password
+GET /api/posts
+POST /api/posts
+GET /api/posts/{post}
+PUT /api/posts/{post}/reaction
+GET /api/posts/{post}/replies
+POST /api/posts/{post}/replies
+POST /api/posts/{post}/reports
+GET /api/search
+GET /api/session
+POST /api/setup
+GET /api/setup/status
+GET /api/users/{name}
+
+## 2.0.0
+GET /api/attachments/{id}
+POST /api/admin/attachments/{id}/approve
+POST /api/admin/attachments/{id}/reject
+GET /api/admin/attachments
+GET /api/admin/avatars
+POST /api/admin/avatars/{member}/approve
+POST /api/admin/avatars/{member}/reject
+POST /api/admin/users/{member}/demote
+POST /api/admin/users/{member}/promote
+GET /api/me/notifications
+POST /api/me/notifications/read-all
+POST /api/me/notifications/{id}/read
+DELETE /api/posts/{post}/reaction
+PATCH /api/me socials
+PATCH /api/me/password code
+
+## 2.2.0
+GET /api/version
+
+## 2.4.0
+PATCH /api/posts/{post}
+
+## 2.4.1
+POST /api/me/delete
+DELETE /api/posts/{post}
+GET /api/posts/{post}/edits
+GET /api/posts board
+POST /api/posts board
+
+## 2.5.0
+GET /api/gifs/{id}
+POST /api/admin/gifs/{id}/approve
+POST /api/admin/gifs/{id}/reject
+GET /api/admin/css
+POST /api/admin/css/{member}/approve
+POST /api/admin/css/{member}/reject
+POST /api/admin/threads/{post}/pin
+POST /api/admin/threads/{post}/unpin
+GET /api/gifs
+POST /api/gifs
+GET /api/leaderboard
+GET /api/me/bookmarks
+DELETE /api/me/css
+POST /api/me/css
+DELETE /api/posts/{post}/bookmark
+PUT /api/posts/{post}/bookmark
+POST /api/posts/{post}/poll
+PUT /api/posts/{post}/poll
+DELETE /api/posts/{post}/subscribe
+POST /api/posts/{post}/subscribe
+GET /api/posts mine
+GET /api/search by in
+POST /api/posts gifIds
+POST /api/posts/{post}/replies gifIds
+PATCH /api/me flair profileAccent bannerColor bannerText
+
+## 3.0.0
+GET /api/admin/gifs
+GET /api/admin/profile-reports
+POST /api/admin/profile-reports/{report}/resolve
+GET /api/rules
+POST /api/rules
+GET /api/users/{member}/profile.css
+POST /api/users/{member}/reports
+
+## 3.0.1
+GET /api/admin/hidden
+
+## 3.1.0
+GET /api/admin/appeals
+POST /api/admin/appeals/{appeal}/approve
+POST /api/admin/appeals/{appeal}/deny
+GET /api/admin/users/search
+POST /api/appeals
+POST /api/posts/{post}/suggestion-status
+POST /api/presence
+GET /api/users/{member}/wall
+POST /api/users/{member}/wall
+DELETE /api/wall/{id}/pin
+POST /api/wall/{id}/pin
+POST /api/admin/users/{member}/bans ipBan
+
+## 4.0.0
+POST /api/auth/totp
+POST /api/me/totp/confirm
+POST /api/me/totp/disable
+POST /api/me/totp/setup
+
+## 4.3.0
+GET /api/admin/filter
+PUT /api/admin/filter
+POST /api/admin/filter/entries
+
+## 4.4.0
+GET /api/me/blocks
+POST /api/me/totp/backups/generate
+GET /api/presence
+DELETE /api/users/{member}/block
+POST /api/users/{member}/block
+POST /api/admin/avatars/{member}/approve pendingVersion
+POST /api/admin/avatars/{member}/reject pendingVersion
+POST /api/admin/css/{member}/approve pendingVersion
+POST /api/admin/css/{member}/reject pendingVersion
+
+## 4.18.0
+POST /api/admin/posts/unhide
+POST /api/admin/users/{member}/hide-recent
+GET /api/admin/users/{member}/recent-posts
+GET /api/users/{member}/threads
+
+## 4.21.0
+POST /api/me/notifications/read-thread/{post}
+GET /api/traditions/showcase
+
+## 4.23.0
+GET /api/me/export
+
+## 4.38.0
+GET /api/posts sort unanswered
+
+## 5.13.0
+DELETE /api/posts/{post}/poll
+PATCH /api/posts/{post}/poll
+
+## 5.14.0
+GET /api/me/security
+POST /api/me/sessions/sign-out-others
+
+## 5.15.0
+GET /api/posts board=polls
+
+## 5.18.0
+GET /api/admin/automod
+POST /api/automod/action
+
+## 5.19.0
+POST /api/admin/branding
+GET /api/branding
+
+## 5.23.0
+PUT /api/me/pronouns
+
+## 5.30.0
+GET /api/admin/analytics
+
+## 5.35.1
+POST /api/me/invite
+
+## 5.36.0
+GET /api/search since sort
+
+## 5.38.0
+DELETE /api/me/profile-pin
+PUT /api/me/profile-pin
+DELETE /api/me/status
+PUT /api/me/status
+POST /api/posts/{post}/poll closesIn
+
+## 5.39.0
+GET /api/me/bookmark-folders
+POST /api/me/bookmark-folders
+DELETE /api/me/bookmark-folders/{folder}
+PATCH /api/me/bookmark-folders/{folder}
+GET /api/me/bookmark-folders/{folder}/items
+DELETE /api/me/bookmark-folders/{folder}/items/{post}
+PUT /api/me/bookmark-folders/{folder}/items/{post}
+GET /api/me/following
+DELETE /api/users/{name}/follow
+GET /api/users/{name}/follow
+POST /api/users/{name}/follow
+
+## 5.40.0
+GET /api/me/notification-prefs
+PUT /api/me/notification-prefs
+
+## 5.43.0
+GET /api/admin/members/{member}/notes
+POST /api/admin/members/{member}/notes
+DELETE /api/admin/members/{member}/notes/{note}
+DELETE /api/admin/reports/{report}/claim
+POST /api/admin/reports/{report}/claim
+DELETE /api/admin/threads/{post}/slowmode
+PUT /api/admin/threads/{post}/slowmode
+POST /api/admin/posts/unhide release
+
+## 5.44.0
+POST /api/admin/tags
+DELETE /api/admin/tags/{tag}
+GET /api/posts/{post}/tags
+PUT /api/posts/{post}/tags
+GET /api/tags
+GET /api/tags/{tag}/posts
+
+## 5.46.0
+DELETE /api/posts/{post}/mute
+PUT /api/posts/{post}/mute
+
+## 5.51.0
+DELETE /api/admin/threads/{post}/lock
+GET /api/admin/threads/{post}/lock
+PUT /api/admin/threads/{post}/lock
+
+## 5.78.0
+GET /api/admin/site-health
+POST /api/vitals
+
+## 5.80.0
+POST /api/auth/passkey
+POST /api/auth/passkey/options
+GET /api/link-preview
+GET /api/me/passkeys
+POST /api/me/passkeys
+POST /api/me/passkeys/options
+DELETE /api/me/passkeys/{id}
+PUT /api/me/profile-header
+
+## 5.86.0
+GET /api/admin/saturday-fools
+POST /api/admin/saturday-fools
+
+## 5.87.0
+GET /api/admin/modules
+PUT /api/admin/modules
+GET /api/site
+
+## 5.89.0
+POST /api/search/backfill
+GET /api/search/full
+
+## 5.97.0
+GET /api/admin/client-errors
+GET /api/admin/maintenance
+PUT /api/admin/maintenance
+POST /api/client-errors
+
+## 6.0 Alpha 2
+GET /api/admin/cases/{case}
+POST /api/admin/cases/{case}/amend
+POST /api/admin/cases/{case}/confirm
+POST /api/admin/cases/{case}/overturn
+PATCH /api/admin/cases/{case}/notes
+POST /api/me/cases/{case}/acknowledge
+POST /api/me/cases/{case}/seen
+POST /api/me/cases/{case}/appeal
+GET /api/about
+GET /api/admin/assignments
+DELETE /api/admin/assignments/post/{post}
+GET /api/admin/assignments/post/{post}
+PUT /api/admin/assignments/post/{post}
+DELETE /api/admin/banner
+PUT /api/admin/banner
+DELETE /api/admin/board-templates
+GET /api/admin/board-templates
+PUT /api/admin/board-templates
+DELETE /api/admin/canned-replies
+GET /api/admin/canned-replies
+POST /api/admin/canned-replies
+PUT /api/admin/canned-replies
+GET /api/admin/case-events
+GET /api/admin/cases
+POST /api/admin/cases
+GET /api/admin/dsa-reports
+GET /api/admin/experiments
+PUT /api/admin/experiments/{name}
+GET /api/admin/invite-codes
+POST /api/admin/invite-codes
+DELETE /api/admin/invite-codes/{code}
+GET /api/admin/member-approvals
+POST /api/admin/member-approvals/{member}/approve
+POST /api/admin/member-approvals/{member}/reject
+GET /api/admin/moderation/member
+DELETE /api/admin/permalinks
+GET /api/admin/permalinks
+POST /api/admin/permalinks
+GET /api/admin/post-approvals
+POST /api/admin/post-approvals/{post}/approve
+POST /api/admin/post-approvals/{post}/reject
+DELETE /api/admin/post-notices/{post}
+PUT /api/admin/post-notices/{post}
+DELETE /api/admin/post-timers
+GET /api/admin/post-timers
+PUT /api/admin/post-timers
+DELETE /api/admin/screened-urls
+GET /api/admin/screened-urls
+POST /api/admin/screened-urls
+GET /api/admin/settings
+PUT /api/admin/settings
+DELETE /api/admin/site-texts
+GET /api/admin/site-texts
+PUT /api/admin/site-texts
+PUT /api/admin/threads/{post}/pin-options
+DELETE /api/admin/threads/{post}/unlist
+PUT /api/admin/threads/{post}/unlist
+GET /api/admin/user-fields
+POST /api/admin/user-fields
+DELETE /api/admin/user-fields/{field}
+PATCH /api/admin/user-fields/{field}
+GET /api/admin/users/{member}/moderation
+DELETE /api/admin/watched-words
+GET /api/admin/watched-words
+PUT /api/admin/watched-words
+GET /api/auth/consent
+GET /api/banner
+GET /api/board-templates
+GET /api/board-watch
+PUT /api/board-watch
+DELETE /api/bookmark-reminders
+GET /api/bookmark-reminders
+PUT /api/bookmark-reminders
+GET /api/canned-replies
+POST /api/canned-replies/{id}/use
+GET /api/composer-messages
+DELETE /api/drafts/{key}
+GET /api/drafts/{key}
+PUT /api/drafts/{key}
+GET /api/experiments
+POST /api/experiments/{name}/seen
+POST /api/experiments/{name}/vote
+GET /api/me/accounts-v2
+POST /api/me/accounts-v2/upgrade
+GET /api/me/cases
+GET /api/me/hide-profile
+PUT /api/me/hide-profile
+GET /api/me/user-fields
+PUT /api/me/user-fields
+DELETE /api/policy
+GET /api/policy
+PUT /api/policy
+POST /api/policy/accept
+POST /api/policy/bump
+DELETE /api/post-reactions
+GET /api/post-reactions
+PUT /api/post-reactions
+GET /api/post-timers
+DELETE /api/post-votes
+GET /api/post-votes
+PUT /api/post-votes
+DELETE /api/posts/{post}/featured-link
+PUT /api/posts/{post}/featured-link
+GET /api/posts/{post}/suggested
+GET /api/posts/{post}/translation
+DELETE /api/published-pages
+GET /api/published-pages
+PUT /api/published-pages
+GET /api/published-pages/{page}
+GET /api/sidebar-links
+POST /api/sidebar-links
+DELETE /api/sidebar-links/{id}
+GET /api/site-texts
+DELETE /api/solved
+GET /api/solved
+PUT /api/solved
+POST /api/threads/{post}/pin-clear
+GET /api/user-card/{name}
+GET /api/user-directory
+GET /api/user-fields
+GET /api/user-fields/u/{name}
+GET /api/user-summary/{name}
+GET /api/welcome
+DELETE /api/wiki-posts
+GET /api/wiki-posts
+PUT /api/wiki-posts
+
+## 5.1XTENDED
+POST /api/admin/bulk-hide
+GET /api/admin/emoji
+POST /api/admin/emoji/{id}/approve
+POST /api/admin/emoji/{id}/reject
+GET /api/admin/kid-requests
+POST /api/admin/kid-requests/{request}/approve
+POST /api/admin/kid-requests/{request}/refuse
+GET /api/admin/legal-holds
+POST /api/admin/legal-holds
+DELETE /api/admin/legal-holds/{hold}
+GET /api/admin/move-board
+POST /api/admin/move-board
+POST /api/admin/move-reply
+GET /api/admin/silence
+POST /api/admin/silence
+DELETE /api/admin/silence/{member}
+GET /api/admin/take-it-down
+POST /api/admin/take-it-down/{request}/decline
+POST /api/admin/take-it-down/{request}/remove
+POST /api/admin/users/{member}/age-hold
+POST /api/admin/users/{member}/erase
+GET /api/api-keys
+POST /api/api-keys
+DELETE /api/api-keys/{id}
+POST /api/auth/email/verify
+POST /api/auth/kid-request
+POST /api/auth/kid-setup
+POST /api/auth/password/forgot
+POST /api/auth/password/reset
+GET /api/auth/recovery
+GET /api/emoji
+POST /api/emoji
+GET /api/emoji/i/{id}
+GET /api/emoji/mine
+DELETE /api/emoji/{id}
+GET /api/key/*
+GET /api/kids/consent
+POST /api/kids/consent
+GET /api/kids/parent
+POST /api/kids/parent
+POST /api/kids/parent/link
+GET /api/list-filter
+GET /api/me/auto-translate
+PUT /api/me/auto-translate
+DELETE /api/me/email
+GET /api/me/email
+POST /api/me/email
+GET /api/me/facts
+POST /api/me/facts
+GET /api/me/rewind
+GET /api/me/tutorial
+GET /api/shared-drafts
+POST /api/shared-drafts
+DELETE /api/shared-drafts/{draft}
+PUT /api/shared-drafts/{draft}
+POST /api/shared-drafts/{draft}/claim
+POST /api/take-it-down
+GET /api/top-lists
+GET /api/whispers
+POST /api/whispers
+DELETE /api/whispers/{id}
+GET /api/leaderboard period
+POST /api/posts/{post}/reports illegal
+
+## after 5.1XTENDED
+GET /api/live
+POST /api/auth/owner-recovery
+GET /api/admin/actions
+POST /api/admin/import/cancel
+POST /api/admin/import/claim-link
+POST /api/admin/import/discord/check
+POST /api/admin/import/discord/start
+POST /api/admin/import/go
+GET /api/admin/import/members
+GET /api/admin/import/missing.csv
+POST /api/admin/import/nodebb/start
+POST /api/admin/import/pause
+POST /api/admin/import/resume
+GET /api/admin/import/status
+POST /api/admin/import/upload/*
+PUT /api/admin/import/upload/chunk
+GET /api/admin/push-stats
+POST /api/auth/claim
+GET /api/me/push
+POST /api/me/push/opened
+PUT /api/me/push/prefs
+POST /api/me/push/subscriptions
+DELETE /api/me/push/subscriptions/{id}
+POST /api/me/push/test
+POST /api/me/push/unsubscribe
+GET /api/ownership
+POST /api/ownership/accept
+POST /api/ownership/cancel
+POST /api/ownership/offer
+POST /api/posts/still-visible
+GET /api/version/schema
+POST /api/admin/post-approvals/{post}/approve version
+POST /api/admin/post-approvals/{post}/reject version
+
+## 3.1.0classic like 3.1.0
+- GET /api/users/{member}/wall
+- POST /api/users/{member}/wall
+- DELETE /api/wall/{id}/pin
+- POST /api/wall/{id}/pin

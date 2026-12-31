@@ -26,6 +26,7 @@ import { readFileSync } from "node:fs";
 import { findCommand, readCatalogue, sortInputs } from "../src/commands.js";
 import { makeShow } from "../src/show.js";
 import { buildRequest, readValue } from "../src/values.js";
+import { cameWith, missingSince, readVersions } from "../src/versions.js";
 import { RULES } from "../../../tests/write-prover/rulebook.js";
 import { attempt, somebodyAllowed } from "../../../tests/write-prover/prover.js";
 
@@ -65,6 +66,23 @@ test("everything the website can read has a command, or a reason why not", () =>
 test("no command changes something at an address the forum doesn't have", () => {
   const gone = known.filter(({ method, fits }) => method !== "GET" && !actions.some((one) => one.method === method && fits.test(one.path)));
   assert.deepEqual(gone.map(({ method, path }) => `${method} ${path}`), []);
+});
+
+test("versions.txt knows every address a command uses", () => {
+  const { since } = readVersions();
+  const listed = new Set(since.keys());
+  const lacking = known.filter(({ method, path }) => path.startsWith("/api/") && !path.endsWith("*") && !listed.has(`${method} ${path.split("?")[0].replace(/\{[^}]+\}/g, "{}")}`));
+  assert.deepEqual([...new Set(lacking.map(({ method, path }) => `${method} ${path}`))], [], "add these under the last \"## after\" heading of clients/cli/versions.txt, so older forums hide them");
+});
+
+// The Rust version runs these too.
+test("an older forum lacks what came later", () => {
+  const list = readVersions();
+  for (const { version, address, input, came } of JSON.parse(read("versions.json"))) {
+    const [method, path] = address.split(" ");
+    const found = missingSince(list, version, method, path, input);
+    assert.equal(found && cameWith(found), came, `${version}: ${address} ${input ?? ""}`);
+  }
 });
 
 test("no two commands are typed the same way", () => {

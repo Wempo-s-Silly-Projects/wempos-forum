@@ -18,5 +18,5 @@
     "wempos-forum": "bin/wempos-forum.js",
     "wf": "bin/wempos-forum.js"
   },
-  "files": ["bin", "src", "bash", "commands.txt"]
+  "files": ["bin", "src", "bash", "commands.txt", "versions.txt"]
 }

@@ -25,6 +25,10 @@
 ## The program
 signin [username] | SELF GET /api/session POST /api/auth/login POST /api/auth/totp | sign in
 signout | SELF POST /api/auth/logout | sign out on this computer
+forums | SELF GET /api/version GET /api/branding | the forums you know, and which one you're on
+forums add <address> | SELF | add another Wempo's Forum and go there
+forums use <address> | SELF | go to one you know. every forum keeps its own sign-in
+forums remove <address> | SELF | sign out there and forget it
 browse | SELF | the forum, full screen (Node only)
 watch [post] | SELF GET /api/me/notifications GET /api/live | tell you when something new happens, or when somebody replies to a post
 help [words] | SELF | every command, or the ones with a word in them
