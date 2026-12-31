@@ -85,6 +85,16 @@ it("every device gets its own layout", () => {
   assert.equal(has(drawn.bigPost, "sheet"), false);
 });
 
+it("every button has an icon", () => {
+  const styled = ["button", "view", "tab", "menu-item", "side-item", "bar-item", "post-tag", "footer-link"];
+  for (const [name, tree] of Object.entries(drawn)) {
+    const bare = find(tree, ({ tag, props }) => tag === "button" && props.class?.split(" ").some((look) => styled.includes(look)))
+      .filter((button) => !find(button, ({ props }) => props.class?.split(" ").includes("icon")).length);
+    // The choices of a search share the icon at the start of their row; the picked one has a check.
+    assert.deepEqual(bare.map(words).filter((text) => !/^ ?(any time|past \w+|most relevant|newest)$/.test(text)), [], name);
+  }
+});
+
 it("every icon is in the icon font", () => {
   const letters = new Set(Object.values(JSON.parse(readFileSync(join(import.meta.dirname, "../fonts/icons.json"), "utf8"))).map((code) => String.fromCodePoint(Number.parseInt(code, 16))));
   const used = [...readFileSync(SCREEN, "utf8").matchAll(/\\u(e[0-9a-f]{3})/g)].map(([, code]) => String.fromCodePoint(Number.parseInt(code, 16)));

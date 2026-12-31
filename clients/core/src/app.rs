@@ -40,6 +40,15 @@ use crate::site::Site;
 use crate::thread::{id_of, Thread, ENOUGH_TO_LIST, FEW};
 use crate::words::Words;
 
+/// What the list of shortcuts says, as on the website: "G then H: go to the
+/// home page".
+const SHORTCUTS: [&str; 5] = [
+    "ux.keysHome",
+    "ux.keysSearch",
+    "ux.keysHelp",
+    "shortcuts.posts",
+    "shortcuts.close",
+];
 const IDEAS: &str = "suggestions";
 const ONLINE_NAMES: usize = 12;
 const MOST_SEEN: usize = 300;
@@ -1079,7 +1088,7 @@ impl App {
             "wanted": self.wanted,
             "search": search.map(|search| search.view(&self.words)),
             "foundPosts": found,
-            "help": self.help,
+            "help": self.help.then(|| SHORTCUTS.map(|key| shortcut(&self.words.fill(key, &[])))),
             "keysOn": !self.kept.no_keys,
         })
     }
@@ -1154,6 +1163,15 @@ impl App {
         });
         json!({ "count": people.len(), "groups": groups, "more": more })
     }
+}
+
+/// A shortcut with its keys apart. Every script has its own colon.
+fn shortcut(line: &str) -> Value {
+    let (key, text) = line
+        .split_once([':', '：', '፦', '՝'])
+        .or_else(|| line.split_once(". "))
+        .map_or((None, line), |(key, text)| (Some(key.trim()), text.trim()));
+    json!({ "key": key, "text": text })
 }
 
 /// The post itself starts at the top of the window, a reply goes in the middle.
@@ -1449,10 +1467,13 @@ mod tests {
         let mut app = app();
         open(&mut app, "/posts/5", post(5, &[]));
         app.act("key", &["?".into()], &WINDOW);
-        assert_eq!(app.view(&WINDOW)["help"], true);
+        assert_eq!(
+            app.view(&WINDOW)["help"][0],
+            json!({ "key": "G then H", "text": "go to the home page" })
+        );
         app.act("switchKeys", &[], &WINDOW);
         app.act("key", &["escape".into()], &WINDOW);
-        assert_eq!(app.view(&WINDOW)["help"], false);
+        assert_eq!(app.view(&WINDOW)["help"], Value::Null);
         app.act("toggleMenu", &["browse".into()], &WINDOW);
         app.act("key", &["x".into()], &WINDOW);
         assert_eq!(app.view(&WINDOW)["menu"], "browse", "x does nothing");

@@ -216,7 +216,7 @@ impl Search {
                     json!({ "text": say(key), "href": href, "picked": *value == now })
                 })
                 .collect();
-            json!({ "label": say(label), "all": all })
+            json!({ "kind": if since { "since" } else { "sort" }, "label": say(label), "all": all })
         };
         let by_date = choices("search.sinceLabel", &SINCE, self.since, true);
         let sorted = choices("search.sortLabel", &SORT, self.sort, false);
