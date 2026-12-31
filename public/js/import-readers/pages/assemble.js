@@ -25,6 +25,7 @@
 // second reads the texts of the posts that may come, and nothing else. Emails
 // are thrown out here, before anything is handed on.
 import { attachmentParts, Batcher, DEFAULT_BATCH_SIZE, guestId, markupMissing, MemberBook, TopicOrderer } from "../common.js";
+import { BACKUP_FILE_PREFIX } from "../discourse.js";
 import { closedBoardItem, closedPostItem } from "../privacy.js";
 import { bodyToMarkup } from "./body.js";
 import { DateBook, isSameZone, readZone, zoneFromClock } from "./dates.js";
@@ -382,6 +383,7 @@ const WHY = {
 class Second {
   constructor(all, options) {
     this.all = all;
+    this.takeFile = options.takeFile ?? (() => false);
     this.out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
     this.members = new MemberBook();
     this.orderer = new TopicOrderer();
@@ -454,8 +456,12 @@ class Second {
     const files = (post.attachments ?? []).map((file) => ({
       id: String(file.id ?? file.url), filename: clean(file.name) || "file", size: 0, mime: file.image ? "image/jpeg" : "", url: file.url,
     }));
-    const { images, missing } = attachmentParts(files, id, place);
-    const shown = { ...made, remoteImages: made.remoteImages.map((url) => clean(url)), embeds: made.embeds.map((url) => clean(url)) };
+    const { takeFile } = this;
+    const { images: attached, missing } = attachmentParts(files, id, place);
+    // A picture in the text was often on another site. It comes when its file was saved along with the page.
+    const inText = [...new Set(made.remoteImages)].filter((url) => takeFile(url) && !attached.some((image) => image.url === url));
+    const images = [...attached.map((image) => (takeFile(image.url) ? { ...image, url: BACKUP_FILE_PREFIX + image.url } : image)), ...inText.map(savedPicture)];
+    const shown = { ...made, remoteImages: made.remoteImages.filter((url) => !inText.includes(url)).map((url) => clean(url)), embeds: made.embeds.map((url) => clean(url)) };
     [...missing, ...markupMissing(shown, id, place)].forEach((item) => out.missing(item));
     if (made.hiddenParts > 0) out.missing({ kind: "other", reason: "private_place", sourceId: id, place, detail: `${HIDDEN_PART_DETAIL}: ${made.hiddenParts}` });
     const isFirst = topic.start === id;
@@ -484,7 +490,13 @@ class Second {
   }
 }
 
-/** The second round: batches for readForum(). */
+/** A picture from the text whose file was saved with the page. Its bytes say what it is, later. */
+const savedPicture = (url) => ({
+  sourceId: url, url: BACKUP_FILE_PREFIX + url, filename: clean(url.split(/[?#]/)[0].split("/").at(-1)) || "picture", size: 0, contentType: "image/jpeg",
+});
+
+/** The second round: batches for readForum(). `options.takeFile(url)` says
+ *  whether that picture's file is there, and that it's wanted then. */
 export async function* rescuedBatches(open, all, options = {}) {
   const second = new Second(all, options);
   second.listMissing();

@@ -23,9 +23,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { forgetOwnerConfig } from "../api/core/owner-config.js";
+import { runPackedPictureTick } from "../api/packed/picture-job.js";
 import { cleanPacks } from "../api/packed/clean.js";
-import { NoForumError, pagesOf, runRescue, sizeOf } from "../public/js/import-readers/pages/rescue-run.js";
-import { answer, call, count, importWorld, row, seedUser, session } from "./helpers/import.js";
+import { mediaOf, NoForumError, pagesOf, runRescue, sizeOf } from "../public/js/import-readers/pages/rescue-run.js";
+import { png } from "./helpers/png.js";
+import { answer, call, count, importWorld, NOW_MS, row, seedUser, session } from "./helpers/import.js";
+import { tarArchive } from "./fixtures/import-discourse/helpers.js";
 import { demoFiles } from "./helpers/teapot-talk.js";
 
 const REQUEST = {
@@ -126,4 +129,25 @@ test("someone gets their old posts back with the owner's link, and can take them
   for (let run = 0; run < 20; run += 1) await cleanPacks(env);
   assert.equal(await said(), 0);
   assert.ok((await get("/api/posts")).posts.length > 0, "everyone else's topics stay");
+});
+
+test("pictures saved along with the pages come too, from the file, not from the old site", async () => {
+  const [pot, secret] = [png({ width: 2, height: 3, shade: 40 }), png({ width: 2, height: 3, shade: 200 })];
+  const entries = await Promise.all(demoFiles().map(async (file) => ({ name: file.name, data: Buffer.from((await file.text())
+    .replace("white stoneware", 'white stoneware <img src="Topic_files/pot.png"> <img src="Topic_files/gone.png">')
+    .replaceAll("Saucer Lane", 'Saucer Lane <img src="Topic_files/secret.png">')) })));
+  const saved = new File([tarArchive([...entries, { name: "Topic_files/pot.png", data: pot }, { name: "Topic_files/secret.png", data: secret }])], "saved.tar");
+  const { env, get } = await world({ media: mediaOf([saved]) }, [saved]);
+  assert.ok(!(await everythingIn(env)).includes(new TextDecoder().decode(secret)), "a picture from a members' page stays behind");
+  const asked = [];
+  for (let minute = 1; minute < 4; minute += 1) {
+    await runPackedPictureTick(env, NOW_MS + minute * 60_000, { fetch: async (url) => { asked.push(url); return new Response("no", { status: 404 }); } });
+  }
+  assert.deepEqual(asked, [], "nothing is asked of the old site");
+  const { posts } = await get("/api/posts");
+  const topic = await get(`/api/posts/${posts.find(({ author }) => author.username === "kettle_kid").id}`);
+  const shown = [topic, ...topic.replies].flatMap(({ attachments }) => attachments ?? []);
+  assert.equal(shown.length, 1);
+  const bytes = new Uint8Array(await (await call(env, `/api/attachments/${shown[0].id}`)).arrayBuffer());
+  assert.deepEqual(Buffer.from(bytes), Buffer.from(pot));
 });
