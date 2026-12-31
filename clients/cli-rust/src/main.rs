@@ -869,6 +869,25 @@ impl Cli {
                 Ok(())
             }
             "terms" | "privacy" | "copyright" => self.open_page(&format!("/{}", command.words[0])),
+            "desk" if matches!(what, Some("settings" | "modules")) => {
+                self.show(
+                    &self
+                        .forum
+                        .get(&format!("/api/admin/{}", what.unwrap_or_default()))?,
+                );
+                Ok(())
+            }
+            "me" => match self.forum.session()?["user"]["username"].as_str() {
+                Some(name) => {
+                    say(&format!(
+                        "{}/join?ref={}",
+                        self.forum.site,
+                        values::encode(name)
+                    ));
+                    Ok(())
+                }
+                None => oops("sign in first: signin"),
+            },
             other => oops(format!(
                 "{other} is only in the Node version: pnpm add -g wempos-forum-cli"
             )),

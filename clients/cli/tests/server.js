@@ -24,7 +24,7 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { execFile } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -52,6 +52,8 @@ export async function startForum({ env = {} } = {}) {
     const parts = [];
     for await (const part of incoming) parts.push(part);
     seen.push({ method: incoming.method, path: incoming.url, headers: incoming.headers });
+    // The website's own files, which the Worker isn't asked for.
+    if (/^\/locales\/[\w-]+\.json$/.test(incoming.url)) return void outgoing.writeHead(200, { "Content-Type": "application/json" }).end(readFileSync(new URL(`../../../public${incoming.url}`, import.meta.url)));
     const background = [];
     const isRead = ["GET", "HEAD"].includes(incoming.method);
     const reply = await worker.fetch(new Request(`http://${incoming.headers.host}${incoming.url}`, {

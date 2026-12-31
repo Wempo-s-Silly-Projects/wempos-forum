@@ -59,7 +59,7 @@ post code <post:post> [number:int] | SELF GET /api/posts/{post} | a post's code 
 post edits <post:post> | GET /api/posts/{post}/edits | what a post said before
 post more <post:post> | GET /api/posts/{post}/suggested | posts like this one
 post tags <post:post> | GET /api/posts/{post}/tags | a post's tags
-post translate <post:post> <from> <to> | GET /api/posts/{post}/translation | a post in another language, like: es en
+post translate <post:post> [from] [to] | GET /api/posts/{post}/translation | a post in your language, or from one to another, like: es en
 showcase | GET /api/traditions/showcase | the show & tell gallery
 welcome hide | SELF GET /api/welcome | put it away
 welcome | GET /api/welcome | the welcome banner
@@ -216,6 +216,7 @@ me translate <on:on> | PUT /api/me/auto-translate | translate posts by themselve
 me translating | GET /api/me/auto-translate | whether that's on
 me rewind [year:int] | GET /api/me/rewind | your year on the forum
 me start | GET /api/me/tutorial | the getting started list
+me invite | SELF | a link to invite people with
 me export --out | SAVE /api/me/export | download everything the forum has about you
 me emoji | GET /api/emoji/mine | emoji you made
 me links | GET /api/sidebar-links | your menu links
@@ -409,10 +410,10 @@ fields | GET /api/user-fields | the about me questions
 desk texts | GET /api/admin/site-texts | your own wording
 desk texts set <locale> <key> <value> | PUT /api/admin/site-texts | change a text of the website
 desk texts clear <locale> <key> | DELETE /api/admin/site-texts?locale={locale}&key={key} | the normal text again
-desk settings | GET /api/admin/settings | every setting
+desk settings [find] --changed:yes | SELF GET /api/admin/settings | every setting, or the ones about something
 desk settings set <key> <value:json> | PUT /api/admin/settings | change one
 desk settings reset <key> | PUT /api/admin/settings {reset=true} | the normal value again
-desk modules | GET /api/admin/modules | every module
+desk modules [find] | SELF GET /api/admin/modules | every module, or the ones about something
 desk modules set <id> <enabled:on> | PUT /api/admin/modules | switch one on or off
 desk maintenance | GET /api/admin/maintenance | whether the forum is closed for maintenance
 desk maintenance set <enabled:on> | !PUT /api/admin/maintenance | close or open it

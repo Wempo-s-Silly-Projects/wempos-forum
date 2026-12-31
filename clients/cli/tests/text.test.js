@@ -27,7 +27,7 @@ import { stripVTControlCharacters } from "node:util";
 import { glance } from "../src/browse.js";
 import { Forum } from "../src/forum.js";
 import { quoteLine, sharePage } from "../src/pass-on.js";
-import { drawText, tint, wrap } from "../src/text.js";
+import { drawText, tint, fitLine, wrap } from "../src/text.js";
 
 const plain = (text, options) => drawText(text, options).map(stripVTControlCharacters);
 
@@ -140,4 +140,9 @@ test("a live connection that went silent is off, so the slow looks take over", a
   await new Promise((resolve) => { setTimeout(resolve, 300); });
   assert.ok(!live.isOn());
   live.stop();
+});
+
+test("a long line stays moved in", () => {
+  assert.deepEqual(fitLine("  one two three", 9), ["  one ", "  two ", "  three"]);
+  assert.deepEqual(fitLine("short", 9), ["short"]);
 });

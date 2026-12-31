@@ -23,6 +23,7 @@
 import { randomUUID } from "node:crypto";
 import { solve } from "./altcha.js";
 import { Oops } from "./oops.js";
+import { relativeTime } from "./show.js";
 import { makeWords } from "./words.js";
 
 /** What forums call the session cookie: 4.5.0 and up, everything before that, and Classic. */
@@ -67,7 +68,9 @@ function troubleIn({ status, body, retryAfter }, { say }) {
   const code = typeof body?.code === "string" && /^[a-z][a-z0-9_]*$/.test(body.code) ? body.code : null;
   const words = code ? say(`errors.${code.replace(/_([a-z0-9])/g, (_, next) => next.toUpperCase())}`, plain) : plain;
   const details = [
-    body?.reason && `reason: ${body.reason}`, body?.expiresAt && `until: ${body.expiresAt}`, body?.caseId && `case: ${body.caseId}`,
+    body?.reason && `reason: ${body.reason}`, body?.caseId && `case: ${body.caseId}`,
+    body?.banned && (typeof body.expiresAt === "number" ? `you're back ${relativeTime(body.expiresAt, Math.floor(Date.now() / 1000))}` : "no end date is set"),
+    body?.banned && "ask them to lift it: appeal <your name>",
     status === 429 && retryAfter && `try again in ${retryAfter} seconds`,
   ].filter(Boolean);
   return [words, ...details].join("\n");

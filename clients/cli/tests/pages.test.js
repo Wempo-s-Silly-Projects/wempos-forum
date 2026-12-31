@@ -21,10 +21,13 @@
 // The answers that get a page of their own, like a profile: Node only.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { modelLanguage as siteLanguage } from "../../../public/js/shared/translate-languages.js";
 import { BOARDS, betterBoard } from "../src/boards.js";
 import { SOCIALS, badgeFor } from "../src/pages.js";
 import { sanitizeImage } from "../src/pictures.js";
+import { languageOf, modelLanguage } from "../src/translate.js";
 import { drawText, wrap } from "../src/text.js";
 import { relativeTime } from "../src/show.js";
 import { BOARDS as SITE_BOARDS } from "../../../public/js/shared/boards.js";
@@ -186,4 +189,66 @@ test("a link to this forum opens it here", async (t) => {
   assert.match(await ok("terms"), /terms/i);
   assert.match(await ok("source"), /https:\/\/github\.com\//);
   assert.match(await ok("feeds"), /\/feed\.xml/);
+});
+
+const asOwner = async (ok) => ok("signin", "Olu", { input: `${PASSWORD}\n${await totpNow(STAFF_KEY)}\n` });
+
+test("the settings say what they do", async (t) => {
+  const { ok } = await setup(t);
+  await asOwner(ok);
+  const all = await ok("desk", "settings");
+  assert.match(all, /\n {2}on +polls +\S/);
+  assert.doesNotMatch(all, /modules\./, "no names of texts");
+  const found = await ok("desk", "settings", "welcome banner");
+  assert.ok(found.split("\n").length < all.split("\n").length && found.includes("welcome"));
+  assert.match(await ok("desk", "settings", "set", "wall", "false"), /^off +wall +/);
+  assert.match(await ok("desk", "settings", "--changed"), /off +wall/);
+  assert.doesNotMatch(await ok("desk", "settings", "--changed"), /polls/);
+  assert.match(await ok("desk", "modules", "set", "wall", "on"), /^on +wall +/);
+  assert.match(await ok("desk", "modules", "wall"), /on +wall/);
+  assert.match(await ok("desk", "settings", "no such thing at all"), /nothing matches that/);
+});
+
+test("invites, the owner's chair and a member's own link", async (t) => {
+  const { ok, forum, site, signIn } = await setup(t);
+  await signIn("Ann");
+  assert.equal((await ok("me", "invite")).trim(), `${site}/join?ref=Ann`);
+  assert.match(await ok("upgrade", "status"), /old account\. move it before .*: upgrade|up to date/);
+  await ok("signout");
+  for (const id of ["invite-codes", "community-import"]) await forum.owner("admin/modules", "PUT", { id, enabled: true });
+  await asOwner(ok);
+  assert.match(await ok("desk", "invites", "new", "--uses", "2"), new RegExp(`${site}/signin\\?invite=\\S+`));
+  assert.match(await ok("owner"), /nobody's handing the forum over right now/);
+  assert.match(await ok("import"), /nothing's being brought in right now/);
+  assert.match(await ok("member", "Bob"), /staff: desk member Bob/);
+});
+
+test("languages are told apart like on the website", () => {
+  const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+  const rules = (path) => read(path).split("// Shorter texts are guesses.")[1].split("\nlet profiles = null;")[0].trimEnd();
+  assert.equal(rules("../src/translate.js"), rules("../../../public/js/read/lang-detect.js"), "copy the rules of public/js/read/lang-detect.js to clients/cli/src/translate.js");
+  for (const file of ["data", "expressions"]) {
+    const hash = createHash("sha384").update(read(`../src/vendor/franc-min/${file}.js`)).digest("base64");
+    assert.ok(read("../../../public/index.html").includes(`franc-min@6.2.0/${file}.js": "sha384-${hash}"`), `${file}.js is the website's`);
+  }
+  for (const tag of ["pt-BR", "zh-Hant", "nb", "iw", "es"]) assert.equal(modelLanguage(tag), siteLanguage(tag));
+});
+
+test("a post in another language is translated, and says so", async (t) => {
+  const spanish = "hola a todos, quiero saber cómo puedo cambiar la foto de mi perfil en este foro, gracias por la ayuda";
+  assert.equal(await languageOf(spanish), "es");
+  assert.equal(await languageOf("hi"), null);
+  const { ok, forum, seen, signIn } = await setup(t, { env: { AI: { run: async () => ({ translated_text: "hi everyone, how do I change my picture" }) } } });
+  await forum.owner("admin/modules", "PUT", { id: "translate", enabled: true });
+  forum.post(20, 4, { body: spanish });
+  await signIn("Ann");
+  const shown = await ok("post", "20");
+  assert.match(shown, /hi everyone, how do I change my picture/);
+  assert.match(shown, /translated by AI from Spanish · the original: post 20 --original/);
+  assert.match(await ok("post", "20", "--original"), /hola a todos/);
+  assert.match(await ok("post", "translate", "20"), /hi everyone/);
+  await ok("me", "translate", "off");
+  const asked = seen.length;
+  assert.match(await ok("post", "20"), /hola a todos/);
+  assert.ok(!seen.slice(asked).some(({ path }) => path.includes("translation")));
 });

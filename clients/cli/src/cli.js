@@ -35,13 +35,14 @@ import { Forum, NO_ADDRESS, siteOrigin } from "./forum.js";
 import { dropForum, keepForums, keepSession, readForums, readKept, recall, remember } from "./keep.js";
 import { RECHECK_MS, askVisible, changeOffline, forgetOffline, readOffline, stillVisible, withPost, withoutAuthor } from "./offline.js";
 import { Oops } from "./oops.js";
-import { aboveList, boards, desk, fuller, hideBanner, markFound, pageOf } from "./pages.js";
+import { aboveList, boards, desk, fuller, hideBanner, markFound, pageOf, switches } from "./pages.js";
 import { quoteLine, sharePage } from "./pass-on.js";
 import { sanitizeImage } from "./pictures.js";
 import { makeShow, relativeTime, safeJson } from "./show.js";
 import { parseBlocks } from "./markdown-core.js";
 import { checklistMarks, tick } from "./markup.js";
-import { bold, cleanText } from "./text.js";
+import { bold, cleanText, fitLine } from "./text.js";
+import { languageOf, modelLanguage } from "./translate.js";
 import { buildRequest, readPost, readValue } from "./values.js";
 import { cameWith, missingSince, readVersions } from "./versions.js";
 import { makeWords, pickLocale, usedTexts } from "./words.js";
@@ -75,13 +76,13 @@ const nowSeconds = () => Math.floor(Date.now() / 1000);
 
 /** Takes the options every command has out of what was typed. */
 export function globalOptions(typed) {
-  const found = { json: false, yes: false, spoilers: false, exact: false, help: false, version: false, site: undefined };
+  const found = { json: false, yes: false, spoilers: false, exact: false, original: false, help: false, version: false, site: undefined };
   const rest = [];
   const short = { "-y": "yes", "-h": "help" };
   for (let index = 0; index < typed.length; index += 1) {
     const word = typed[index];
     if (word === "--") return { ...found, rest: [...rest, ...typed.slice(index)] };
-    const name = short[word] ?? (/^--(?:json|yes|spoilers|exact|help|version)$/.test(word) ? word.slice(2) : null);
+    const name = short[word] ?? (/^--(?:json|yes|spoilers|exact|original|help|version)$/.test(word) ? word.slice(2) : null);
     if (name) found[name] = true;
     else if (word === "--site") { index += 1; found.site = typed[index]; } else if (word.startsWith("--site=")) found.site = word.slice(7);
     else rest.push(word);
@@ -113,11 +114,11 @@ function openPage(site, path) {
 }
 
 export class Cli {
-  constructor({ site, json = false, yes = false, spoilers = false, exact = false }) {
+  constructor({ site, json = false, yes = false, spoilers = false, exact = false, original = false }) {
     this.catalogue = readCatalogue();
     this.versions = readVersions();
     this.site = site;
-    this.options = { json, yes, spoilers, exact };
+    this.options = { json, yes, spoilers, exact, original };
     this.forum = new Forum(site, { kept: readKept()[site], keep: (change) => keepSession(site, change), version });
   }
 
@@ -169,6 +170,11 @@ export class Cli {
   }
 
   say(text) { say(text); }
+  /** Lines of text, moved in the whole way when one is too long for the screen. */
+  #sayLines(lines) {
+    const { isTTY, columns } = process.stdout;
+    return say((isTTY && columns ? lines.flatMap((line) => line.split("\n")).flatMap((line) => fitLine(line, columns)) : lines).join("\n"));
+  }
   get #looks() { return Boolean(process.stdout.isTTY) && !process.env.NO_COLOR; }
   bold(text) { return this.#looks ? bold(text) : text; }
   get words() { return this.forum.words; }
@@ -210,7 +216,7 @@ export class Cli {
   async #proofread(text) {
     if (typeof text !== "string") return text;
     if (text.length > longestText() && this.has("GET", "/api/site")) {
-      const { user } = await this.#session();
+      const { user } = await this.session();
       const most = longestText(user?.role);
       if (text.length > most) throw new Oops(`that's ${text.length} letters, and ${most} is the most.`);
     }
@@ -281,7 +287,7 @@ export class Cli {
   }
 
   show(value, starter) {
-    return say(this.options.json ? safeJson(value) : this.lines(value, starter).join("\n"));
+    return this.options.json ? say(safeJson(value)) : this.#sayLines(this.lines(value, starter));
   }
 
   /** An answer as lines. `starter` is the id of who began the post it's under. */
@@ -295,15 +301,15 @@ export class Cli {
   /** An answer the way the website's page has it. `wanted` is what was asked for. */
   async #showPage(command, wanted, answer) {
     if (this.options.json) return this.show(answer);
-    const page = await pageOf(this, command, answer);
+    const page = await pageOf(this, command, answer, wanted);
     const lines = page ?? this.lines(await fuller(this, command, wanted, answer));
     const all = [...await aboveList(this, command, wanted), ...(this.#looks ? markFound(command, wanted, lines) : lines)];
-    return say(all.join("\n"));
+    return this.#sayLines(all);
   }
 
-  async #session() {
-    this.session ??= await this.forum.session();
-    return this.session;
+  async session() {
+    this.who ??= await this.forum.session();
+    return this.who;
   }
 
   /** What readValue() needs from the outside. */
@@ -326,7 +332,7 @@ export class Cli {
     for (const { field, type, value, isAlways } of command.fixed) {
       if (type === "secret") fixed[field] = await askSecret(ASKED_FOR[field] ?? `${field}:`, { isTwice: field === "newPassword" });
       else if (type === "code") {
-        const { user } = await this.#session();
+        const { user } = await this.session();
         if (user && !user.totpEnabled && !isAlways) continue;
         const code = (await askLine(user ? "the code from your authenticator app:" : "the code from your authenticator app (just enter if you don't have one):")).trim();
         if (code) fixed[field] = code;
@@ -432,6 +438,14 @@ export class Cli {
     return kind ? [command, decodeURIComponent(name)] : [command];
   }
 
+  async #invite() {
+    const { user } = await this.session();
+    if (!user) throw new Oops("sign in first: signin");
+    const link = `${this.site}/join?ref=${encodeURIComponent(user.username)}`;
+    say(link);
+    copy(link);
+  }
+
   /** A box in your own post, ticked or not, like a click on the website. */
   async #tick({ post, box }) {
     const id = readPost(post, this.site);
@@ -510,6 +524,11 @@ export class Cli {
     if (COMPOSED.has(`${command.method} ${command.path}`) && values.body !== undefined) values.body = await this.#proofread(values.body);
     if (command.method === "POST" && command.path === "/api/posts" && values.body) await this.#pickBoard(values);
     this.#cleanPictures(values, command);
+    if (command.path.endsWith("/translation")) {
+      values.from ??= modelLanguage(await languageOf((await this.get(`/api/posts/${values.post}`)).body) ?? "");
+      values.to ??= modelLanguage(this.words.code);
+      if (!values.from) throw new Oops(`can't tell which language that is. say it yourself, like: post translate ${values.post} es ${values.to}`);
+    }
     // The owner may have picked another view for the front page.
     if (command.words[0] === "feed" && !Object.keys(values).length && (await homeViews(this)).home === "new") values.new = "new";
     if (command.asksFirst && !this.options.yes && !(await askSure(`${command.help}. sure?`))) return whisper("okay, nothing happened.");
@@ -540,7 +559,7 @@ export class Cli {
   async #self(command, raw) {
     const [name, what] = command.words;
     const does = {
-      home: () => home(this), boards: () => boards(this), desk: () => desk(this), feeds: () => say(["/feed.xml", ...Object.keys(BOARDS).map((slug) => `/c/${slug}/feed.xml`)].map((path) => this.site + path).join("\n")),
+      home: () => home(this), boards: () => boards(this), desk: () => (what ? switches(this, what, raw) : desk(this)), me: () => this.#invite(), feeds: () => say(["/feed.xml", ...Object.keys(BOARDS).map((slug) => `/c/${slug}/feed.xml`)].map((path) => this.site + path).join("\n")),
       banner: () => hideBanner(this, name), welcome: () => hideBanner(this, name), post: () => (what === "tick" ? this.#tick(raw) : this.#code(raw)),
       terms: () => this.#legal(name), privacy: () => this.#legal(name), copyright: () => this.#legal(name), source: () => this.#source(), tips: () => tips(this, what), tour: () => tour(this), searches: () => searchesCommand(this, what), mention: () => mention(this, raw.name),
       emoji: () => emoji(this, what, raw.words ?? raw.group ?? raw.tone), language: () => language(this, raw.code), update: () => update(this, version),
@@ -640,7 +659,7 @@ export class Cli {
     }
     const hidden = this.catalogue.commands.length - here.length;
     if (hidden) say(`\nthis forum runs ${this.#knownVersion}, so ${hidden} newer commands aren't here.`);
-    say("\nwith every command: --json (the raw answer), --yes (don't ask if I'm sure), --spoilers (show them), --exact (whole dates), --site <address>");
+    say("\nwith every command: --json (the raw answer), --yes (don't ask if I'm sure), --spoilers (show them), --exact (whole dates), --original (not translated), --site <address>");
   }
 
   async #api({ method, path, body }) {

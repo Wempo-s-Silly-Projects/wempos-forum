@@ -30,7 +30,7 @@ use serde_json::{Map, Value};
 
 const LOCALES: &str = include_str!("../../cli/src/locales.js");
 /// The texts this program uses; the rest of the file isn't kept.
-const USED: [&str; 17] = [
+const USED: [&str; 18] = [
     "errors.",
     "counts.",
     "glance.",
@@ -41,6 +41,7 @@ const USED: [&str; 17] = [
     "capsGuard.",
     "api.",
     "feed.view",
+    "autoTranslate.",
     "profile.",
     "tutorial.",
     "solved.",

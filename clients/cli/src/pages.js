@@ -25,6 +25,7 @@ import { aboutBoard, BOARDS } from "./boards.js";
 import { recall, remember } from "./keep.js";
 import { Oops } from "./oops.js";
 import { cleanText, highlight } from "./text.js";
+import { inYourLanguage, languageName } from "./translate.js";
 
 const MOST_RECENT = 5;
 const EXCERPT_CHARS = 120;
@@ -131,6 +132,8 @@ async function profile(cli, who) {
     ...(threads.length ? ["", cli.bold(words.say("profile.threadsTitle", "recent posts")), ...threads.slice(0, MOST_RECENT).map(line)] : []),
     "",
     `more: ${["summary", "about", "posts"].map((what) => `member ${what} ${cleanText(who.username)}`).join(" · ")} · wall ${cleanText(who.username)}`,
+    isMine && "yours: me edit · me invite · me export",
+    !isMine && ["owner", "admin"].includes((await cli.session())?.user?.role) && `staff: ${["desk member", "desk ban", "desk silence", "desk case new"].map((what) => `${what} ${cleanText(who.username)}`).join(" · ")}`,
   ].filter((part) => typeof part === "string");
 }
 
@@ -175,6 +178,39 @@ function gettingStarted({ words }, { steps, done, total }) {
 
 // --- posts
 
+// --- the owner's switches
+
+const shownValue = (value) => (typeof value === "boolean" ? (value ? "on" : "off") : cleanText(String(value)) || "(empty)");
+
+/** The settings or modules that `isWanted`, under their category, with the website's words for them. */
+async function settingLines(cli, { settings, modules, categories = [] }, isWanted, isFull = true) {
+  // These texts are only for this, so they aren't kept.
+  const texts = await orNull(cli.forum.texts(cli.words.code)) ?? {};
+  const said = (key, otherwise = "") => cleanText(texts[key] ?? otherwise);
+  const all = (settings ?? modules ?? []).map((row) => ({ ...row, key: row.key ?? row.id, value: row.kind || !modules ? row.value : row.enabled, locked: row.locked ?? row.readOnly, about: said(row.descriptionKey), label: said(row.labelKey) }));
+  const rows = all.filter(isWanted);
+  if (!rows.length) return [said("siteSettings.empty", "nothing matches that.")];
+  const width = Math.max(...rows.map(({ key }) => key.length));
+  const lineOf = (row) => [
+    `${shownValue(row.value).padEnd(4)} ${cleanText(row.key).padEnd(width)}  ${row.label}${row.changed ? " (changed)" : ""}${row.locked ? " (set on the server)" : ""}`,
+    ...(isFull ? [row.about, row.changed && `normally: ${shownValue(row.default)}`, row.choices?.length && `one of: ${row.choices.map(cleanText).join(", ")}`, row.deps?.length && `needs: ${row.deps.map(cleanText).join(", ")}`].filter(Boolean).map((line) => `     ${line}`) : []),
+  ];
+  if (!categories.length || rows.length === 1) return rows.flatMap(lineOf);
+  return categories.flatMap(({ id, labelKey }) => {
+    const here = rows.filter(({ category }) => category === id);
+    return here.length ? ["", cli.bold(said(labelKey, id)), ...here.flatMap(lineOf).map((line) => `  ${line}`)] : [];
+  }).slice(1);
+}
+
+/** Every switch, or those with all of these words in them. */
+export async function switches(cli, what, { find = "", changed }) {
+  const answer = await cli.get(`/api/admin/${what}`);
+  if (cli.options.json) return cli.show(answer);
+  const wanted = find.toLowerCase().split(/\s+/).filter(Boolean);
+  const isWanted = (row) => (!changed || row.changed) && wanted.every((word) => `${row.label} ${row.about} ${row.key} ${row.category ?? ""}`.toLowerCase().includes(word));
+  return cli.say((await settingLines(cli, answer, isWanted, Boolean(find || changed))).join("\n"));
+}
+
 /** After it's up: where it is, or that an admin looks at it first. */
 async function created(cli, { id }) {
   const post = await orNull(cli.get(`/api/posts/${Number(id)}`));
@@ -185,6 +221,18 @@ async function created(cli, { id }) {
 const textPage = (body, about) => (cli, answer) => (body(answer) ? [...written(cli, body(answer)).map((line) => line.slice(2)), ...about(answer, cli)] : ["nothing's written here yet."]);
 const updated = (when, words) => (isDate(when) ? ["", `last changed ${day(when, words)}`] : []);
 
+const upgraded = ({ words }, { version, deadline }) => [version === 1 ? `yours is an old account. move it${isDate(deadline * 1000) ? ` before ${day(deadline * 1000, words)}` : ""}: upgrade` : "yours is up to date."];
+
+/** A new invite code, and the link that has it filled in. */
+const invited = (cli, { code, uses, expiresAt }) => [
+  `your code: ${cleanText(code)}`, `or as a link: ${cli.site}/signin?invite=${encodeURIComponent(code)}`,
+  `it works for ${Number(uses)} ${Number(uses) === 1 ? "person" : "people"}${isDate(expiresAt * 1000) ? `, until ${day(expiresAt * 1000, cli.words)}` : ""}. this is the only time you see it.`,
+];
+
+const offered = ({ words }, { offer }) => [offer
+  ? `${cleanText(offer.from.username)} wants to hand this forum to ${cleanText(offer.to.username)}, until ${day(offer.expiresAt, words)}. take it: owner accept, or call it off: owner cancel`
+  : "nobody's handing the forum over right now."];
+
 /** What an answer looks like when it has a page of its own: lines, by "METHOD path". */
 const PAGES = {
   "GET /api/users/{name}": (cli, who) => profile(cli, who),
@@ -192,6 +240,13 @@ const PAGES = {
   "GET /api/me/security": security,
   "GET /api/me/tutorial": (cli, answer) => (Array.isArray(answer.steps) ? gettingStarted(cli, answer) : null),
   "POST /api/posts": (cli, answer) => (answer?.id && !answer.body ? created(cli, answer) : null),
+  "GET /api/me/accounts-v2": upgraded,
+  "POST /api/admin/invite-codes": invited,
+  "GET /api/ownership": offered,
+  "GET /api/admin/import/status": (_cli, { job }) => (job ? null : ["nothing's being brought in right now."]),
+  "GET /api/posts/{post}/translation": (cli, { translation }) => (translation ? [...written(cli, translation.body).map((line) => line.slice(2)), "", `translated by AI from ${languageName(translation.from, cli.words)}`] : ["there's no translation of that."]),
+  "PUT /api/admin/settings": (cli, answer, { key }) => settingLines(cli, answer, ({ key: one }) => one === key),
+  "PUT /api/admin/modules": (cli, answer, { id }) => settingLines(cli, answer, ({ key }) => key === id),
   "GET /api/banner": (_cli, answer) => (answer.banner ? null : ["nothing's on top right now."]),
   "GET /api/welcome": (cli, { banner }) => [banner ? welcomeText(cli, banner) : "no welcome banner for you."],
   "GET /api/rules": textPage(({ rules }) => rules, ({ updatedAt }, { words }) => updated(updatedAt, words)),
@@ -202,7 +257,7 @@ const PAGES = {
 };
 
 /** The lines of an answer with a page of its own, or null. */
-export const pageOf = async (cli, command, answer) => (answer && typeof answer === "object" ? await PAGES[`${command.method} ${command.path}`]?.(cli, answer) : null) ?? null;
+export const pageOf = async (cli, command, answer, values = {}) => (answer && typeof answer === "object" ? await PAGES[`${command.method} ${command.path}`]?.(cli, answer, values) : null) ?? null;
 
 /** Lines that go above a list: what the board is for, and its gallery. */
 export async function aboveList(cli, command, { board, before }) {
@@ -218,7 +273,7 @@ async function listed(cli, posts, values) {
   const ids = posts.map(({ id }) => id).filter(Number.isSafeInteger);
   const isAsked = ids.length > 0 && cli.has("GET", "/api/solved") && await isOn(cli, SOLVED);
   const { solved = [] } = (isAsked && await orNull(cli.get(`/api/solved?posts=${ids.join(",")}`))) || {};
-  return posts.map((post, index) => ({ ...post, ...(isRanked && { rank: index + 1 }), ...(solved.includes(post.id) && { solved: true }) }));
+  return (await inYourLanguage(cli, posts)).map((post, index) => ({ ...post, ...(isRanked && { rank: index + 1 }), ...(solved.includes(post.id) && { solved: true }) }));
 }
 
 /** An open post with its tags and its answer, and a mark at what's new since you last had it open here. */
@@ -236,9 +291,10 @@ async function opened(cli, post) {
   const kept = Object.entries({ ...seen, [post.id]: { id: newest, at: Date.now() } }).sort(([, a], [, b]) => b.at - a.at).slice(0, MOST_THREADS);
   remember({ seen: Object.fromEntries(kept) }, cli.site, who);
   const firstNew = last === undefined ? undefined : replies.find(({ id }) => id > last)?.id;
+  const [own, ...others] = await inYourLanguage(cli, [post, ...replies]);
   return {
-    ...post, ...(tags?.tags?.length && { tags: tags.tags }), ...(solved?.solved && { solved: true }),
-    replies: replies.map((reply) => ({ ...reply, ...(reply.id === solved?.answerId && { isAnswer: true }), ...(reply.id === firstNew && { isFirstNew: true }) })),
+    ...own, ...(tags?.tags?.length && { tags: tags.tags }), ...(solved?.solved && { solved: true }),
+    replies: others.map((reply) => ({ ...reply, ...(reply.id === solved?.answerId && { isAnswer: true }), ...(reply.id === firstNew && { isFirstNew: true }) })),
   };
 }
 

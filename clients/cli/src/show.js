@@ -130,6 +130,7 @@ export function makeShow({ now, spoilers = false, looks = false, me, words = ENG
       ...(isObject(value.notice) ? [`  notice: ${text(value.notice.text ?? spaced(value.notice.type.replaceAll("_", " ")))}`] : []),
       ...indented(isListed && isLong ? folded(lines, text(value.id)) : lines),
       ...(value.tags?.length && isObject(value.tags[0]) ? [`  tags: ${value.tags.map(({ slug }) => `#${text(slug)}`).join(" ")}`] : []),
+      ...(value.translatedFrom ? [dim(`  ${text(words.say("autoTranslate.translatedByAi", "translated by AI from {language}", { language: value.translatedFrom }))} · the original: post ${text(value.id)} --original`)] : []),
       ...(value.featuredLink ? [`  link: ${text(value.featuredLink)}`] : []),
       ...indented((value.attachments ?? []).map((one) => `[picture ${text(one.id ?? one.url ?? "")}]${one.awaiting ? ` ${say("imageAwaitingReview", "image awaiting review")}` : ""}`)),
       ...(isObject(value.poll) ? indented(poll(value.poll)) : []),

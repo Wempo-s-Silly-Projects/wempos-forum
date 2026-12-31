@@ -34,7 +34,7 @@ import * as site from "../../../public/js/members/newcomer.js";
 import * as caps from "../../../public/js/write/caps.js";
 import { matchLocale as siteLocale } from "../../../public/js/core/i18n.js";
 import { bestMatches } from "../../../public/js/write/mentions.js";
-import { computer, program, setup } from "./server.js";
+import { PASSWORD, computer, program, setup } from "./server.js";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -251,4 +251,13 @@ test("update says when there's something newer", { skip: Boolean(program) && "on
   assert.match((await run(["update"], { env })).out, /the newest one/);
   version = "";
   assert.match((await run(["update"], { env })).out, /nothing newer to get/);
+});
+
+test("a ban says why, until when, and how to appeal", async (t) => {
+  const { run } = await setup(t);
+  const { code, trouble } = await run(["signin", "Ban"], { input: `${PASSWORD}\n` });
+  assert.equal(code, 1);
+  assert.match(trouble, /reason: x\n/);
+  assert.match(trouble, /(?:you're back in \d+\w+|no end date)/);
+  assert.match(trouble, /appeal <your name>/);
 });

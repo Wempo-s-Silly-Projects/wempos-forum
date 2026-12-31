@@ -38,6 +38,8 @@ use wempos_forum_core::server::{
 use wempos_forum_core::ForumError;
 
 use crate::commands::{oops, Fine, Oops};
+use crate::now;
+use crate::show::relative_time;
 use crate::values::{Body, Request};
 use crate::words::Words;
 
@@ -209,14 +211,19 @@ impl Reply {
         };
         // The reader's own words for it, by its code.
         let mut lines = vec![words.say(&error_key(&said("code")), &plain, &[])];
-        for (key, name) in [
-            ("reason", "reason"),
-            ("expiresAt", "until"),
-            ("caseId", "case"),
-        ] {
+        for (key, name) in [("reason", "reason"), ("caseId", "case")] {
             if !said(key).is_empty() {
                 lines.push(format!("{name}: {}", said(key)));
             }
+        }
+        if self.body["banned"] == true {
+            let until = &self.body["expiresAt"];
+            lines.push(if until.is_i64() {
+                format!("you're back {}", relative_time(until, now(), words, false))
+            } else {
+                "no end date is set".into()
+            });
+            lines.push("ask them to lift it: appeal <your name>".into());
         }
         if self.status == 429 && !self.header("Retry-After").is_empty() {
             lines.push(format!(

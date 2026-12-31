@@ -433,3 +433,12 @@ path = ["clients/**/Cargo.toml", "clients/Cargo.toml", "clients/Cargo.lock", "cl
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 ItsWempo"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# franc-min 6.2.0 (https://github.com/wooorm/franc), the same files the website
+# loads from jsDelivr, for telling which language a post is in. Kept as they are
+# (their hashes are tested) in the command line version, which has no import map.
+[[annotations]]
+path = "clients/cli/src/vendor/franc-min/**"
+precedence = "override"
+SPDX-FileCopyrightText = ["2014 Titus Wormer", "2008 Kent S Johnson", "2006 Jacob R Rideout", "2004 Maciej Ceglowski"]
+SPDX-License-Identifier = "MIT"

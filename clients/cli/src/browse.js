@@ -26,7 +26,9 @@ import { homeViews, rememberSearch, searches, todaysCard } from "./extras.js";
 import { readOffline } from "./offline.js";
 import { Oops } from "./oops.js";
 import { relativeTime } from "./show.js";
-import { cleanText, dim, wrap } from "./text.js";
+import { fuller } from "./pages.js";
+import { cleanText, dim, fitLine, wrap } from "./text.js";
+import { inYourLanguage } from "./translate.js";
 import { playToy } from "./toy.js";
 
 const { stdin, stdout } = process;
@@ -108,7 +110,7 @@ export async function browse(cli) {
 
   const size = () => ({ width: Math.max(20, stdout.columns ?? 80), height: Math.max(6, stdout.rows ?? 24) });
   const roomFor = () => size().height - 3;
-  const fit = (lines) => lines.flatMap((line) => line.split("\n")).flatMap((line) => wrap(line, size().width));
+  const fit = (lines) => lines.flatMap((line) => line.split("\n")).flatMap((line) => fitLine(line, size().width));
   const shownReplies = ({ open, word }) => (word ? open.replies.filter(({ body, author }) => `${author?.username} ${body}`.toLowerCase().includes(word)) : open.replies);
   const items = () => (view.open ? [view.open, ...shownReplies(view)] : view.posts);
 
@@ -149,8 +151,10 @@ export async function browse(cli) {
     stdout.write(`\u001b[2J\u001b[H\u001b[1m${wrap(view.title, width)[0]}\u001b[0m\r\n${[...shown, ...Array(room - shown.length).fill("")].join("\r\n")}\r\n\u001b[2m${foot}\u001b[0m`);
   }
 
+  /** A list with what goes with it: translations, answers, places. */
+  const inFull = (path, body) => fuller(cli, { method: "GET", path: "/api/posts" }, Object.fromEntries(new URL(path, cli.site).searchParams), body);
   async function loadList(title, path) {
-    const body = await get(path);
+    const body = await inFull(path, await get(path));
     before = [];
     view = { title, posts: body.posts ?? body.bookmarks ?? [], next: body.nextBefore, path, at: 0, top: 0, open: null };
     live.watch(0);
@@ -160,7 +164,8 @@ export async function browse(cli) {
   const loadView = (name) => loadList(cleanText(cli.words.say(VIEWS[name].key, VIEWS[name].name)), VIEWS[name].path);
   async function loadMore() {
     if (!view.next) return;
-    const body = await get(`${view.path}${view.path.includes("?") ? "&" : "?"}before=${encodeURIComponent(view.next)}`);
+    const path = `${view.path}${view.path.includes("?") ? "&" : "?"}before=${encodeURIComponent(view.next)}`;
+    const body = await inFull(path, await get(path));
     view = { ...view, posts: [...view.posts, ...(body.posts ?? body.bookmarks ?? [])], next: body.nextBefore };
   }
   const newest = (replies) => Math.max(0, ...replies.map(({ id }) => id));
@@ -173,20 +178,25 @@ export async function browse(cli) {
     });
     if (kept) message = `no line right now. this is how it was ${relativeTime(kept.savedAt / 1000, Math.floor(Date.now() / 1000))}.`;
     else cli.keep({ method: "GET", path: "/api/posts/{post}" }, {}, open);
+    const full = kept ? open : await fuller(cli, { method: "GET", path: "/api/posts/{post}" }, {}, open);
     const from = view;
     before = [...before, from];
-    view = { title: `#${cleanText(open.id)}${open.board ? ` in ${cleanText(open.board)}` : ""}`, open: { ...open, replies: open.replies ?? [] }, at: 0, top: 0, seen: newest(open.replies ?? []) };
+    view = { title: `#${cleanText(open.id)}${open.board ? ` in ${cleanText(open.board)}` : ""}`, open: { ...full, replies: full.replies ?? [] }, at: 0, top: 0, seen: newest(open.replies ?? []) };
     live.watch(open.id);
   }
   /** The open post again. What's marked stays marked. */
   async function refresh({ isAsked = false } = {}) {
     const { id } = view.open;
-    const open = await get(`/api/posts/${id}`);
+    const now = await get(`/api/posts/${id}`);
+    const [own, ...others] = await inYourLanguage(cli, [now, ...now.replies ?? []]);
     if (view.open?.id !== id) return;
+    // Its tags and its answer are from when it was opened.
+    const answer = view.open.replies.find(({ isAnswer }) => isAnswer)?.id;
+    const open = { ...own, tags: view.open.tags, solved: view.open.solved, replies: others.map((reply) => (reply.id === answer ? { ...reply, isAnswer: true } : reply)) };
     const marks = items()[view.at]?.id;
     const old = newest(view.open.replies);
-    const fresh = (open.replies ?? []).filter((reply) => reply.id > old).length;
-    view = { ...view, open: { ...open, replies: open.replies ?? [] }, seen: isAsked ? old : view.seen };
+    const fresh = open.replies.filter((reply) => reply.id > old).length;
+    view = { ...view, open, seen: isAsked ? old : view.seen };
     view.at = Math.max(0, items().findIndex((one) => one.id === marks));
     if (fresh || isAsked) message = fresh ? `${fresh} new ${fresh === 1 ? "reply" : "replies"}, G for the last one` : "no new replies.";
   }

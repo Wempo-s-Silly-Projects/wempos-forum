@@ -37,7 +37,7 @@ const TEMPLATE = words(readFileSync(new URL("../worker.js", import.meta.url), "u
 test("every .js and .mjs file starts with the licence template", () => {
   const files = execFileSync("git", ["ls-files", "*.js", "*.mjs", "*.cjs"], { encoding: "utf8" })
     .split("\n")
-    .filter((file) => file && !file.startsWith("public/js/vendor/") && !file.endsWith(".cjs") && !THIRD_PARTY.includes(file));
+    .filter((file) => file && !file.startsWith("public/js/vendor/") && !file.startsWith("clients/cli/src/vendor/") && !file.endsWith(".cjs") && !THIRD_PARTY.includes(file));
   const missing = files.filter((file) => {
     const notice = words(readFileSync(file, "utf8"));
     return (alsoMpl(file) ? notice.replace("AGPL-3.0-or-later AND MPL-2.0", "AGPL-3.0-or-later") : notice) !== TEMPLATE;

@@ -198,3 +198,10 @@ export function wrap(line, width) {
   });
   return pieces;
 }
+
+/** `line` in pieces that fit `width`, all moved in as far as the first. */
+export function fitLine(line, width) {
+  const [moved] = /^ */.exec(line);
+  if (moved.length > width / 2) return wrap(line, width);
+  return wrap(line.slice(moved.length), width - moved.length).map((piece) => moved + piece);
+}

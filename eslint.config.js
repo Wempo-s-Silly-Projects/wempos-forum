@@ -30,6 +30,7 @@ import globals from 'globals';
 export default defineConfig([
   globalIgnores([
     'public/js/vendor/**',
+    'clients/cli/src/vendor/**',
     'public/translate/bergamot-translator.js', // Firefox's, kept as it is
     '.remember/**', // local session notes (git-ignored)
     'anubis/build/**',
