@@ -42,12 +42,17 @@
 //   deleted or hidden topics and posts -> unsupported, "hidden on old forum".
 //   pinned_at -> pinned topic start. closed or archived -> closed topic.
 //   reply_to_post_number -> replyToId.
+//   password_hash, in users or (since 2024) in user_passwords -> passwordHash;
+//     one that has expired opened nothing there either, so it stays behind.
+//     https://github.com/discourse/discourse/blob/main/app/models/user_password.rb
+//     (read 2026-12-31)
 //   upload://<base62> images -> ImportImage with url `backup-file:<path in
 //     the tar>`; the browser importer reads those bytes from the same file
 //     on a later pass. Images that aren't in the tar -> image_fetch_failed.
 import { Batcher, DEFAULT_BATCH_SIZE, HIDDEN_DETAIL, hiddenPartItems, imageType, MemberBook, TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer } from "./common.js";
 import { AddonMarks, hideMarked } from "./addon-marks.js";
 import { asPageShowed, convertDiscourseRaw } from "./discourse-markup.js";
+import { withPasswordHash } from "./password-schemes.js";
 import { copyRows } from "./pg-copy.js";
 import { ClosedBoards, needPermissionTables } from "./privacy.js";
 import { bytesToText } from "./sql-dump.js";
@@ -77,7 +82,8 @@ const COOK_RAW_HTML = 2;
 const WAITING_DETAIL = "waiting for approval on old forum";
 
 const PASS1 = new Map([
-  ["users", new Set(["id", "username", "name", "created_at"])],
+  ["users", new Set(["id", "username", "name", "created_at", "password_hash", "salt", "password_algorithm"])],
+  ["user_passwords", new Set(["user_id", "password_hash", "password_salt", "password_algorithm", "password_expired_at"])],
   ["categories", new Set(["id", "name", "parent_category_id", "read_restricted"])],
   ["topics", new Set(["id", "title", "slug", "category_id", "archetype", "visible", "deleted_at", "pinned_at", "closed", "archived", "external_id"])],
   ["uploads", new Set(["id", "url", "original_filename", "filesize", "extension", "sha1"])],
@@ -102,7 +108,7 @@ const PASS2 = new Map([
 
 function emptyCollected() {
   return {
-    users: new Map(), categories: new Map(), topics: new Map(), uploadsBySha1: new Map(), uploadsByPath: new Map(),
+    users: new Map(), passwords: new Map(), categories: new Map(), topics: new Map(), uploadsBySha1: new Map(), uploadsByPath: new Map(),
     postIds: new Map(), files: null, filesBySha1: new Map(), permalinks: [], waiting: [], loginRequired: false, hideBoxes: new Map(), hidesBoxes: false, footnotes: true, markedPosts: new Set(),
   };
 }
@@ -119,6 +125,10 @@ function n(v) {
 function bool(v) {
   return v === "t" || v === "true";
 }
+
+/** The settings of newer hashes stand beside them, "$pbkdf2-sha256$i=600000,l=32$";
+ *  the oldest rows have none. */
+const discoursePassword = (row, salt) => withPasswordHash(s(row.password_algorithm) + s(row.password_hash), "discourse", { salt: s(salt) });
 
 const PG_TIME = /^(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d:\d\d)(\.\d+)?(Z|[+-]\d\d(?::?\d\d)?)?$/;
 
@@ -182,7 +192,10 @@ function collect(c, table, row) {
     c.users.set(id, {
       sourceId: id, displayName: s(row.name).trim() || username, sourceUsername: username,
       ...(joinedAt > 0 ? { joinedAt } : {}), ...(n(id) <= 0 ? { isBot: true } : {}),
+      ...discoursePassword(row, row.salt),
     });
+  } else if (table === "user_passwords") {
+    if (s(row.password_expired_at) === "") c.passwords.set(s(row.user_id), discoursePassword(row, row.password_salt));
   } else if (table === "categories") {
     c.categories.set(s(row.id), {
       id: s(row.id), name: s(row.name), parentId: s(row.parent_category_id), restricted: bool(row.read_restricted),
@@ -483,7 +496,7 @@ export async function* readDiscourse(reopen, options = {}) {
   options.onAddons?.(null);
   const out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
   const members = new MemberBook();
-  for (const m of data.users.values()) members.add(m);
+  for (const m of data.users.values()) members.add({ ...m, ...data.passwords.get(m.sourceId) });
   const places = new Places(data.categories, data.loginRequired);
   places.all(out);
   for (const id of data.waiting) out.missing({ kind: "other", reason: "unsupported", sourceId: id, detail: WAITING_DETAIL });

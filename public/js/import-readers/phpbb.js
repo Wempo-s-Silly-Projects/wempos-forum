@@ -35,6 +35,7 @@
 //   topic_type 1-3 (sticky, announce, global) -> pinned topic start.
 //   topic_status 1, or its forum's forum_status 1 (locked) -> closed topic.
 //   post_username on an ANONYMOUS (user_id 1) post -> a guest member.
+//   user_password -> passwordHash (password-schemes.js).
 //   Unapproved / soft-deleted posts and topics -> missing, "hidden on old forum".
 //   Attachments -> images fetched from <oldSiteUrl>/download/file.php?id=N.
 import { isS9e, parseBbcode, parseS9e } from "./bbcode.js";
@@ -42,6 +43,7 @@ import { AddonMarks, hideMarked, saysHidden } from "./addon-marks.js";
 import { attachmentParts, Batcher, DEFAULT_BATCH_SIZE, guestId, HIDDEN_DETAIL, markupMissing, MemberBook, num, pickPrefix, siteBase, splitTable, str, TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer } from "./common.js";
 import { CustomCodes, withoutHidden } from "./hidden-text.js";
 import { decodeEntities, renderTree } from "./markup.js";
+import { withPasswordHash } from "./password-schemes.js";
 import {
   ClosedBoards, closedBoardItem, closedPostItem, listPrivateMessages, needPermissionTables, PHPBB_PERMISSION_TABLES, PhpbbGuest,
 } from "./privacy.js";
@@ -67,6 +69,15 @@ export function convertPhpbbText(text, bbcodeUid, codes = new CustomCodes(), cut
   return { ...renderTree(tree), hiddenParts: count, hiddenFiles: files };
 }
 
+/** user_pass_convert 1: a phpBB 2 member who never signed in to phpBB 3, whose
+ *  phpass is over the old md5 (read 2026-12-31:
+ *  https://github.com/phpbb/phpbb/blob/3.0.x/phpBB/includes/auth/auth_db.php). */
+function phpbbPassword(row) {
+  const hash = str(row.user_password);
+  const isOld = num(row.user_pass_convert) === 1 && /^\$[HP]\$/.test(hash);
+  return withPasswordHash(hash, "phpbb", isOld ? { scheme: "phpbb2-phpass" } : {});
+}
+
 /** 3.1+ has *_visibility, 3.0 has *_approved. */
 function hidden(row, kind) {
   const vis = row[`${kind}_visibility`];
@@ -81,7 +92,7 @@ function emptyCollected() {
 
 function collect(c, suffix, row, base) {
   if (suffix === "users") {
-    c.users.set(str(row.user_id), { name: decodeEntities(str(row.username)), joinedAt: num(row.user_regdate), type: num(row.user_type) });
+    c.users.set(str(row.user_id), { name: decodeEntities(str(row.username)), joinedAt: num(row.user_regdate), type: num(row.user_type), ...phpbbPassword(row) });
   } else if (suffix === "forums") {
     c.forums.set(str(row.forum_id), {
       id: str(row.forum_id), name: decodeEntities(str(row.forum_name)), parentId: str(row.parent_id), type: num(row.forum_type),
@@ -212,6 +223,7 @@ export async function* readPhpbb(reopen, options = {}) {
     members.add({
       sourceId: id, displayName: u.name, sourceUsername: u.name,
       ...(u.joinedAt > 0 ? { joinedAt: u.joinedAt } : {}), ...(u.type === USER_IGNORE ? { isBot: true } : {}),
+      ...(u.passwordHash ? { passwordHash: u.passwordHash } : {}),
     });
   }
   const places = new Places(data.forums, data.guest);
