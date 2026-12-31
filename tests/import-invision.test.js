@@ -330,7 +330,7 @@ test("Invision: the empty post keeps its place, and pages their length", async (
 });
 
 test("Invision: banned and waiting members don't sign in with their old password", async () => {
-  const cast = (people) => people.map(([name, more = {}], i) => ({ member_id: 50 + i, name, members_display_name: name, joined: 1, members_pass_hash: FAKE_BCRYPT, members_pass_salt: "", member_banned: 0, temp_ban: "0", member_group_id: 3, ...more }));
+  const cast = (people) => people.map(([name, more = {}], i) => ({ member_id: 50 + i, name, members_display_name: name, joined: 1, members_pass_hash: FAKE_BCRYPT, members_pass_salt: "", member_banned: 0, temp_ban: "0", member_group_id: 3, mgroup_others: "", ...more }));
   const start = (members) => [oldPost(1, 1, { new_topic: 1 }), ...members.map((m) => oldPost(m.member_id, 1, { author_id: m.member_id }))];
   const old = cast([
     ["ann"], ["banned", { member_banned: 1 }], ["suspended", { temp_ban: `${EARLIER - 99}:${LATER}:1:d` }], ["suspension ran out", { temp_ban: `1:${EARLIER}:1:d` }], ["waiting"], ["lost the password"],
