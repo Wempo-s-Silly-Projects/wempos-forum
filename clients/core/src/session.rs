@@ -29,6 +29,7 @@ use std::time::Duration;
 
 use reqwest::cookie::Jar;
 use reqwest::header::{HeaderValue, ACCEPT};
+use reqwest::multipart::Form;
 use reqwest::{Client, StatusCode, Url};
 use serde_json::{json, Value};
 
@@ -48,8 +49,19 @@ pub use account::SignIn;
 
 const TIMEOUT: Duration = Duration::from_secs(15);
 const PAGE_MAX: usize = 4 << 20;
+/// Three pictures over a slow line take a while.
+const UPLOAD_TIMEOUT: Duration = Duration::from_secs(180);
+/// Whoever stops typing for this long wants to see names.
+const PAUSE: Duration = Duration::from_millis(200);
 /// Uploads stop at 10 MiB.
 const PICTURE_MAX: usize = 16 << 20;
+
+/// What goes along with a request.
+pub(crate) enum Load {
+    Nothing,
+    Json(Value),
+    Form(Form),
+}
 
 pub struct ForumClient {
     origin: Url,
@@ -110,7 +122,8 @@ impl ForumClient {
         body: Option<Value>,
         altcha: Option<&str>,
     ) -> Result<(StatusCode, Value), ForumError> {
-        self.send_to(method, self.url(path)?, csrf, body, altcha, None)
+        let load = body.map_or(Load::Nothing, Load::Json);
+        self.send_to(method, self.url(path)?, csrf, load, altcha, None)
             .await
     }
 
@@ -119,7 +132,7 @@ impl ForumClient {
         method: reqwest::Method,
         url: Url,
         csrf: Option<&str>,
-        body: Option<Value>,
+        load: Load,
         altcha: Option<&str>,
         key: Option<&str>,
     ) -> Result<(StatusCode, Value), ForumError> {
@@ -153,9 +166,11 @@ impl ForumClient {
         if let Some(key) = key {
             request = request.header("Idempotency-Key", key);
         }
-        if let Some(payload) = body {
-            request = request.json(&payload);
-        }
+        request = match load {
+            Load::Nothing => request,
+            Load::Json(payload) => request.json(&payload),
+            Load::Form(form) => request.multipart(form).timeout(UPLOAD_TIMEOUT),
+        };
         let response = request.send().await.map_err(ForumError::from)?;
         let status = response.status();
         let text = response.text().await.map_err(ForumError::from)?;
@@ -295,10 +310,27 @@ impl ForumClient {
             }
             Ask::Bell => {
                 let mut body = self.get(self.url("/api/me/notifications")?).await?;
-                Answer::Bell(match body["notifications"].take() {
-                    Value::Array(items) => items,
-                    _ => vec![],
-                })
+                Answer::Bell(list(body["notifications"].take()))
+            }
+            Ask::Prepare { file, .. } => {
+                let file = file.clone();
+                // It keeps a processor busy, and others wait for this thread.
+                let ready = tokio::task::spawn_blocking(move || file.cleaned()).await;
+                let ready = ready.ok().flatten();
+                Answer::Prepared(ready.ok_or_else(|| ForumError::Json("not a picture".into()))?)
+            }
+            Ask::Gallery => {
+                let mut body = self.get(self.url("/api/gifs")?).await?;
+                Answer::Gallery(list(body["gifs"].take()))
+            }
+            Ask::Pause(_) => {
+                tokio::time::sleep(PAUSE).await;
+                Answer::Paused
+            }
+            Ask::Names { wanted, .. } => {
+                let mut url = self.url("/api/search")?;
+                url.query_pairs_mut().append_pair("q", wanted);
+                Answer::Names(list(self.get(url).await?["users"].take()))
             }
             Ask::Change(change) => Answer::Changed(self.change(change).await?),
             Ask::Suggested(id) => {
@@ -328,7 +360,7 @@ impl ForumClient {
 
     async fn get(&self, url: Url) -> Result<Value, ForumError> {
         let (status, body) = self
-            .send_to(reqwest::Method::GET, url, None, None, None, None)
+            .send_to(reqwest::Method::GET, url, None, Load::Nothing, None, None)
             .await?;
         if !status.is_success() {
             return Err(ForumError::Http(status.as_u16(), session_message(&body)));
@@ -397,6 +429,13 @@ impl ForumClient {
             return Err(ForumError::Http(status.as_u16(), session_message(&body)));
         }
         Ok(())
+    }
+}
+
+fn list(value: Value) -> Vec<Value> {
+    match value {
+        Value::Array(items) => items,
+        _ => vec![],
     }
 }
 

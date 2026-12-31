@@ -177,6 +177,17 @@
 .format-help { display: flex; flex-direction: column; gap: 0.3rem; padding: 0.6rem 0.8rem; background: var(--soft-green); border: 1.5px solid var(--quiet-line); border-radius: 0.45rem 0.65rem 0.4rem 0.55rem; color: var(--green-ink); line-height: 1.45; }
 .format-line { display: flex; align-items: center; gap: 0.75rem; }
 .format-typed { width: 8.5rem; font-family: monospace; font-size: 0.9rem; }
+.names { display: flex; flex-direction: column; padding: 0.35rem; background: var(--field); border: 1.5px solid var(--quiet-line); border-radius: 0.45rem 0.65rem 0.4rem 0.55rem; }
+.thumbs { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.6rem; }
+.thumb { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; }
+.thumb-button { width: 6rem; height: 6rem; border-radius: 0.5rem; }
+.thumb-button:focus-visible { outline: 3px solid var(--focus); }
+.thumb-picture { width: 6rem; height: 6rem; border: 2px solid var(--line); border-radius: 0.5rem; background: var(--paper); }
+.gif { width: 6.4rem; height: 6.4rem; border: 3px solid var(--line); border-radius: 0.6rem; background: var(--paper); }
+.gif-picked { border: 3px solid var(--green); }
+.gif:focus-visible { outline: 3px solid var(--focus); }
+.gif-picture { width: 6rem; height: 6rem; border-radius: 0.4rem; }
+.gif-check { position: absolute; top: 0.25rem; right: 0.25rem; }
 .write-box { justify-content: flex-start; min-height: 7rem; }
 .too-long { color: var(--error-ink); font-weight: 700; }
 .answering { display: flex; align-items: center; gap: 0.5rem; }
@@ -194,6 +205,8 @@
 .found-title { color: var(--link); font-weight: 700; }
 .forums { display: flex; flex-direction: column; gap: 1rem; }
 .forums-wide { width: 30rem; }
+.writer { width: 44rem; }
+.writer-panel { max-width: 48rem; overflow-y: auto; }
 .forum-row { display: flex; align-items: center; gap: 0.5rem; }
 .forum-about { font-size: 0.85rem; font-weight: 400; }
 .key { padding: 0 0.5rem; background: var(--field); border: 2px solid var(--ink); border-radius: 0.35rem; box-shadow: 1px 2px 0 var(--shadow); font-size: 0.85rem; font-weight: 700; }

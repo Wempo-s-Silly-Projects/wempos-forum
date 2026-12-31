@@ -18,9 +18,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
+import android.app.Activity
 import android.app.Application
+import android.content.ClipData
+import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
@@ -28,6 +33,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -42,6 +48,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.wemposforum.app.ForumActivity
 import com.wemposforum.shell.Vault
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.security.Security
 import org.junit.Assume.assumeTrue
@@ -50,11 +58,12 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
  * The whole app against a real forum on this computer, with a member named TEST_MEMBER who has the password below and
- * no second step: TEST_FORUM=http://localhost:8787. Without that address there's nothing to talk to, and it's skipped.
+ * no second step, and who has an alert to read: TEST_FORUM=http://localhost:8787. Without that address there's nothing to talk to, and it's skipped.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w411dp-h891dp-420dpi")
@@ -176,6 +185,54 @@ class ForumOnAForum {
       tap("mark all read")
       screen.waitUntil(PATIENCE_MS) { screen.onAllNodesWithText("mark all read").fetchSemanticsNodes().isEmpty() }
       picture("18-all-read")
+    }
+  }
+
+  @Test fun putsAPictureAPollAndANameInANewPost() {
+    val said = "a picture ${System.currentTimeMillis()} for @moss"
+    ActivityScenario.launch(ForumActivity::class.java).use { scenario ->
+      waitFor("plants?")
+      signIn("20-list", "21-door")
+      tap("start a conversation")
+      waitFor("category")
+      box("what's on your mind?").performTextInput(said)
+      // Somebody with that name may be in the list of posts as well.
+      screen.waitUntil(PATIENCE_MS) { screen.onAllNodes(hasContentDescription("mention a member")).fetchSemanticsNodes().isNotEmpty() }
+      picture("22-names")
+      tap("mossgoblin42")
+      box("what's on your mind?").assertTextEquals(said + "goblin42 ")
+      screen.onAllNodesWithText("attach images").onLast().performScrollTo().performClick()
+      screen.waitForIdle()
+      scenario.onActivity { activity ->
+        val drawn = ByteArrayOutputStream().also { Bitmap.createBitmap(300, 200, Bitmap.Config.ARGB_8888).apply { eraseColor(0xff7d9b66.toInt()) }.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val file = Uri.parse("content://photos/1")
+        shadowOf(activity.contentResolver).registerInputStream(file, ByteArrayInputStream(drawn.toByteArray()))
+        val asked = shadowOf(activity).nextStartedActivityForResult
+        shadowOf(activity).receiveResult(asked.intent, Activity.RESULT_OK, Intent().apply { clipData = ClipData.newRawUri(null, file) })
+      }
+      waitFor("remove")
+      screen.onAllNodesWithText("poll").onLast().performScrollTo().performClick()
+      waitFor("add a poll")
+      box("ask the forum something!").assertIsFocused().performTextInput("a good one?")
+      box("option 1").performTextInput("yes")
+      box("option 2").performTextInput("very")
+      picture("23-poll")
+      screen.onAllNodesWithText("add poll").onLast().performScrollTo().performClick()
+      waitFor("poll attached!")
+      picture("24-all")
+      screen.onAllNodesWithText("post message").onLast().performScrollTo().performClick()
+      waitFor("0 votes")
+      waitFor("your post is live!")
+      picture("25-live")
+      screen.onAllNodesWithText("share").onFirst().performScrollTo().performClick()
+      screen.waitForIdle()
+      scenario.onActivity { activity ->
+        val shared = shadowOf(activity).nextStartedActivity.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+        check(shared?.getStringExtra(Intent.EXTRA_TEXT).orEmpty().startsWith("$forum/posts/"))
+      }
+      fromMenu("quote")
+      screen.onAllNodes(hasSetTextAction()).onLast().assertIsFocused().assert(hasText("> @$member: a picture", substring = true))
+      picture("26-quote")
     }
   }
 

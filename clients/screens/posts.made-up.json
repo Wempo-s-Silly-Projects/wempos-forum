@@ -693,5 +693,11 @@
       "author": null,
       "excerpt": ""
     }
-  ]
+  ],
+  "gallery": [
+    { "id": "dance", "url": "/api/gifs/dance", "useCount": 4 },
+    { "id": "wave", "url": "/api/gifs/wave", "useCount": 9 },
+    { "id": "sleep", "url": "/api/gifs/sleep", "useCount": 0 }
+  ],
+  "names": [{ "username": "mossgoblin42" }, { "username": "sleepy_cactus" }]
 }

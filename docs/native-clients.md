@@ -84,8 +84,13 @@ clients/screens/posts.js + posts.css
   (not part of `pnpm test`) builds real Rust, Kotlin and Swift programs and compares their answers with
   JavaScript's. A language whose compiler isn't installed is skipped.
 - What works in the apps: reading, searching, signing in with the second
-  step, liking, voting, and writing posts and replies. A profile, the alerts, the
-  settings and making an account open in the browser.
+  step, liking, voting, sharing, quoting, the alerts, and writing posts and replies
+  with pictures, GIFs, a poll and @names. A profile, the settings and making an
+  account open in the browser.
+- Pictures: `src/picture.rs` makes them smaller and keeps only the parts that say
+  how one looks, so where a photo was taken never leaves the device. Whatever it
+  can't read isn't sent. `src/compose.rs` and `src/app/extras.rs` are what goes
+  along with a text.
 - Who's signed in: `src/session/account.rs` has the requests, `src/member.rs` what
   a member can change. The session goes where the computer keeps passwords (the
   macOS keychain, Windows Credential Manager, or the Secret Service on Linux) and
@@ -98,7 +103,8 @@ clients/screens/posts.js + posts.css
   `gradle :forum:assembleDebug`. It's a window around `Forum` in `clients/uniffi`, which
   is `core/src/app.rs` with a session for every forum, encrypted by `Vault`. It does what
   the desktop app does. `TEST_FORUM=http://localhost:8787 gradle :forum:testDebugUnitTest`
-  signs in on a local forum as `TEST_MEMBER`, replies, and leaves pictures in `/tmp/forum`.
+  signs in on a local forum as `TEST_MEMBER`, who needs an alert to read, and posts,
+  replies and shares. It leaves pictures in `/tmp/forum`.
   It has not been on a real phone yet.
 - iOS: the translated Swift is compiled and tested on Linux, but SwiftUI needs
   a Mac, so `runtime/swiftui` has never been built or seen on a screen.

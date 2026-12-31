@@ -83,6 +83,10 @@ impl Forum {
                     }
                     Answer::Search(found)
                 }
+                Ask::Prepare { file, .. } => Answer::Prepared(file.cleaned().expect("a picture")),
+                Ask::Gallery => Answer::Gallery(list("gallery")),
+                Ask::Pause(_) => Answer::Paused,
+                Ask::Names { .. } => Answer::Names(list("names")),
                 Ask::Bell => Answer::Bell(list("notifications")),
                 Ask::Check(address) => Answer::Server(server(address, "Moss Forum", "1.0.0")),
                 Ask::Suggested(_) => Answer::Suggested(list("suggested").into()),
@@ -154,6 +158,7 @@ fn main() -> Outcome<()> {
         now: made_up["now"].as_str().unwrap_or_default().parse()?,
         dark: false,
         room: Room::Phone,
+        shares: false,
     };
     let forum = Forum {
         made_up,
@@ -379,6 +384,35 @@ fn main() -> Outcome<()> {
             big,
         )?,
     );
+    let new = ("startPost", json!([]));
+    let gallery = [
+        new.clone(),
+        ("openGallery", json!(["new"])),
+        ("pickGif", json!(["wave"])),
+        ("insertGifs", json!([])),
+        ("openGallery", json!(["new"])),
+        ("pickGif", json!(["dance"])),
+    ];
+    let poll = [
+        new.clone(),
+        ("openPoll", json!([])),
+        typed("poll-question", "which snack?"),
+        typed("poll-option-1", "soup"),
+        typed("poll-option-2", "bread"),
+        ("pollCloses", json!([86400])),
+        ("addPoll", json!([])),
+        ("typed", json!(["new", "ask @moss", "ask @moss"])),
+    ];
+    let attached = [&gallery[..4], &poll[1..]].concat();
+    for (name, acts, window) in [
+        ("gallery", &gallery[..], phone),
+        ("polling", &poll[..6], desk),
+        ("attached", &attached[..], big),
+    ] {
+        states.insert(name.into(), member.after("en", acts, window)?);
+    }
+    let share = [open.clone(), ("share", json!([2]))];
+    states.insert("sharing".into(), forum.after("en", &share, desk)?);
     let answers = [
         ("openLink", json!(["/posts/2"])),
         ("answer", json!([12])),

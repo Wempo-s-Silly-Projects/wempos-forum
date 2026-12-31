@@ -27,7 +27,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::runtime::{Handle, Runtime};
 use wempos_forum_core::app::{self, App, Kept, Room, Step, Window};
+use wempos_forum_core::compose::MOST_PICTURES;
 use wempos_forum_core::format;
+use wempos_forum_core::picture::MOST_BYTES;
 use wempos_forum_core::session::ForumClient;
 use wempos_forum_core::Timestamp;
 
@@ -58,10 +60,39 @@ pub trait MemberPhone: Send + Sync {
     fn focus(&self, name: String);
     /// Do what `format_change` says for `kind` to the text box with this name.
     fn format(&self, name: String, kind: String);
+    /// Let the reader pick pictures, and give them to `Forum::attach` with this name.
+    fn pick(&self, name: String);
+    /// Open the phone's own window for sharing.
+    fn share(&self, title: String, address: String);
     /// What's behind an address `Forum::picture` asked for.
     fn picture(&self, address: String, picture: Vec<u8>);
     /// Another forum is open. It can have other pictures at the same addresses.
     fn moved(&self);
+}
+
+/// A file somebody picked.
+#[derive(uniffi::Record)]
+pub struct Picked {
+    pub name: String,
+    pub bytes: Vec<u8>,
+}
+
+/// No picture may be bigger. The app reads one byte more at most, so this side can tell.
+#[uniffi::export]
+pub fn most_picture_bytes() -> u32 {
+    MOST_BYTES as u32
+}
+
+/// So many fit on a post. After that many good ones, the rest only needs a name.
+#[uniffi::export]
+pub fn most_pictures() -> u32 {
+    MOST_PICTURES as u32
+}
+
+/// Whether it's a kind of picture the forum takes. The first few bytes tell.
+#[uniffi::export]
+pub fn is_picture(start: Vec<u8>) -> bool {
+    wempos_forum_core::picture::kind(&start).is_some()
 }
 
 /// What a formatting button does: put `text` over `start..end`, then select
@@ -183,6 +214,13 @@ impl Forum {
         self.change(|app, window| app.act(&name, &with, window));
     }
 
+    /// The pictures somebody picked after `MemberPhone::pick`.
+    pub fn attach(&self, name: String, picked: Vec<Picked>) {
+        let files = picked.into_iter().map(|file| (file.name, file.bytes));
+        let files = files.collect();
+        self.change(|app, _| app.attach(&name, files));
+    }
+
     /// Call it once a minute while somebody looks at the app.
     pub fn minute(&self) {
         self.change(|app, _| app.minute());
@@ -197,9 +235,15 @@ impl Forum {
 
     /// The screen needs this picture. It comes to `MemberPhone::picture`, or never.
     pub fn picture(&self, address: String) {
-        let client = lock(&self.inside).client.clone();
+        let (client, own) = {
+            let inside = lock(&self.inside);
+            (inside.client.clone(), inside.app.own_picture(&address))
+        };
         let (shared, phone) = (self.inside.clone(), self.phone.clone());
         self.runtime.spawn(async move {
+            if let Some(own) = own {
+                return phone.picture(address, own.bytes.to_vec());
+            }
             let Ok(picture) = client.picture(&address).await else {
                 return;
             };
@@ -259,6 +303,7 @@ impl Inside {
             now: Timestamp::now(),
             dark: self.dark,
             room: Room::of(self.width),
+            shares: true,
         }
     }
 
@@ -325,6 +370,8 @@ fn run(
             }
             Step::Browse(url) => phone.browse(url.into()),
             Step::Copy(text) => phone.copy(text),
+            Step::Pick(name) => phone.pick(name),
+            Step::Share { title, address } => phone.share(title, address.into()),
             Step::Top(place) => phone.top(place),
             Step::Show { id, spot } => {
                 let spot = match spot {
@@ -404,6 +451,12 @@ mod tests {
         }
         fn format(&self, name: String, kind: String) {
             self.note("format", format!("{name} {kind}"));
+        }
+        fn pick(&self, name: String) {
+            self.note("pick", name);
+        }
+        fn share(&self, title: String, address: String) {
+            self.note("share", format!("{title} {address}"));
         }
         fn picture(&self, address: String, _: Vec<u8>) {
             self.note("picture", address);
@@ -497,6 +550,29 @@ mod tests {
 
     fn client(forum: &Forum) -> Arc<ForumClient> {
         lock(&forum.inside).client.clone()
+    }
+
+    #[test]
+    fn a_phone_shares_and_picks_with_its_own_windows() {
+        let (forum, paper) = open(&json!({ "app": { "forum": NOWHERE } }));
+        let me = json!({ "id": 7, "username": "Moss" });
+        let who = app::Answer::Member(Some(me));
+        lock(&forum.inside).app.receive(&app::Ask::Who, Ok(who));
+        forum.act("share".into(), "[5]".into());
+        assert_eq!(
+            paper.last("share").as_deref(),
+            Some(" http://localhost:1/posts/5")
+        );
+        forum.act("startPost".into(), "[]".into());
+        forum.act("pickPictures".into(), r#"["new"]"#.into());
+        assert_eq!(paper.last("pick").as_deref(), Some("new"));
+        let name = "notes.txt".to_owned();
+        let bytes = b"not a picture".to_vec();
+        forum.attach("new".into(), vec![Picked { name, bytes }]);
+        let trouble = paper.screen()["writing"]["attached"]["trouble"].clone();
+        assert!(trouble
+            .as_str()
+            .is_some_and(|why| why.contains("notes.txt")));
     }
 
     #[test]

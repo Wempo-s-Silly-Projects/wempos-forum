@@ -28,6 +28,9 @@ use reqwest::Method;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+use crate::compose::Poll;
+use crate::picture::Picture;
+
 /// The longest a post or reply may be, as in `public/js/write/limits.js`.
 const MOST: usize = 4750;
 const MOST_FOR_STAFF: usize = 50_000;
@@ -132,7 +135,28 @@ pub enum Change {
         body: String,
         /// The same for every try, so a shaky connection can't post it twice.
         key: String,
+        pictures: Vec<Picture>,
+        gifs: Vec<String>,
     },
+    /// The poll of a post that was just made. `held`: the post waits for the team.
+    Poll {
+        post: i64,
+        held: bool,
+        poll: Poll,
+    },
+    /// A picture for the gallery everybody can use, from the window with that place.
+    Give {
+        place: String,
+        picture: Picture,
+    },
+}
+
+/// Pictures that go along with a request, in the fields of a form.
+#[derive(Clone, Copy)]
+pub struct Files<'a> {
+    pub field: &'static str,
+    pub pictures: &'a [Picture],
+    pub gifs: &'a [String],
 }
 
 impl Change {
@@ -181,6 +205,12 @@ impl Change {
                 };
                 (Method::POST, format!("/api/me/notifications/{what}"), None)
             }
+            Self::Poll { post, poll, .. } => (
+                Method::POST,
+                format!("/api/posts/{post}/poll"),
+                Some(json!(poll)),
+            ),
+            Self::Give { .. } => (Method::POST, "/api/gifs".into(), None),
             Self::Write { to, body, .. } => match to {
                 To::Board(board) => {
                     let mut post = json!({ "body": body });
@@ -196,6 +226,23 @@ impl Change {
                 ),
             },
         }
+    }
+
+    pub fn files(&self) -> Option<Files<'_>> {
+        let files = match self {
+            Self::Write { pictures, gifs, .. } => Files {
+                field: "images",
+                pictures,
+                gifs,
+            },
+            Self::Give { picture, .. } => Files {
+                field: "gif",
+                pictures: std::slice::from_ref(picture),
+                gifs: &[],
+            },
+            _ => return None,
+        };
+        Some(files).filter(|files| !files.pictures.is_empty() || !files.gifs.is_empty())
     }
 
     pub fn key(&self) -> Option<&str> {

@@ -44,6 +44,7 @@ const ICONS = {
   pen: "\ue11b", key: "\ue19d", newPerson: "\ue1a9", undo: "\ue1a5", trash: "\ue11c", bookmark: "\ue118", bookmarks: "\ue119", quietBell: "\ue134",
   mute: "\ue1aa", readAll: "\ue19f",
   bold: "\ue1ab", italic: "\ue1ac", strike: "\ue1ad", textQuote: "\ue1ae", title: "\ue1af", codeBlock: "\ue1b0", eyeOff: "\ue190",
+  paperclip: "\ue1b1", images: "\ue1b2", upload: "\ue1b3", quoting: "\ue135",
 };
 const TAG_ICONS = [ICONS.globe, ICONS.palette, ICONS.tag, ICONS.image, ICONS.sparkles];
 const TAG_LOOKS = ["", "tag-red", "tag-yellow"];
@@ -220,7 +221,7 @@ function buttons(post, { toggle, opened, answers }, { words, room, copied, threa
     post.views !== null && el("div", { class: "button quiet count-button", "aria-label": `${words["render.views"]} (${post.views})`, title: words["render.views"] },
       countIcon(ICONS.eye), el("span", { class: post.viewHeat ? `heat-${post.viewHeat}` : "", text: post.views })),
     post.replies > 0 && el("button", { class: "button quiet count-button", "aria-label": `${words["render.replies"]} (${post.replies})`, title: words["render.replies"], on: { click: () => act.openLink(post.href) } }, countIcon(ICONS.chat), post.replies),
-    starts && el("button", { class: "button secondary", on: { click: () => act.copyLink(post.id) } }, countIcon(ICONS.share), words["share.button"]),
+    starts && thread.share && el("button", { class: "button secondary", on: { click: () => act.share(post.id) } }, countIcon(ICONS.share), words["share.button"]),
     opens && openButton(post, words),
     answers && el("button", { class: "button quiet", on: { click: () => act.answer(post.id) } }, countIcon(ICONS.reply), words["common.reply"]),
     toggle && el("button", { class: "button quiet", on: { click: () => act.toggleReplies(post.id) } }, countIcon(opened ? ICONS.up : ICONS.down), toggle),
@@ -392,11 +393,53 @@ const toolbar = (name, { words, touch, formatHelp: helping }) => [
   helping && formatHelp(words),
 ];
 
+/** The members whose name fits what's being typed after an "@". */
+const nameList = (name, names, { words, touch }) => el("div", { class: "names", role: "listbox", "aria-label": words["mentions.listLabel"] },
+  names.map((one) => el("button", { class: one.here && !touch ? "menu-item picked" : "menu-item", role: "option", "aria-selected": one.here, on: { click: () => act.mention(name, one.name) } }, icon(ICONS.person), one.name)));
+
+const DEADLINES = [
+  { seconds: 0, word: "polls.deadlineNone" },
+  { seconds: 3600, word: "polls.deadlineHour" },
+  { seconds: 86400, word: "polls.deadlineDay" },
+  { seconds: 604800, word: "polls.deadlineWeek" },
+  { seconds: 2592000, word: "polls.deadlineMonth" },
+];
+const POLL_OPTIONS = ["shell.pollOption1", "shell.pollOption2", "shell.pollOption3", "shell.pollOption4"];
+/** How a poll is going to look. */
+const pollPreview = ({ question, options }) => el("div", { class: "poll" },
+  el("div", { class: "poll-question" }, icon(ICONS.poll), el("p", { class: "grow", text: question })),
+  options.map((option) => el("div", { class: "poll-row" }, el("div", { class: "poll-mark" }), el("span", { text: option }))));
+
+/** A picture or GIF that goes along, and the button that takes it off again. */
+const thumb = (src, label, remove) => el("div", { class: "thumb" },
+  el("button", { class: "thumb-button", "aria-label": label, on: { click: () => act.openPicture(src) } }, el("img", { class: "thumb-picture", src, alt: label })), remove);
+const thumbs = (name, attached, words) => el("div", { class: "thumbs" },
+  attached.pictures.map((one, index) => thumb(one.src, one.name, el("button", { class: "button quiet small-button", title: words["gifs.removeImage"], "aria-label": words["gifs.removeImage"], on: { click: () => act.dropPicture(name, index) } }, countIcon(ICONS.trash), words["common.remove"]))),
+  attached.gifs.map((one) => thumb(one.src, words["gifs.selectedImage"], el("button", { class: "button quiet small-button", title: words["gifs.removeImage"], "aria-label": words["gifs.removeImage"], on: { click: () => act.dropGif(name, one.id) } }, countIcon(ICONS.trash), words["common.remove"]))));
+
+/** What goes along with the text, and the buttons to add more of it. */
+const extras = (name, attached, words) => [
+  (attached.pictures.length > 0 || attached.gifs.length > 0) && thumbs(name, attached, words),
+  attached.poll && el("div", { class: "filter" }, pollPreview(attached.poll), el("div", { class: "buttons" },
+    el("span", { class: "muted small", text: words["composer.pollAttached"] }),
+    el("button", { class: "button quiet small-button", on: { click: () => act.dropPoll() } }, countIcon(ICONS.trash), words["common.remove"]))),
+  attached.preparing && el("div", { class: "said" }, countIcon(ICONS.loader), words["common.loading"]),
+  attached.trouble && note(ICONS.warning, attached.trouble, "note-red"),
+  attached.said && note(ICONS.check, attached.said, ""),
+  el("div", { class: "buttons" },
+    el("button", { class: "button quiet small-button", disabled: !attached.free, on: { click: () => act.pickPictures(name) } }, countIcon(ICONS.paperclip), words["composer.attachImagesLabel"]),
+    attached.gallery && el("button", { class: "button quiet small-button", disabled: !attached.free, on: { click: () => act.openGallery(name) } }, countIcon(ICONS.images), words["composer.gallery"]),
+    attached.polls && !attached.poll && el("button", { class: "button quiet small-button", on: { click: () => act.openPoll() } }, countIcon(ICONS.poll), words["composer.pollLabel"])),
+  el("p", { class: "muted small", text: attached.note }),
+];
+
 /** The text, how long it is, and what went wrong with it. `label` says what belongs in it. */
-const writeBox = ({ name, text, count, full, trouble: why, report }, label, state) => [
+const writeBox = ({ name, text, count, full, trouble: why, report, attached, names }, label, state) => [
   !report && toolbar(name, state),
   el("textarea", { class: "box write-box", name, "aria-label": label, placeholder: label, value: text, on: { input: () => act.typed(name), enter: () => act.send(name) } }),
+  names.length > 0 && nameList(name, names, state),
   el("p", { class: full ? "small too-long" : "muted small", text: count }),
+  attached && extras(name, attached, state.words),
   state.wide && !state.touch && el("p", { class: "muted small", text: state.words["composer.sendShortcut"] }),
   why && note(ICONS.warning, why, "note-red"),
 ];
@@ -709,6 +752,8 @@ const heldItems = ({ words, held, room }) => [
     ? el("button", { class: "menu-item", on: { click: () => act.pick(held.id) } }, icon(ICONS.open), words["render.openPost"])
     : menuLink(ICONS.open, words["render.openPost"], held.href)),
   el("button", { class: "menu-item", on: { click: () => act.copyLink(held.id) } }, icon(ICONS.link), words[held.reply ? "render.copyReplyLink" : "render.copyLink"]),
+  held.share && el("button", { class: "menu-item", on: { click: () => act.share(held.id) } }, icon(ICONS.share), words["share.button"]),
+  held.quotes && el("button", { class: "menu-item", on: { click: () => act.quote(held.id) } }, icon(ICONS.quoting), words["render.quote"]),
   held.saved !== null && heldMark(held, held.saved ? ICONS.bookmarks : ICONS.bookmark, words[held.saved ? "render.unsavePost" : "render.savePost"], "save", held.saved),
   held.follows !== null && heldMark(held, held.follows ? ICONS.quietBell : ICONS.bell, words[held.follows ? "render.unsubscribe" : "render.subscribe"], "follow", held.follows),
   held.muted !== null && heldMark(held, ICONS.mute, words[held.muted ? "render.unmuteThread" : "render.muteThread"], "mute", held.muted),
@@ -838,13 +883,77 @@ const signingIn = ({ words, door: { code, typed, busy, trouble }, wide }) => el(
 const writingPost = (state) => {
   const { words, writing, wide, asked } = state;
   if (asked) return el("div", { class: wide ? "forums forums-wide" : "forums" }, questions(state), el("div", { class: "buttons" }, closeButton(words["common.close"])));
-  return el("div", { class: wide ? "forums forums-wide" : "forums" },
+  return el("div", { class: wide ? "forums writer" : "forums" },
     writing.boards.length > 0 && el("div", { class: "filter" }, el("span", { class: "bold", text: words["composer.category"] }),
       el("nav", { class: "views", "aria-label": words["composer.category"] }, writing.boards.map(({ id, label, picked }) =>
         el("button", { class: picked ? "view picked" : "view", "aria-pressed": picked, on: { click: () => act.pickBoard(id) } }, countIcon(boardIcon(id)), label)))),
     writeBox(writing, words["feed.composerLabel"], state),
     el("div", { class: "buttons" }, sendButton(writing, ICONS.pen, words["feed.postMessage"], words), closeButton(words["common.close"])));
 };
+
+/** Wider than the other windows: there's a lot to write with. */
+const writer = (letter, title, state) => (state.wide
+  ? el("div", { class: "cover" }, el("section", { class: "panel writer-panel", "aria-label": title }, heading(letter, title, "panel-title"), writingPost(state)))
+  : onTop(letter, title, writingPost(state), state));
+
+/** The website's window for a poll: the poll goes along with the post. */
+const pollLine = (name, label, value, most) => el("input", { class: "box", name, type: "text", "aria-label": label, placeholder: label, maxlength: most, value, on: { input: () => act.typed(name), enter: () => act.addPoll() } });
+const pollWindow = ({ words, pollForm: form, wide }) => el("div", { class: wide ? "forums forums-wide" : "forums" },
+  el("p", { class: "muted", text: words["shell.pollIntro"] }),
+  el("div", { class: "filter" }, el("span", { class: "bold", text: words["shell.pollQuestion"] }), pollLine("poll-question", words["shell.pollPlaceholder"], form.question, 200)),
+  el("div", { class: "filter" },
+    form.options.map((one, index) => pollLine(one.name, words[POLL_OPTIONS[index]], one.text, 80)),
+    el("p", { class: "muted small", text: words["shell.pollOptionsNote"] })),
+  form.twice && note(ICONS.warning, words["composer.pollDuplicate"], "note-red"),
+  form.deadline && el("div", { class: "filter" }, el("span", { class: "bold", text: words["polls.deadlineLabel"] }),
+    el("nav", { class: "views", "aria-label": words["polls.deadlineLabel"] }, DEADLINES.map(({ seconds, word }) =>
+      el("button", { class: form.closes === seconds ? "view picked" : "view", "aria-pressed": form.closes === seconds, on: { click: () => act.pollCloses(seconds) } }, countIcon(seconds === 0 ? ICONS.cross : ICONS.clock), words[word])))),
+  el("div", { class: "filter" }, el("span", { class: "bold", text: words["composer.pollPreview"] }),
+    form.preview.question === "" && form.preview.options.length === 0 ? el("p", { class: "muted", text: words["composer.pollPreviewEmpty"] }) : pollPreview(form.preview)),
+  form.trouble && !form.twice && note(ICONS.warning, words[form.trouble], "note-red"),
+  el("div", { class: "buttons" },
+    el("button", { class: "button primary", on: { click: () => act.addPoll() } }, countIcon(ICONS.poll), words["shell.pollAdd"]), closeButton(words["common.cancel"])));
+
+/** The pictures and GIFs everybody can use. */
+const gif = ({ id, src, picked }, words) => el("button", { class: picked ? "gif gif-picked" : "gif", "aria-pressed": picked, "aria-label": words["composer.libraryImage"], title: words["composer.useImage"], on: { click: () => act.pickGif(id) } },
+  el("img", { class: "gif-picture", src, alt: "" }), picked && el("div", { class: "check-box check-on gif-check" }, icon(ICONS.check)));
+const gifs = (all, words) => el("div", { class: "thumbs" }, all.map((one) => gif(one, words)));
+const galleryPictures = ({ words, gallery }) => [
+  gallery.recent.length > 0 && el("div", { class: "filter" }, el("div", { class: "box-title" }, countIcon(ICONS.history), words["shell.galleryRecent"]), gifs(gallery.recent, words)),
+  el("nav", { class: "views", "aria-label": words["shell.gallerySort"] },
+    el("button", { class: gallery.popular ? "view" : "view picked", "aria-pressed": !gallery.popular, on: { click: () => act.sortGallery("newest") } }, countIcon(ICONS.clock), words["shell.gallerySortNewest"]),
+    el("button", { class: gallery.popular ? "view picked" : "view", "aria-pressed": gallery.popular, on: { click: () => act.sortGallery("popular") } }, countIcon(ICONS.people), words["shell.gallerySortPopular"])),
+  gifs(gallery.rest, words),
+  gallery.more && el("button", { class: "button quiet", on: { click: () => act.moreGifs() } }, countIcon(ICONS.down), words["longPost.showMore"]),
+];
+const galleryWindow = (state) => {
+  const { words, gallery, wide } = state;
+  const empty = gallery.recent.length === 0 && gallery.rest.length === 0;
+  return el("div", { class: wide ? "forums forums-wide" : "forums" },
+    el("p", { class: "muted", text: words["shell.galleryNote"] }),
+    el("div", { class: "buttons" },
+      el("button", { class: "button secondary", disabled: gallery.sending, on: { click: () => act.addToGallery() } }, countIcon(gallery.sending ? ICONS.loader : ICONS.upload), words["shell.galleryUpload"]),
+      el("span", { class: "muted small", text: words["shell.galleryFormats"] })),
+    gallery.said && note(ICONS.check, gallery.said, ""),
+    gallery.status === "loading" && nothing(ICONS.loader, words["common.loading"]),
+    gallery.status === "failed" && note(ICONS.warning, gallery.message, "note-red"),
+    gallery.status === "ready" && (empty ? nothing(ICONS.images, words["traditions.galleryEmpty"]) : galleryPictures(state)),
+    gallery.trouble && note(ICONS.warning, gallery.trouble, "note-red"),
+    el("div", { class: "buttons" },
+      el("button", { class: "button primary", disabled: !gallery.any, on: { click: () => act.insertGifs() } }, countIcon(ICONS.check), words["shell.galleryInsert"]), closeButton(words["common.close"])));
+};
+
+/** Where to share a post. A phone has a window of its own for that. */
+const shareWindow = ({ words, sharing, copied, wide }) => el("div", { class: wide ? "forums forums-wide" : "forums" },
+  el("div", { class: "filter" },
+    el("button", { class: "menu-item", on: { click: () => act.copyLink(sharing.id) } }, icon(copied === sharing.id ? ICONS.check : ICONS.link), words[copied === sharing.id ? "render.linkCopied" : "render.copyLink"]),
+    sharing.services.map((one) => el("button", { class: "menu-item", on: { click: () => act.shareOn(one.name) } }, icon(ICONS.open), one.label))),
+  el("div", { class: "filter" }, el("span", { class: "bold", text: words["share.mastodonInstance"] }),
+    el("div", { class: "search" },
+      el("input", { class: "box grow", name: "mastodon", type: "text", "aria-label": words["share.mastodonInstance"], placeholder: "mastodon.social", maxlength: 253, value: sharing.mastodon, on: { input: () => act.typed("mastodon"), enter: () => act.saveMastodon() } }),
+      el("button", { class: "button quiet", on: { click: () => act.saveMastodon() } }, countIcon(ICONS.check), words["share.mastodonSave"])),
+    sharing.wrong && note(ICONS.warning, words["share.mastodonInvalid"], "note-red")),
+  el("div", { class: "buttons" }, closeButton(words["common.close"])));
 
 export function posts(state) {
   return el("div", { class: "screen", dir: state.rightToLeft ? "rtl" : "ltr" },
@@ -853,8 +962,11 @@ export function posts(state) {
     menus(state),
     state.leaving && warning(state),
     state.forums && onTop(ICONS.globe, state.words["forums.title"], forumList(state), state),
-    state.writing && onTop(state.writing.idea ? ICONS.lightbulb : ICONS.pen, state.words[state.writing.idea ? "composer.shareSuggestion" : "composer.startConversation"], writingPost(state), state),
+    state.writing && writer(state.writing.idea ? ICONS.lightbulb : ICONS.pen, state.words[state.writing.idea ? "composer.shareSuggestion" : "composer.startConversation"], state),
     state.about && onTop(state.about.report ? ICONS.flag : ICONS.pen, state.words[state.about.report ? "reports.titlePost" : "render.editPost"], writingAbout(state), state),
+    state.pollForm && onTop(ICONS.poll, state.words["shell.pollTitle"], pollWindow(state), state),
+    state.gallery && onTop(ICONS.images, state.words["shell.galleryTitle"], galleryWindow(state), state),
+    state.sharing && onTop(ICONS.share, state.words["share.menuLabel"], shareWindow(state), state),
     state.asking && question(state),
     state.door && onTop(ICONS.signIn, state.words[state.door.code ? "auth.totpTitle" : "common.signIn"], signingIn(state), state),
     state.help && shortcuts(state),

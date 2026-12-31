@@ -30,20 +30,23 @@ mod screens;
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::io::Read;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::{
-    div, point, prelude::*, px, size, App, Bounds, ClipboardItem, Context, FocusHandle, FontWeight,
-    Image, ImageFormat, ImageSource, KeyDownEvent, MouseButton, NavigationDirection, ScrollHandle,
+    div, point, prelude::*, px, size, App, Bounds, ClipboardEntry, ClipboardItem, Context,
+    ExternalPaths, FocusHandle, FontWeight, Image, ImageFormat, ImageSource, KeyDownEvent,
+    Keystroke, MouseButton, NavigationDirection, PathPromptOptions, ScrollHandle, Subscription,
     Task, Window, WindowAppearance, WindowBounds, WindowOptions,
 };
 use tokio::runtime::Runtime;
 use wempiler::Value;
 use wempiler_gpui::{Entered, Face, Screen, Show, Spot, TextBoxes, Touched};
 use wempos_forum_core::format;
+use wempos_forum_core::picture::{self, MOST_BYTES};
 use wempos_forum_core::session::ForumClient;
 use wempos_forum_core::{Ask, ForumError, Frame, Kept, Room, Step, Timestamp};
 
@@ -73,6 +76,8 @@ const MONO: &str = if cfg!(target_os = "macos") {
 const SMALLEST: (f32, f32) = (360., 480.);
 const USUAL: (f32, f32) = (1320., 840.);
 const FRAMES: u8 = 4;
+/// More than fit in a post, so the app can say which ones it left out.
+const MOST_FILES: usize = 10;
 const MINUTE: Duration = Duration::from_secs(60);
 
 /// A picture that is here, or None while it's on its way or isn't there.
@@ -109,6 +114,8 @@ struct Forum {
     faces: Rc<Vec<Face>>,
     font: &'static str,
     focus: FocusHandle,
+    /// Hears every key before the text boxes do.
+    _keys: Subscription,
 }
 
 /// The app's own fonts by name, in the order of `FONTS`.
@@ -151,15 +158,27 @@ fn write_kept(kept: &Kept) -> std::io::Result<()> {
     std::fs::write(file, serde_json::to_vec_pretty(kept)?)
 }
 
-/// What kind of picture this is, by its first bytes.
-fn picture_kind(bytes: &[u8]) -> Option<ImageFormat> {
-    match bytes {
-        [0x89, b'P', b'N', b'G', ..] => Some(ImageFormat::Png),
-        [0xff, 0xd8, 0xff, ..] => Some(ImageFormat::Jpeg),
-        [b'G', b'I', b'F', b'8', ..] => Some(ImageFormat::Gif),
-        [b'R', b'I', b'F', b'F', _, _, _, _, b'W', b'E', b'B', b'P', ..] => Some(ImageFormat::Webp),
-        _ => None,
-    }
+/// None: it's something else.
+fn drawing(bytes: Vec<u8>) -> Option<Arc<Image>> {
+    let kind = ImageFormat::from_mime_type(picture::kind(&bytes)?)?;
+    Some(Arc::new(Image::from_bytes(kind, bytes)))
+}
+
+/// These files with their names, each a bit more than a picture may be at most.
+fn read_files(paths: &[PathBuf]) -> Vec<(String, Vec<u8>)> {
+    let read = |path: &PathBuf| {
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        let mut bytes = Vec::new();
+        let file = std::fs::File::open(path);
+        let read = file.and_then(|file| file.take(MOST_BYTES as u64 + 1).read_to_end(&mut bytes));
+        if let Err(error) = read {
+            // It counts as "not a picture" then, and the app says so.
+            eprintln!("couldn't read {name}: {error}");
+            bytes.clear();
+        }
+        (name.into_owned(), bytes)
+    };
+    paths.iter().take(MOST_FILES).map(read).collect()
 }
 
 /// Only the pictures that come with the app.
@@ -178,6 +197,14 @@ impl Forum {
     ) -> Self {
         let languages = sys_locale::get_locales().collect();
         let app = wempos_forum_core::App::new(client.origin().clone(), read_kept(), languages);
+        let this = cx.weak_entity();
+        let keys = cx.intercept_keystrokes(move |event, window, cx| {
+            // An error here only means the window is gone.
+            let took = this.update(cx, |this, cx| this.take_key(&event.keystroke, window, cx));
+            if matches!(took, Ok(true)) {
+                cx.stop_propagation();
+            }
+        });
         let mut forum = Self {
             app,
             client: Arc::new(client),
@@ -205,6 +232,7 @@ impl Forum {
                 FONT
             },
             focus: cx.focus_handle(),
+            _keys: keys,
         };
         window.focus(&forum.focus, cx);
         // A button that goes away after its click would take the keyboard along.
@@ -284,6 +312,9 @@ impl Forum {
                     });
                 }
                 Step::Browse(url) => cx.open_url(url.as_str()),
+                Step::Pick(name) => self.pick_files(name, window, cx),
+                // Only on phones: this window says it has none of its own.
+                Step::Share { address, .. } => cx.open_url(address.as_str()),
                 Step::Copy(text) => cx.write_to_clipboard(ClipboardItem::new_string(text)),
                 Step::Top(place) => {
                     self.scroll.borrow_mut().remove(&place);
@@ -319,6 +350,128 @@ impl Forum {
                 Step::Session(member) => self.keep_session(member, cx),
             }
         }
+    }
+
+    /// The computer's own window for picking files.
+    fn pick_files(&self, name: String, window: &Window, cx: &mut Context<Self>) {
+        let picked = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: true,
+            prompt: None,
+        });
+        let from = self.client.clone();
+        cx.spawn_in(window, async move |this, cx| {
+            let picked = match picked.await {
+                Ok(Ok(Some(paths))) => Ok(paths),
+                Ok(Err(error)) => Err(error.to_string()),
+                // Closed without picking one.
+                _ => return,
+            };
+            // An error here only means the window is gone.
+            let _ = this.update_in(cx, |this, window, cx| match picked {
+                // Another forum or member by now: it wasn't picked for them.
+                _ if !Arc::ptr_eq(&from, &this.client) => {}
+                Ok(paths) => this.attach_files(name, paths, window, cx),
+                Err(why) => {
+                    this.app.not_picked(why);
+                    this.changed(cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn attach_files(
+        &self,
+        name: String,
+        paths: Vec<PathBuf>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        let read = cx.background_spawn(async move { read_files(&paths) });
+        let from = self.client.clone();
+        cx.spawn_in(window, async move |this, cx| {
+            let files = read.await;
+            // An error here only means the window is gone.
+            let _ = this.update_in(cx, |this, window, cx| {
+                if Arc::ptr_eq(&from, &this.client) {
+                    this.attach(&name, files, window, cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn attach(
+        &mut self,
+        name: &str,
+        files: Vec<(String, Vec<u8>)>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let steps = self.app.attach(name, files);
+        self.run(steps, window, cx);
+        self.changed(cx);
+    }
+
+    /// The text box with the cursor in it.
+    fn typing(&self, window: &Window, cx: &App) -> Option<String> {
+        let boxes = self.boxes.borrow();
+        let mut boxes = boxes.iter();
+        let here = boxes.find(|(_, text_box)| text_box.is_focused(window, cx));
+        here.map(|(name, _)| name.clone())
+    }
+
+    /// A key that isn't for the text box it's pressed in: one for the names
+    /// that came up, or a paste with a picture instead of text.
+    fn take_key(&mut self, key: &Keystroke, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let held = key.modifiers;
+        let name = key.key.as_str();
+        let typing = self.typing(window, cx).is_some();
+        if typing && !held.modified() && self.app.is_suggesting() {
+            let ours = matches!(name, "up" | "down" | "enter" | "tab" | "escape");
+            if ours {
+                self.act("mentionKey", &[Value::Text(name.into())], window, cx);
+            }
+            return ours;
+        }
+        if name != "v" || !held.secondary(cx) || held.shift || held.alt {
+            return false;
+        }
+        let Some(place) = self.app.picture_place() else {
+            return false;
+        };
+        let entries = cx.read_from_clipboard().map(ClipboardItem::into_entries);
+        let entries: Vec<_> = entries.into_iter().flatten().collect();
+        // Text copied from a document can come with a picture of itself.
+        let is_text = |entry: &ClipboardEntry| matches!(entry, ClipboardEntry::String(_));
+        let paths = entries.iter().find_map(|entry| match entry {
+            ClipboardEntry::ExternalPaths(paths) => Some(paths.paths().to_vec()),
+            _ => None,
+        });
+        if let Some(paths) = paths {
+            self.attach_files(place, paths, window, cx);
+            return true;
+        }
+        if entries.iter().any(is_text) {
+            return false;
+        }
+        let pictures: Vec<_> = entries
+            .into_iter()
+            .filter_map(|entry| match entry {
+                ClipboardEntry::Image(image) => {
+                    let end = image.format.mime_type().rsplit('/').next();
+                    Some((format!("picture.{}", end.unwrap_or("png")), image.bytes))
+                }
+                _ => None,
+            })
+            .collect();
+        let any = !pictures.is_empty();
+        if any {
+            self.attach(&place, pictures, window, cx);
+        }
+        any
     }
 
     /// Gets this forum's session back out of the computer's password store, and
@@ -429,6 +582,16 @@ impl Forum {
 
     fn fetch_pictures(&mut self, cx: &mut Context<Self>) {
         for address in self.wanted.take() {
+            if let Some(own) = self.app.own_picture(&address) {
+                let mut pictures = self.pictures.borrow_mut();
+                // The ones that went with a post don't come back.
+                pictures.retain(|address, _| {
+                    !address.starts_with("own:") || self.app.own_picture(address).is_some()
+                });
+                pictures.insert(address, drawing(own.bytes.to_vec()));
+                cx.notify();
+                continue;
+            }
             let client = self.client.clone();
             let from = client.clone();
             let asked = address.clone();
@@ -439,7 +602,7 @@ impl Forum {
                 let Ok(Ok(bytes)) = answer.await else {
                     return;
                 };
-                let Some(kind) = picture_kind(&bytes) else {
+                let Some(picture) = drawing(bytes) else {
                     return;
                 };
                 // An error here only means the window is gone.
@@ -447,7 +610,6 @@ impl Forum {
                     if !Arc::ptr_eq(&from, &this.client) {
                         return;
                     }
-                    let picture = Arc::new(Image::from_bytes(kind, bytes));
                     this.pictures.borrow_mut().insert(address, Some(picture));
                     cx.notify();
                 });
@@ -472,6 +634,7 @@ impl Forum {
             now: Timestamp::now(),
             dark: self.dark(window),
             room: Room::of(window.viewport_size().width.into()),
+            shares: false,
         }
     }
 
@@ -549,12 +712,7 @@ impl Render for Forum {
                         window.focus_next(cx);
                     };
                 }
-                let typing = this
-                    .boxes
-                    .borrow()
-                    .iter()
-                    .find(|(_, text_box)| text_box.is_focused(window, cx))
-                    .map(|(name, _)| name.clone());
+                let typing = this.typing(window, cx);
                 if held.alt {
                     let back = if this.app.right_to_left() {
                         "right"
@@ -589,6 +747,8 @@ impl Render for Forum {
                 }
                 if typing.is_some() {
                     if key.key == "escape" {
+                        // Names that are still on their way don't come any more.
+                        this.act("mentionKey", &[Value::Text("escape".into())], window, cx);
                         window.focus(&this.focus, cx);
                     }
                     return;
@@ -600,6 +760,11 @@ impl Render for Forum {
                     name
                 };
                 this.act("key", &[Value::Text(name.as_str().into())], window, cx);
+            }))
+            .on_drop(cx.listener(|this, dropped: &ExternalPaths, window, cx| {
+                if let Some(name) = this.app.picture_place() {
+                    this.attach_files(name, dropped.paths().to_vec(), window, cx);
+                }
             }))
             // The button for "back" on the side of a mouse.
             .on_mouse_down(

@@ -167,8 +167,9 @@ impl Words {
     }
 }
 
-/// `typed` is what's in a text box; it goes along as the last value.
-fn run(calls: &Value, typed: Option<Value>, on_act: &OnAct, window: &mut Window, cx: &mut App) {
+/// `typed` is what's in a text box, and the part before the cursor when that
+/// changed. It goes along behind the call's own values.
+fn run(calls: &Value, typed: Vec<Value>, on_act: &OnAct, window: &mut Window, cx: &mut App) {
     for call in calls.items() {
         if let Some(name) = call.field("do").as_text() {
             let with: Vec<Value> = call
@@ -176,7 +177,7 @@ fn run(calls: &Value, typed: Option<Value>, on_act: &OnAct, window: &mut Window,
                 .items()
                 .iter()
                 .cloned()
-                .chain(typed.clone())
+                .chain(typed.iter().cloned())
                 .collect();
             on_act(name, &with, window, cx);
         }
@@ -389,7 +390,7 @@ impl Screen {
             made = made.on_mouse_down(MouseButton::Right, move |event, window, cx| {
                 touched.borrow_mut().at = event.position;
                 cx.stop_propagation();
-                run(&menu, None, &on_act, window, cx);
+                run(&menu, vec![], &on_act, window, cx);
             });
         }
         if let Some(name) = props.field("aria-label").as_text() {
@@ -600,7 +601,7 @@ impl Screen {
                 let mut now = touched.borrow_mut();
                 (now.down, now.at) = (None, event.position());
                 drop(now);
-                run(&calls, None, &on_act, window, cx);
+                run(&calls, vec![], &on_act, window, cx);
             })
     }
 
@@ -786,7 +787,7 @@ impl Screen {
                 };
                 if let Some((_, calls)) = clicks.iter().find(|(range, _)| range.contains(&at)) {
                     cx.stop_propagation();
-                    run(calls, None, &on_act, window, cx);
+                    run(calls, vec![], &on_act, window, cx);
                 }
             })
             .child(text)

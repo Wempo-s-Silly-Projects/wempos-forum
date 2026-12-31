@@ -23,6 +23,8 @@
 
 use std::ops::Range;
 
+use crate::compose::name_at_end;
+
 /// Put `text` over `place`, then select `select`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Change {
@@ -46,7 +48,20 @@ pub fn change(kind: &str, value: &str, picked: Range<usize>) -> Option<Change> {
         "list" => in_front("- ", value, picked),
         "heading" => in_front("# ", value, picked),
         "codeBlock" => code_block(value, picked),
-        _ => return None,
+        _ => return mention(kind.strip_prefix('@')?, value, picked),
+    })
+}
+
+/// Writes the whole name over what's typed of it ("@mos").
+fn mention(name: &str, value: &str, picked: Range<usize>) -> Option<Change> {
+    let typed = name_at_end(&value[..picked.end])?;
+    let from = picked.end - typed.len() - 1;
+    let text = format!("@{name} ");
+    let to = from + text.len();
+    Some(Change {
+        place: from..picked.end,
+        text,
+        select: to..to,
     })
 }
 

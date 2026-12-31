@@ -23,12 +23,14 @@
 //! the CSRF token along and tries once more when the forum says it's too old.
 
 use reqwest::cookie::CookieStore;
+use reqwest::multipart::{Form, Part};
 use reqwest::{Method, Url};
 use serde_json::{json, Value};
 
-use super::{session_message, ForumClient};
+use super::{session_message, ForumClient, Load};
 use crate::error::ForumError;
-use crate::member::Change;
+use crate::member::{Change, Files};
+use crate::picture;
 use crate::server::{is_stale, wants_human};
 
 /// How far a sign-in got.
@@ -40,6 +42,48 @@ pub enum SignIn {
     Code(String),
 }
 
+/// What a write says.
+#[derive(Clone, Copy, Default)]
+struct Said<'a> {
+    body: Option<&'a Value>,
+    files: Option<Files<'a>>,
+    /// Makes the forum count the same thing sent twice once.
+    key: Option<&'a str>,
+}
+
+impl<'a> Said<'a> {
+    fn of(change: &'a Change, body: Option<&'a Value>) -> Self {
+        Self {
+            body,
+            files: change.files(),
+            key: change.key(),
+        }
+    }
+
+    /// JSON, or a form as soon as there's a picture or a GIF.
+    fn load(&self) -> Result<Load, ForumError> {
+        let Some(files) = self.files else {
+            return Ok(self.body.cloned().map_or(Load::Nothing, Load::Json));
+        };
+        let mut form = Form::new();
+        for (name, value) in self.body.and_then(Value::as_object).into_iter().flatten() {
+            let text = value.as_str().unwrap_or_default().to_owned();
+            form = form.text(name.clone(), text);
+        }
+        for picture in files.pictures {
+            let kind = picture::kind(&picture.bytes).unwrap_or("application/octet-stream");
+            let part = Part::bytes(picture.bytes.to_vec()).file_name(picture.name.clone());
+            let part = part.mime_str(kind);
+            let part = part.map_err(|error| ForumError::Network(error.to_string()))?;
+            form = form.part(files.field, part);
+        }
+        for id in files.gifs {
+            form = form.text("gifIds", id.clone());
+        }
+        Ok(Load::Form(form))
+    }
+}
+
 impl ForumClient {
     /// Asks or changes something as whoever is signed in: the status and the
     /// answer, whatever they are. `path` is on this forum, always.
@@ -49,16 +93,18 @@ impl ForumClient {
         path: &str,
         body: Option<&Value>,
     ) -> Result<(u16, Value), ForumError> {
-        self.call_once(method, path, body, None).await
+        let said = Said {
+            body,
+            ..Said::default()
+        };
+        self.call_once(method, path, said).await
     }
 
-    /// `call`, with a key that makes the forum count the same thing sent twice once.
     async fn call_once(
         &self,
         method: &Method,
         path: &str,
-        body: Option<&Value>,
-        key: Option<&str>,
+        said: Said<'_>,
     ) -> Result<(u16, Value), ForumError> {
         let url = self.url(path)?;
         if url.origin() != self.origin.origin() {
@@ -66,11 +112,11 @@ impl ForumClient {
         }
         if method == Method::GET {
             let (status, answer) = self
-                .send_to(Method::GET, url, None, None, None, None)
+                .send_to(Method::GET, url, None, Load::Nothing, None, None)
                 .await?;
             return Ok((status.as_u16(), answer));
         }
-        let (status, answer) = self.write(method, &url, body, key).await?;
+        let (status, answer) = self.write(method, &url, said).await?;
         if status == 401 {
             // The session ended, and its token with it.
             self.forget_token();
@@ -79,15 +125,14 @@ impl ForumClient {
             return Ok((status, answer));
         }
         self.forget_token();
-        self.write(method, &url, body, key).await
+        self.write(method, &url, said).await
     }
 
     async fn write(
         &self,
         method: &Method,
         url: &Url,
-        body: Option<&Value>,
-        key: Option<&str>,
+        said: Said<'_>,
     ) -> Result<(u16, Value), ForumError> {
         let token = self.token().await?;
         let (status, answer) = self
@@ -95,9 +140,9 @@ impl ForumClient {
                 method.clone(),
                 url.clone(),
                 Some(&token),
-                body.cloned(),
+                said.load()?,
                 None,
-                key,
+                said.key,
             )
             .await?;
         Ok((status.as_u16(), answer))
@@ -106,11 +151,13 @@ impl ForumClient {
     /// A like, a vote, a post or a reply. The forum's answer, or its words for why not.
     pub async fn change(&self, change: &Change) -> Result<Value, ForumError> {
         let (method, path, mut body) = change.request();
-        let key = change.key();
-        let (mut status, mut answer) = self.call_once(&method, &path, body.as_ref(), key).await?;
+        let said = Said::of(change, body.as_ref());
+        let (mut status, mut answer) = self.call_once(&method, &path, said).await?;
         if let (true, Some(body)) = (wants_human(status, &answer), body.as_mut()) {
             body["altcha"] = self.human_answer().await?.into();
-            (status, answer) = self.call_once(&method, &path, Some(body), key).await?;
+            (status, answer) = self
+                .call_once(&method, &path, Said::of(change, Some(body)))
+                .await?;
         }
         good(status, answer)
     }

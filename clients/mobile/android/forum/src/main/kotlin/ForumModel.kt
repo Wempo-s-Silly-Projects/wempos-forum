@@ -21,10 +21,13 @@
 package com.wemposforum.app
 
 import android.app.Application
+import android.content.ContentResolver
 import android.content.res.Configuration
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.OpenableColumns
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -34,11 +37,17 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.AndroidViewModel
 import com.wemposforum.shell.Vault
 import com.wemposforum.shell.useThePhonesCertificates
+import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.util.concurrent.Executors
 import uniffi.wempos_forum_phone.Forum
 import uniffi.wempos_forum_phone.MemberPhone
+import uniffi.wempos_forum_phone.Picked
 import uniffi.wempos_forum_phone.Spot
 import uniffi.wempos_forum_phone.formatChange
+import uniffi.wempos_forum_phone.isPicture
+import uniffi.wempos_forum_phone.mostPictureBytes
+import uniffi.wempos_forum_phone.mostPictures
 import wempiler.Places
 import wempiler.Value
 
@@ -47,6 +56,43 @@ internal fun formatted(kind: String, box: TextFieldValue): TextFieldValue? {
   val change = formatChange(kind, box.text, box.selection.min.toUInt(), box.selection.max.toUInt()) ?: return null
   val text = box.text.replaceRange(change.start.toInt(), change.end.toInt(), change.text)
   return TextFieldValue(text, TextRange(change.from.toInt(), change.to.toInt()))
+}
+
+private fun nameOf(file: Uri, resolver: ContentResolver): String {
+  val name = try {
+    resolver.query(file, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+  } catch (_: RuntimeException) { null } // Another app answers here, and it can answer anything.
+  return name ?: file.lastPathSegment ?: "picture"
+}
+
+/** As many as fit on a post, however many somebody picks: photos are big. The others are only names, to say they stay out. */
+private fun read(files: List<Uri>, resolver: ContentResolver): List<Picked> {
+  var room = mostPictures().toInt()
+  return files.map {
+    val bytes = if (room > 0) bytesOf(it, resolver) else ByteArray(0)
+    if (bytes.size <= mostPictureBytes().toInt() && isPicture(bytes.copyOf(minOf(bytes.size, KIND_BYTES)))) room--
+    Picked(nameOf(it, resolver), bytes)
+  }
+}
+
+/** The start of a file says what it is. */
+private const val KIND_BYTES = 16
+
+/** Empty: it can't be read, and the Rust side says it's not a picture. */
+private fun bytesOf(file: Uri, resolver: ContentResolver): ByteArray {
+  val most = mostPictureBytes().toInt() + 1
+  return try {
+    resolver.openInputStream(file)?.use { from ->
+      val read = ByteArrayOutputStream()
+      val some = ByteArray(64 * 1024)
+      while (read.size() < most) {
+        val count = from.read(some, 0, minOf(some.size, most - read.size()))
+        if (count < 0) break
+        read.write(some, 0, count)
+      }
+      read.toByteArray()
+    }
+  } catch (_: IOException) { null } catch (_: RuntimeException) { null } ?: ByteArray(0)
 }
 
 /** The Rust side and what it drew last. It lives on when the phone is turned around. */
@@ -63,11 +109,22 @@ class ForumModel(app: Application) : AndroidViewModel(app) {
   /** A text on its way to the clipboard. */
   var copied by mutableStateOf<String?>(null)
     private set
+  /** A post on its way to another app: its title and address. */
+  var shared by mutableStateOf<Pair<String, String>?>(null)
+    private set
+  /** The text box that wants pictures. */
+  var picking by mutableStateOf<String?>(null)
+    private set
+  /** The same while the picker is open. */
+  private var pickingFor: String? = null
   val places = Places()
 
   private val window = Handler(Looper.getMainLooper())
   /** Files and keys are slow. One thread, so the last thing kept is the one that stays. */
   private val writer = Executors.newSingleThreadExecutor()
+  /** A photo that still has to come from the internet takes even longer, and what was typed doesn't wait for it. */
+  private val reader = Executors.newSingleThreadExecutor()
+  private var closed = false
   private val vault = Vault(app.noBackupFilesDir.resolve("kept"))
   private val pictures = Pictures(app.assets) { forum.picture(it) }
   private var lastMinute = SystemClock.elapsedRealtime()
@@ -85,7 +142,7 @@ class ForumModel(app: Application) : AndroidViewModel(app) {
       }
       override fun browse(address: String) { window.post { leaving = address } }
       override fun copy(text: String) { window.post { copied = text } }
-      override fun keep(kept: String) { writer.execute { if (!vault.write(kept)) window.post { forum.notKept() } } }
+      override fun keep(kept: String) { writer.execute { if (!vault.write(kept)) window.post { if (!closed) forum.notKept() } } }
       override fun top(place: String) { window.post { places.top(place) } }
       override fun show(id: String, spot: Spot) {
         val where = when (spot) { Spot.TOP -> Places.Spot.TOP; Spot.MIDDLE -> Places.Spot.MIDDLE; Spot.NEAR -> Places.Spot.NEAR }
@@ -93,6 +150,8 @@ class ForumModel(app: Application) : AndroidViewModel(app) {
       }
       override fun focus(name: String) { window.post { places.focus(name) } }
       override fun format(name: String, kind: String) { window.post { places.rewrite(name) { formatted(kind, it) } } }
+      override fun pick(name: String) { window.post { picking = name } }
+      override fun share(title: String, address: String) { window.post { shared = title to address } }
       override fun picture(address: String, picture: ByteArray) {
         val drawn = Pictures.read(picture) ?: return
         window.post { pictures.put(address, drawn) }
@@ -108,6 +167,24 @@ class ForumModel(app: Application) : AndroidViewModel(app) {
   fun look(dark: Boolean, width: Int) = forum.look(dark, width.toFloat())
   fun picture(address: String): ImageBitmap? = pictures.at(address)
 
+  /** The picker opens. */
+  fun picks() {
+    pickingFor = picking
+    picking = null
+  }
+
+  /** What the reader picked, or nothing. Reading a photo takes a moment, so that isn't done on the window's thread. */
+  fun picked(files: List<Uri>) {
+    val name = pickingFor ?: return
+    pickingFor = null
+    if (files.isEmpty()) return
+    val resolver = getApplication<Application>().contentResolver
+    reader.execute {
+      val read = read(files, resolver)
+      window.post { if (!closed) forum.attach(name, read) }
+    }
+  }
+
   /** Once a minute, however often somebody comes back in between. */
   fun minute() {
     val now = SystemClock.elapsedRealtime()
@@ -122,13 +199,16 @@ class ForumModel(app: Application) : AndroidViewModel(app) {
   fun left() {
     leaving = null
     copied = null
+    shared = null
   }
 
   override fun onCleared() {
     // The Rust side stops first, so nothing new comes; then what it left for the window goes too:
     // a closed forum can't be asked anything. What was still to be kept is kept.
+    closed = true
     forum.close()
     window.removeCallbacksAndMessages(null)
     writer.shutdown()
+    reader.shutdownNow()
   }
 }

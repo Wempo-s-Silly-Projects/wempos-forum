@@ -187,7 +187,13 @@ fn hear<M: InputModeKind>(
             (calls.clone(), does.on_act.clone())
         };
         agreed.replace(text.clone());
-        run(&calls, Some(Value::Text(text.into())), &on_act, window, cx);
+        let mut typed = vec![Value::Text(text.as_str().into())];
+        if matches!(event, InputEvent::Change) {
+            // What's before the cursor, for whoever wants to finish a word.
+            let before = text.get(..state.read(cx).selected_range().end);
+            typed.extend(before.map(|before| Value::Text(before.into())));
+        }
+        run(&calls, typed, &on_act, window, cx);
     })
 }
 

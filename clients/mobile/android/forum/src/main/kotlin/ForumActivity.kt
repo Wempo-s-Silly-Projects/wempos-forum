@@ -27,6 +27,8 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -48,13 +50,20 @@ import wempiler.screens.posts.posts
 
 /** The window. Everything in it comes from the Rust side: this draws screens and hands taps back. */
 class ForumActivity : ComponentActivity() {
-  private companion object { const val MINUTE_MS = 60_000L }
+  private companion object {
+    const val MINUTE_MS = 60_000L
+    /** More than fit in a post, so the app can say which ones it left out. */
+    const val MOST_FILES = 10
+  }
 
   // --desk in clients/screens/posts.css, light and dark.
   private val table = Color(0xfff7efdc) to Color(0xff131b27)
 
   // With this app, not the first one Android's own factory ever saw: tests start several.
   private val model: ForumModel by viewModels { viewModelFactory { initializer { ForumModel(application) } } }
+
+  // The phone's own picker: this app only ever sees what somebody picks, and asks for no permission.
+  private val choose = registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MOST_FILES)) { model.picked(it.take(MOST_FILES)) }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -71,6 +80,8 @@ class ForumActivity : ComponentActivity() {
       }
       LaunchedEffect(model.leaving) { model.leaving?.let { open(it); model.left() } }
       LaunchedEffect(model.copied) { model.copied?.let { copy(it); model.left() } }
+      LaunchedEffect(model.shared) { model.shared?.let { (title, address) -> share(title, address); model.left() } }
+      LaunchedEffect(model.picking) { if (model.picking != null) { model.picks(); pick() } }
       BackHandler(shown.canGoBack) { model.act("close", emptyList()) }
       ForumScreen(posts(shown.state), STYLES, shown.dark, if (shown.dark) table.second else table.first, model::picture, model.places, model::act)
     }
@@ -82,6 +93,16 @@ class ForumActivity : ComponentActivity() {
   }
 
   private fun copy(text: String) = getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(null, text))
+
+  private fun pick() {
+    // A phone without a picker and without files: there is nothing to pick from.
+    try { choose.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } catch (_: ActivityNotFoundException) { return }
+  }
+
+  private fun share(title: String, address: String) {
+    val post = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, address).putExtra(Intent.EXTRA_SUBJECT, title)
+    startActivity(Intent.createChooser(post, null))
+  }
 
   private fun open(address: String) {
     // A phone without any browser: there is nothing to open it with.

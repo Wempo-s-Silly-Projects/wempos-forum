@@ -34,16 +34,22 @@ use serde_json::{json, Value};
 
 use crate::bell::Bell;
 use crate::card::{board_label, card, member, Look, BOARDS};
+use crate::compose::{Attached, Mention, PollForm};
 use crate::error::ForumError;
 use crate::feed::{Feed, FeedPage, FeedRequest, Own, Status};
 use crate::format;
 use crate::keys::Keys;
 use crate::member::{is_staff, length, mark, react, vote, Change, Mark, Secret, Seen, To};
+use crate::picture::{Picture, Raw};
 use crate::search::{Search, SearchRequest};
 use crate::server::{clean_origin, one_line, version_in_page, Server, HOME};
 use crate::site::Site;
 use crate::thread::{id_of, Thread, ENOUGH_TO_LIST, FEW};
 use crate::words::Words;
+
+mod extras;
+
+use extras::Over;
 
 /// What the list of shortcuts says, as on the website: "G then H: go to the
 /// home page".
@@ -108,6 +114,20 @@ pub enum Ask {
     Change(Change),
     /// The member's notifications.
     Bell,
+    /// Make a picture for this text box ready to send. Nothing leaves the device.
+    Prepare {
+        name: String,
+        file: Raw,
+    },
+    /// The GIFs members can use.
+    Gallery,
+    /// Only a moment: the number says what for.
+    Pause(u64),
+    /// Members whose name has this in it.
+    Names {
+        turn: u64,
+        wanted: String,
+    },
 }
 
 pub enum Answer {
@@ -127,6 +147,10 @@ pub enum Answer {
     Code(Secret),
     Changed(Value),
     Bell(Vec<Value>),
+    Prepared(Picture),
+    Gallery(Vec<Value>),
+    Paused,
+    Names(Vec<Value>),
 }
 
 /// Something only the window can do.
@@ -158,6 +182,13 @@ pub enum Step {
     Format {
         name: String,
         kind: String,
+    },
+    /// Let the reader pick pictures and hand them to `App::attach` with this name.
+    Pick(String),
+    /// Open the phone's own window for sharing.
+    Share {
+        title: String,
+        address: Url,
     },
     /// Put the session away where the computer or phone keeps passwords, under
     /// this forum's address and this member's name; None: forget it.
@@ -238,6 +269,9 @@ pub struct Place {
     /// its key. The same text again is the same post, even after a new start.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub tries: BTreeMap<String, (To, String, String)>,
+    /// The GIFs the reader used last.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub gifs: Vec<String>,
 }
 
 /// What the app remembers between two starts.
@@ -252,6 +286,9 @@ pub struct Kept {
     pub places: Vec<Place>,
     /// The shortcuts of one key are switched off.
     pub no_keys: bool,
+    /// Where the reader is on Mastodon.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mastodon: Option<String>,
     pub frame: Option<Frame>,
 }
 
@@ -291,6 +328,8 @@ pub struct Window {
     /// The computer's own look.
     pub dark: bool,
     pub room: Room,
+    /// It has a window of its own for sharing (`Step::Share`).
+    pub shares: bool,
 }
 
 /// What's open on top of the list.
@@ -401,6 +440,19 @@ pub struct App {
     minutes: u32,
     sending: HashMap<String, Sending>,
     changing: HashMap<(i64, Option<Mark>), Before>,
+    /// What goes along with the text in a box, by its name.
+    attached: HashMap<String, Attached>,
+    poll_form: PollForm,
+    /// A window on top of the text.
+    over: Option<Over>,
+    /// How many galleries opened, so each one has a place of its own.
+    galleries: u64,
+    mention: Option<Mention>,
+    /// Counts what's typed, so a slow answer never covers a newer one.
+    turn: u64,
+    /// What's in the text box for the Mastodon server.
+    mastodon: String,
+    mastodon_wrong: bool,
 }
 
 impl App {
@@ -451,6 +503,14 @@ impl App {
             sending: HashMap::new(),
             body: String::new(),
             changing: HashMap::new(),
+            attached: HashMap::new(),
+            poll_form: PollForm::default(),
+            over: None,
+            galleries: 0,
+            mention: None,
+            turn: 0,
+            mastodon: String::new(),
+            mastodon_wrong: false,
         }
     }
 
@@ -622,6 +682,7 @@ impl App {
             || self.door.is_some()
             || self.asking.is_some()
             || self.about.is_some()
+            || self.over.is_some()
             || self.writing.is_some()
             || self.forums.is_some()
             || self.picture.is_some()
@@ -672,13 +733,25 @@ impl App {
         let text = first.as_str();
         let id = first.as_f64().map(|id| id as i64);
         if name == "typed" {
-            self.typed(text, with.get(1).and_then(Value::as_str));
-            return vec![];
+            let said = |at: usize| with.get(at).and_then(Value::as_str);
+            self.typed(text, said(1));
+            let is_text =
+                |name: &&str| *name == NEW || name.starts_with(REPLY) || name.starts_with(EDIT);
+            let text = text.filter(is_text);
+            return text.map_or_else(Vec::new, |name| self.look_for_names(name, said(2)));
         }
+        // Names came up, and this key is about them.
+        if name == "mentionKey" {
+            return self.mention_key(text.unwrap_or_default());
+        }
+        self.mention = None;
         self.copied = None;
         self.trouble = None;
         self.said = None;
         let menu = self.menu.take();
+        if let Some(steps) = self.act_on_extras(name, with, window) {
+            return steps;
+        }
         match (name, text, id) {
             // Where the keyboard opens a menu there is no mouse to close it with.
             ("openMenu", _, Some(id)) => {
@@ -806,6 +879,7 @@ impl App {
             ("close", ..) => {
                 let open = self.leaving.take().is_some()
                     || self.asking.take().is_some()
+                    || self.over.take().is_some()
                     || self.put_down()
                     || self.writing.take().is_some()
                     || self.forums.take().is_some()
@@ -817,7 +891,13 @@ impl App {
                 }
                 vec![]
             }
-            ("goBack", ..) if self.asking.take().is_some() || self.put_down() => vec![],
+            ("goBack", ..)
+                if self.asking.take().is_some()
+                    || self.over.take().is_some()
+                    || self.put_down() =>
+            {
+                vec![]
+            }
             ("goBack", ..) => {
                 self.leaving = None;
                 self.picture = None;
@@ -1119,6 +1199,11 @@ impl App {
                     }
                 }
             }
+            (Some(name), _) if name.starts_with("poll-") => self.typed_poll(name, text),
+            (Some("mastodon"), _) => {
+                self.mastodon = text;
+                self.mastodon_wrong = false;
+            }
             (Some("address"), _) => {
                 if let Some(forums) = &mut self.forums {
                     forums.address = text;
@@ -1166,13 +1251,7 @@ impl App {
             }
             ("answer", Some(id)) => {
                 page.answering = Some(id).filter(|id| *id != page.id);
-                return vec![
-                    Step::Show {
-                        id: "write".into(),
-                        spot: Spot::Near,
-                    },
-                    Step::Focus(format!("{REPLY}{id}")),
-                ];
+                return write_steps(format!("{REPLY}{id}"));
             }
             ("jumpTo", id) => id,
             ("jumpToLatest", _) => page.replies.last().map(id_of),
@@ -1383,6 +1462,12 @@ impl App {
                     self.set_unread(unread);
                 }
             }
+            (Ask::Prepare { name, file }, answer) => {
+                return self.receive_prepared(name, file, answer);
+            }
+            (Ask::Gallery, answer) => self.receive_gallery(answer),
+            (Ask::Pause(turn), _) => return self.after_pause(*turn),
+            (Ask::Names { turn, .. }, answer) => self.receive_names(*turn, answer),
             (Ask::Change(change), answer) => return self.receive_change(change, answer),
             (_, Ok(Answer::Online(online))) => self.online = Some(online),
             (Ask::Edits(id), Ok(Answer::Edits(edits))) => {
@@ -1451,8 +1536,11 @@ impl App {
         if let Some(place) = self.place_mut().filter(|place| place.writer != writer) {
             place.drafts.clear();
             place.tries.clear();
+            place.gifs.clear();
             place.writer = writer;
             self.sending.clear();
+            self.attached.clear();
+            self.poll_form = PollForm::default();
             steps.push(Step::Keep);
         }
         steps
@@ -1490,6 +1578,8 @@ impl App {
         self.writing = None;
         self.about = None;
         self.asking = None;
+        self.over = None;
+        self.mention = None;
         self.sending.clear();
         self.changing.clear();
         self.close_all();
@@ -1502,7 +1592,15 @@ impl App {
             if let Some(place) = self.place_mut() {
                 place.drafts.clear();
                 place.tries.clear();
+                place.gifs.clear();
             }
+            self.attached.clear();
+            self.poll_form = PollForm::default();
+            self.kept.mastodon = None;
+        }
+        // What was still being made ready doesn't come any more.
+        for attached in self.attached.values_mut() {
+            attached.preparing = 0;
         }
         let list = if self.feed.own.is_some() {
             self.feed.open(None, false)
@@ -1800,25 +1898,41 @@ impl App {
                 To::Board(Some(board).filter(|board| !board.is_empty()))
             }
         };
+        let attached = self.attached.entry(name.to_owned()).or_default();
         let sending = self.sending.entry(name.to_owned()).or_default();
-        if sending.busy {
+        if sending.busy || attached.preparing > 0 {
             return vec![];
         }
         *sending = Sending {
             busy: true,
             ..Sending::default()
         };
+        (attached.trouble, attached.said) = (None, None);
+        let (pictures, gifs) = (attached.pictures.clone(), attached.gifs.clone());
+        // Other pictures make it another post.
+        let mark = attached.mark();
+        let whole = if mark.is_empty() {
+            body.clone()
+        } else {
+            format!("{body}\0{mark}")
+        };
         let mut key = once();
         if let Some(place) = self.place_mut() {
             let last = place.tries.get(name);
-            if let Some((_, _, before)) = last.filter(|(at, text, _)| *at == to && *text == body) {
+            if let Some((_, _, before)) = last.filter(|(at, text, _)| *at == to && *text == whole) {
                 key.clone_from(before);
             }
-            let this = (to.clone(), body.clone(), key.clone());
+            let this = (to.clone(), whole, key.clone());
             place.tries.insert(name.to_owned(), this);
         }
         // Written down first: whatever happens from here on, it's the same post.
-        let change = Change::Write { to, body, key };
+        let change = Change::Write {
+            to,
+            body,
+            key,
+            pictures,
+            gifs,
+        };
         vec![Step::Keep, Step::Ask(Ask::Change(change))]
     }
 
@@ -1949,6 +2063,8 @@ impl App {
                     vec![Step::Ask(Ask::Bell)]
                 }
             },
+            Change::Poll { post, held, .. } => self.poll_sent(*post, *held, answer.is_ok()),
+            Change::Give { place, .. } => self.receive_given(place, answer),
             Change::Write { to, body, .. } => {
                 let name = match to {
                     To::Board(_) => NEW.to_owned(),
@@ -1959,7 +2075,13 @@ impl App {
                     Err(error) => {
                         // It went through before and is gone by now, or the forum
                         // knows the key from something else: the next try is a new one.
-                        if matches!(error, ForumError::Http(409 | 410, _)) {
+                        // A 409 without that word is about a try that's still arriving.
+                        let is_over = match &error {
+                            ForumError::Http(410, _) => true,
+                            ForumError::Http(409, why) => why.contains("Idempotency-Key"),
+                            _ => false,
+                        };
+                        if is_over {
                             if let Some(place) = self.place_mut() {
                                 place.tries.remove(&name);
                             }
@@ -1974,6 +2096,10 @@ impl App {
     /// The forum has the text now. What was typed since then stays.
     fn sent(&mut self, to: &To, body: &str, name: &str, answer: &Value) -> Vec<Step> {
         self.sending.remove(name);
+        let poll = self
+            .attached
+            .remove(name)
+            .and_then(|attached| attached.poll);
         if let Some(place) = self.place_mut() {
             place.tries.remove(name);
             if place.drafts.get(name).is_some_and(|now| now.trim() == body) {
@@ -1994,6 +2120,12 @@ impl App {
             To::Board(_) => {
                 self.said = Some(said);
                 self.writing = None;
+                let post = answer["id"].as_i64();
+                steps.extend(
+                    poll.zip(post).map(|(poll, post)| {
+                        Step::Ask(Ask::Change(Change::Poll { post, held, poll }))
+                    }),
+                );
                 steps.push(Step::Ask(Ask::Posts(self.feed.reload())));
                 steps.extend(id.into_iter().flat_map(|id| self.pick(id)));
             }
@@ -2228,6 +2360,7 @@ impl App {
             "tags": page.tags.iter().filter(|tag| tag["slug"].as_str().is_some_and(usable))
                 .map(|tag| json!({ "label": tag["label"], "href": format!("/tag/{}", tag["slug"].as_str().unwrap_or_default()) }))
                 .collect::<Vec<_>>(),
+            "share": self.can_share(&page.post),
             "slow": slow.map(|pause| words.fill("slowMode.note", &[("duration", pause)])),
             "locked": page.post["locked"] == true,
             "people": words.count("glance.people", page.people() as u64),
@@ -2285,6 +2418,8 @@ impl App {
             "busy": sending.is_some_and(|sending| sending.busy),
             "trouble": sending.and_then(|sending| sending.trouble.as_deref()),
             "said": sending.and_then(|sending| sending.said.as_deref()),
+            "attached": self.show_attached(name),
+            "names": self.show_names(name),
         })
     }
 
@@ -2409,7 +2544,7 @@ impl App {
             "can": self.can(),
             "forums": self.forums.as_ref().map(|forums| self.list_forums(forums)),
         });
-        for (name, part) in self.membership() {
+        for (name, part) in self.membership().into_iter().chain(self.show_over()) {
             view[name] = part;
         }
         view
@@ -2525,6 +2660,8 @@ impl App {
             "edits": own && server.has("PATCH /api/posts/{post}"),
             "deletes": own && server.has("DELETE /api/posts/{post}"),
             "reports": me.is_some() && !own && post["visibility"] != "hidden" && server.has("POST /api/posts/{post}/reports"),
+            "share": self.can_share(post),
+            "quotes": open.is_some_and(|page| self.may_answer(page)) && post["body"].is_string(),
             "id": id,
             "href": format!("/posts/{id}"),
             "reply": !post["parent"].is_null(),
@@ -2580,6 +2717,15 @@ fn unread_of(member: &Value) -> u64 {
 
 fn name_of(member: &Value) -> Option<String> {
     member["username"].as_str().map(str::to_owned)
+}
+
+/// Shows the box for a reply, with the cursor in it.
+fn write_steps(name: String) -> Vec<Step> {
+    let show = Step::Show {
+        id: "write".into(),
+        spot: Spot::Near,
+    };
+    vec![show, Step::Focus(name)]
 }
 
 /// A key nobody used before, for one post or reply.
@@ -2640,13 +2786,14 @@ fn choose(kept: &Kept, origin: &Url, computer: &[String], site: &Site) -> Words 
 mod tests {
     use super::*;
 
-    const WINDOW: Window = Window {
+    pub(super) const WINDOW: Window = Window {
         now: Timestamp::UNIX_EPOCH,
         dark: false,
         room: Room::Two,
+        shares: false,
     };
 
-    fn app() -> App {
+    pub(super) fn app() -> App {
         let origin = "https://forum.example".parse().expect("a url");
         App::new(origin, Kept::default(), vec!["en-US".into()])
     }
@@ -2777,12 +2924,12 @@ mod tests {
         assert_eq!(shown["more"], "+3 more");
     }
 
-    fn post(id: i64, replies: &[i64]) -> Value {
+    pub(super) fn post(id: i64, replies: &[i64]) -> Value {
         let replies: Vec<Value> = replies.iter().map(|id| json!({ "id": id })).collect();
         json!({ "id": id, "parent": null, "replies": replies })
     }
 
-    fn open(app: &mut App, address: &str, post: Value) -> Vec<Step> {
+    pub(super) fn open(app: &mut App, address: &str, post: Value) -> Vec<Step> {
         app.act("openLink", &[address.into()], &WINDOW);
         let id = id_of(&post);
         app.receive(&Ask::Thread(id), Ok(Answer::Thread(post)))
@@ -2913,7 +3060,7 @@ mod tests {
         ..WINDOW
     };
 
-    fn with_posts(ids: &[i64]) -> App {
+    pub(super) fn with_posts(ids: &[i64]) -> App {
         let mut app = app();
         let posts = ids
             .iter()
@@ -3131,11 +3278,11 @@ mod tests {
         assert_eq!(app.view(&WINDOW)["can"]["sort"], true, "it got newer");
     }
 
-    fn act(app: &mut App, name: &str, with: Value) -> Vec<Step> {
+    pub(super) fn act(app: &mut App, name: &str, with: Value) -> Vec<Step> {
         app.act(name, with.as_array().expect("a list"), &WINDOW)
     }
 
-    fn member(app: &mut App) -> Vec<Step> {
+    pub(super) fn member(app: &mut App) -> Vec<Step> {
         let moss = json!({ "id": 7, "username": "Moss", "role": "member" });
         app.receive(&Ask::Who, Ok(Answer::Member(Some(moss))))
     }

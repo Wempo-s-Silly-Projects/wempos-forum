@@ -353,7 +353,7 @@ class Screen(
     BasicText(shown, Modifier.semantics { contentDescription = text }, words.style.forText(text), overflow = TextOverflow.Ellipsis, maxLines = words.lines)
   }
 
-  /** A text box. What's typed goes along as the last value of what it does. */
+  /** A text box. What's typed goes along as the last value of what it does, and behind it what's before the cursor when that changed. */
   @Composable
   private fun TextBox(piece: Value, look: Modifier, style: Style, words: Words) {
     val props = piece.field("props")
@@ -377,7 +377,10 @@ class Screen(
       cursor.requestFocus()
       places.box = null
     }
-    val say = { name: String -> run(piece.field("on").field(name).items(), Value.Text(typed.text)) }
+    val say = { name: String ->
+      val before = if (name == "input") arrayOf(Value.Text(typed.text.take(typed.selection.max))) else emptyArray()
+      run(piece.field("on").field(name).items(), Value.Text(typed.text), *before)
+    }
     val rewrite = places.rewrite?.takeIf { it.first == props.field("name").asText() }
     LaunchedEffect(rewrite) {
       if (rewrite == null) return@LaunchedEffect

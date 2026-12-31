@@ -140,3 +140,16 @@ it("every icon is in the icon font", () => {
   assert.ok(used.length > 20);
   assert.deepEqual(used.filter((letter) => !letters.has(letter)), []);
 });
+
+it("what goes along with a post", () => {
+  const does = (tree, name) => find(tree, ({ on }) => on.click?.some((call) => call.do === name)).length;
+  const picked = (tree) => find(tree, ({ props }) => props.class === "gif gif-picked").length;
+  assert.equal(picked(drawn.gallery), 1);
+  assert.match(said.gallery, /recently used.*newest.*most used.*insert selected/s);
+  assert.match(said.polling, /poll question.*closing time.*preview.*which snack\?.*soup.*bread.*add poll/s);
+  assert.match(said.attached, /mossgoblin42.*which snack\?.*attach images.*gallery/s);
+  assert.deepEqual(["dropGif", "dropPoll", "openPoll", "mention"].map((name) => does(drawn.attached, name)), [1, 1, 0, 1]);
+  assert.match(said.sharing, /share on Bluesky.*your Mastodon server/s);
+  assert.equal(does(drawn.thread, "openGallery"), 0, "a guest has no box to put one in");
+  assert.ok(does(drawn.answering, "openGallery") === 1 && does(drawn.answering, "openPoll") === 0, "a poll is for a new post");
+});
