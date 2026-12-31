@@ -2029,7 +2029,7 @@
   "modules.label.emojiPicker": "အီမိုဂျီ ရွေးတဲ့အကွက်",
   "modules.label.fediverse": "fediverse",
   "modules.desc.emojiPicker": "စာရေးအကွက်မှာ အီမိုဂျီ၊ အသားအရောင်နဲ့ Pride အလံတွေ ရွေးဖို့ 🙂 ခလုတ်။",
-  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to.",
+  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to. turning it off doesn't take back what's already out there.",
   "modules.label.pinOptions": "ပင်ထားမှု ရွေးချယ်စရာများ",
   "modules.desc.pinOptions": "ပို့စ်ကို ရက်စွဲတစ်ခုအထိ ဒါမှမဟုတ် သူ့ဘုတ်ထဲမှာပဲ ပင်ထားလို့ရပြီး လူတွေက ဖတ်ပြီးသား ပို့စ်တွေကို ပင်ဖြုတ်လို့ရတယ်။",
   "modules.label.featuredLink": "လင့်ခ် ပို့စ်များ",

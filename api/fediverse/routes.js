@@ -29,6 +29,7 @@
 // module is off):
 //   GET      /api/admin/fediverse/status           what waits, who follows (staff)
 //   POST     /api/admin/fediverse/sweep            run the sweep now (staff)
+//   POST     /api/admin/fediverse/recall           stop for good: a Delete for every post, then off (owner)
 //   GET      /api/admin/fediverse/remote-posts     outside posts by status (staff)
 //   POST     /api/admin/fediverse/remote-posts/<id>/(approve|hide|restore)
 //   GET/POST /api/admin/fediverse/blocks, DELETE /api/admin/fediverse/blocks/<id>
@@ -38,7 +39,7 @@
 //   GET      /api/fediverse/boards/<board>         visible outside threads in a board
 //   GET      /api/fediverse/remote-posts/<id>      one visible outside thread
 import { siteName } from "../branding.js";
-import { readSession, requireSignedInRead, requireStaff } from "../core/auth.js";
+import { readSession, requireAdmin, requireSignedInRead, requireStaff } from "../core/auth.js";
 import { BOARDS } from "../core/boards.js";
 import { db, isoTime, nowSeconds, rows } from "../core/db.js";
 import { HttpError, json, rateLimit, readJson } from "../core/http.js";
@@ -48,16 +49,16 @@ import { routesFrom } from "../core/routes.js";
 import { getSetting } from "../core/settings.js";
 import { DEFAULT_SOURCE_REPO } from "../core/site.js";
 import { publicChainSql } from "../core/visibility.js";
-import { startMemberWrite, startStaffWrite } from "../core/writers.js";
+import { startMemberWrite, startStaffWrite, startWith } from "../core/writers.js";
 import { applyWordFilter } from "../filter.js";
 import { filterWords } from "../filterstore.js";
-import { AP_CONTEXT, apJson, domainOf, federationLive, originOf, safeRemoteUrl, wantsActivityJson } from "./core.js";
+import { AP_CONTEXT, apJson, domainOf, federationLive, isRecalling, originOf, safeRemoteUrl, wantsActivityJson } from "./core.js";
 import { handleInbox, remoteActor } from "./inbox.js";
 import {
   activityId, boardActor, boardActorId, createActivity, isFederatedBoard, loadFederatable, loadFederatingMember, loadOneFederatable,
   memberActor, postObject, postObjectId, siteActor, siteActorId, withContext, wrapForGroup,
 } from "./objects.js";
-import { boardFollowerInboxes, enqueueDelivery, sweepFediverse } from "./outbox.js";
+import { boardFollowerInboxes, enqueueDelivery, recallEverything, sweepFediverse } from "./outbox.js";
 
 const OUTBOX_SIZE = 20;
 const LIST_SIZE = 200;
@@ -247,14 +248,23 @@ async function status(request, env) {
   await startStaffRead(request, env);
   const counts = await db(env).prepare(
     "SELECT (SELECT COUNT(*) FROM fedi_followers) AS followers, (SELECT COUNT(*) FROM fedi_remote_posts WHERE status = 'pending') AS pending, " +
-    "(SELECT COUNT(*) FROM fedi_deliveries WHERE status = 'queued') AS queued",
+    "(SELECT COUNT(*) FROM fedi_deliveries WHERE status = 'queued') AS queued, (SELECT COUNT(*) FROM fedi_ledger WHERE state = 'live') AS out",
   ).first();
-  return json({ live: await federationLive(env), ...counts });
+  return json({ live: await federationLive(env), recalling: await isRecalling(env), ...counts });
 }
 
 async function sweepNow(request, env) {
   await startStaffWrite(request, env, "fediverse:");
   return json(await sweepFediverse(env, 4));
+}
+
+const startOwnerWrite = startWith(requireAdmin);
+
+async function recall(request, env) {
+  await startOwnerWrite(request, env, "fediverse:");
+  if (!(await federationLive(env))) throw new HttpError(409, "the fediverse switch has to be on, and guests have to be able to read the forum. turn it on again first, then take the posts back.");
+  await recallEverything(env);
+  return json({ ok: true }, 202);
 }
 
 async function listRemotePosts(request, env) {
@@ -422,6 +432,7 @@ async function oneRemoteThread(request, env, ctx, id) {
 export const handleFediverseApiRoutes = routesFrom([
   { path: /^\/api\/admin\/fediverse\/status$/, GET: status, strict: true },
   { path: /^\/api\/admin\/fediverse\/sweep$/, POST: sweepNow, strict: true },
+  { path: /^\/api\/admin\/fediverse\/recall$/, POST: recall, strict: true },
   { path: /^\/api\/admin\/fediverse\/remote-posts$/, GET: listRemotePosts, strict: true },
   { path: /^\/api\/admin\/fediverse\/remote-posts\/([1-9][0-9]{0,14})\/(approve|hide|restore)$/, POST: decideRemotePost, strict: true },
   { path: /^\/api\/admin\/fediverse\/blocks$/, GET: listBlocks, POST: addBlock, strict: true },

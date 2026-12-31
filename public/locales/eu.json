@@ -2029,7 +2029,7 @@
   "modules.label.emojiPicker": "emoji hautatzailea",
   "modules.label.fediverse": "fediverse",
   "modules.desc.emojiPicker": "🙂 botoi bat editorean emojiak, azal-tonuak eta harrotasun-banderak aukeratzeko.",
-  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to.",
+  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to. turning it off doesn't take back what's already out there.",
   "modules.label.pinOptions": "finkatzeko aukerak",
   "modules.desc.pinOptions": "finkatu bidalketa bat data batera arte edo bere taulan bakarrik, eta utzi jendeari irakurritakoak askatzen.",
   "modules.label.featuredLink": "esteka duten bidalketak",

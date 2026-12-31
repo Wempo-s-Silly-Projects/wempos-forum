@@ -2029,7 +2029,7 @@
   "modules.label.emojiPicker": "selector de emojis",
   "modules.label.fediverse": "Fediverso",
   "modules.desc.emojiPicker": "un botón 🙂 en el editor para elegir emojis, tonos de piel y banderas del orgullo.",
-  "modules.desc.fediverse": "La gente de Lemmy, Mastodon y otros servidores del fediverso puede seguir los foros y responder a las publicaciones. Al activarlo, las publicaciones públicas de los miembros se envían a esos servidores. Si se borra una publicación aquí, se les pide que la borren también, pero no están obligados.",
+  "modules.desc.fediverse": "La gente de Lemmy, Mastodon y otros servidores del fediverso puede seguir los foros y responder a las publicaciones. Al activarlo, las publicaciones públicas de los miembros se envían a esos servidores. Si se borra una publicación aquí, se les pide que la borren también, pero no están obligados. Desactivarlo no retira lo que ya se envió.",
   "modules.label.pinOptions": "opciones de fijado",
   "modules.desc.pinOptions": "fija una publicación hasta una fecha o solo en su tablero, y deja que la gente desfije lo que ya leyó.",
   "modules.label.featuredLink": "publicaciones con enlace",

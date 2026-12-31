@@ -2029,7 +2029,7 @@
   "modules.label.emojiPicker": "emoji-kieser",
   "modules.label.fediverse": "fediverse",
   "modules.desc.emojiPicker": "'n 🙂-knoppie in die redigeerder om emoji, veltone en trotsvlae te kies.",
-  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to.",
+  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to. turning it off doesn't take back what's already out there.",
   "modules.label.pinOptions": "vaspen-opsies",
   "modules.desc.pinOptions": "pen 'n plasing vas tot 'n datum of net in sy bord, en laat mense plasings losmaak wat hulle gelees het.",
   "modules.label.featuredLink": "skakelplasings",

@@ -2029,7 +2029,7 @@
   "modules.label.emojiPicker": "ایموجی چناؤ",
   "modules.label.fediverse": "fediverse",
   "modules.desc.emojiPicker": "ایڈیٹر میں ایموجی، جلد کا رنگ اور پرائیڈ جھنڈے چننے کے لیے ایک 🙂 بٹن۔",
-  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to.",
+  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to. turning it off doesn't take back what's already out there.",
   "modules.label.pinOptions": "پن کے اختیارات",
   "modules.desc.pinOptions": "کسی پوسٹ کو ایک تاریخ تک یا صرف اس کے بورڈ میں پن کریں، اور لوگوں کو پڑھی ہوئی پوسٹ ان پن کرنے دیں۔",
   "modules.label.featuredLink": "لنک پوسٹس",

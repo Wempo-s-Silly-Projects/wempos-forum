@@ -2029,7 +2029,7 @@
   "modules.label.emojiPicker": "이모지 선택기",
   "modules.label.fediverse": "페디버스",
   "modules.desc.emojiPicker": "작성창의 🙂 버튼으로 이모지, 피부색, 프라이드 깃발을 골라요.",
-  "modules.desc.fediverse": "Lemmy, Mastodon 등 페디버스 서버에 있는 사람들이 게시판을 팔로우하고 글에 답할 수 있어요. 켜면 회원들의 공개 글이 그 서버들로 전송돼요. 여기서 글을 지우면 그쪽에도 삭제를 요청하지만, 꼭 지워진다는 보장은 없어요.",
+  "modules.desc.fediverse": "Lemmy, Mastodon 등 페디버스 서버에 있는 사람들이 게시판을 팔로우하고 글에 답할 수 있어요. 켜면 회원들의 공개 글이 그 서버들로 전송돼요. 여기서 글을 지우면 그쪽에도 삭제를 요청하지만, 꼭 지워진다는 보장은 없어요. 꺼도 이미 나간 글은 회수되지 않아요.",
   "modules.label.pinOptions": "고정 옵션",
   "modules.desc.pinOptions": "게시물을 날짜까지 또는 해당 게시판에만 고정하고, 읽은 사람은 자기 쪽에서 고정을 풀 수 있게 해요.",
   "modules.label.featuredLink": "링크 게시물",

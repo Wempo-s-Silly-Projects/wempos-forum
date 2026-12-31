@@ -2029,7 +2029,7 @@
   "modules.label.emojiPicker": "emojivelger",
   "modules.label.fediverse": "Fødiverset",
   "modules.desc.emojiPicker": "en 🙂-knapp i skrivefeltet for emoji, hudfarger og pride-flagg.",
-  "modules.desc.fediverse": "Folk på Lemmy, Mastodon og andre servere i fødiverset kan følge forumene og svare på innlegg. Når dette er på, sendes medlemmenes offentlige innlegg til de serverne. Slettes et innlegg her, ber vi dem slette det også, men de må ikke gjøre det.",
+  "modules.desc.fediverse": "Folk på Lemmy, Mastodon og andre servere i fødiverset kan følge forumene og svare på innlegg. Når dette er på, sendes medlemmenes offentlige innlegg til de serverne. Slettes et innlegg her, ber vi dem slette det også, men de må ikke gjøre det. Å slå det av trekker ikke tilbake det som allerede er sendt.",
   "modules.label.pinOptions": "festealternativer",
   "modules.desc.pinOptions": "fest et innlegg til en dato eller bare i forumdelen sin, og la folk løsne innlegg de har lest.",
   "modules.label.featuredLink": "lenkeinnlegg",

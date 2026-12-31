@@ -2029,7 +2029,7 @@
   "modules.label.emojiPicker": "избор на емоджи",
   "modules.label.fediverse": "fediverse",
   "modules.desc.emojiPicker": "бутон 🙂 в редактора за емоджита, цвят на кожата и прайд знамена.",
-  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to.",
+  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to. turning it off doesn't take back what's already out there.",
   "modules.label.pinOptions": "опции за закачане",
   "modules.desc.pinOptions": "закачи публикация до дата или само в нейния раздел и нека хората я откачат, щом я прочетат.",
   "modules.label.featuredLink": "публикации с връзка",

@@ -2029,7 +2029,7 @@
   "modules.label.emojiPicker": "Emoji-Auswahl",
   "modules.label.fediverse": "Fediverse",
   "modules.desc.emojiPicker": "ein 🙂-Knopf im Editor für Emojis, Hauttöne und Pride-Flaggen.",
-  "modules.desc.fediverse": "Leute auf Lemmy, Mastodon und anderen Fediverse-Servern können den Boards folgen und auf Beiträge antworten. Wenn du das einschaltest, gehen öffentliche Beiträge der Mitglieder an diese Server. Wird ein Beitrag hier gelöscht, werden sie gebeten, ihn auch zu löschen, aber sie müssen es nicht tun.",
+  "modules.desc.fediverse": "Leute auf Lemmy, Mastodon und anderen Fediverse-Servern können den Boards folgen und auf Beiträge antworten. Wenn du das einschaltest, gehen öffentliche Beiträge der Mitglieder an diese Server. Wird ein Beitrag hier gelöscht, werden sie gebeten, ihn auch zu löschen, aber sie müssen es nicht tun. Ausschalten holt nicht zurück, was schon draußen ist.",
   "modules.label.pinOptions": "Anpinn-Optionen",
   "modules.desc.pinOptions": "pinne einen Beitrag bis zu einem Datum oder nur in seinem Bereich an, und lass Leute gelesene Beiträge für sich lösen.",
   "modules.label.featuredLink": "Link-Beiträge",

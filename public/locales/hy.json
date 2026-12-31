@@ -2029,7 +2029,7 @@
   "modules.label.emojiPicker": "էմոջիի ընտրիչ",
   "modules.label.fediverse": "fediverse",
   "modules.desc.emojiPicker": "🙂 կոճակ խմբագրիչում՝ էմոջիներ, մաշկի երանգներ և հպարտության դրոշներ ընտրելու համար։",
-  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to.",
+  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to. turning it off doesn't take back what's already out there.",
   "modules.label.pinOptions": "ամրացման ընտրանքներ",
   "modules.desc.pinOptions": "ամրացրու գրառումը մինչև որոշ ամսաթիվ կամ միայն իր բաժնում, և թող մարդիկ հանեն կարդացածը։",
   "modules.label.featuredLink": "հղումով գրառումներ",

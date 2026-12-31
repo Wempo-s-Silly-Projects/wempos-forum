@@ -2029,7 +2029,7 @@
   "modules.label.emojiPicker": "emojikiezer",
   "modules.label.fediverse": "Fediverse",
   "modules.desc.emojiPicker": "een 🙂-knop in de editor voor emoji, huidskleuren en prideflaggen.",
-  "modules.desc.fediverse": "Mensen op Lemmy, Mastodon en andere fediverse-servers kunnen de borden volgen en op berichten antwoorden. Als je dit aanzet, gaan openbare berichten van leden naar die servers. Wordt een bericht hier verwijderd, dan vragen we hun het ook te verwijderen, maar dat hoeven ze niet te doen.",
+  "modules.desc.fediverse": "Mensen op Lemmy, Mastodon en andere fediverse-servers kunnen de borden volgen en op berichten antwoorden. Als je dit aanzet, gaan openbare berichten van leden naar die servers. Wordt een bericht hier verwijderd, dan vragen we hun het ook te verwijderen, maar dat hoeven ze niet te doen. Uitzetten haalt niet terug wat al verstuurd is.",
   "modules.label.pinOptions": "vastzetopties",
   "modules.desc.pinOptions": "zet een bericht vast tot een datum of alleen in zijn board, en laat mensen gelezen berichten voor zichzelf losmaken.",
   "modules.label.featuredLink": "linkberichten",

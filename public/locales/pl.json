@@ -2085,7 +2085,7 @@
   "modules.label.emojiPicker": "wybór emoji",
   "modules.label.fediverse": "Fediwersum",
   "modules.desc.emojiPicker": "przycisk 🙂 w edytorze do emoji, odcieni skóry i flag dumy.",
-  "modules.desc.fediverse": "Osoby z Lemmy, Mastodona i innych serwerów fediwersum mogą obserwować działy i odpowiadać na posty. Po włączeniu publiczne posty członków są wysyłane na te serwery. Gdy post zostanie tu usunięty, prosimy je, żeby też go usunęły, ale nie muszą tego robić.",
+  "modules.desc.fediverse": "Osoby z Lemmy, Mastodona i innych serwerów fediwersum mogą obserwować działy i odpowiadać na posty. Po włączeniu publiczne posty członków są wysyłane na te serwery. Gdy post zostanie tu usunięty, prosimy je, żeby też go usunęły, ale nie muszą tego robić. Wyłączenie nie cofa tego, co już zostało wysłane.",
   "modules.label.pinOptions": "opcje przypinania",
   "modules.desc.pinOptions": "przypnij post do wybranej daty (potem sam się odepnie) albo tylko w jego dziale, i pozwól ludziom odpiąć to, co już przeczytali.",
   "modules.label.featuredLink": "posty z linkiem",

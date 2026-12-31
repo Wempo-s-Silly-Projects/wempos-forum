@@ -2029,7 +2029,7 @@
   "modules.label.emojiPicker": "selettore di emoji",
   "modules.label.fediverse": "Fediverso",
   "modules.desc.emojiPicker": "un pulsante 🙂 nell'editor per scegliere emoji, tonalità della pelle e bandiere del pride.",
-  "modules.desc.fediverse": "Chi usa Lemmy, Mastodon e altri server del fediverso può seguire le bacheche e rispondere ai post. Attivandolo, i post pubblici dei membri vengono inviati a quei server. Se un post viene eliminato qui, viene chiesto anche a loro di eliminarlo, ma non sono obbligati a farlo.",
+  "modules.desc.fediverse": "Chi usa Lemmy, Mastodon e altri server del fediverso può seguire le bacheche e rispondere ai post. Attivandolo, i post pubblici dei membri vengono inviati a quei server. Se un post viene eliminato qui, viene chiesto anche a loro di eliminarlo, ma non sono obbligati a farlo. Disattivandolo non si ritira ciò che è già stato inviato.",
   "modules.label.pinOptions": "opzioni di fissaggio",
   "modules.desc.pinOptions": "fissa un post fino a una data o solo nella sua sezione, e lascia che ognuno tolga dai fissati quelli che ha già letto.",
   "modules.label.featuredLink": "post con link",

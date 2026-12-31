@@ -2029,7 +2029,7 @@
   "modules.label.emojiPicker": "emoji ajlliri",
   "modules.label.fediverse": "fediverse",
   "modules.desc.emojiPicker": "qillqañ chiqan 🙂 botón emoji, lip'ich color, pride wiphalanak ajlliñataki.",
-  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to.",
+  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to. turning it off doesn't take back what's already out there.",
   "modules.label.pinOptions": "pin ajllinaka",
   "modules.desc.pinOptions": "mä post pin uñt'ayaña mä uruk'kama jan ukax boardapanakpacha, jaqinakarus liyt'at postanakap pin apsuñap jayt'aña.",
   "modules.label.featuredLink": "link postanaka",

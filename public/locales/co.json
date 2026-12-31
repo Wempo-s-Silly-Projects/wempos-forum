@@ -2029,7 +2029,7 @@
   "modules.label.emojiPicker": "selettore d'emoji",
   "modules.label.fediverse": "fediverse",
   "modules.desc.emojiPicker": "un buttone 🙂 in u redattore per sceglie emoji, tinte di pelle è bandiere di l'orgogliu.",
-  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to.",
+  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to. turning it off doesn't take back what's already out there.",
   "modules.label.pinOptions": "opzioni per fissà",
   "modules.desc.pinOptions": "fissà un messaghju finu à una data o solu in a so sezzione, è lascià chì a ghjente ùn fissi più i messaghji ch'ella hà dighjà lettu.",
   "modules.label.featuredLink": "messaghji cù ligame",

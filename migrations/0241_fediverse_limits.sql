@@ -21,6 +21,13 @@ CREATE INDEX IF NOT EXISTS idx_fedi_ledger_due ON fedi_ledger (checked_at) WHERE
 CREATE INDEX IF NOT EXISTS idx_fedi_ledger_author ON fedi_ledger (author_id);
 CREATE INDEX IF NOT EXISTS idx_fedi_ledger_root ON fedi_ledger (root_id);
 
+-- Every inbox one of our posts was ever sent to, also once it stopped following,
+-- so a Delete can go to all of them.
+CREATE TABLE IF NOT EXISTS fedi_reached (
+  inbox TEXT PRIMARY KEY CHECK (length(inbox) <= 500),
+  since INTEGER NOT NULL
+) WITHOUT ROWID;
+
 -- What came in per day: `who` is the sending site (example.org for all its
 -- subdomains) or '*' for everybody together.
 CREATE TABLE IF NOT EXISTS fedi_budget (

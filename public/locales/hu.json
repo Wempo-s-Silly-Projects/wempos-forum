@@ -2029,7 +2029,7 @@
   "modules.label.emojiPicker": "emojiválasztó",
   "modules.label.fediverse": "fediverse",
   "modules.desc.emojiPicker": "egy 🙂 gomb a szerkesztőben emojikhoz, bőrtónusokhoz és büszkeségzászlókhoz.",
-  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to.",
+  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to. turning it off doesn't take back what's already out there.",
   "modules.label.pinOptions": "kitűzési lehetőségek",
   "modules.desc.pinOptions": "tűzz ki egy bejegyzést egy dátumig vagy csak a saját rovatában, és hagyd, hogy az emberek levegyék, amit már elolvastak.",
   "modules.label.featuredLink": "linkes bejegyzések",

@@ -2029,7 +2029,7 @@
   "modules.label.emojiPicker": "kichagua emoji",
   "modules.label.fediverse": "fediverse",
   "modules.desc.emojiPicker": "kitufe cha 🙂 kwenye kihariri cha kuchagua emoji, rangi za ngozi na bendera za fahari.",
-  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to.",
+  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to. turning it off doesn't take back what's already out there.",
   "modules.label.pinOptions": "chaguo za kubandika",
   "modules.desc.pinOptions": "bandika chapisho hadi tarehe fulani au kwenye ubao wake tu, na waruhusu watu wabandue walichosoma.",
   "modules.label.featuredLink": "machapisho ya kiungo",

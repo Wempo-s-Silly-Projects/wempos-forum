@@ -2029,7 +2029,7 @@
   "modules.label.emojiPicker": "emojiväljare",
   "modules.label.fediverse": "Fediversum",
   "modules.desc.emojiPicker": "en 🙂-knapp i skrivrutan för emoji, hudtoner och prideflaggor.",
-  "modules.desc.fediverse": "Folk på Lemmy, Mastodon och andra fediversumservrar kan följa forumen och svara på inlägg. När det är på skickas medlemmarnas offentliga inlägg till de servrarna. Raderas ett inlägg här ber vi dem radera det också, men de måste inte göra det.",
+  "modules.desc.fediverse": "Folk på Lemmy, Mastodon och andra fediversumservrar kan följa forumen och svara på inlägg. När det är på skickas medlemmarnas offentliga inlägg till de servrarna. Raderas ett inlägg här ber vi dem radera det också, men de måste inte göra det. Att stänga av det tar inte tillbaka det som redan har skickats.",
   "modules.label.pinOptions": "fästalternativ",
   "modules.desc.pinOptions": "fäst ett inlägg till ett datum eller bara i dess avdelning, och låt folk lossa inlägg de har läst.",
   "modules.label.featuredLink": "länkinlägg",

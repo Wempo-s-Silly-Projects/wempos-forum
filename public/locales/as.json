@@ -2029,7 +2029,7 @@
   "modules.label.emojiPicker": "ইম'জি বাছনি",
   "modules.label.fediverse": "fediverse",
   "modules.desc.emojiPicker": "কম্প'জাৰত ইম'জি, ছালৰ ৰং আৰু প্ৰাইড পতাকা বাছিবলৈ এটা 🙂 বুটাম।",
-  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to.",
+  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to. turning it off doesn't take back what's already out there.",
   "modules.label.pinOptions": "পিন বিকল্প",
   "modules.desc.pinOptions": "এটা পোষ্ট এটা তাৰিখলৈ বা কেৱল তাৰ ব'ৰ্ডত পিন কৰক, আৰু মানুহক পঢ়া পোষ্ট আনপিন কৰিবলৈ দিয়ক।",
   "modules.label.featuredLink": "লিংক পোষ্ট",

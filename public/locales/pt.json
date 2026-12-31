@@ -2029,7 +2029,7 @@
   "modules.label.emojiPicker": "seletor de emojis",
   "modules.label.fediverse": "Fediverso",
   "modules.desc.emojiPicker": "um botão 🙂 no editor para escolher emojis, tons de pele e bandeiras do orgulho.",
-  "modules.desc.fediverse": "Quem usa Lemmy, Mastodon e outros servidores do fediverso pode seguir os fóruns e responder aos posts. Ao ativar, os posts públicos dos membros são enviados a esses servidores. Se um post for apagado aqui, pedimos que eles também o apaguem, mas eles não são obrigados.",
+  "modules.desc.fediverse": "Quem usa Lemmy, Mastodon e outros servidores do fediverso pode seguir os fóruns e responder aos posts. Ao ativar, os posts públicos dos membros são enviados a esses servidores. Se um post for apagado aqui, pedimos que eles também o apaguem, mas eles não são obrigados. Desativar não retira o que já foi enviado.",
   "modules.label.pinOptions": "opções de fixar",
   "modules.desc.pinOptions": "fixa um post até uma data ou só no quadro dele, e deixa a galera desafixar o que já leu.",
   "modules.label.featuredLink": "posts com link",

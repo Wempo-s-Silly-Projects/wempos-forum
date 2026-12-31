@@ -2029,7 +2029,7 @@
   "modules.label.emojiPicker": "ตัวเลือกอีโมจิ",
   "modules.label.fediverse": "fediverse",
   "modules.desc.emojiPicker": "ปุ่ม 🙂 ในช่องเขียนสำหรับเลือกอีโมจิ สีผิว และธงไพรด์",
-  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to.",
+  "modules.desc.fediverse": "people on Lemmy, Mastodon and other fediverse servers can follow the boards and answer posts. turning this on sends members' public posts to those servers. deleting a post here asks them to delete it too, but they don't have to. turning it off doesn't take back what's already out there.",
   "modules.label.pinOptions": "ตัวเลือกการปักหมุด",
   "modules.desc.pinOptions": "ปักหมุดโพสต์ไว้ถึงวันที่กำหนดหรือเฉพาะในบอร์ดของมัน และให้คนเลิกปักหมุดโพสต์ที่อ่านแล้วได้",
   "modules.label.featuredLink": "โพสต์ลิงก์",
