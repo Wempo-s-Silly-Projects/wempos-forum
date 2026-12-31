@@ -24,6 +24,7 @@ import { boardLabel } from "../core/boards.js";
 import { emit } from "../core/bus.js";
 import { el, panel } from "../core/dom.js";
 import { inputField } from "../core/forms.js";
+import { flashWarning, stillUrl } from "../core/flash-notes.js";
 import { t } from "../core/i18n.js";
 import { avatar } from "../core/people.js";
 import { rerender } from "../core/router.js";
@@ -42,6 +43,18 @@ const empty = (text, tag = "p") => el(tag, { class: "empty-state", text });
 
 // ---- how it looks -----------------------------------------------------------------------------
 
+// Their CSS can make a picture bigger or stronger than what was measured, so
+// everything of ours stands still on such a page.
+function keepStill(main, signal) {
+  const hold = () => {
+    for (const img of main.querySelectorAll('img[src^="/api/"]:not([src*="still=1"])')) img.src = stillUrl(img.src);
+  };
+  hold();
+  const watcher = new MutationObserver(hold);
+  watcher.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
+  signal.addEventListener("abort", () => watcher.disconnect(), { once: true });
+}
+
 /** The member's colours and their own CSS, until the next page. */
 function dress(main, { id, customCss, profileAccent, bannerColor }, signal) {
   // The router takes these off again.
@@ -51,6 +64,7 @@ function dress(main, { id, customCss, profileAccent, bannerColor }, signal) {
   if (!customCss) return;
   const sheet = el("link", { rel: "stylesheet", href: `/api/users/${Number(id)}/profile.css` });
   document.head.append(sheet);
+  keepStill(main, signal);
   signal.addEventListener("abort", () => sheet.remove(), { once: true });
 }
 
@@ -104,9 +118,10 @@ const memberButtons = ({ id, username }) => [
 ];
 
 function top(profile, user, own) {
-  const { username, role, avatarUrl } = profile;
+  const { username, role, avatarUrl, avatarFlash } = profile;
   const box = el("section", { class: "profile-heading" },
     avatar({ username, avatarUrl, role }, { class: "avatar profile-avatar", alt: t("profile.avatarOf", { name: username }) }),
+    flashWarning(avatarFlash),
     nameLines(profile, own),
     own && user.avatarStatus === "pending" && el("span", { class: "avatar-pending-badge", text: t("profile.avatarAwaitingReview") }),
     user && !own && memberButtons(profile),

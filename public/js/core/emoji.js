@@ -22,6 +22,7 @@
 // for five minutes, so opening a page rarely costs a request.
 import { api } from "./api.js";
 import { el } from "./dom.js";
+import { t } from "./i18n.js";
 import { device } from "./storage.js";
 
 const KEY = "community-emoji.v1";
@@ -89,7 +90,9 @@ export function splitEmoji(text) {
   return pieces.some(Array.isArray) ? pieces.filter((piece) => piece !== "") : null;
 }
 
-export const emojiPicture = (name, url) => el("img", { src: url, alt: `:${name}:`, class: "emoji-custom" });
+// The server puts "-held" in the address of one that flashes too much, and sends a still.
+export const emojiPicture = (name, url) =>
+  el("img", { src: url, alt: `:${name}:`, class: "emoji-custom", title: url.endsWith("-held") ? t("flash.held") : null });
 
 /** Swaps :name: for its picture in posts that are already on the page, so a half-written reply stays. */
 export function upgradeEmoji(root) {

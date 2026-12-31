@@ -44,6 +44,7 @@ export const SECTIONS = Object.freeze([
   page("assigned", "clipboard-check", people, "assigned", { module: "discourse-assign" }),
   page("cases", "gavel", () => import("./cases.js"), "cases"),
   page("media", "images", media, "media"),
+  page("flashing", "triangle-alert", () => import("./flash-checks.js"), "flashing"),
   page("css", "palette", media, "css"),
   page("hidden", "eye-off", media, "hidden"),
   page("bans", "ban", people, "bans"),

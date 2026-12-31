@@ -22,16 +22,17 @@
 import { api } from "../core/api.js";
 import { el, panel } from "../core/dom.js";
 import { loadCustomEmoji, readEmoji } from "../core/emoji.js";
+import { flashWarning, warnAboutFlashes } from "../core/flash-notes.js";
 import { t } from "../core/i18n.js";
 
 const EMOJI = "/api/emoji";
 const SIZE = 32;
 
-/** [{ id, status, name, url }] without anything that isn't an emoji. */
+/** [{ id, status, name, url, flash }] without anything that isn't an emoji. */
 export const readMine = (rows) => (Array.isArray(rows) ? rows : []).flatMap((row) => {
   const [emoji] = readEmoji([row]);
   const known = emoji && Number.isInteger(row.id) && row.id > 0 && ["pending", "approved"].includes(row.status);
-  return known ? [{ ...emoji, id: row.id, status: row.status }] : [];
+  return known ? [{ ...emoji, id: row.id, status: row.status, flash: row.flash ?? null }] : [];
 });
 
 /** ":Cat:" and "cat" are both "cat". */
@@ -53,12 +54,12 @@ export function emojiPanel() {
       button.disabled = false;
     }
   }
-  function row({ id, name, url, status: state }) {
+  function row({ id, name, url, status: state, flash }) {
     const take = state === "pending" && el("button", { type: "button", class: "button button-quiet", icon: "x", text: t("communityEmoji.withdraw") });
     if (take) take.addEventListener("click", () => withdraw(take, id));
     return el("li", { class: "community-emoji-item" },
       el("img", { class: "community-emoji-preview", src: url, alt: `:${name}:`, width: SIZE, height: SIZE }), " ",
-      el("code", { text: `:${name}:` }), " ", el("span", { class: "muted", text: t(`communityEmoji.${state}`) }), take && " ", take);
+      el("code", { text: `:${name}:` }), " ", el("span", { class: "muted", text: t(`communityEmoji.${state}`) }), take && " ", take, flashWarning(flash));
   }
 
   const name = el("input", { type: "text", class: "community-emoji-name", name: "name", required: true, maxlength: 32, pattern: "[a-z0-9_]{2,32}", autocomplete: "off", spellcheck: "false" });
@@ -67,6 +68,7 @@ export function emojiPanel() {
   const form = el("form", { class: "community-emoji-form" },
     el("label", { class: "form-field" }, `${t("communityEmoji.name")} `, name), el("p", { class: "muted", text: t("communityEmoji.rules") }),
     el("label", { class: "form-field" }, `${t("communityEmoji.picture")} `, picture), send);
+  picture.addEventListener("change", () => warnAboutFlashes(picture.files).catch(() => {}));
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const body = new FormData();

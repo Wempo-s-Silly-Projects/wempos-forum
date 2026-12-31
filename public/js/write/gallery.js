@@ -23,6 +23,7 @@
 import { api } from "../core/api.js";
 import { MAX_PICTURES } from "../core/composer-files.js";
 import { el, setMessage } from "../core/dom.js";
+import { flashText, warnAboutFlashes } from "../core/flash-notes.js";
 import { t, tn } from "../core/i18n.js";
 import { state } from "../core/state.js";
 import { device } from "../core/storage.js";
@@ -73,9 +74,9 @@ function toggle(event) {
 }
 
 function paint(chosen = picked()) {
-  const thumb = ({ id, url }) => el("button", {
-    type: "button", class: "gif-grid-item", data: { gifId: id }, "aria-pressed": String(chosen.includes(id)), title: t("composer.useImage"), on: { click: toggle },
-  }, holdStill(el("img", { src: url, loading: "lazy", alt: t("composer.libraryImage") })));
+  const thumb = ({ id, url, flash }) => el("button", {
+    type: "button", class: "gif-grid-item", data: { gifId: id }, "aria-pressed": String(chosen.includes(id)), title: flashText(flash) ?? t("composer.useImage"), on: { click: toggle },
+  }, holdStill(el("img", { src: url, loading: "lazy", alt: t("composer.libraryImage") })), flash === "held" && el("span", { class: "flash-badge", icon: "triangle-alert", text: t("flash.badge") }));
   const { recent, rest } = arrange(library, recentIds(), part("gif-sort").value);
   part("gif-recents").replaceChildren(...recent.map(thumb));
   for (const id of ["gif-recents", "gif-recents-title"]) part(id).hidden = recent.length === 0;
@@ -117,6 +118,7 @@ async function upload(input) {
   const [file] = input.files;
   if (!file) return;
   try {
+    warnAboutFlashes([file]).catch(() => {});
     const prepared = await prepareImageUpload(file);
     const body = new FormData();
     body.append("gif", prepared, prepared.name);

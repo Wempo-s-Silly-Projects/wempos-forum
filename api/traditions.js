@@ -60,7 +60,7 @@ async function showcase(request, env) {
       body: String(post.body ?? ""),
       authorName: String(post.username ?? ""),
       createdAt: isoTime(post.created_at),
-      image: { id: String(cover.id), version: String(cover.version), mime: String(cover.mime ?? "") },
+      image: { id: String(cover.id), version: String(cover.version), mime: String(cover.mime ?? ""), flash: cover.flash },
     }] : [];
   });
   return json({ items });

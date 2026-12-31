@@ -24,6 +24,7 @@
 import { emit } from "../core/bus.js";
 import { MAX_PICTURES, addPictures, takesWorlds } from "../core/composer-files.js";
 import { el, reducedMotion, setMessage } from "../core/dom.js";
+import { warnAboutFlashes } from "../core/flash-notes.js";
 import { t, tn } from "../core/i18n.js";
 import { menuIcon } from "../core/icons.js";
 import { freeze } from "../core/still-gif.js";
@@ -50,6 +51,8 @@ export const freeSlots = (form) => Math.max(0, MAX_PICTURES - attachedTo(form).f
 function sift(form, picked) {
   const { files, notices } = addPictures([], picked, MAX_PICTURES - freeSlots(form));
   if (notices.length) setMessage(notices.join(" "), true);
+  // Only a warning: without it the picture simply stands still later.
+  warnAboutFlashes(files).catch(() => {});
   return files;
 }
 

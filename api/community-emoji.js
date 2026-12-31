@@ -23,7 +23,8 @@
 //   GET    /api/emoji                      every approved one: name and picture
 //   POST   /api/emoji                      a form with `name` and an `image` file
 //   GET    /api/emoji/mine                 your own, waiting ones too
-//   GET    /api/emoji/i/:id                the picture itself
+//   GET    /api/emoji/i/:id                the picture itself; a still one until the flash check lets it
+//                                          move (flash-checks.js). &raw=1: the untouched bytes, for staff
 //   DELETE /api/emoji/:id                  your own while it waits, or (staff) any
 //   GET    /api/admin/emoji                waiting ones, oldest first
 //   POST   /api/admin/emoji/:id/approve | reject
@@ -37,11 +38,12 @@ import { sha256Hex } from "./core/crypto.js";
 import { db, isoTime, nowSeconds, rows, wroteRow } from "./core/db.js";
 import { fail, isMultipartRequest, json, rateLimit, readUploadForm } from "./core/http.js";
 import { assertPictureAllowed } from "./core/image-scan.js";
-import { PRIVATE_PICTURE, blobToUint8Array, cachedImageResponse, createAvatarVersion, imageResponse, inspectImageUpload } from "./core/images.js";
+import { PRIVATE_PICTURE, blobToUint8Array, cachedImageResponse, createAvatarVersion, inspectImageUpload } from "./core/images.js";
 import { assertNotKidAccount } from "./core/kid-limits.js";
 import { isAdminOrOwner, isStaffViewer } from "./core/roles.js";
 import { routesFrom } from "./core/routes.js";
 import { startMemberWrite } from "./core/writers.js";
+import { flashNote, flashSql, mayMove, rawPicture, shownPicture, shownVersion } from "./flash-checks.js";
 
 const MAX_BYTES = 128 * 1024;
 const MAX_REQUEST_BYTES = MAX_BYTES + 16 * 1024;
@@ -52,7 +54,8 @@ const MAX_EMOJI = 1000;
 const NAME = /^[a-z0-9_]{2,32}$/;
 const TYPES = new Set(["image/png", "image/webp", "image/gif"]);
 
-const pictureUrl = (row) => `/api/emoji/i/${row.id}?v=${encodeURIComponent(row.version)}`;
+const pictureUrl = (row) => `/api/emoji/i/${row.id}?v=${encodeURIComponent(shownVersion(row.version, row.flash))}`;
+const flashOf = (env) => flashSql(env, "community_emoji.hash");
 
 // A picture staff took down, or one under a take-down request, stays down here too.
 const NOT_SHUT_OUT_SQL = "NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = community_emoji.hash) " +
@@ -62,38 +65,51 @@ const NOT_SHUT_OUT_SQL = "NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes r 
 
 async function approvedOnes(request, env) {
   const found = await rows(db(env).prepare(
-    `SELECT id, name, version FROM community_emoji WHERE status = 'approved' AND ${NOT_SHUT_OUT_SQL} ORDER BY name LIMIT ${MAX_EMOJI}`,
+    `SELECT id, name, mime, version, ${await flashOf(env)} AS flash FROM community_emoji WHERE status = 'approved' AND ${NOT_SHUT_OUT_SQL} ORDER BY name LIMIT ${MAX_EMOJI}`,
   ));
-  return json({ emoji: found.map((row) => ({ name: row.name, url: pictureUrl(row) })) }, 200, { "Cache-Control": "public, max-age=300" });
+  return json({ emoji: found.map((row) => ({ name: row.name, url: pictureUrl(row), flash: flashNote(row.flash, row.mime) })) }, 200, { "Cache-Control": "public, max-age=300" });
 }
 
 async function mine(request, env) {
   const { user } = await requireSignedInRead(request, env);
   const found = await rows(db(env).prepare(
-    "SELECT id, name, status, version, created_at FROM community_emoji WHERE uploader_id = ? ORDER BY created_at DESC LIMIT 200",
+    `SELECT id, name, status, mime, version, created_at, ${await flashOf(env)} AS flash FROM community_emoji WHERE uploader_id = ? ORDER BY created_at DESC LIMIT 200`,
   ).bind(user.id));
   return json({
-    emoji: found.map((row) => ({ id: row.id, name: row.name, status: row.status, url: pictureUrl(row), createdAt: isoTime(row.created_at) })),
+    emoji: found.map((row) => ({
+      id: row.id, name: row.name, status: row.status, url: pictureUrl(row), createdAt: isoTime(row.created_at), flash: flashNote(row.flash, row.mime),
+    })),
   });
 }
 
-async function picture(env, row, cacheControl) {
+async function picture(env, row, moves, cacheControl) {
   const stored = await db(env).prepare("SELECT data FROM community_emoji WHERE id = ?").bind(row.id).first();
-  return stored && imageResponse(blobToUint8Array(stored.data), row.mime, cacheControl);
+  return stored && shownPicture(blobToUint8Array(stored.data), row.mime, moves, cacheControl);
+}
+
+async function untouched(request, env, row) {
+  const viewer = (await readSession(request, env))?.user;
+  if (!row || !viewer || !isStaffViewer(viewer)) return null;
+  const { data } = await db(env).prepare("SELECT data FROM community_emoji WHERE id = ?").bind(row.id).first() ?? {};
+  return data ? rawPicture(blobToUint8Array(data)) : null;
 }
 
 async function serve(request, env, ctx, id) {
   // Whatever its status: a legal hold keeps the row of a removed picture, but nobody gets to see it.
-  const row = await db(env).prepare(`SELECT id, status, uploader_id, mime, version FROM community_emoji WHERE id = ? AND ${NOT_SHUT_OUT_SQL}`).bind(Number(id)).first();
+  const row = await db(env).prepare(`SELECT id, status, uploader_id, mime, version, ${await flashOf(env)} AS flash FROM community_emoji WHERE id = ? AND ${NOT_SHUT_OUT_SQL}`).bind(Number(id)).first();
   let answer = null;
   // The row is checked on every request; only the bytes come from the cache.
-  if (row?.status === "approved") {
-    answer = await cachedImageResponse(request, pictureUrl(row), () => picture(env, row, "public, max-age=31536000, immutable"));
+  const url = new URL(request.url);
+  const moves = mayMove(row?.flash, url);
+  if (url.searchParams.get("raw") === "1") {
+    answer = await untouched(request, env, row);
+  } else if (row?.status === "approved") {
+    answer = await cachedImageResponse(request, `${pictureUrl(row)}${moves ? "" : "&still=1"}`, () => picture(env, row, moves, "public, max-age=31536000, immutable"));
   } else if (row) {
     // A waiting one shows only to whoever added it, and to staff.
     const viewer = (await readSession(request, env))?.user;
     const allowed = viewer && (viewer.id === Number(row.uploader_id) || isStaffViewer(viewer));
-    answer = allowed ? await picture(env, row, PRIVATE_PICTURE) : null;
+    answer = allowed ? await picture(env, row, moves, PRIVATE_PICTURE) : null;
   }
   return answer ?? fail(404, "emoji_not_found");
 }
@@ -174,12 +190,12 @@ async function remove(request, env, ctx, id) {
 async function queue(request, env) {
   await requireStaff(request, env, false);
   const waiting = await rows(db(env).prepare(
-    "SELECT e.id, e.name, e.version, e.created_at, u.username FROM community_emoji e LEFT JOIN users u ON u.id = e.uploader_id " +
+    `SELECT e.id, e.name, e.version, e.created_at, u.username, ${await flashSql(env, "e.hash")} AS flash FROM community_emoji e LEFT JOIN users u ON u.id = e.uploader_id ` +
       "WHERE e.status = 'pending' ORDER BY e.created_at ASC LIMIT 100",
   ));
   return json({
     emoji: waiting.map((row) => ({
-      id: row.id, name: row.name, uploader: row.username || "removed", createdAt: isoTime(row.created_at), previewUrl: pictureUrl(row),
+      id: row.id, name: row.name, uploader: row.username || "removed", createdAt: isoTime(row.created_at), previewUrl: pictureUrl(row), flash: row.flash,
     })),
   });
 }

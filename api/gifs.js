@@ -22,7 +22,8 @@
 // everyone can put it on their posts.
 //   GET  /api/gifs                       the newest approved ones
 //   POST /api/gifs                       a form with a `gif` file, or the bare bytes
-//   GET  /api/gifs/:id                   the picture itself
+//   GET  /api/gifs/:id                   the picture itself; a still one until the flash check lets it move
+//                                        (flash-checks.js). &raw=1: the untouched bytes, for staff
 //   GET  /api/admin/gifs                 waiting pictures, oldest first
 //   POST /api/admin/gifs/:id/approve | reject
 //
@@ -36,12 +37,13 @@ import { db, isoTime, nowSeconds, rows, wroteRow } from "./core/db.js";
 import { HttpError, fail, isMultipartRequest, json, rateLimit, readLimitedBody, readUploadForm } from "./core/http.js";
 import { assertPictureAllowed } from "./core/image-scan.js";
 import {
-  PRIVATE_PICTURE, cachedImageResponse, createAvatarVersion, imageDimensionsStatement, imageResponse, inspectImageUpload, sniffImageMime,
+  PRIVATE_PICTURE, cachedImageResponse, createAvatarVersion, imageDimensionsStatement, inspectImageUpload, sniffImageMime,
 } from "./core/images.js";
 import { assertNotKidAccount } from "./core/kid-limits.js";
 import { mediaBucket } from "./core/media-store.js";
 import { isAdminOrOwner, isStaffViewer } from "./core/roles.js";
 import { routesFrom } from "./core/routes.js";
+import { flashNote, flashSql, mayMove, rawPicture, shownPicture, shownVersion } from "./flash-checks.js";
 import { gifBytes, gifStoreStatements } from "./gif-media.js";
 
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -54,35 +56,47 @@ const HAS_BYTES = "EXISTS (SELECT 1 FROM gif_chunks c WHERE c.gif_id = g.id)";
 
 async function library(request, env) {
   const found = await rows(db(env).prepare(
-    `SELECT g.id, g.version, g.use_count FROM gifs g WHERE g.status = 'approved' AND ${HAS_BYTES} AND ${NOT_REVOKED} ` +
+    `SELECT g.id, g.mime, g.version, g.use_count, ${await flashSql(env, "g.hash")} AS flash FROM gifs g WHERE g.status = 'approved' AND ${HAS_BYTES} AND ${NOT_REVOKED} ` +
       `ORDER BY g.created_at DESC LIMIT ${PAGE}`,
   ));
-  return json({ gifs: found.map((row) => ({ id: row.id, url: `/api/gifs/${row.id}?v=${row.version}`, useCount: Number(row.use_count) })) });
+  return json({ gifs: found.map((row) => ({
+    id: row.id, url: `/api/gifs/${row.id}?v=${shownVersion(row.version, row.flash)}`, useCount: Number(row.use_count), flash: flashNote(row.flash, row.mime),
+  })) });
 }
 
-async function picture(env, row, cacheControl) {
+async function picture(env, row, moves, cacheControl) {
   const bytes = await gifBytes(env, row.id);
-  return bytes && imageResponse(bytes, row.mime, cacheControl);
+  return bytes && shownPicture(bytes, row.mime, moves, cacheControl);
+}
+
+async function untouched(request, env, row) {
+  const viewer = (await readSession(request, env))?.user;
+  const bytes = row && viewer && isStaffViewer(viewer) ? await gifBytes(env, row.id) : null;
+  return bytes && rawPicture(bytes);
 }
 
 // A waiting picture shows only to whoever added it, and to staff.
-async function waitingPicture(request, env, row) {
+async function waitingPicture(request, env, row, moves) {
   const viewer = (await readSession(request, env))?.user;
   if (!viewer || (viewer.id !== Number(row.uploader_id) && !isStaffViewer(viewer))) return null;
-  return picture(env, row, PRIVATE_PICTURE);
+  return picture(env, row, moves, PRIVATE_PICTURE);
 }
 
 async function serve(request, env, ctx, id) {
   const row = await db(env).prepare(
-    `SELECT g.id, g.status, g.uploader_id, g.mime, g.version FROM gifs g WHERE g.id = ? AND (g.status <> 'approved' OR ${NOT_REVOKED})`,
+    `SELECT g.id, g.status, g.uploader_id, g.mime, g.version, ${await flashSql(env, "g.hash")} AS flash FROM gifs g WHERE g.id = ? AND (g.status <> 'approved' OR ${NOT_REVOKED})`,
   ).bind(id).first();
   let answer = null;
   // The row is checked on every request; only the bytes come from the cache.
-  if (row?.status === "approved") {
-    answer = await cachedImageResponse(request, `/__edge-cache/gifs/${id}/${encodeURIComponent(row.version)}`,
-      () => picture(env, row, "public, max-age=31536000, immutable"));
+  const url = new URL(request.url);
+  const moves = mayMove(row?.flash, url);
+  if (url.searchParams.get("raw") === "1") {
+    answer = await untouched(request, env, row);
+  } else if (row?.status === "approved") {
+    answer = await cachedImageResponse(request, `/__edge-cache/gifs/${id}/${encodeURIComponent(row.version)}${moves ? "" : "/still"}`,
+      () => picture(env, row, moves, "public, max-age=31536000, immutable"));
   } else if (row?.status === "pending") {
-    answer = await waitingPicture(request, env, row);
+    answer = await waitingPicture(request, env, row, moves);
   }
   return answer ?? fail(404, "gif_not_found");
 }
@@ -162,12 +176,12 @@ async function add(request, env) {
 async function queue(request, env) {
   await requireStaff(request, env, false);
   const waiting = await rows(db(env).prepare(
-    "SELECT g.id, g.created_at, u.username FROM gifs g LEFT JOIN users u ON u.id = g.uploader_id " +
+    `SELECT g.id, g.created_at, u.username, ${await flashSql(env, "g.hash")} AS flash FROM gifs g LEFT JOIN users u ON u.id = g.uploader_id ` +
       `WHERE g.status = 'pending' AND ${HAS_BYTES} ORDER BY g.created_at ASC LIMIT ${PAGE}`,
   ));
   return json({
     gifs: waiting.map((row) => ({
-      id: row.id, uploader: row.username || "removed", createdAt: isoTime(row.created_at), previewUrl: `/api/gifs/${row.id}`,
+      id: row.id, uploader: row.username || "removed", createdAt: isoTime(row.created_at), previewUrl: `/api/gifs/${row.id}`, flash: row.flash,
     })),
   });
 }

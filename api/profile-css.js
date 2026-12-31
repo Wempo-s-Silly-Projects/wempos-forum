@@ -154,12 +154,25 @@ function isSafeValueNode(value) {
   return safe;
 }
 
+// Styles can make a picture bigger or stronger than what the flash check
+// measured, so the forum's own pictures come as stills here.
+function keepStill(value) {
+  walk(value, (node) => {
+    if (node.type !== "Url") return;
+    const url = new URL(node.value, "https://forum.invalid");
+    if (!url.pathname.startsWith("/api/")) return;
+    url.searchParams.set("still", "1");
+    node.value = url.pathname + url.search;
+  });
+  return value;
+}
+
 // One declaration in, its generated text (or null to drop it) out.
 function sanitizeDeclaration(node) {
   if (node.type !== "Declaration") return null;
   const property = node.property.toLowerCase();
   if (!PROFILE_CSS_PROPERTY_ALLOW.has(property) || !isSafeValueNode(node.value)) return null;
-  const valueText = generate(node.value);
+  const valueText = generate(keepStill(node.value));
   if (!valueText.trim() || FORBIDDEN_VALUE_TEXT.test(valueText)) return null;
   return property + ":" + valueText + (node.important ? "!important" : "");
 }

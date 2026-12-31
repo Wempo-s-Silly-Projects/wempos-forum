@@ -29,9 +29,10 @@ import { db, nowSeconds, wroteRow } from "./core/db.js";
 import { HttpError } from "./core/errors.js";
 import { fail, isMultipartRequest, json, rateLimit, readJson, readLimitedBody, requireRowChanged } from "./core/http.js";
 import { assertPictureAllowed } from "./core/image-scan.js";
-import { PRIVATE_PICTURE, cachedImageResponse, createAvatarVersion, imageResponse, inspectImageUpload, sniffImageMime } from "./core/images.js";
+import { PRIVATE_PICTURE, cachedImageResponse, createAvatarVersion, inspectImageUpload, sniffImageMime } from "./core/images.js";
 import { NOT_KID_SQL, assertNotKidAccount } from "./core/kid-limits.js";
 import { isAdminOrOwner, isStaffViewer } from "./core/roles.js";
+import { flashSql, mayMove, rawPicture, shownPicture } from "./flash-checks.js";
 
 export const MAX_AVATAR_BYTES = 1024 * 1024;
 export const MAX_AVATAR_REQUEST_BYTES = MAX_AVATAR_BYTES + 64 * 1024;
@@ -40,31 +41,41 @@ const NOT_FOUND = "couldn't find that picture.";
 const avatarUrl = (userId, version) => "/api/avatars/" + userId + "?v=" + version;
 
 /** The pending picture, for its uploader and admins only; null for everyone else. */
-async function pendingAvatar(request, env, userId, row) {
+async function pendingAvatar(request, env, url, userId, row) {
   if (!row.pending_avatar_mime || !row.has_pending) return null;
   const viewer = (await readSession(request, env))?.user;
   const isStaff = viewer && (viewer.role === "owner" || viewer.role === "admin");
   if (!viewer || (viewer.id !== userId && !isStaff)) return null;
   const pending = await fetchAvatarBytes(env, userId, "pending", row.pending_avatar_version);
-  return pending && imageResponse(pending, row.pending_avatar_mime, PRIVATE_PICTURE);
+  return pending && shownPicture(pending, row.pending_avatar_mime, mayMove(row.pending_flash, url), PRIVATE_PICTURE);
 }
 
 async function approvedAvatar(request, env, url, userId, row) {
   if (!row.avatar_mime || !row.has_avatar) return null;
   const version = String(row.avatar_version || "none");
-  const key = `/__edge-cache/avatars/${userId}/${encodeURIComponent(version)}/${encodeURIComponent(String(row.avatar_mime))}`;
+  const moves = mayMove(row.flash, url);
+  const key = `/__edge-cache/avatars/${userId}/${encodeURIComponent(version)}/${encodeURIComponent(String(row.avatar_mime))}${moves ? "" : "/still"}`;
   const response = await cachedImageResponse(request, key, async () => {
     const approved = await fetchAvatarBytes(env, userId, "approved", row.avatar_version);
-    return approved && imageResponse(approved, row.avatar_mime, "public, max-age=3600");
+    return approved && shownPicture(approved, row.avatar_mime, moves);
   });
   if (!response) return null;
   // A URL that names the current version never changes, so it can live forever.
-  if (row.avatar_version && url.searchParams.get("v") === String(row.avatar_version)) {
-    const kept = new Response(response.body, response);
-    kept.headers.set("Cache-Control", "public, max-age=31536000, immutable");
-    return kept;
-  }
-  return response;
+  // A still can start to move, so shownPicture() already gave it a short life.
+  const names = row.avatar_version && url.searchParams.get("v") === String(row.avatar_version);
+  if (names || !response.headers.get("Cache-Control").includes("immutable")) return response;
+  const brief = new Response(response.body, response);
+  brief.headers.set("Cache-Control", "public, max-age=3600");
+  return brief;
+}
+
+// The bytes as they are, for the member and for the staff's flash check.
+async function untouchedAvatar(request, env, userId, row) {
+  const viewer = (await readSession(request, env))?.user;
+  if (!viewer || (Number(viewer.id) !== userId && !isAdminOrOwner(viewer.role))) return null;
+  const isPending = Boolean(row.pending_avatar_mime && row.has_pending);
+  const bytes = await fetchAvatarBytes(env, userId, isPending ? "pending" : "approved", isPending ? row.pending_avatar_version : row.avatar_version);
+  return bytes && rawPicture(bytes);
 }
 
 async function readAvatar(request, env, url, userId) {
@@ -73,7 +84,8 @@ async function readAvatar(request, env, url, userId) {
     "SELECT avatar_mime, avatar_version, avatar_data IS NOT NULL AND NOT EXISTS (" +
     // Hidden by a removal request until somebody decides (api/removal-clock.js).
     "SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = 'avatar:' || users.id || ':' || users.avatar_version) AS has_avatar, " +
-    `pending_avatar_mime, pending_avatar_version, pending_avatar_data IS NOT NULL AS has_pending, NOT ${NOT_KID_SQL("users")} AS is_kid FROM users WHERE id = ? LIMIT 1`,
+    `pending_avatar_mime, pending_avatar_version, pending_avatar_data IS NOT NULL AS has_pending, ${await flashSql(env, "'avatar:' || users.id || ':' || users.avatar_version")} AS flash, ` +
+    `${await flashSql(env, "'avatar:' || users.id || ':' || users.pending_avatar_version")} AS pending_flash, NOT ${NOT_KID_SQL("users")} AS is_kid FROM users WHERE id = ? LIMIT 1`,
   ).bind(userId).first();
   if (!row) throw new HttpError(404, NOT_FOUND);
   // With no picture to serve, the answer is the same for everyone, so settle it
@@ -81,13 +93,18 @@ async function readAvatar(request, env, url, userId) {
   const hasApproved = row.avatar_mime && Number(row.has_avatar) === 1;
   const hasPending = row.pending_avatar_mime && Number(row.has_pending) === 1;
   if (!hasApproved && !hasPending) throw new HttpError(404, NOT_FOUND);
+  if (url.searchParams.get("raw") === "1") {
+    const bytes = await untouchedAvatar(request, env, userId, row);
+    if (!bytes) throw new HttpError(404, NOT_FOUND);
+    return bytes;
+  }
   // A kid account's picture is for the kid and staff only, never a shared copy.
   const forFew = Number(row.is_kid) === 1;
   if (forFew) {
     const viewer = (await readSession(request, env))?.user;
     if (!viewer || (Number(viewer.id) !== userId && !isStaffViewer(viewer))) throw new HttpError(404, NOT_FOUND);
   }
-  const response = await pendingAvatar(request, env, userId, row) ?? await approvedAvatar(request, env, url, userId, row);
+  const response = await pendingAvatar(request, env, url, userId, row) ?? await approvedAvatar(request, env, url, userId, row);
   if (response && !forFew) return response;
   if (response) {
     const own = new Response(response.body, response);
@@ -154,7 +171,8 @@ async function uploadAvatar(request, env) {
 async function listPendingAvatars(request, env) {
   await requireStaff(request, env, false);
   const result = await db(env).prepare(
-    "SELECT id, username, pending_avatar_updated_at, pending_avatar_version " +
+    "SELECT id, username, pending_avatar_updated_at, pending_avatar_version, " +
+      `${await flashSql(env, "'avatar:' || users.id || ':' || users.pending_avatar_version")} AS flash ` +
       "FROM users WHERE avatar_status = 'pending' " +
       "ORDER BY pending_avatar_updated_at ASC LIMIT 100",
   ).bind().all();
@@ -164,6 +182,7 @@ async function listPendingAvatars(request, env) {
       username: row.username,
       avatarUrl: avatarUrl(row.id, row.pending_avatar_version),
       pendingVersion: row.pending_avatar_version,
+      flash: row.flash,
       uploadedAt: new Date(Number(row.pending_avatar_updated_at) * 1000).toISOString(),
     })),
   });

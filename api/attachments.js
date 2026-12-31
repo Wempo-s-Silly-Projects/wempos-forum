@@ -19,7 +19,9 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Pictures on posts: showing them, and the staff queue for new ones.
-//   GET  /api/attachments/:id?v=               the picture itself, for whoever can read its post
+//   GET  /api/attachments/:id?v=               the picture itself, for whoever can read its post; a still one
+//                                              until the flash check lets it move (flash-checks.js). &raw=1:
+//                                              the untouched bytes, for its uploader and staff
 //   GET  /api/admin/attachments                waiting pictures, oldest first
 //   POST /api/admin/attachments/:id/approve
 //   POST /api/admin/attachments/:id/reject     also takes an approved one down
@@ -39,11 +41,12 @@ import { attachmentBytes } from "./attachment-media.js";
 import { assertNotBanned, readSession, requireStaff } from "./core/auth.js";
 import { db, nowSeconds, rows, wroteRow } from "./core/db.js";
 import { HttpError, fail, json } from "./core/http.js";
-import { CHUNK_BYTES, PRIVATE_PICTURE, cachedImageResponse, createAvatarVersion, imageResponse } from "./core/images.js";
+import { CHUNK_BYTES, PRIVATE_PICTURE, cachedImageResponse, createAvatarVersion } from "./core/images.js";
 import { mediaBucket } from "./core/media-store.js";
 import { POLY_WORLD_MIME, mimeSql, polyWorldResponse } from "./core/poly-world.js";
 import { isStaffViewer } from "./core/roles.js";
 import { canViewPost, publicChainSql } from "./core/visibility.js";
+import { attachmentKeySql, flashNote, flashSql, mayMove, rawPicture, shownPicture, shownVersion } from "./flash-checks.js";
 import { gifBytes } from "./gif-media.js";
 import { hasClockTables } from "./removal-clock.js";
 
@@ -74,25 +77,25 @@ export async function approvedCopyOf(env, hash) {
   return gif ? { from: "gifs", ...gif } : null;
 }
 
-const fileResponse = (bytes, mime, cacheControl) =>
-  (mime === POLY_WORLD_MIME ? polyWorldResponse(bytes, cacheControl) : imageResponse(bytes, mime, cacheControl));
+const fileResponse = ({ bytes, mime }, moves, cacheControl) =>
+  (mime === POLY_WORLD_MIME ? polyWorldResponse(bytes, cacheControl) : shownPicture(bytes, mime, moves, cacheControl));
 
-async function approvedPicture(env, row) {
+async function approvedFile(env, row) {
   const own = await attachmentBytes(env, row.id, "approved");
-  if (own) return fileResponse(own, row.mime, FOREVER);
+  if (own) return { bytes: own, mime: row.mime };
   const copy = await approvedCopyOf(env, row.hash);
   if (!copy) return null;
   const bytes = copy.from === "gifs" ? await gifBytes(env, copy.id) : await attachmentBytes(env, copy.id, "approved");
-  return bytes && fileResponse(bytes, copy.mime, FOREVER);
+  return bytes && { bytes, mime: copy.mime };
 }
 
 // A waiting picture shows only to whoever uploaded it, and to staff.
 const seesPending = (viewer, row) => Boolean(viewer) && (viewer.id === Number(row.created_by) || isStaffViewer(viewer));
 
-async function pendingPicture(env, row, viewer) {
+async function pendingPicture(env, row, viewer, moves) {
   if (!seesPending(viewer, row)) return null;
   const bytes = await attachmentBytes(env, row.id, "pending");
-  return bytes && fileResponse(bytes, row.mime, PRIVATE_PICTURE);
+  return bytes && fileResponse({ bytes, mime: row.mime }, moves, PRIVATE_PICTURE);
 }
 
 const NOT_TAKEN_DOWN_SQL = "NOT EXISTS (SELECT 1 FROM ncii_hashes n WHERE n.hash = attachments.hash)";
@@ -107,28 +110,40 @@ function keptByNobody(picture) {
 
 // For everybody who isn't simply reading an open post. A missing picture and
 // one they may not see take the same steps and get the same answer.
-async function guardedPicture(request, env, row, approved) {
+async function guardedPicture(request, env, row, moves, approved) {
   const viewer = (await readSession(request, env))?.user ?? null;
   const post = row && row.author_id !== null ? row : null;
   const mayRead = await canViewPost(env, post, viewer);
-  if (row?.status === "pending") return pendingPicture(env, row, viewer);
+  if (row?.status === "pending") return pendingPicture(env, row, viewer, moves);
   const picture = mayRead ? await approved() : null;
   return picture && keptByNobody(picture);
 }
 
-async function servePicture(request, env, id) {
+async function untouchedPicture(request, env, row) {
+  const viewer = (await readSession(request, env))?.user;
+  if (!row || row.mime === POLY_WORLD_MIME || !seesPending(viewer, row)) return null;
+  const file = row.status === "pending" ? { bytes: await attachmentBytes(env, row.id, "pending") } : await approvedFile(env, row);
+  return file?.bytes ? rawPicture(file.bytes) : null;
+}
+
+async function servePicture(request, env, url, id) {
   // Asked on every request, so a picture goes when its post does; only the
   // bytes come from the cache.
   const row = await db(env).prepare(
     `SELECT attachments.id, attachments.status, attachments.created_by, ${mimeSql("attachments")} AS mime, attachments.hash, p.author_id, p.visibility, p.parent_id, ` +
-      `${publicChainSql("p")} AS is_open FROM attachments LEFT JOIN posts p ON p.id = attachments.post_id ` +
+      `${publicChainSql("p")} AS is_open, ${await flashSql(env, attachmentKeySql("attachments"))} AS flash FROM attachments LEFT JOIN posts p ON p.id = attachments.post_id ` +
       `WHERE attachments.id = ? AND (attachments.status <> 'approved' OR ${NOT_REVOKED_SQL}) AND ${NOT_TAKEN_DOWN_SQL}`,
   ).bind(id).first();
+  if (url.searchParams.get("raw") === "1") return await untouchedPicture(request, env, row) ?? fail(404, "attachment_not_found");
+  const moves = mayMove(row?.flash, url, { withSmall: true });
   const isApproved = row?.status === "approved" && Boolean(row.mime);
   const approved = async () => (isApproved
-    ? cachedImageResponse(request, `/__edge-cache/attachments/${row.id}/${row.hash || "none"}`, () => approvedPicture(env, row))
+    ? cachedImageResponse(request, `/__edge-cache/attachments/${row.id}/${row.hash || "none"}${moves ? "" : "/still"}`, async () => {
+      const file = await approvedFile(env, row);
+      return file && fileResponse(file, moves, FOREVER);
+    })
     : null);
-  const picture = isApproved && row.is_open ? await approved() : await guardedPicture(request, env, row, approved);
+  const picture = isApproved && row.is_open ? await approved() : await guardedPicture(request, env, row, moves, approved);
   return picture ?? fail(404, "attachment_not_found");
 }
 
@@ -148,7 +163,10 @@ const publicPicture = (row) => ({
   id: row.id,
   status: row.status,
   mime: row.mime,
-  version: row.version,
+  version: shownVersion(row.version, row.mime === POLY_WORLD_MIME ? "clear" : row.flash),
+  // A still is shown, and why. `flashArea`: how many pixels flash in a "small" one.
+  flash: flashNote(row.flash, row.mime),
+  flashArea: row.flash === "small" ? Number(row.flash_area) : null,
   awaiting: row.status === "pending",
   width: row.width ?? null,
   height: row.height ?? null,
@@ -162,7 +180,8 @@ const publicPicture = (row) => ({
 export async function visibleAttachments(env, viewer, postIds) {
   if (!postIds.length) return new Map();
   const found = await rows(db(env).prepare(
-    `SELECT id, post_id, status, created_by, version, ${mimeSql("attachments")} AS mime, ${sizeSql("width")}, ${sizeSql("height")} FROM attachments ` +
+    `SELECT id, post_id, status, created_by, version, ${mimeSql("attachments")} AS mime, ${sizeSql("width")}, ${sizeSql("height")}, ` +
+      `${await flashSql(env, attachmentKeySql("attachments"))} AS flash, ${await flashSql(env, attachmentKeySql("attachments"), "area")} AS flash_area FROM attachments ` +
       `WHERE post_id IN (SELECT value FROM json_each(?)) AND (status <> 'approved' OR ${NOT_REVOKED_SQL}) AND ${HAS_BYTES_SQL} ` +
       // Pictures of one post share a second, so the id keeps their order still.
       "ORDER BY created_at ASC, id ASC",
@@ -191,7 +210,8 @@ async function queue(request, env) {
   await requireStaff(request, env, false);
   // An inner join on the chunks: a row that lost its bytes can't be judged.
   const waiting = await rows(db(env).prepare(
-    `SELECT a.id, a.post_id, ${mimeSql("a")} AS mime, a.created_at, u.username, SUM(length(c.data)) AS size_bytes, COUNT(c.seq) AS chunk_count${sizeInR2(env)} ` +
+    `SELECT a.id, a.post_id, ${mimeSql("a")} AS mime, a.created_at, u.username, SUM(length(c.data)) AS size_bytes, COUNT(c.seq) AS chunk_count${sizeInR2(env)}, ` +
+      `${await flashSql(env, attachmentKeySql("a"))} AS flash ` +
       "FROM attachments a JOIN users u ON u.id = a.created_by JOIN attachment_chunks c ON c.attachment_id = a.id AND c.kind = 'pending' " +
       `WHERE a.status = 'pending' GROUP BY a.id ORDER BY a.created_at ASC LIMIT ${QUEUE_LIMIT}`,
   ));
@@ -201,6 +221,8 @@ async function queue(request, env) {
       postId: Number(row.post_id),
       uploader: row.username,
       mime: row.mime,
+      // What the flash check said, null when nobody ran it yet.
+      flash: row.flash,
       sizeBytes: Number(row.size_bytes) || Number(row.r2_size ?? 0),
       // As many as D1 would have needed, also when the bytes are in R2.
       chunkCount: Number(row.size_bytes) ? Number(row.chunk_count) : Math.ceil(Number(row.r2_size ?? 0) / CHUNK_BYTES),
@@ -262,7 +284,7 @@ export function handleAttachmentRoutes(request, env, url, path, method) {
   const picture = /^\/api\/attachments\/([0-9a-f-]{36})$/.exec(path);
   if (picture) {
     if (method !== "GET") fail(405, "method_not_supported");
-    return servePicture(request, env, picture[1]);
+    return servePicture(request, env, url, picture[1]);
   }
   if (path === "/api/admin/attachments" && method === "GET") return queue(request, env);
   const verdict = /^\/api\/admin\/attachments\/([0-9a-f-]{36})\/(approve|reject)$/.exec(path);

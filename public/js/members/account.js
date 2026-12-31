@@ -109,9 +109,9 @@ export function exportFiles(data) {
 /** The member's own pictures and nothing else: [{ path, name }]. */
 export function exportPictures(data) {
   const uploads = (data?.uploads ?? []).filter(({ id }) => UPLOAD_ID.test(id))
-    .map(({ id, mime }) => ({ path: `/api/attachments/${id}`, name: `images/uploads/${id}${extension(mime)}` }));
+    .map(({ id, mime }) => ({ path: `/api/attachments/${id}?raw=1`, name: `images/uploads/${id}${extension(mime)}` }));
   const { id, avatarStatus } = data?.profile ?? {};
-  return Number.isSafeInteger(id) && id > 0 && avatarStatus ? [...uploads, { path: `/api/avatars/${id}`, name: "images/avatar" }] : uploads;
+  return Number.isSafeInteger(id) && id > 0 && avatarStatus ? [...uploads, { path: `/api/avatars/${id}?raw=1`, name: "images/avatar" }] : uploads;
 }
 
 export function exportPanel() {

@@ -57,6 +57,11 @@ const board = words(...BOARD_NAMES);
 const role = words("member", "admin", "owner");
 const staffRole = note("'owner' or 'admin' for staff. A member is null here, or 'member'", maybe(role));
 const avatarUrl = maybe(text);
+/** Every picture that isn't checked for flashing, or flashes too much, comes as its first frame. */
+export const flash = note(
+  "null for a normal picture. 'held': flashes too fast, so it's a still. 'unchecked': a still until it's checked. " +
+    "'small': a small part flashes; it's a still, and moves with &small=1", maybe(words("held", "unchecked", "small")),
+);
 
 const POST = {
   id: whole,
@@ -130,6 +135,7 @@ export const SCHEMAS = Object.freeze({
   Attachment: note("A picture. Its address is /api/attachments/{id}?v={version}", shape({
     id: text, status: words("approved", "pending"), mime: text, version: text, awaiting: note("still waiting for a moderator; only its uploader sees it", yesNo),
     width: maybe(whole), height: maybe(whole),
+    flash, flashArea: note("how many pixels flash in a \"small\" one", maybe(whole)),
   })),
   LatestReply: shape({ id: whole, authorUsername: text, avatarUrl, snippet: text, createdAt: date, subReplyCount: whole }),
   PostNotice: shape({ type: words("custom", "new_user", "returning_user"), "text?": text, "lastPostedAt?": maybe(date) }),
@@ -159,7 +165,7 @@ export const SCHEMAS = Object.freeze({
     "pinnedThread?": maybe(shape({ id: whole, body: text, board: text, createdAt: date })),
     "status?": maybe(shape({ text, emoji: text, expiresAt: maybe(date) })),
     "profileHeader?": note("the header decoration; '' is plain", words(...PROFILE_HEADER_STYLES)),
-    "socials?": map(text), "polytoriaUsername?": maybe(text), "avatarUrl?": avatarUrl, "banned?": yesNo, "banExpiresAt?": maybe(whole),
+    "socials?": map(text), "polytoriaUsername?": maybe(text), "avatarUrl?": avatarUrl, "avatarFlash?": flash, "banned?": yesNo, "banExpiresAt?": maybe(whole),
   }),
   OutsidePost: shape({
     id: note("counts on its own: not a post id of this forum", whole), apId: note("its address on the server it came from", text),

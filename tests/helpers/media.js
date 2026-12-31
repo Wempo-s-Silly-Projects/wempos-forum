@@ -42,6 +42,12 @@ export const png = (seed = 0) => concat(
   pngChunk("IDAT", Uint8Array.from([seed])),
   pngChunk("IEND", new Uint8Array(0)),
 );
+/** A PNG with a second frame. */
+export const movingPng = (seed = 0) => {
+  const frame = (order) => pngChunk("fcTL", concat(u32be(order), u32be(4), u32be(4), u32be(0), u32be(0), Uint8Array.from([0, 100, 3, 232, 0, 0])));
+  const [head, data, end] = [png(seed).subarray(0, 33), pngChunk("IDAT", Uint8Array.from([seed])), pngChunk("IEND", new Uint8Array(0))];
+  return concat(head, pngChunk("acTL", concat(u32be(2), u32be(0))), frame(0), data, frame(1), pngChunk("fdAT", concat(u32be(2), Uint8Array.from([seed + 1]))), end);
+};
 export const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
 /** An in-memory bucket. Its put checks the sha256 option like R2 does; `options` make it misbehave, also later on. */

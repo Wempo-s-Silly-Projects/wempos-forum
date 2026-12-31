@@ -22,6 +22,7 @@
 // the posts that are hidden.
 import { el, reducedMotion } from "../core/dom.js";
 import { t, tn } from "../core/i18n.js";
+import { flashLine } from "./flash-checks.js";
 import { POLY_WORLD, worldCard } from "../text/poly-world-card.js";
 import { actionButton, actions, button, dateTime, empty, oneButtonForm } from "./parts.js";
 import { deskPart } from "./views.js";
@@ -36,19 +37,25 @@ const approveForms = (kind, data) => decisions(
   oneButtonForm(`admin-${kind}-approve`, t("desk.media.approve"), data, "button button-primary", "check"),
   oneButtonForm(`admin-${kind}-reject`, t("desk.media.reject"), data, "button button-danger", "x"));
 
-const attachmentCard = ({ id, postId, uploader, createdAt, chunkCount, mime, sizeBytes }) => el("article", { class: "attachment-card" },
+// Its picture is a still until the line under it says it's fine.
+function checked(name, url, flash, ...images) {
+  return [...images, flashLine(name, url, flash, images)];
+}
+
+const attachmentCard = ({ id, postId, uploader, createdAt, chunkCount, mime, sizeBytes, flash }) => el("article", { class: "attachment-card" },
   el("h3", { text: uploader }),
   el("p", { text: t("desk.media.attachmentPost", { postId, when: dateTime(createdAt) }) }),
   el("p", { class: "muted", text: tn("desk.media.attachmentMeta", chunkCount, { mime, kb: Math.max(1, Math.ceil(sizeBytes / 1024)) }) }),
   mime === POLY_WORLD ? worldCard({ url: `/api/attachments/${id}` })
-    : picture({ class: "attachment-preview", src: `/api/attachments/${id}`, alt: t("desk.media.attachmentAlt", { uploader }), loading: "lazy" }),
+    : checked(`attachment:${id}`, `/api/attachments/${id}`, flash,
+      picture({ class: "attachment-preview", src: `/api/attachments/${id}`, alt: t("desk.media.attachmentAlt", { uploader }), loading: "lazy" })),
   approveForms("attachment", { attachmentId: id }));
 
 // The version goes along: a picture swapped after you looked isn't approved.
-const avatarCard = ({ userId, username, uploadedAt, avatarUrl, pendingVersion }) => el("article", { class: "avatar-card" },
+const avatarCard = ({ userId, username, uploadedAt, avatarUrl, pendingVersion, flash }) => el("article", { class: "avatar-card" },
   el("h3", { text: username }),
   el("p", { text: t("desk.media.avatarUploaded", { when: dateTime(uploadedAt) }) }),
-  picture({ class: "avatar avatar-preview", src: avatarUrl, alt: t("desk.media.avatarAlt", { username }) }),
+  checked(`avatar:${userId}:${pendingVersion}`, avatarUrl, flash, picture({ class: "avatar avatar-preview", src: avatarUrl, alt: t("desk.media.avatarAlt", { username }) })),
   approveForms("avatar", { userId, pendingVersion: pendingVersion || "" }));
 
 /** For readers who asked for less motion: the GIF waits behind a button. */
@@ -69,24 +76,28 @@ function stillGif(image) {
   return toggle;
 }
 
-function gifCard({ id, uploader, createdAt, previewUrl }) {
+function gifCard({ id, uploader, createdAt, previewUrl, flash }) {
   const image = picture({ src: previewUrl, alt: t("desk.media.gifAlt"), loading: "lazy" });
   return el("article", { class: "attachment-card gif-review-card" },
     el("p", { text: t("desk.media.gifUploaded", { uploader, when: dateTime(createdAt) }) }),
-    image, reducedMotion() && stillGif(image),
+    reducedMotion() ? [image, stillGif(image), flashLine(`gif:${id}`, previewUrl, flash, [])] : checked(`gif:${id}`, previewUrl, flash, image),
     decisions(actionButton("gif-approve", t("desk.media.approveGif"), { icon: "check", gifId: id }),
       actionButton("gif-reject", t("desk.media.rejectGif"), { icon: "x", gifId: id }, "button button-danger")));
 }
 
 // Big as well as small: something can hide at the size it's used at.
-const emojiCard = ({ id, name, uploader, createdAt, previewUrl }) => el("article", { class: "attachment-card emoji-review-card" },
-  el("h3", { text: `:${name}:` }),
-  el("p", { class: "muted", text: t("desk.media.gifUploaded", { uploader, when: dateTime(createdAt) }) }),
-  el("div", { class: "emoji-review-previews" }, [EMOJI_SMALL, EMOJI_BIG].map((size) => picture({
+function emojiCard({ id, name, uploader, createdAt, previewUrl, flash }) {
+  const images = [EMOJI_SMALL, EMOJI_BIG].map((size) => picture({
     src: previewUrl, alt: size === EMOJI_SMALL ? t("desk.media.emojiAlt", { name }) : "", width: size, height: size, loading: "lazy",
-  }))),
-  decisions(actionButton("emoji-approve", t("desk.media.approve"), { icon: "check", emojiId: id }, "button button-primary"),
-    actionButton("emoji-reject", t("desk.media.reject"), { icon: "x", emojiId: id }, "button button-danger")));
+  }));
+  return el("article", { class: "attachment-card emoji-review-card" },
+    el("h3", { text: `:${name}:` }),
+    el("p", { class: "muted", text: t("desk.media.gifUploaded", { uploader, when: dateTime(createdAt) }) }),
+    el("div", { class: "emoji-review-previews" }, images),
+    flashLine(`emoji:${id}`, previewUrl, flash, images),
+    decisions(actionButton("emoji-approve", t("desk.media.approve"), { icon: "check", emojiId: id }, "button button-primary"),
+      actionButton("emoji-reject", t("desk.media.reject"), { icon: "x", emojiId: id }, "button button-danger")));
+}
 
 const PARTS = Object.freeze([
   { field: "attachments", label: "admin.section.images", lede: "admin.lede.images", look: "attachment-queue", none: "desk.media.attachmentsEmpty", card: attachmentCard },

@@ -1486,6 +1486,30 @@ dialog h2 {
   align-self: center;
 }
 
+/* The flash check: why a picture stands still. */
+.flash-note {
+  flex-basis: 100%;
+  margin: 0.3rem 0;
+  padding: 0.35rem 0.7rem;
+  border: 1.5px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--soft-green);
+  color: var(--ink);
+  font-size: 0.85rem;
+}
+.flash-note-held {
+  border-color: var(--error-chip-border);
+  background: var(--error-chip-bg);
+  color: var(--error-chip-ink);
+}
+.flash-badge {
+  display: block;
+  padding: 0.2rem 0.4rem;
+  background: var(--error-chip-bg);
+  color: var(--error-chip-ink);
+  font-size: 0.8rem;
+}
+
 /* Click-to-expand (micro-batch): each strip image sits in a chrome-free
    button — zoom cursor hints the affordance, and the button (not the img)
    carries the a11y label. min-width: 0 + max-width: 100% clamp this flex

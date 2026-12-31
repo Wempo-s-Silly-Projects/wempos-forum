@@ -29,7 +29,7 @@
 //   answers   status -> shape, null for no body, or the media type of a file
 //   errors    the refusals of its own; every address also has COMMON_ERRORS
 import {
-  BOARD_NAMES, Schema, always, date, list, map, maybe, note, shape, text, whole, words, yesNo,
+  BOARD_NAMES, Schema, always, date, flash, list, map, maybe, note, shape, text, whole, words, yesNo,
 } from "./shapes.js";
 
 export const COMMON_ERRORS = Object.freeze([401, 403, 429, 500, 503]);
@@ -122,8 +122,8 @@ const READING = [
   get("/api/published-pages/{slug}", "getPublishedPage", "A post that was made into a page",
     shape({ page: shape({ slug: text, postId: whole, title: text, body: text, author: shape({ username: maybe(text) }), createdAt: date, publishedAt: date }) }), { ...read, ...gone }),
   get("/api/traditions/showcase", "listShowcase", "The newest pictures on the showcase board",
-    listOf("items", shape({ id: whole, body: text, authorName: text, createdAt: date, image: shape({ id: text, version: text, mime: text }) })), read),
-  get("/api/attachments/{file}", "getAttachment", "A picture on a post, or a Polytoria world (application/x-poly-world)", "*/*", { ...read, query: { v: text }, ...gone }),
+    listOf("items", shape({ id: whole, body: text, authorName: text, createdAt: date, image: shape({ id: text, version: text, mime: text, flash }) })), read),
+  get("/api/attachments/{file}", "getAttachment", "A picture on a post, or a Polytoria world (application/x-poly-world)", "*/*", { ...read, query: { v: text, small: text }, ...gone }),
 ];
 
 const PEOPLE = [
@@ -161,9 +161,9 @@ const FORUM = [
   get("/api/rules", "getRules", "The rules", shape({ rules: text, updatedAt: maybe(date) }), read),
   get("/api/banner", "getBanner", "The post staff put at the top of every page",
     shape({ banner: maybe(shape({ postId: whole, author: text, excerpt: text })) }), { ...read, ...gone }),
-  get("/api/emoji", "listEmoji", "The forum's own emoji", listOf("emoji", shape({ name: text, url: text })), read),
+  get("/api/emoji", "listEmoji", "The forum's own emoji", listOf("emoji", shape({ name: text, url: text, flash })), read),
   get("/api/emoji/i/{file}", "getEmoji", "One of them, as a picture", picture, { ...read, query: { v: text }, ...gone }),
-  get("/api/gifs", "listGifs", "The forum's GIFs", listOf("gifs", shape({ id: text, url: text, useCount: whole })), read),
+  get("/api/gifs", "listGifs", "The forum's GIFs", listOf("gifs", shape({ id: text, url: text, useCount: whole, flash })), read),
   get("/api/gifs/{file}", "getGif", "One of them, as a picture", picture, { ...read, query: { v: text }, ...gone }),
   get("/api/version", "getVersion", "The version that is running", shape({ version: text, commit: text })),
   get("/api/version/schema", "getSchemaVersion", "The database migrations this forum has", listOf("migrations", text)),

@@ -104,7 +104,8 @@ function createViewer(dialog) {
     index = next;
     const source = pictures[index].querySelector("img");
     clearGif();
-    image.src = source.src;
+    // A small flashing part is already moving on the page behind this.
+    image.src = source.src.replace("&small=1", "");
     if (source.dataset.mime === GIF && reducedMotion()) showGif(source.src);
     setActualSize(false);
     const total = pictures.length;

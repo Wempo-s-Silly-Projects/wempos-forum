@@ -31,6 +31,7 @@ const QUEUES = Object.freeze({
   reports: [["reports", "reports"], ["profile-reports", "profileReports"]],
   appeals: [["appeals", "appeals"]],
   media: [["attachments", "attachments"], ["avatars", "avatars"], ["gifs", "gifs"], ["emoji", "emoji"]],
+  flashing: [["flash-checks", "pictures"]],
   css: [["css", "cssSubmissions"]],
   hidden: [["hidden", "hidden"]],
 });

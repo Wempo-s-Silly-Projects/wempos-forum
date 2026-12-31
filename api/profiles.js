@@ -39,6 +39,7 @@ import {
 } from "./core/shapers.js";
 import { normalizeBodyText } from "./core/text.js";
 import { banFilterSql, publicChainSql } from "./core/visibility.js";
+import { flashNote, flashSql } from "./flash-checks.js";
 import { applyWordFilter, containsFilteredWord, normalizeUsernameForFilter } from "./filter.js";
 import { deskFilterWords, filterWords } from "./filterstore.js";
 import { scopeProfileCss } from "./profile-css.js";
@@ -65,12 +66,12 @@ const blockedFrom = async (env, viewer, userId) =>
 
 // Staff and the member count every post; everyone else counts only what a
 // guest could open, so a hidden post never shows through a number.
-function readProfileFacts(env, userId, countAll) {
+async function readProfileFacts(env, userId, countAll) {
   const publicOnly = countAll ? "" : " AND " + publicChainSql("pp");
   return db(env).prepare(
     `SELECT (SELECT COUNT(*) FROM posts pp WHERE pp.author_id = u.id AND pp.parent_id IS NULL${publicOnly}) AS posts_count, ` +
       `(SELECT COUNT(*) FROM posts pp WHERE pp.author_id = u.id AND pp.parent_id IS NOT NULL${publicOnly}) AS replies_count, ` +
-      `u.created_at AS joined_at, ${earlyV2Sql("u")} AS early_v2 FROM users u WHERE u.id = ? LIMIT 1`,
+      `u.avatar_mime, ${await flashSql(env, "'avatar:' || u.id || ':' || u.avatar_version")} AS avatar_flash, u.created_at AS joined_at, ${earlyV2Sql("u")} AS early_v2 FROM users u WHERE u.id = ? LIMIT 1`,
   ).bind(userId).first();
 }
 
@@ -134,6 +135,7 @@ async function fullProfile(env, user, viewer) {
     socials: socialsFromRow(user),
     polytoriaUsername: user.polytoria_username || null,
     avatarUrl: avatarOf(user),
+    avatarFlash: flashNote(facts?.avatar_flash ?? null, facts?.avatar_mime),
     // Everyone sees that a ban is on and when it ends; only staff see why.
     banned: Boolean(ban),
     banExpiresAt: ban && ban.expires_at !== null && ban.expires_at !== undefined ? Number(ban.expires_at) : null,
