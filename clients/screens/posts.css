@@ -136,6 +136,8 @@
 .card { display: flex; background: var(--paper); border: 2px solid var(--line); border-radius: 0.65rem 1rem 0.6rem 0.9rem; box-shadow: 3px 4px 0 var(--shadow); }
 .card-hidden { background: var(--shadow); }
 .strip { width: 5px; border-radius: 0.5rem 0 0 0.75rem; }
+.card-here { border: 2px solid var(--coral); }
+.strip-new { background: var(--coral); }
 .strip-green { background: #7d9b66; }
 .strip-orange { background: #d48764; }
 .strip-blue { background: #6d9ba4; }
@@ -208,6 +210,23 @@
 .poll-share { width: 3.2rem; color: var(--muted); text-align: right; }
 .history { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.75rem; border: 1.5px solid var(--line); border-radius: 0.55rem; }
 .history-version { display: flex; flex-direction: column; }
+
+.new-chip { padding: 1px 8px; border-radius: 0.8rem; background: var(--coral); color: var(--white); font-size: 0.75rem; font-weight: 700; }
+.in-reply-to { display: flex; flex-direction: column; color: var(--link); font-size: 0.9rem; text-decoration: underline; }
+.one-line { line-clamp: 1; }
+.glance { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; color: var(--muted); font-size: 0.9rem; }
+.jumps { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; }
+.entries { display: flex; flex-direction: column; align-items: flex-start; max-height: 18rem; overflow-y: auto; }
+.entry { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; min-height: 2rem; padding: 0 0.6rem; border-radius: 0.4rem; }
+.entry-here { background: var(--soft-green); }
+.news { display: flex; align-items: center; gap: 0.6rem; color: var(--coral); font-size: 0.85rem; font-weight: 700; }
+.news-line { flex-grow: 1; height: 2px; background: var(--coral); }
+.under { display: flex; gap: 0.6rem; padding: 0 0 0 1.4rem; }
+.under-line { width: 3px; background: var(--line); }
+.under-replies { display: flex; flex-direction: column; flex-grow: 1; gap: 0.7rem; }
+.post-tag { padding: 0.15rem 0.6rem; border: 1px solid var(--line); border-radius: 0.8rem; background: var(--soft-green); color: var(--green-ink); font-size: 0.85rem; }
+.suggested { display: flex; flex-direction: column; align-items: flex-start; gap: 0.4rem; padding: 1.5rem 0 0 0; }
+.suggested-post { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 
 .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 0.55rem; }
 .reply-count { display: flex; align-items: center; gap: 0.35rem; padding: 0 0.4rem; color: var(--muted); font-weight: 700; }

@@ -41,6 +41,7 @@ pub mod models;
 pub mod session;
 pub mod site;
 pub mod text;
+pub mod thread;
 pub mod words;
 
 pub use app::{Answer, App, Ask, Kept, Step, Window};

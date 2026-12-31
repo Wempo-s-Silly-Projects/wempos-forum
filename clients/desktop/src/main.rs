@@ -35,12 +35,13 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::{
-    div, prelude::*, px, size, App, Bounds, ClipboardItem, Context, FontWeight, Image, ImageFormat,
-    ImageSource, ScrollHandle, Window, WindowAppearance, WindowBounds, WindowOptions,
+    div, prelude::*, px, size, App, Bounds, ClipboardItem, Context, FocusHandle, FontWeight, Image,
+    ImageFormat, ImageSource, KeyDownEvent, MouseButton, NavigationDirection, ScrollHandle, Window,
+    WindowAppearance, WindowBounds, WindowOptions,
 };
 use tokio::runtime::Runtime;
 use web_to_native::Value;
-use web_to_native_gpui::Screen;
+use web_to_native_gpui::{Screen, Show};
 use wempos_forum_core::session::ForumClient;
 use wempos_forum_core::{Ask, ForumError, Kept, Step, Timestamp};
 
@@ -87,6 +88,8 @@ struct Forum {
     /// Pictures the screen wanted and nobody asked for yet.
     wanted: Rc<RefCell<Vec<String>>>,
     scroll: Rc<RefCell<HashMap<String, ScrollHandle>>>,
+    show: Rc<RefCell<Option<Show>>>,
+    focus: FocusHandle,
 }
 
 /// Where the reader's language and theme are kept.
@@ -139,7 +142,13 @@ impl Forum {
             pictures: Gallery::default(),
             wanted: Rc::default(),
             scroll: Rc::default(),
+            show: Rc::default(),
+            focus: cx.focus_handle(),
         };
+        window.focus(&forum.focus, cx);
+        // A button that goes away after its click would take the keyboard along.
+        cx.on_focus_lost(window, |this, window, cx| window.focus(&this.focus, cx))
+            .detach();
         cx.observe_window_appearance(window, |_, _, cx| cx.notify())
             .detach();
         let first = forum.app.start();
@@ -173,7 +182,15 @@ impl Forum {
                 Step::Ask(ask) => self.ask(ask, cx),
                 Step::Browse(url) => cx.open_url(url.as_str()),
                 Step::Copy(text) => cx.write_to_clipboard(ClipboardItem::new_string(text)),
-                Step::Top => self.scroll.borrow_mut().clear(),
+                Step::Top => {
+                    let page = format!("{}.", self.app.place());
+                    self.scroll
+                        .borrow_mut()
+                        .retain(|place, _| !place.starts_with(&page));
+                }
+                Step::Show { id, middle } => {
+                    self.show.replace(Some(Show { id, middle }));
+                }
                 Step::Keep => {
                     if let Err(error) = write_kept(self.app.kept()) {
                         eprintln!("couldn't remember your language and theme: {error}");
@@ -193,7 +210,8 @@ impl Forum {
                 .unwrap_or_else(|error| Err(ForumError::Network(error.to_string())));
             // An error here only means the window is gone.
             let _ = this.update(cx, |this, cx| {
-                this.app.receive(&ask, answer);
+                let steps = this.app.receive(&ask, answer);
+                this.run(steps, cx);
                 this.changed(cx);
             });
         })
@@ -290,6 +308,7 @@ impl Render for Forum {
                 known.flatten().map(ImageSource::Image)
             }),
             scroll: self.scroll.clone(),
+            show: self.show.clone(),
             on_act: Rc::new(move |name, with, window, cx| {
                 // An error here only means the window is gone.
                 let _ = this.update(cx, |this, cx| this.act(name, with, window, cx));
@@ -298,10 +317,27 @@ impl Render for Forum {
         let made = self
             .drawn
             .as_ref()
-            .map(|drawn| screen.draw(&drawn.tree, "posts"));
+            .map(|drawn| screen.draw(&drawn.tree, &self.app.place()));
         self.fetch_pictures(cx);
         div()
             .size_full()
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                let key = &event.keystroke;
+                let act = match key.key.as_str() {
+                    _ if key.modifiers.modified() => return,
+                    "j" => "nextCard",
+                    "k" => "cardBefore",
+                    "escape" => "close",
+                    _ => return,
+                };
+                this.act(act, &[], window, cx);
+            }))
+            // The button for "back" on the side of a mouse.
+            .on_mouse_down(
+                MouseButton::Navigate(NavigationDirection::Back),
+                cx.listener(|this, _, window, cx| this.act("back", &[], window, cx)),
+            )
             .flex()
             .flex_col()
             .font_family(FONT)

@@ -67,6 +67,8 @@ struct Times {
     forms: Vec<String>,
     ago: Sentences,
     until: Sentences,
+    /// "30 seconds", for every pause slow mode can have.
+    pauses: HashMap<u64, String>,
     date: Vec<String>,
     full: Vec<String>,
     hours: Vec<String>,
@@ -271,6 +273,12 @@ impl Words {
         }
     }
 
+    /// "5 minutes", or nothing for a pause slow mode doesn't have.
+    pub fn pause(&self, seconds: u64) -> Option<&str> {
+        let pauses = &self.language.times.pauses;
+        pauses.get(&seconds).map(String::as_str)
+    }
+
     /// The whole date and time.
     pub fn full(&self, then: Timestamp) -> String {
         self.date(&self.language.times.full, then)
@@ -344,6 +352,7 @@ mod tests {
         assert!(words
             .fill("feed.introTitle", &[])
             .starts_with("Frog Forum: "));
+        assert_eq!(words.pause(300), Some("5 minutes"));
         words.set_site("Frog Forum", "ribbit", "");
         assert_eq!(words.fill("feed.introTitle", &[]), "Frog Forum: ribbit");
         let hebrew = Words::new(["he"]);

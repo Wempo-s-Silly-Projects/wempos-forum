@@ -58,15 +58,30 @@ impl Forum {
                 Ask::Posts(_) => self.posts(true),
                 Ask::Online => Answer::Online(list("online")),
                 Ask::Edits(_) => Answer::Edits(list("edits").into()),
+                Ask::Thread(2) => Answer::Thread(self.made_up["thread"].clone()),
+                Ask::Thread(id) => {
+                    let mut post = self.made_up["posts"][0].clone();
+                    post["id"] = json!(id);
+                    Answer::Thread(post)
+                }
+                Ask::Replies { before, .. } => {
+                    let name = before.map_or("under", |_| "older");
+                    Answer::Replies(self.made_up[name].clone())
+                }
+                Ask::Tags(_) => Answer::Tags(list("tags").into()),
+                Ask::Suggested(_) => Answer::Suggested(list("suggested").into()),
             };
-            app.receive(&ask, Ok(answer));
+            let steps = app.receive(&ask, Ok(answer));
+            self.answer(app, steps);
         }
     }
 
     fn app(&self, language: &str) -> Outcome<App> {
         let kept = Kept {
             language: Some(language.to_owned()),
-            theme: None,
+            // The last time, this reply was the newest one.
+            seen: vec![(2, 16)],
+            ..Kept::default()
         };
         Ok(App::new("https://forum.example".parse()?, kept, Vec::new()))
     }
@@ -166,6 +181,35 @@ fn main() -> Outcome<()> {
         "arabic".into(),
         forum.after("ar", &[("toggleMenu", json!(["more"]))], phone)?,
     );
+
+    let open = ("openLink", json!(["/posts/2"]));
+    states.insert(
+        "thread".into(),
+        forum.after(
+            "en",
+            &[
+                open.clone(),
+                ("toggleJumps", json!([])),
+                ("toggleReplies", json!([12])),
+                ("jumpToAuthor", json!([])),
+            ],
+            phone,
+        )?,
+    );
+    states.insert(
+        "older".into(),
+        forum.after("en", &[open.clone(), ("loadOlder", json!([]))], desk)?,
+    );
+    states.insert(
+        "lonely".into(),
+        forum.after("en", &[("openLink", json!(["/posts/5"]))], phone)?,
+    );
+    states.insert("arabicThread".into(), forum.after("ar", &[open], desk)?);
+    let mut gone = forum.app("en")?;
+    gone.act("openLink", &[json!("/posts/9")], phone);
+    let nothing = ForumError::Http(404, "couldn't find that.".into());
+    gone.receive(&Ask::Thread(9), Err(nothing));
+    states.insert("gone".into(), gone.view(phone));
 
     // Every state repeats the texts, so they're kept once for each language.
     let mut words = Map::new();

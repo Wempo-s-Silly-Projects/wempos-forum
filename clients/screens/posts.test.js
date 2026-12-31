@@ -60,6 +60,20 @@ it("the menus, the other states and the things on top", () => {
   assert.equal(find(drawn.picture, ({ props }) => props.class === "cover-picture").length, 1);
 });
 
+it("a post on its own page has everything around it", () => {
+  for (const text of ["conversation", "a duck", "2 hours ago", "4 people talking", "top reply by mossgoblin42 (4 likes)", "back to the post", "next reply from the author", "jump to latest reply",
+    "new since you were last here", "jump to 2 new replies", "hide 2 replies", "lettuce", "AUTHOR", "slow mode: one reply every 1 minute", "this post is locked", "load older replies", "food", "keep reading", "by pixelpickle", "a post"]) {
+    assert.ok(said.thread.toLowerCase().includes(text.toLowerCase()), text);
+  }
+  const ids = (tree) => find(tree, ({ props }) => props.id).map(({ props }) => props.id);
+  assert.deepEqual(ids(drawn.thread), ["post-2", "post-11", "post-12", "post-19", "post-20", "post-13", "post-14", "post-15", "post-16", "new", "post-17", "post-18"]);
+  assert.deepEqual(ids(drawn.older).slice(0, 4), ["post-2", "post-9", "post-10", "post-11"]);
+  assert.doesNotMatch(JSON.stringify(drawn.thread), /duck shaped|soup all along/, "not in a reply's first line either");
+  assert.equal(find(drawn.thread, ({ props }) => props.class?.includes("card-here")).length, 1);
+  assert.match(said.lonely, /no replies yet/);
+  assert.match(said.gone, /page not found/);
+});
+
 it("every icon is in the icon font", () => {
   const letters = new Set(Object.values(JSON.parse(readFileSync(join(import.meta.dirname, "../fonts/icons.json"), "utf8"))).map((code) => String.fromCodePoint(Number.parseInt(code, 16))));
   const used = [...readFileSync(SCREEN, "utf8").matchAll(/\\u(e[0-9a-f]{3})/g)].map(([, code]) => String.fromCodePoint(Number.parseInt(code, 16)));

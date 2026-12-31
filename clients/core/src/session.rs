@@ -206,6 +206,29 @@ impl ForumClient {
                     .await?;
                 Answer::Edits(body["edits"].take())
             }
+            Ask::Thread(id) => {
+                Answer::Thread(self.get(self.url(&format!("/api/posts/{id}"))?).await?)
+            }
+            Ask::Replies { to, before } => {
+                let mut url = self.url(&format!("/api/posts/{to}/replies"))?;
+                if let Some(before) = before {
+                    url.query_pairs_mut()
+                        .append_pair("before", &before.to_string());
+                }
+                Answer::Replies(self.get(url).await?)
+            }
+            Ask::Tags(id) => {
+                let mut body = self
+                    .get(self.url(&format!("/api/posts/{id}/tags"))?)
+                    .await?;
+                Answer::Tags(body["tags"].take())
+            }
+            Ask::Suggested(id) => {
+                let mut body = self
+                    .get(self.url(&format!("/api/posts/{id}/suggested"))?)
+                    .await?;
+                Answer::Suggested(body["posts"].take())
+            }
         })
     }
 

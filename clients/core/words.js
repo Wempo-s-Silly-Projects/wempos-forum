@@ -27,6 +27,7 @@ import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import { slowTime } from "../../public/js/core/time.js";
 import { LOCALES } from "../../public/js/shared/locales.js";
 
 const HERE = import.meta.dirname;
@@ -36,6 +37,8 @@ const FORMS = ["zero", "one", "two", "few", "many", "other"];
 const DAY_MS = 86_400_000;
 const YEAR = 2033;
 const [LATE, EARLY] = [28, 5];
+// SLOW_MODE_SECONDS in api/thread-gates.js.
+const PAUSES = [30, 60, 300, 900];
 const count = (length) => Array.from({ length }, (_, index) => index);
 const readTexts = (code) => JSON.parse(readFileSync(join(LOCALE_FILES, `${code}.json`), "utf8"));
 
@@ -98,6 +101,7 @@ function times(code) {
     calendar, digits: count(10).map(number).join(""), now: ago.format(0, "second"), forms,
     ago: { minute: table(59, "minute", ago, -1), hour: table(23, "hour", ago, -1), day: table(6, "day", ago, -1) },
     until: { minute: table(60, "minute", until, 1), hour: table(24, "hour", until, 1), day: table(31, "day", until, 1) },
+    pauses: Object.fromEntries(PAUSES.map((seconds) => [seconds, slowTime(seconds, known)])),
     date: months(known, { calendar, look: { dateStyle: "medium" } }),
     full: months(known, { calendar, look: { dateStyle: "long", timeStyle: "short" } }, time),
     hours: count(24).map((hour) => replaceOnce(time.format(Date.UTC(YEAR, 0, 1, hour, 47)), number(47), "{m}", `${known} hour ${hour}`)),

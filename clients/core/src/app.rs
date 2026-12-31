@@ -35,10 +35,12 @@ use crate::card::{board_label, card, Look, BOARDS};
 use crate::error::ForumError;
 use crate::feed::{Feed, FeedPage, FeedRequest, Status};
 use crate::site::Site;
+use crate::thread::{id_of, Thread, ENOUGH_TO_LIST, FEW};
 use crate::words::Words;
 
 const IDEAS: &str = "suggestions";
 const ONLINE_NAMES: usize = 12;
+const MOST_SEEN: usize = 300;
 
 /// Something to ask the forum.
 #[derive(Debug, Clone, PartialEq)]
@@ -47,6 +49,14 @@ pub enum Ask {
     Posts(FeedRequest),
     Online,
     Edits(i64),
+    /// One post with its newest replies.
+    Thread(i64),
+    Replies {
+        to: i64,
+        before: Option<i64>,
+    },
+    Tags(i64),
+    Suggested(i64),
 }
 
 pub enum Answer {
@@ -54,6 +64,10 @@ pub enum Answer {
     Posts(FeedPage),
     Online(Vec<Value>),
     Edits(Value),
+    Thread(Value),
+    Replies(Value),
+    Tags(Value),
+    Suggested(Value),
 }
 
 /// Something only the window can do.
@@ -63,8 +77,14 @@ pub enum Step {
     /// In the reader's own browser.
     Browse(Url),
     Copy(String),
-    /// Show the start of the list.
+    /// Show the start of the page that is open now.
     Top,
+    /// Bring the piece with this `id` into the window, at its top or in the
+    /// middle.
+    Show {
+        id: String,
+        middle: bool,
+    },
     /// `kept()` changed: write it down for the next start.
     Keep,
 }
@@ -76,6 +96,8 @@ pub struct Kept {
     pub language: Option<String>,
     /// "light" or "dark"; None follows the computer.
     pub theme: Option<String>,
+    /// Posts you opened and the newest reply there was, the last one opened last.
+    pub seen: Vec<(i64, i64)>,
 }
 
 /// What only the window knows.
@@ -95,6 +117,10 @@ pub struct App {
     words: Words,
     site: Site,
     feed: Feed,
+    /// The posts that are open on top of the list, the last one in front.
+    pages: Vec<Thread>,
+    /// The list of all replies to jump to is open.
+    jumping: bool,
     online: Option<Vec<Value>>,
     unfolded: HashSet<i64>,
     spoilers: HashMap<i64, Vec<usize>>,
@@ -120,6 +146,8 @@ impl App {
             words,
             site: Site::default(),
             feed: Feed::default(),
+            pages: Vec::new(),
+            jumping: false,
             online: None,
             unfolded: HashSet::new(),
             spoilers: HashMap::new(),
@@ -177,6 +205,18 @@ impl App {
             ("openView", Some(view), _) => self.open(self.feed.board.clone(), view == "new"),
             ("openLink", Some(href), _) => self.follow(href),
             ("goOn", ..) => self.leaving.take().into_iter().map(Step::Browse).collect(),
+            ("back", ..) => {
+                self.pages.pop();
+                vec![]
+            }
+            // The Escape key closes what's in front, one thing at a time.
+            ("close", ..) => {
+                if self.leaving.take().is_none() && self.picture.take().is_none() && menu.is_none()
+                {
+                    self.pages.pop();
+                }
+                vec![]
+            }
             ("goBack", ..) => {
                 self.leaving = None;
                 self.picture = None;
@@ -209,7 +249,7 @@ impl App {
             }
             ("copyLink", _, Some(id)) => {
                 self.copied = Some(id);
-                let link = self.origin.join(&format!("/posts/{id}"));
+                let link = self.origin.join(&self.address(id));
                 link.into_iter()
                     .map(|link| Step::Copy(link.into()))
                     .collect()
@@ -233,16 +273,152 @@ impl App {
                     .collect()
             }
             ("toTop", ..) => vec![Step::Top],
-            ("reload", ..) => vec![Step::Ask(Ask::Posts(self.feed.reload()))],
-            _ => {
-                self.trouble = Some(format!("this app can't do \"{name}\" yet"));
+            ("reload", ..) => match self.pages.last_mut() {
+                Some(page) => {
+                    *page = Thread::new(page.id, None);
+                    vec![Step::Ask(Ask::Thread(page.id))]
+                }
+                None => vec![Step::Ask(Ask::Posts(self.feed.reload()))],
+            },
+            ("toggleJumps", ..) => {
+                self.jumping = !self.jumping;
                 vec![]
             }
+            // Keys that only mean something on the page of a post.
+            ("nextCard" | "cardBefore", ..) if self.pages.is_empty() => vec![],
+            _ if !self.pages.is_empty() => self.act_on_page(name, id),
+            _ => self.unknown(name),
         }
     }
 
-    pub fn receive(&mut self, ask: &Ask, answer: Result<Answer, ForumError>) {
+    fn unknown(&mut self, name: &str) -> Vec<Step> {
+        self.trouble = Some(format!("this app can't do \"{name}\" yet"));
+        vec![]
+    }
+
+    /// What only the page of one post can do.
+    fn act_on_page(&mut self, name: &str, id: Option<i64>) -> Vec<Step> {
+        let Some(page) = self.pages.last_mut() else {
+            return vec![];
+        };
+        let ask = |ask: Option<Ask>| ask.into_iter().map(Step::Ask).collect();
+        let next = match (name, id) {
+            ("loadOlder", _) => return ask(page.load_older()),
+            ("toggleReplies", Some(id)) => return ask(page.toggle_under(id)),
+            ("jumpToNew", _) => {
+                return vec![Step::Show {
+                    id: "new".into(),
+                    middle: false,
+                }]
+            }
+            ("jumpTo", id) => id,
+            ("jumpToLatest", _) => page.replies.last().map(id_of),
+            ("jumpToAuthor", _) => page.next_by_starter(),
+            ("nextCard", _) => page.step(false),
+            ("cardBefore", _) => page.step(true),
+            _ => return self.unknown(name),
+        };
+        page.at = next.or(page.at);
+        next.map(|id| show(id, page.id)).into_iter().collect()
+    }
+
+    /// Where a post is on the website. On a post's page its replies have an
+    /// address of their own.
+    fn address(&self, id: i64) -> String {
+        let page = self.pages.last().filter(|page| page.id != id);
+        let on_page = page.filter(|page| page.replies.iter().any(|reply| id_of(reply) == id));
+        on_page.map_or_else(
+            || format!("/posts/{id}"),
+            |page| format!("/posts/{}#reply-{id}", page.id),
+        )
+    }
+
+    /// Which page is open. The window keeps each one scrolled where it was.
+    pub fn place(&self) -> String {
+        self.pages.last().map_or_else(
+            || "feed".to_owned(),
+            |page| format!("post-{}-{}", page.id, self.pages.len()),
+        )
+    }
+
+    fn remember(&mut self, post: i64, newest: i64) -> Option<i64> {
+        let seen = &mut self.kept.seen;
+        let before = seen
+            .iter()
+            .position(|(id, _)| *id == post)
+            .map(|at| seen.remove(at).1);
+        seen.push((post, newest.max(before.unwrap_or_default())));
+        let extra = seen.len().saturating_sub(MOST_SEEN);
+        seen.drain(..extra);
+        before
+    }
+
+    fn receive_thread(&mut self, id: i64, answer: Result<Value, ForumError>) -> Vec<Step> {
+        let Some(at) = self.pages.iter().rposition(|page| page.id == id) else {
+            return vec![];
+        };
+        let shown = self.pages[at].receive(answer);
+        if self.pages[at].status != Status::Ready {
+            return vec![];
+        }
+        let newest = self.pages[at].newest();
+        self.pages[at].seen = self.remember(id, newest);
+        let mut steps = vec![Step::Keep];
+        if !self.pages[at].is_reply() {
+            steps.push(Step::Ask(Ask::Tags(id)));
+            if self.site.opted_in("suggested-topics") {
+                steps.push(Step::Ask(Ask::Suggested(id)));
+            }
+        }
+        steps.extend(shown.map(|reply| show(reply, id)));
+        steps
+    }
+
+    fn page(&mut self, id: i64) -> Option<&mut Thread> {
+        self.pages.iter_mut().rev().find(|page| page.id == id)
+    }
+
+    /// Answers what's left to do with it.
+    pub fn receive(&mut self, ask: &Ask, answer: Result<Answer, ForumError>) -> Vec<Step> {
         match (ask, answer) {
+            (Ask::Thread(id), answer) => {
+                let post = answer.and_then(|answer| match answer {
+                    Answer::Thread(post) => Ok(post),
+                    _ => Err(ForumError::Json("not a post".into())),
+                });
+                return self.receive_thread(*id, post);
+            }
+            (Ask::Replies { to, before }, answer) => {
+                let replies = answer.and_then(|answer| match answer {
+                    Answer::Replies(page) => Ok(page),
+                    _ => Err(ForumError::Json("not a list of replies".into())),
+                });
+                let Some(page) = self
+                    .pages
+                    .iter_mut()
+                    .rev()
+                    .find(|page| page.id == *to || page.under.contains_key(to))
+                else {
+                    return vec![];
+                };
+                match page.receive_replies(*to, *before, replies) {
+                    Ok(shown) => {
+                        let id = page.id;
+                        return shown.map(|reply| show(reply, id)).into_iter().collect();
+                    }
+                    Err(trouble) => self.trouble = Some(trouble),
+                }
+            }
+            (Ask::Tags(id), Ok(Answer::Tags(Value::Array(tags)))) => {
+                if let Some(page) = self.page(*id) {
+                    page.tags = tags;
+                }
+            }
+            (Ask::Suggested(id), Ok(Answer::Suggested(Value::Array(posts)))) => {
+                if let Some(page) = self.page(*id) {
+                    page.suggested = posts;
+                }
+            }
             (Ask::Posts(request), answer) => {
                 let page = answer.and_then(|answer| match answer {
                     Answer::Posts(page) => Ok(page),
@@ -262,11 +438,14 @@ impl App {
             // Nobody asked for the list of who's here, so it only goes away.
             (Ask::Online, Err(_)) => self.online = None,
             // The forum's name and settings stay at what they usually are.
-            (Ask::Site | Ask::Edits(_) | Ask::Online, _) => {}
+            // The page is fine without tags and other posts.
+            (_, _) => {}
         }
+        vec![]
     }
 
     fn open(&mut self, board: Option<String>, newest: bool) -> Vec<Step> {
+        self.pages.clear();
         self.edits.clear();
         self.unfolded.clear();
         self.spoilers.clear();
@@ -298,6 +477,12 @@ impl App {
                 vec![]
             };
         }
+        if let Some(id) = post_in(url.path()) {
+            let reply = url
+                .fragment()
+                .and_then(|part| part.strip_prefix("reply-")?.parse().ok());
+            return self.open_post(id, reply);
+        }
         let newest = url
             .query_pairs()
             .any(|(name, value)| name == "view" && value == "new");
@@ -313,32 +498,150 @@ impl App {
         }
     }
 
-    pub fn view(&self, window: &Window) -> Value {
-        let (status, message) = match &self.feed.status {
-            Status::Loading => ("loading", None),
-            Status::Ready => ("ready", None),
-            Status::Failed(message) => ("failed", Some(message)),
+    fn open_post(&mut self, id: i64, reply: Option<i64>) -> Vec<Step> {
+        self.pages.push(Thread::new(id, reply));
+        vec![Step::Top, Step::Ask(Ask::Thread(id))]
+    }
+
+    fn draw(
+        &self,
+        post: &Value,
+        window: &Window,
+        rank: Option<usize>,
+        starter: Option<i64>,
+    ) -> Value {
+        let id = id_of(post);
+        let look = Look {
+            words: &self.words,
+            site: &self.site,
+            now: window.now,
+            unfolded: self.unfolded.contains(&id),
+            opened: self.spoilers.get(&id).map_or(&[], Vec::as_slice),
+            rank,
+            history: self.edits.get(&id),
+            starter,
         };
+        card(post, &look)
+    }
+
+    /// The page of one post.
+    fn thread(&self, page: &Thread, window: &Window) -> Value {
+        let (words, starter) = (&self.words, page.starter());
+        let (status, message) = said(&page.status);
+        let first_new = page.replies.iter().find(|reply| page.is_new(reply));
+        let replies: Vec<Value> = page
+            .replies
+            .iter()
+            .map(|reply| {
+                let count = reply["subReplyCount"].as_u64().unwrap_or_default();
+                let under = page.under.get(&id_of(reply)).filter(|under| under.open);
+                let count = under
+                    .and_then(|under| Some(under.replies.as_ref()?.len() as u64))
+                    .unwrap_or(count);
+                let key = if under.is_some() {
+                    "post.hideReplies"
+                } else {
+                    "post.showReplies"
+                };
+                let cards = under.map(|under| {
+                    let replies = under.replies.iter().flatten();
+                    replies
+                        .map(|reply| self.draw(reply, window, None, starter))
+                        .collect::<Vec<_>>()
+                });
+                json!({
+                    "card": self.draw(reply, window, None, starter),
+                    "new": page.is_new(reply),
+                    "firstNew": first_new.is_some_and(|first| first["id"] == reply["id"]),
+                    "toggle": (count > 0 || under.is_some()).then(|| words.count(key, count)),
+                    "under": cards,
+                    "waiting": under.is_some_and(|under| under.replies.is_none()),
+                })
+            })
+            .collect();
+        let name = |post: &Value| {
+            let name = post["author"]["username"].as_str();
+            name.map_or_else(|| words.fill("glance.aMember", &[]), str::to_owned)
+        };
+        let top = page.top_reply().map(|reply| {
+            let likes = reply["likeCount"].as_u64().unwrap_or_default();
+            let label = words
+                .count("glance.topReply", likes)
+                .replace("{name}", &name(reply));
+            json!({ "id": reply["id"], "label": label })
+        });
+        let listed = page.replies.len() >= ENOUGH_TO_LIST;
+        let entries: Vec<Value> = page
+            .replies
+            .iter()
+            .filter(|_| listed && self.jumping)
+            .map(|reply| {
+                let ago = reply["createdAt"]
+                    .as_str()
+                    .and_then(|time| time.parse().ok());
+                let ago = ago.map(|time| words.ago(time, window.now));
+                json!({ "id": reply["id"], "name": name(reply), "ago": ago })
+            })
+            .collect();
+        let news = page
+            .replies
+            .iter()
+            .filter(|reply| page.is_new(reply))
+            .count();
+        let slow = page.post["slowModeSeconds"]
+            .as_u64()
+            .and_then(|seconds| words.pause(seconds));
+        let suggested: Vec<Value> = page
+            .suggested
+            .iter()
+            .map(|post| {
+                let text = post["excerpt"].as_str().map(str::trim).filter(|text| !text.is_empty());
+                let by = post["author"].as_str();
+                json!({
+                    "href": format!("/posts/{}", post["id"]),
+                    "text": text.map_or_else(|| words.fill("suggestedTopics.untitled", &[]), str::to_owned),
+                    "by": by.map(|name| words.fill("suggestedTopics.by", &[("name", name)])),
+                })
+            })
+            .collect();
+        let ready = page.status == Status::Ready;
+        json!({
+            "status": if page.gone { "gone" } else { status },
+            "message": message,
+            "post": ready.then(|| self.draw(&page.post, window, None, None)),
+            "at": page.at,
+            "tags": page.tags.iter().filter(|tag| tag["slug"].as_str().is_some_and(usable))
+                .map(|tag| json!({ "label": tag["label"], "href": format!("/tag/{}", tag["slug"].as_str().unwrap_or_default()) }))
+                .collect::<Vec<_>>(),
+            "slow": slow.map(|pause| words.fill("slowMode.note", &[("duration", pause)])),
+            "locked": page.post["locked"] == true,
+            "people": words.count("glance.people", page.people() as u64),
+            "top": top,
+            "enough": page.replies.len() >= FEW,
+            "byAuthor": page.starter_replied(),
+            "listed": listed,
+            "jumping": self.jumping,
+            "entries": entries,
+            "news": (news > 0).then(|| words.count("catchUp.jump", news as u64)),
+            "replies": replies,
+            "hasOlder": page.has_older(),
+            "loadingOlder": page.loading_older,
+            "suggested": suggested,
+        })
+    }
+
+    pub fn view(&self, window: &Window) -> Value {
+        let (status, message) = said(&self.feed.status);
+        let page = self.pages.last();
         let board = self.feed.board.as_deref();
         let ideas = board == Some(IDEAS);
         let posts: Vec<Value> = self
             .feed
             .posts
             .iter()
+            .filter(|_| page.is_none())
             .enumerate()
-            .map(|(index, post)| {
-                let id = post["id"].as_i64().unwrap_or_default();
-                let look = Look {
-                    words: &self.words,
-                    site: &self.site,
-                    now: window.now,
-                    unfolded: self.unfolded.contains(&id),
-                    opened: self.spoilers.get(&id).map_or(&[], Vec::as_slice),
-                    rank: ideas.then_some(index + 1),
-                    history: self.edits.get(&id),
-                };
-                card(post, &look)
-            })
+            .map(|(index, post)| self.draw(post, window, ideas.then_some(index + 1), None))
             .collect();
         let empty = match board {
             None => self.words.fill("render.noPosts", &[]),
@@ -378,6 +681,7 @@ impl App {
             "loadingMore": self.feed.loading_more,
             "ended": self.feed.ended,
             "posts": posts,
+            "thread": page.map(|page| self.thread(page, window)),
         })
     }
 
@@ -419,6 +723,38 @@ impl App {
         });
         json!({ "count": people.len(), "groups": groups, "more": more })
     }
+}
+
+fn said(status: &Status) -> (&'static str, Option<&str>) {
+    match status {
+        Status::Loading => ("loading", None),
+        Status::Ready => ("ready", None),
+        Status::Failed(message) => ("failed", Some(message)),
+    }
+}
+
+/// The post itself starts at the top of the window, a reply goes in the middle.
+fn show(id: i64, page: i64) -> Step {
+    Step::Show {
+        id: format!("post-{id}"),
+        middle: id != page,
+    }
+}
+
+/// The number in "/posts/12".
+fn post_in(path: &str) -> Option<i64> {
+    let number = path.strip_prefix("/posts/")?;
+    let digits =
+        (1..=15).contains(&number.len()) && number.bytes().all(|byte| byte.is_ascii_digit());
+    digits.then(|| number.parse().ok())?
+}
+
+/// A tag whose address works.
+fn usable(slug: &str) -> bool {
+    (2..=24).contains(&slug.len())
+        && slug
+            .bytes()
+            .all(|byte| matches!(byte, b'a'..=b'z' | b'0'..=b'9' | b'-'))
 }
 
 /// The reader's pick, else the owner's for the whole forum, else the computer's.
@@ -473,8 +809,12 @@ mod tests {
             );
         }
         assert_eq!(
-            browsed(&follow("/posts/5")),
-            Some("https://forum.example/posts/5")
+            follow("/posts/5#reply-9"),
+            [Step::Top, Step::Ask(Ask::Thread(5))]
+        );
+        assert_eq!(
+            browsed(&follow("/posts/new")),
+            Some("https://forum.example/posts/new")
         );
         assert_eq!(
             browsed(&follow("/c/nope")),
@@ -563,5 +903,55 @@ mod tests {
             Some(11)
         );
         assert_eq!(shown["more"], "+3 more");
+    }
+
+    fn post(id: i64, replies: &[i64]) -> Value {
+        let replies: Vec<Value> = replies.iter().map(|id| json!({ "id": id })).collect();
+        json!({ "id": id, "parent": null, "replies": replies })
+    }
+
+    fn open(app: &mut App, address: &str, post: Value) -> Vec<Step> {
+        app.act("openLink", &[address.into()], &WINDOW);
+        let id = id_of(&post);
+        app.receive(&Ask::Thread(id), Ok(Answer::Thread(post)))
+    }
+
+    #[test]
+    fn a_post_opens_on_top_of_the_list_and_back_goes_back() {
+        let mut app = app();
+        let steps = open(&mut app, "/posts/5#reply-9", post(5, &[8, 9]));
+        assert_eq!(
+            steps,
+            [Step::Keep, Step::Ask(Ask::Tags(5)), show(9, 5)],
+            "it asks for the tags and shows the reply the link is about"
+        );
+        assert_eq!(app.place(), "post-5-1");
+        app.act("copyLink", &[json!(9)], &WINDOW);
+        assert_eq!(app.address(9), "/posts/5#reply-9");
+        open(&mut app, "/posts/9", post(9, &[]));
+        assert_eq!(app.place(), "post-9-2");
+        app.act("close", &[], &WINDOW);
+        assert_eq!(app.place(), "post-5-1");
+        app.act("back", &[], &WINDOW);
+        assert_eq!(app.place(), "feed");
+        assert!(app.view(&WINDOW)["thread"].is_null());
+        assert_eq!(app.act("nextCard", &[], &WINDOW), []);
+        assert!(app.view(&WINDOW)["trouble"].is_null());
+    }
+
+    #[test]
+    fn what_you_have_not_read_yet_is_new() {
+        let mut app = app();
+        open(&mut app, "/posts/5", post(5, &[8]));
+        assert!(
+            app.view(&WINDOW)["thread"]["news"].is_null(),
+            "not the first time"
+        );
+        app.act("back", &[], &WINDOW);
+        open(&mut app, "/posts/5", post(5, &[8, 9]));
+        let thread = app.view(&WINDOW)["thread"].clone();
+        assert_eq!(thread["news"], "jump to 1 new reply");
+        assert_eq!(thread["replies"][1]["firstNew"], true);
+        assert_eq!(app.kept().seen, [(5, 9)]);
     }
 }

@@ -60,6 +60,8 @@ pub struct Look<'a> {
     pub rank: Option<usize>,
     /// Its earlier versions, once the reader asked for them.
     pub history: Option<&'a Value>,
+    /// Whoever wrote the post this one is a reply to.
+    pub starter: Option<i64>,
 }
 
 fn time(value: &Value) -> Option<Timestamp> {
@@ -117,6 +119,8 @@ fn chips(author: &Value, look: &Look) -> Vec<Value> {
         cake.then(|| chip("cake", "\u{1f382}".into(), words.fill("cakeday.title", &[]))),
         (author["earlyV2"] == true).then(|| named("v2", "render.earlyV2", "render.earlyV2Title")),
         filled(&author["flair"]).map(|flair| chip("flair", flair.to_owned(), String::new())),
+        (look.starter.is_some() && author["id"].as_i64() == look.starter)
+            .then(|| named("op", "render.threadAuthor", "render.threadAuthorTitle")),
     ]
     .into_iter()
     .flatten()
@@ -268,6 +272,16 @@ fn history(look: &Look) -> Value {
         .collect()
 }
 
+fn in_reply_to(post: &Value, words: &Words) -> Value {
+    let Some(body) = post["parent"]["body"].as_str() else {
+        return Value::Null;
+    };
+    json!({
+        "href": format!("/posts/{}", post["parent"]["id"]),
+        "text": words.fill("render.inReplyTo", &[("body", &one_line(body))]),
+    })
+}
+
 pub fn card(post: &Value, look: &Look) -> Value {
     let (ago, full) = moment(&post["createdAt"], look);
     let body = post["body"].as_str().unwrap_or_default();
@@ -300,7 +314,9 @@ pub fn card(post: &Value, look: &Look) -> Value {
         "featured": featured(post, look.site),
         "notice": notice(post, look.words),
         "blocks": read(body, reading),
-        "long": is_long(body),
+        // Only a list folds a long post, and only a list brings the newest replies.
+        "long": post["latestReplies"].is_array() && is_long(body),
+        "inReplyTo": in_reply_to(post, look.words),
         "unfolded": look.unfolded,
         "rank": look.rank,
         "pictures": pictures(post),
@@ -333,6 +349,7 @@ mod tests {
             opened: &[],
             rank: None,
             history: None,
+            starter: Some(3),
         };
         card(&post, &look)
     }
@@ -381,6 +398,19 @@ mod tests {
             (&json!("3 votes"), &json!("closes in 3 hours"))
         );
         assert!(!made.to_string().contains("duck"));
+    }
+
+    #[test]
+    fn a_reply_says_what_it_answers_and_who_wrote_the_post() {
+        let made = draw(
+            json!({ "id": 8, "author": { "id": 3, "username": "Moss" }, "parent": { "id": 7, "body": "hi\n||duck||" } }),
+            "",
+        );
+        assert_eq!(made["author"]["chips"][0]["kind"], "op");
+        assert_eq!(
+            made["inReplyTo"],
+            json!({ "href": "/posts/7", "text": "in reply to: hi \u{2592}\u{2592}\u{2592}" })
+        );
     }
 
     #[test]

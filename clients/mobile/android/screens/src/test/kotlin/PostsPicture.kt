@@ -77,4 +77,10 @@ class PostsPicture {
     phone.unsafeUpdateConfig(DeviceConfig.PIXEL_6.copy(screenHeight = 11000, softButtons = false))
     phone.snapshot { Posts("phone", dark = false) }
   }
+
+  /** A post on its own page, all of it. */
+  @Test fun thread() {
+    phone.unsafeUpdateConfig(DeviceConfig.PIXEL_6.copy(screenHeight = 9000, softButtons = false))
+    phone.snapshot { Posts("thread", dark = false) }
+  }
 }

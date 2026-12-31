@@ -29,10 +29,10 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use gpui::{
-    accesskit::Role, div, img, point, prelude::*, px, relative, rgba, AnyElement, App, BoxShadow,
-    Context, Div, FontStyle, FontWeight, HighlightStyle, Hsla, ImageSource, InteractiveElement,
-    InteractiveText, ObjectFit, ScrollHandle, SharedString, Stateful, StrikethroughStyle,
-    StyleRefinement, StyledText, TextAlign, UnderlineStyle, Window,
+    accesskit::Role, canvas, div, img, point, prelude::*, px, relative, rgba, AnyElement, App,
+    BoxShadow, Context, Div, FontStyle, FontWeight, HighlightStyle, Hsla, ImageSource,
+    InteractiveElement, InteractiveText, ObjectFit, ScrollHandle, SharedString, Stateful,
+    StrikethroughStyle, StyleRefinement, StyledText, TextAlign, UnderlineStyle, Window,
 };
 use web_to_native::{style_of, Rule, Style, Value};
 
@@ -53,12 +53,23 @@ pub struct Screen {
     pub pictures: Pictures,
     /// Where each scrolling part is, by its place. An empty map is the top.
     pub scroll: Rc<RefCell<HashMap<String, ScrollHandle>>>,
+    /// The piece to bring into the window, once. It goes back to None then.
+    pub show: Rc<RefCell<Option<Show>>>,
     pub on_act: OnAct,
 }
 
-/// What a text takes over from the pieces around it.
-#[derive(Clone, Copy, Default)]
+/// A piece by its `id`, at the top of the part that scrolls or in its middle.
+#[derive(Clone)]
+pub struct Show {
+    pub id: String,
+    pub middle: bool,
+}
+
+/// What a piece takes over from the ones around it.
+#[derive(Clone, Default)]
 struct Around {
+    /// The part that scrolls it.
+    scroll: Option<ScrollHandle>,
     text_align: Option<&'static str>,
     clamp: Option<f32>,
 }
@@ -168,6 +179,7 @@ impl Screen {
         let around = Around {
             text_align: style.text_align.or(around.text_align),
             clamp: style.clamp.or(around.clamp),
+            scroll: around.scroll,
         };
         if tag.as_text() == Some("img") {
             return self.picture(&props, &style);
@@ -179,12 +191,21 @@ impl Screen {
                 .child(self.words(piece, place, around))
                 .into_any_element();
         }
+        let marker = self.marker(&props, &around);
+        let handle = (style.scroll == Some(true)).then(|| {
+            let mut places = self.scroll.borrow_mut();
+            places.entry(place.to_owned()).or_default().clone()
+        });
+        let around = Around {
+            scroll: handle.clone().or(around.scroll),
+            ..around
+        };
         let children: Vec<AnyElement> = piece
             .field("children")
             .items()
             .iter()
             .enumerate()
-            .map(|(index, child)| self.piece(child, &format!("{place}.{index}"), around))
+            .map(|(index, child)| self.piece(child, &format!("{place}.{index}"), around.clone()))
             .collect();
 
         let mut made = div().id(SharedString::from(place.to_owned()));
@@ -193,9 +214,7 @@ impl Screen {
             // What lies on top gets the clicks, not what's under it.
             made = made.occlude();
         }
-        if style.scroll == Some(true) {
-            let mut places = self.scroll.borrow_mut();
-            let handle = places.entry(place.to_owned()).or_default();
+        if let Some(handle) = &handle {
             made = made.overflow_y_scroll().track_scroll(handle);
         }
         if let Some(share) = props
@@ -238,7 +257,34 @@ impl Screen {
                 .into()
             });
         }
-        made.children(children).into_any_element()
+        made.children(marker).children(children).into_any_element()
+    }
+
+    /// Lies under the piece that `show` wants, to find out where it is.
+    fn marker(&self, props: &Value, around: &Around) -> Option<AnyElement> {
+        let id = props.field("id");
+        let wanted = self.show.borrow().clone();
+        let show = wanted.filter(|show| id.as_text() == Some(&show.id))?;
+        let handle = around.scroll.clone()?;
+        let done = self.show.clone();
+        let mark = canvas(
+            move |piece, window, _| {
+                done.take();
+                // Now the scrolling part is still being laid out.
+                window.on_next_frame(move |window, _| {
+                    let around = handle.bounds();
+                    let room = (around.size.height - piece.size.height).max(px(0.));
+                    let space = if show.middle { room / 2. } else { px(0.) };
+                    let offset = handle.offset();
+                    let lowest = -handle.max_offset().y;
+                    let y = offset.y + around.top() + space - piece.top();
+                    handle.set_offset(point(offset.x, y.clamp(lowest.min(px(0.)), px(0.))));
+                    window.refresh();
+                });
+            },
+            |_, (), _, _| {},
+        );
+        Some(mark.absolute().size_full().into_any_element())
     }
 
     fn pressable(&self, piece: Stateful<Div>, calls: Value, disabled: bool) -> Stateful<Div> {
