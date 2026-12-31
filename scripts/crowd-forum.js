@@ -123,6 +123,8 @@ const everyoneMayPass = { limit: async () => ({ success: true }) };
 export function forumWorker(database) {
   const env = {
     FORUM_DB: database, SITE_ORIGIN: ORIGIN, PASSWORD_PEPPER: "made-up-for-the-crowd-only", CAPTCHA: "off", CRAWLER_BUDGET: "off",
+    // Pages know there are ready ones; the publisher here looks by itself.
+    READY_PAGES: "on", READY: { getByName: () => ({ fetch: async () => Response.json({ seen: 0 }) }) },
     ANALYTICS_ENABLED: "true", VERSION: "crowd", ASSETS: { fetch: async (request) => filesOfTheApp(request) },
     ...Object.fromEntries(Object.values(RATE_LIMIT_BINDINGS).map((name) => [name, everyoneMayPass])),
   };

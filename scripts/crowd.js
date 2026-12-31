@@ -210,6 +210,11 @@ async function followLinks(site, answer, rules) {
       waiting.push(address);
     }
   };
+  const follow = (address, type, text) => {
+    if (/html|xml/.test(type ?? "")) for (const link of linksIn(text, address)) meet(link);
+    // robots.txt names the sitemap.
+    for (const [, map] of address === "/robots.txt" ? text.matchAll(/^Sitemap: (\S+)/gm) : []) meet(new URL(map).pathname);
+  };
   const read = async (address, entry) => {
     if (entry.where === "free") return;
     if (entry.where === "files") {
@@ -217,7 +222,7 @@ async function followLinks(site, answer, rules) {
       if (!reply.reached) {
         Object.assign(entry, { where: "file", status: reply.status });
         if (reply.headers.location) meet(new URL(reply.headers.location, ORIGIN).pathname);
-        else if (/html|xml/.test(reply.headers["content-type"] ?? "")) for (const link of linksIn(reply.body.toString("utf8"), address)) meet(link);
+        else follow(address, reply.headers["content-type"], reply.body.toString("utf8"));
         return;
       }
     }
@@ -227,10 +232,9 @@ async function followLinks(site, answer, rules) {
     const text = await reply.text();
     const location = reply.headers.get("Location");
     if (location && new URL(location, ORIGIN).origin === ORIGIN) meet(new URL(location, ORIGIN).pathname + new URL(location, ORIGIN).search);
-    if (/html|xml/.test(type)) for (const link of linksIn(text, address)) meet(link);
-    for (const [, map] of address === "/robots.txt" ? text.matchAll(/^Sitemap: (\S+)/gm) : []) meet(new URL(map).pathname);
+    follow(address, type, text);
   };
-  // Where a crawler starts: robots.txt names the sitemap.
+  // Where a crawler starts.
   for (const start of ["/", "/robots.txt"]) meet(start);
   while (waiting.length && seen.size < MOST_FOLLOWED) await sideBySide(waiting.splice(0, 500), (address) => read(address, seen.get(address)), 16);
   return seen;
