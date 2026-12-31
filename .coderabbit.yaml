@@ -1,0 +1,10 @@
+# CodeRabbit's settings (https://docs.coderabbit.ai/reference/configuration).
+# Its free plan skips a pull request with more than 100 files after these
+# filters. One new line of text on the site changes 146 translation files, and
+# scripts/i18n-check.js already checks those.
+reviews:
+  path_filters:
+    - "!public/locales/**"
+    - "!i18n/sources/**"
+    - "!public/js/vendor/**"
+    - "!docs/archive/**"
