@@ -23,6 +23,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { accountDeletionStatements } from "../api/core/account-deletion.js";
 import { hashPassword } from "../api/core/passwords.js";
 import { pruneStaffActions } from "../api/core/staff-log.js";
 import { ADMIN, ANN, BOB, NOW, OWNER, forum, justBefore } from "./helpers/forum.js";
@@ -109,6 +111,30 @@ test("the owner can't delete their account before handing the forum over", async
   await accept();
   assert.equal((await owner("me/delete", "POST", { currentPassword: PASSWORD })).status, 200);
   assert.equal((await admin("ownership")).status, 200);
+});
+
+// Beta ran 0260, which made the same tables and had the database refuse as well.
+test("a database that already had 0260 takes 0261 too, and the owner still stays", async () => {
+  const { env, owner, owners, run } = await setup();
+  env.FORUM_DB.database.exec(`CREATE TRIGGER owner_must_stay BEFORE DELETE ON users WHEN OLD.role = 'admin'
+    BEGIN SELECT RAISE(ABORT, 'owner_must_stay'); END`);
+  env.FORUM_DB.database.exec(readFileSync(new URL("../migrations/0261_owner_tools.sql", import.meta.url), "utf8"));
+  const refused = await owner("me/delete", "POST", { currentPassword: PASSWORD });
+  assert.deepEqual([refused.status, refused.body.code, owners()], [409, "owner_must_stay", [OWNER]]);
+  await env.FORUM_DB.batch(accountDeletionStatements(env.FORUM_DB, ANN, { at: NOW }));
+  assert.equal(run("SELECT COUNT(*) AS n FROM users WHERE id = ?", ANN)[0].n, 0);
+});
+
+test("every way to erase an account refuses the owner's, and undoes what came before it", async () => {
+  const { env, owners, run } = await setup();
+  const before = run("SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?", OWNER)[0].n;
+  const erase = env.FORUM_DB.batch([
+    env.FORUM_DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(OWNER),
+    ...accountDeletionStatements(env.FORUM_DB, OWNER, { at: NOW, mark: { reason: "account-delete", byId: OWNER } }),
+  ]);
+  await assert.rejects(erase, /owner_must_stay/);
+  assert.deepEqual(owners(), [OWNER]);
+  assert.equal(run("SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?", OWNER)[0].n, before);
 });
 
 test("whatever changes while someone accepts, there is still one owner", async () => {
