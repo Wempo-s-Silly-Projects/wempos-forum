@@ -40,6 +40,9 @@ const KNOWN = {
     "fof-polls", "fof-reactions", "fof-upload", "irony-login2see", "jslirola-login2seeplus", "v17development-blog", "v17development-seo",
   ]),
   discourse: new Set(),
+  // Its own blog and CMS. WoltLab's own packages never get here (burningboard.js).
+  vbulletin: new Set(["vbulletin", "vbblog", "vbcms"]),
+  burningboard: new Set(),
 };
 
 /** The owner has to say something about these first. */

@@ -40,10 +40,20 @@ const PAGE = "/?$";
 const at = (path, end = PAGE) => new RegExp(`^${path}${end}`);
 
 // How a rule finds the id: `topic` and `post` name a group of `path` (a number)
-// or a key of the query (a text). A post wins. The first path that fits decides.
+// or a key of the query (a text), or a list of them. A post wins. The first path
+// that fits decides. `old`: the number may be from before an upgrade (vbulletin.js).
 const XENFORO_TAIL = `(?:/page-\\d+|/post-${ID}|/latest|/unread)?`;
 const XENFORO_WORDS = "account|albums|attachments|categories|conversations|direct-messages|find-new|forums|goto|help|link-forums|login|logout|" +
   "lost-password|media|members|misc|online|pages|posts|profile-posts|register|resources|search|search-forums|tags|watched|whats-new";
+
+// Folders of vBulletin and WoltLab that hold no topics: /members/12-sam is a person.
+const VB_FOLDER = "(?!(?:members?|forums|blogs?|entries|groups?|albums?|content|tags?|attachments?|articles?|calendar|user|profile|threads|[^/]*\\.php)/)[^/]+/";
+// Version 4 wrote them with a capital: /index.php/User/12-Sam/.
+const WBB_WORDS = "user|board|attachment|entry|article|category|image|album|file|event|calendar|team|tag|group|page|news|gallery|blog|thread";
+const WBB_FOLDER = `(?!(?:${WBB_WORDS.replace(/\b[a-z]/g, (c) => `[${c.toUpperCase()}${c}]`)}|[^/]*\\.php)/)[^/]+/`;
+// /title-12-2.html is page 2 of topic 12; /windows-7-12.html is topic 12 too. A
+// topic's number is nearly always bigger than its page.
+const biggest = (match) => match.slice(1).filter(Boolean).sort((a, b) => b - a)[0];
 
 const RULES = {
   phpbb: [
@@ -77,6 +87,28 @@ const RULES = {
     { path: at(`/topic/${ID}(?:/[^/]+(?:/\\d+)?)?`), topic: 1 },
     { path: at(`/post/${ID}`), post: 1 },
   ],
+  vbulletin: [
+    { path: at(`/(?:showthread|showpost|printthread)\\.php/?(?:${ID}(?:-[^/]*)?(?:/page\\d+)?)?`), topic: [1, "t", "threadid"], post: ["p", "postid"], old: true },
+    { path: at(`/threads/${ID}(?:-[^/]*)?(?:/page\\d+)?`), topic: 1, post: "p", old: true },
+    { path: at(`/t-${ID}(?:-p-\\d+)?\\.html`, "$"), topic: 1, old: true }, // the archive
+    { path: at(`/node/${ID}`), post: 1 },
+    // vBSEO, the add-on most big ones had; its patterns that name no id can't be read.
+    { path: at(`/(?:[^/]*-)?post${ID}(?:-\\d+)?\\.html`, "$"), post: 1 },
+    { path: at(`/${ID}-[^/]*\\.html`, "$"), topic: 1, old: true },
+    { path: at(`/(?:thread|t)${ID}(?:-[^/]*)?(?:\\.html|/(?:index\\d+\\.html)?)`, "$"), topic: 1, old: true },
+    { path: at(`/${VB_FOLDER}(?!\\d+-)[^/]*?-t?${ID}(?:-${ID})?(?:-(?:print|new|new-post|last-post))?\\.html`, "$"), topic: biggest, old: true },
+    { path: at(`/(?:[^/]*-)?f?\\d+/[^/]*-${ID}/(?:index\\d+\\.html)?`, "$"), topic: 1, old: true },
+    // 5 and 6: /forum/board/deeper/12-title, and page 2 or ?p=99 after it.
+    { path: at(`/(?:${VB_FOLDER})+${ID}-(?![^/]*\\.html)[^/]*(?:/page\\d+)?`), topic: 1, post: "p" },
+  ],
+  burningboard: [
+    { path: at("/index\\.php", "$"), topic: "threadID", post: "postID" },
+    { path: at(`/(?:index\\.php/)?[Tt]hread/(?:${ID}(?:-[^/]*)?)?`), topic: 1, post: "postID" },
+    // Version 3's "SEO" add-on: /board3-news/12-title/, /p99-title/ and .html ones.
+    { path: at(`/(?:${WBB_FOLDER})*p${ID}-[^/]*?(?:\\.html)?`), post: 1 },
+    { path: at(`/${ID}-[^/]*\\.html`, "$"), topic: 1 },
+    { path: at(`/(?:${WBB_FOLDER})+${ID}-[^/]*?(?:\\.html|/(?:(?:index|thread)\\d+|last-post|first-new-post)\\.html)?`), topic: 1 },
+  ],
 };
 
 // XenForo can call "threads" anything: /brews/slug.12/. Tried last, because
@@ -88,9 +120,10 @@ function applyRules(rules, path, query) {
     const match = rule.path.exec(path);
     if (!match) continue;
     for (const kind of ["post", "topic"]) {
-      const from = rule[kind];
-      const id = typeof from === "string" ? query.get(from) : match[from];
-      if (/^\d{1,15}$/.test(id ?? "")) return { kind, id: String(Number(id)) };
+      for (const from of [rule[kind]].flat()) {
+        const id = typeof from === "function" ? from(match) : typeof from === "string" ? query.get(from) : match[from];
+        if (/^\d{1,15}$/.test(id ?? "")) return { kind, id: String(Number(id)), ...(rule.old && kind === "topic" ? { old: true } : {}) };
+      }
     }
     return null;
   }
@@ -116,14 +149,18 @@ function decoded(path) {
 export function parseOldPath(pathname, search) {
   const plain = search.replaceAll("&amp;", "&"); // copied out of a page's source
   // XenForo and MyBB's archive can hold the path in the query: /index.php?threads/slug.12/, "index.php" or not
-  const [whole, inQuery] = (/(^|\/)(?:index\.php)?$/.test(pathname) && /^\?([a-z][a-z0-9_-]*\/[^&=]*|thread-[\d-]+\.html)/i.exec(plain)) || [""];
-  const path = decoded(inQuery ? pathname.replace(/index\.php$/, "") + inQuery : pathname);
+  const [whole, inQuery] = (/(^|\/)(?:index\.php)?$/.test(pathname) && /^\?([a-z][a-z0-9_-]*\/[^&=?]*|thread-[\d-]+\.html)/i.exec(plain)) ||
+    // vBulletin 4: /showthread.php?12-title/page2&p=99
+    (/\/(?:showthread|printthread)\.php$/.test(pathname) && /^\?(\d{1,15}(?:-[^&=]*)?)(?=&|$)/.exec(plain)) || [""];
+  const path = decoded(inQuery ? pathname.replace(/index\.php$/, "").replace(/\.php$/, "$&/") + inQuery : pathname);
   if (path === null) return [];
   // MyBB's plain-text copy of every topic: only what follows says which one.
   const short = path.replace(/^.*\/archive\/index\.php(?=\/thread-)/, "");
   const query = new URLSearchParams(plain.slice(whole.length));
   const hits = [RULES, RENAMED].flatMap((sources) => withoutFolders(short).flatMap((shorter) =>
-    Object.entries(sources).map(([source, rules]) => ({ source, ...applyRules(rules, shorter, query) })))).filter((hit) => hit.id);
+    Object.entries(sources).map(([source, rules]) => ({ source, ...applyRules(rules, shorter, query) })))).filter((hit) => hit.id)
+    // A topic that vBulletin 5 took over from 4 is known by its old number first.
+    .flatMap(({ old, ...hit }) => (old ? [{ ...hit, id: `old:${hit.id}` }, hit] : [hit]));
   return [...new Map(hits.map((hit) => [`${hit.source}:${hit.kind}:${hit.id}`, hit])).values()];
 }
 
