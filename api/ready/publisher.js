@@ -252,6 +252,7 @@ export class Publisher {
         if (!lost.has(file.hash) || file.page === SEARCH) continue;
         this.#remove(path);
         madeAgain.add(path);
+        changed.add(path); // like something taken away: it comes back without a wait
         for (const page of file.page === PICTURE ? this.#pagesUsing(path) : [file.page]) again.add(page);
       }
       this.#want(again, true);
