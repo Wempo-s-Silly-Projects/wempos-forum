@@ -146,6 +146,8 @@ The desk (`/admin`) is an app of its own for phones, built from the same parts:
 - Signing in happens in the reader's browser when the forum has that switched on
   (see below), and with a password and a code in the app when it doesn't. The
   password way needs a forum whose captcha an app can solve, `CAPTCHA=altcha`.
+- A session from the browser can't make anybody an admin: the forum refuses it,
+  so that button opens the member's page on the website.
 - The browser comes back to `wempos-forum-admin://app-signin`. Any app on the
   phone can claim that address and start a sign-in of its own that looks like
   ours, so before the app is given out it has to move to a checked https link,

@@ -407,6 +407,33 @@ fn a_used_up_code_says_so_and_the_button_works_again() {
     to_browser(&mut phone);
 }
 
+/// What the button to make a member an admin does, on that member's page.
+fn promote_button(owner: Value) -> Value {
+    let mut phone = Phone::new();
+    let now = phone.window.now;
+    let steps = phone.app.receive(&Ask::Who, Ok(Answer::Who(owner)), now);
+    phone.fill(&steps, &json!({}));
+    let member = json!({ "at": "member", "id": 7, "name": "loud lemur" });
+    let steps = phone.press(json!({ "do": "go", "place": member }));
+    phone.fill(&steps, &json!({ "member": { "role": "member" } }));
+    let view = phone.view();
+    let buttons = view["desk"]["body"]["groups"][0]["cards"][0]["buttons"].as_array();
+    let mut buttons = buttons.expect("the member's card").iter();
+    let found = buttons.find(|button| button["text"] == "promote to admin");
+    found.expect("an owner sees it")["press"].clone()
+}
+
+#[test]
+fn a_session_from_the_browser_makes_admins_on_the_website() {
+    let mut owner = user("owner", true);
+    assert_eq!(promote_button(owner.clone())["do"], "form");
+    owner["app"] = json!({ "id": "a1", "desk": true });
+    assert_eq!(
+        promote_button(owner),
+        json!({ "do": "web", "path": "/users/loud%20lemur" })
+    );
+}
+
 #[test]
 fn a_captcha_after_the_session_ended_is_a_door() {
     let mut phone = Phone::signed_in("owner");
