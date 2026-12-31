@@ -245,6 +245,23 @@ impl App {
         })
     }
 
+    /// Closes what's open by somebody you just blocked, so going back doesn't
+    /// show it.
+    pub(super) fn close_pages_by(&mut self, member: i64) {
+        self.pages
+            .retain(|page| !matches!(page, Page::Post(page) if is_by(&page.post, member)));
+        for page in self.posts() {
+            page.replies.retain(|reply| !is_by(reply, member));
+            for replies in page
+                .under
+                .values_mut()
+                .filter_map(|under| under.replies.as_mut())
+            {
+                replies.retain(|reply| !is_by(reply, member));
+            }
+        }
+    }
+
     /// Blocking somebody: their posts leave every copy.
     pub(super) fn drop_copies_by(&mut self, member: i64) -> Option<Step> {
         self.change_copies(|copies| {
@@ -568,6 +585,28 @@ mod tests {
         let copies: Value = serde_json::from_str(&written(&steps).expect("less")).unwrap();
         let copies = copies.as_object().unwrap().values().next().unwrap();
         assert_eq!(copies["posts"][0]["post"]["replies"], json!([]));
+    }
+
+    #[test]
+    fn going_back_after_blocking_shows_nothing_of_theirs() {
+        let (mut app, _) = reader();
+        let mut one = post(6, &[]);
+        one["author"] = json!({ "id": 3, "username": "Toad" });
+        open(&mut app, "/posts/6", one);
+        let mut other = post(7, &[8]);
+        other["replies"][0]["author"] = json!({ "id": 3, "username": "Toad" });
+        open(&mut app, "/posts/7", other);
+        let toad = Change::Block {
+            member: 3,
+            name: "Toad".into(),
+        };
+        let steps = app.receive(
+            &Ask::Change(toad),
+            Ok(Answer::Changed(json!({ "ok": true }))),
+        );
+        assert!(app.page(6).is_none(), "their own post closes");
+        assert!(app.page(7).expect("still open").replies.is_empty());
+        assert!(!steps.contains(&Step::Ask(Ask::Thread(6))), "{steps:?}");
     }
 
     #[test]
