@@ -122,6 +122,15 @@ function numberField(b, start, len) {
   return parseInt(t, 8);
 }
 
+/** When the file was last changed, in unix seconds. Not worth failing over. */
+function headerTime(b) {
+  try {
+    return numberField(b, 136, 12) || null;
+  } catch {
+    return null;
+  }
+}
+
 function checksumOk(b) {
   let sum = 0;
   for (let i = 0; i < BLOCK; i++) sum += i >= 148 && i < 156 ? 0x20 : (b[i] ?? 0);
@@ -176,9 +185,10 @@ async function readMeta(r, size) {
   return bytes;
 }
 
-/** Every regular file in a tar stream, in archive order. */
+/** Every regular file in a tar stream, in archive order. A ByteReader given
+ *  as `src` stays open, right after what was read. */
 export async function* readTar(src) {
-  const r = new ByteReader(src);
+  const r = src instanceof ByteReader ? src : new ByteReader(src);
   let longName = null;
   let paxPath = null;
   let paxSize = null;
@@ -227,12 +237,12 @@ export async function* readTar(src) {
           }
         },
       };
-      yield { name, size, body };
+      yield { name, size, time: headerTime(header), body };
       live = false;
       await r.skip(left + padding(size));
     }
   } finally {
-    await r.close();
+    if (r !== src) await r.close();
   }
 }
 
