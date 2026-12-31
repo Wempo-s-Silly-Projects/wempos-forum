@@ -47,7 +47,7 @@ const TITLES = Object.freeze({
   terms: "shell.terms", privacy: "shell.privacy", about: "app.pageAbout", users: "app.pageUsers", filter: "app.pageFilter", top: "app.pageTop",
   "published-page": "app.pagePublished", "mcp-setup": "app.pageMcpSetup", tags: "app.pageTags", tag: "app.pageTag", post: "app.pagePost",
   profile: "app.pageProfile", admin: "app.pageAdmin", notifications: "app.pageNotifications", bookmarks: "app.pageBookmarks", setup: "app.pageSetup",
-  "not-found": "app.pageNotFound", join: "join.title", signin: "common.signIn", "full-search": "modules.label.search",
+  "not-found": "app.pageNotFound", join: "join.title", signin: "common.signIn", register: "join.signUp", "full-search": "modules.label.search",
   "recover-owner": "ownership.recoverTitle", "app-signin": "appSignIn.title",
 });
 

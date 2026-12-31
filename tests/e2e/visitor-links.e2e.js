@@ -43,7 +43,7 @@ test("an invite link credits the member who sent it", async () => {
       const username = unique("guest");
       await guest.goto(new URL(link).pathname + new URL(link).search);
       await guest.page.locator(".join-panel a.button").click();
-      await guest.page.waitForURL(/\/signin/);
+      await guest.page.waitForURL(/\/register/);
       await fillSignUp(guest, { username });
       const claimed = guest.page.waitForResponse((r) => new URL(r.url()).pathname === "/api/me/invite");
       assert.equal((await submitSignUp(guest)).status, 201, "signing up from an invite");

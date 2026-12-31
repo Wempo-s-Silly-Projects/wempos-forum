@@ -32,6 +32,8 @@ import { isAutoMaintenanceActive } from "./core/auto-maintenance.js";
 import { db, nowSeconds, saveSettingRow } from "./core/db.js";
 import { HttpError, json, negotiateApiError, rateLimit, readJson, securityHeaders } from "./core/http.js";
 import { MAINTENANCE_SETTING, maintenanceEnabled, setMaintenanceCache } from "./core/maintenance-state.js";
+import { wantsActivityJson } from "./fediverse/core.js";
+import { wantsMarkdown } from "./markdown-pages.js";
 import { pageAt } from "../public/js/shared/routes.js";
 
 // ---- the owner's switch -----------------------------------------------------
@@ -80,11 +82,20 @@ const SIGN_IN_PATHS = new Set([
   "/api/auth/login", "/api/auth/totp", "/api/auth/passkey/options", "/api/auth/passkey",
   "/api/relay/password-verify", "/api/auth/owner-recovery", "/api/app-signin", "/api/app-signin/redeem",
 ]);
-const AGENT_SURFACE = /^\/(?:mcp|a2a|llms\.txt|(?:c\/[a-z0-9-]+\/)?feed\.xml)$/;
+// What programs read: agents, feed readers, search engines and other servers of
+// the fediverse. robots.txt and the documents that only describe the forum stay.
+const AGENT_SURFACE = /^\/(?:mcp|a2a|llms\.txt|sitemap\.xml|(?:c\/[a-z0-9-]+\/)?feed\.xml|(?:ap|nodeinfo)\/.*|\.well-known\/(?:webfinger|nodeinfo))$/;
 
 // Pages that stay up while the switch is on: the owner's way back in, and the
 // ones people have to be able to read.
 const OPEN_PAGES = new Set(["signin", "recover-owner", "admin", "setup", "terms", "privacy", "copyright", "take-it-down"]);
+
+const closes = ({ pathname, search }) => {
+  const { name } = pageAt(pathname, search);
+  return name !== "not-found" && name !== "mcp-setup" && !OPEN_PAGES.has(name);
+};
+// The same pages have a version for programs, answered before the browser check.
+const asksAsProgram = (request) => (wantsMarkdown(request) || wantsActivityJson(request)) && closes(new URL(request.url));
 
 // A session that can't be read counts as nobody.
 const visitor = async (request, env) => (await readSession(request, env).catch(() => null))?.user;
@@ -92,7 +103,7 @@ const visitor = async (request, env) => (await readSession(request, env).catch((
 /** The 503 for API and agent routes while the owner's switch is on, or null. */
 export async function maintenanceRefusal(request, env, path) {
   const isApi = path.startsWith("/api/");
-  if (ALWAYS_OPEN.has(path) || !(isApi || AGENT_SURFACE.test(path)) || !(await maintenanceEnabled(env))) return null;
+  if (ALWAYS_OPEN.has(path) || !(isApi || AGENT_SURFACE.test(path) || asksAsProgram(request)) || !(await maintenanceEnabled(env))) return null;
   if (SIGN_IN_PATHS.has(path) || (await visitor(request, env))?.role === "owner") return null;
   return json({ error: "the forum is temporarily unavailable for maintenance", code: "maintenance_mode" }, 503, { "Retry-After": "60" });
 }
@@ -131,8 +142,7 @@ const withScene = (page, scene) => (typeof HTMLRewriter === "function"
 
 /** The same page while the owner's switch is on, for a page somebody other than the owner asked for, or null. */
 export async function closedPage(request, env, url) {
-  const { name } = pageAt(url.pathname, url.search);
-  if (name === "not-found" || name === "mcp-setup" || OPEN_PAGES.has(name) || !(await maintenanceEnabled(env))) return null;
+  if (!closes(url) || !(await maintenanceEnabled(env))) return null;
   return (await visitor(request, env))?.role === "owner" ? null : maintenancePage(request, env, "upkeep");
 }
 

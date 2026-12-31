@@ -20,6 +20,7 @@
 
 // The feeds: home, a board and your own posts.
 import { api } from "../core/api.js";
+import { startWriting } from "../core/arrive.js";
 import { boardBlurb, boardChoices, boardIcon, boardLabel } from "../core/boards.js";
 import { emit } from "../core/bus.js";
 import { el, heading, later, panel } from "../core/dom.js";
@@ -31,7 +32,7 @@ import { device } from "../core/storage.js";
 import { BOARDS } from "../shared/boards.js";
 import { composer } from "../write/composer.js";
 import { boardHint } from "./board-hint.js";
-import { boardTabs, feedPath, introduction, ownMenu, viewChips, viewOf } from "./feed-top.js";
+import { boardTabs, feedPath, introduction, isFresh, ownMenu, viewChips, viewOf } from "./feed-top.js";
 import { PAGE_SIZE, addOlder, feedEnd, olderButton, postList, signInPrompt } from "./post-list.js";
 
 const SUGGESTIONS = "suggestions";
@@ -63,21 +64,24 @@ async function welcome(box, signal) {
 }
 
 /** Home's top. The search results have it too, without the welcome. */
-export function homeTop({ route, signal }) {
+export function homeTop({ route, signal, user }) {
   const hello = route.name === "home" && el("div", { class: "welcome-slot" });
   // No welcome is fine as well.
   if (hello) welcome(hello, signal).catch(() => {});
-  return [hello, introduction(), spot("home-access")];
+  return [hello, !isFresh(user) && introduction(), spot("home-access")];
 }
 export const homeEnd = (user) => user && spot("settings-link");
 
 // ---- The boards, and writing a post
 
-function newPost({ label = t("feed.composerLabel"), submitLabel = t("feed.postMessage"), board = null, choices = null } = {}) {
+function newPost({ label = t("feed.composerLabel"), submitLabel = t("feed.postMessage"), board = null, choices = null, newcomer = "" } = {}) {
   const fields = choices ? [selectField({ id: "post-create-new-board", name: "board", label: t("composer.category"), options: choices })] : [];
   const form = composer({ name: "post-create", id: "post-create-new-body", label, submitLabel, fields });
   if (board) form.dataset.board = board;
   if (choices) boardHint(form.querySelector("[name='board']"), form.querySelector("[name='body']"));
+  // Somebody new only needs to say hi: the writing comes first, where it goes after it.
+  if (newcomer) form.prepend(form.querySelector("[name='body']").closest(".form-field"));
+  if (newcomer) return panel({ icon: "hand-heart", text: t("newcomer.welcomeTitle", { name: newcomer }) }, t("newcomer.sayHi"), form);
   return panel({ icon: board === SUGGESTIONS ? "lightbulb" : "pen", text: t(board === SUGGESTIONS ? "composer.shareSuggestion" : "composer.startConversation") }, "", form);
 }
 
@@ -103,10 +107,15 @@ async function home(page) {
   const view = viewOf(route, menu);
   const feed = await api(feedPath({ view }), { signal });
   main.append(...homeTop(page).filter(Boolean));
-  if (user) main.append(spot("newcomer", "newcomer-slot"), boardTabs("all"), newPost({ choices: boardChoices(user) }));
+  const tabs = boardTabs("all");
+  if (isFresh(user)) main.append(newPost({ choices: boardChoices(user), newcomer: user.username }), spot("newcomer", "newcomer-slot"), tabs);
+  else if (user) main.append(spot("newcomer", "newcomer-slot"), tabs, newPost({ choices: boardChoices(user) }));
+  else main.append(tabs);
   main.append(heading({ icon: "activity", text: t("feed.recentActivity") }, 2), viewChips("/", view, menu), postList(feed.posts));
   if (feed.nextBefore) main.append(olderPosts("feed.loadOlderPosts", feed, { view: view === "new" ? view : null }));
-  if (user) main.append(homeEnd(user));
+  if (!user) return;
+  main.append(homeEnd(user));
+  startWriting(main.querySelector("#post-create-new-body"));
 }
 
 // ---- A board
@@ -181,6 +190,7 @@ async function category({ main, route, user, signal }) {
   if (isIdeas) numberIdeas(main);
   if (feed.nextBefore) main.append(olderPosts("feed.loadOlderPosts", feed, { board: slug, view: route.view }));
   if (moduleOptedIn("fediverse")) main.append(later(import("./outside.js").then(({ outsideThreads }) => outsideThreads(slug, user, signal))));
+  if (user) startWriting(main.querySelector("#post-create-new-body"));
 }
 
 // ---- Your own posts

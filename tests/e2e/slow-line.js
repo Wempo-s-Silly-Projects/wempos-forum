@@ -37,6 +37,7 @@ import { join } from "node:path";
 import { pipeline } from "node:stream";
 import { gzipSync } from "node:zlib";
 import { vendorPins } from "../../public/js/core/vendor.js";
+import { isGone } from "./front-door.js";
 import { ROOT } from "./server.js";
 
 const HOST = "127.0.0.1";
@@ -182,7 +183,7 @@ export async function openSlowLine() {
     };
     const inner = inward(request, request.headers);
     inner.on("upgrade", (reply, wire, first) => {
-      if (socket.destroyed) return void wire.destroy(); // the page left meanwhile
+      if (isGone(socket, wire)) return;
       keepTrack(wire);
       note(101);
       const headers = Object.entries(reply.headers).map(([name, value]) => `${name}: ${value}\r\n`).join("");
@@ -230,7 +231,7 @@ export async function openTunnel(linePort, hasCdn = true) {
     socket.on("error", () => socket.destroy());
     if (!known.includes(request.url)) return void socket.end("HTTP/1.1 403 Forbidden\r\n\r\n");
     const inner = connect(linePort, HOST, () => {
-      if (socket.destroyed) return void inner.destroy();
+      if (isGone(socket, inner)) return;
       socket.write("HTTP/1.1 200 Connection Established\r\n\r\n");
       pipeline(inner, socket, inner, () => {});
     });

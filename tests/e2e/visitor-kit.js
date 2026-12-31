@@ -47,7 +47,7 @@ export function visiting(label, body) {
   });
 }
 
-// Types a sign-up the way a visitor does; the page must be /signin already.
+// Types a sign-up the way a visitor does; the page must be /register already.
 export async function fillSignUp(person, facts) {
   const { page } = person;
   await page.fill("#signup-username", facts.username);

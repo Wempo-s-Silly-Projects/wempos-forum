@@ -59,13 +59,15 @@ test("home shows a guest the newest posts and the way in, a member the boards", 
   for (let id = 1; id <= 12; id += 1) post(id, ANN, { body: `hello number ${id}` });
   const guest = await open("/");
   assert.match(guest, /^<div class="first-screen" lang="en" dir="ltr"><section class="personal-intro"><h1 class="page-heading">/);
-  assert.match(guest, /href="\/signin"/);
+  assert.match(guest, /class="button button-primary" href="\/register".*href="\/signin".*class="feed-tabs"/, "making an account comes first, then the boards");
   assert.match(guest, /<p class="post-body">hello number 12<\/p>/);
   assert.equal(guest.split("<article").length - 1, 10, "two screens full; the app brings the rest");
   assert.doesNotMatch(guest, /hello number 2</);
   assert.match(guest, /<a href="\/users\/Ann"[^>]*>Ann<\/a>|<a class="author-name" href="\/users\/Ann">Ann<\/a>/);
   const member = await open("/", BOB);
   assert.match(member, /class="feed-tabs"/);
+  assert.match(member, /^<div [^>]*><section class="panel"><h2 data-icon="hand-heart">[^<]*Bob/, "somebody who hasn't written yet is welcomed");
+  assert.doesNotMatch(await open("/", ANN), /hand-heart/);
   assert.doesNotMatch(member, /passkey-sign-in/);
 });
 
@@ -78,6 +80,7 @@ test("a board, your own posts, and a post with its replies", async () => {
   assert.match(await open("/c/showcase"), /class="empty-state"/);
   assert.match(await open("/mine", ANN), /please help/);
   assert.match(await open("/mine"), /class="button button-secondary" href="\/signin"/);
+  assert.match(await open("/mine"), /class="button button-primary" href="\/register"/);
   const opened = await open("/posts/1", BOB);
   assert.ok(opened.indexOf("please help") < opened.indexOf("replies-list") && opened.indexOf("replies-list") < opened.indexOf("like this"));
   assert.match(opened, /role-badge-you/);
@@ -145,7 +148,7 @@ test("a hidden profile keeps its page head generic and never shows its bio", asy
 
 test("an invite: a guest gets the way in, a member goes home", async () => {
   const { open } = await pages();
-  assert.match(await open("/join?ref=Ann"), /^<div class="first-screen"[^>]*><section class="panel join-panel"><h1 data-icon="person">[^<]+<\/h1><p>[^<]+<\/p><a class="button button-primary" href="\/signin" data-icon="user-plus">/);
+  assert.match(await open("/join?ref=Ann"), /^<div class="first-screen"[^>]*><section class="panel join-panel"><h1 data-icon="person">[^<]+<\/h1><p>[^<]+<\/p><a class="button button-primary" href="\/register" data-icon="user-plus">/);
   assert.equal(await open("/join?ref=Ann", BOB), "");
 });
 
@@ -183,6 +186,15 @@ test("a guest can start typing on the sign-in page, but nothing can be sent yet"
   assert.equal((screen.match(/<button/g) ?? []).length, 2);
   assert.equal((screen.match(/<button[^>]* disabled>/g) ?? []).length, 2);
   assert.equal(await open("/signin", ANN), "", "a member goes home");
+});
+
+test("and on the sign-up page, with the rules next to the boxes", async () => {
+  const { open } = await pages();
+  const screen = await open("/register");
+  assert.match(screen, /<input id="signup-username" name="username"[^>]*aria-describedby="signup-username-description"/);
+  assert.match(screen, /<input id="signup-password" name="password" type="password"[^>]*minlength="12"/);
+  assert.doesNotMatch(screen, /<form|<button/, "nothing to send yet");
+  assert.equal(await open("/register", ANN), "", "a member goes home");
 });
 
 test("the reader's language, or the owner's", async () => {
@@ -267,7 +279,7 @@ test("every other page people land on shows what it's about", async () => {
     ["/privacy", null, [/legal-draft/, /post-body/]],
     ["/copyright", null, [/legal-draft/, /post-body/]],
     ["/take-it-down", null, [/legal-draft/, /post-body/]],
-    ["/join?ref=Ann", null, [/join-panel/, /href="\/signin"/]],
+    ["/join?ref=Ann", null, [/join-panel/, /href="\/register"/]],
     ["/.well-known/mcp-setup", null, [/https:\/\/forum\.test\/mcp/]],
   ];
   for (const [path, userId, patterns] of shows) {

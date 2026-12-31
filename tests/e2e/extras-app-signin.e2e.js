@@ -108,6 +108,32 @@ test("a guest signs in on the website, says yes, and the app is in until they si
   }).finally(app.close);
 });
 
+test("a guest without an account makes one, and the app's question is still there", async () => {
+  const { person } = await freshMember("appnew");
+  const app = await waitingApp(person);
+  await person.run("app-new-member", async () => {
+    const { page } = person;
+    await person.settle(); // nothing may still be asking when the sign-in goes
+    await person.context.clearCookies();
+    const { path, state } = newTry({ app: "cli", port: app.port, device: "José's büro ❤️" });
+    const name = `appnew_${randomBytes(4).toString("hex")}`;
+    await person.goto(path);
+    await page.locator("main").getByRole("link", { name: say("auth.signUpTitle") }).click();
+    await page.fill("#signup-username", name);
+    await page.fill("#signup-password", PASSWORD);
+    await page.selectOption("#signup-birth-month", "1");
+    await page.selectOption("#signup-birth-year", "1990");
+    await page.selectOption("#signup-consent-country", "CA");
+    await page.check("#signup-consent-agree");
+    await page.click('form[data-form="signup"] button[type=submit]');
+    await page.locator(PANEL).waitFor();
+    assert.match(await page.locator(PANEL).innerText(), new RegExp(`${name}[^]*José's büro ❤️`));
+    await page.click(YES);
+    const answer = await app.back("the browser never went back to the app");
+    assert.deepEqual([answer.get("state"), Boolean(answer.get("code"))], [state, true]);
+  }).finally(app.close);
+});
+
 test("no sends the app away, and a terminal without a browser gets a code to type", async () => {
   const { person } = await freshMember("appno");
   const app = await waitingApp(person);

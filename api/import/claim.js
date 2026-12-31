@@ -103,7 +103,7 @@ async function claim(request, env) {
       `WHERE m.job_id = ? AND m.source_id = ? AND m.claim_code_hash = ? AND ${CLAIMABLE} LIMIT 1`,
   ).bind(...link).first() ?? badLink();
   // The link is still good after a password that isn't.
-  if (!isValidPassword(typed)) throw new HttpError(400, "password must be 12–128 characters long.");
+  if (!isValidPassword(typed)) fail(400, "password_length");
   await assertPasswordPolicy(env, request, typed);
   const { salt, hash, version } = await hashPassword(typed, env.PASSWORD_PEPPER);
   // Two tabs at once: the second finds a password there, and changes nothing.
