@@ -47,8 +47,11 @@ test("a post WemposClaude hides says why to admins and its author, and stays up 
       const body = `${unique("card")} 4111 1111 1111 1111 is my card`;
       const id = await postAs(author.person, body);
       await author.person.goto("/");
-      await minuteJobs();
-      await eventually("the post is hidden", async () => await visibilityOf(id) === "hidden");
+      // It reads 40 posts a minute, and other checks may have left more than that.
+      await eventually("the post is hidden", async () => {
+        await minuteJobs();
+        return await visibilityOf(id) === "hidden";
+      });
       assert.equal(await visibilityOf(fine), "public");
       await seeNotification(author.person, say("wemposclaudeHide.notification"));
 
