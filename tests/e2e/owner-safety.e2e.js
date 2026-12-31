@@ -106,7 +106,7 @@ test("a visitor asks for a removal; the owner is told, removes the post and its 
       }
       const named = row.locator(".removal-post").filter({ hasText: `post #${postId}` });
       assert.equal(await named.getByRole("checkbox").isChecked(), true, "the post from the link is ticked");
-      const numbers = row.getByLabel("other post numbers to remove (like 12, 15)");
+      const numbers = row.getByLabel("post numbers to remove (like 12, 15)");
 
       // A number that doesn't exist: refused by name, still open.
       const remove = new RegExp(`^/api/admin/take-it-down/${id}/remove$`);
