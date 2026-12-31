@@ -28,4 +28,4 @@ export const BACKUPS = Object.freeze({
 // A forum put back together from saved web pages: nothing in a backup says what
 // it ran on, so the import names it. A "generic" one has no old addresses we know.
 export const PAGES = "pages";
-export const PAGE_ENGINES = Object.freeze(["phpbb", "mybb", "smf", "vbulletin", "invision", "xenforo", "generic"]);
+export const PAGE_ENGINES = Object.freeze(["phpbb", "mybb", "smf", "vbulletin", "invision", "xenforo", "vanilla", "generic"]);
