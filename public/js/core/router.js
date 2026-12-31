@@ -168,7 +168,18 @@ async function show(asked) {
   }
 }
 
-const showAddress = () => show(pageAt(location.pathname, location.search));
+function showAddress() {
+  shownAddress = pageAddress();
+  return show(pageAt(location.pathname, location.search));
+}
+
+// Following a link to a spot on this page (#reply-…) is a popstate too. When that spot is already there, nothing has to be asked again.
+let shownAddress = "";
+const pageAddress = () => location.pathname + location.search;
+const isSpotHere = () => pageAddress() === shownAddress && location.hash !== "" && document.getElementById(location.hash.slice(1)) !== null;
+function onPopState() {
+  if (!isSpotHere()) showAddress();
+}
 
 /** Goes to a page here. replace: the page you leave can't be gone back to. */
 export async function navigate(path, { replace = false } = {}) {
@@ -248,6 +259,6 @@ export function startHandlers(areas, ownActions) {
 
 export function startPages() {
   started = true;
-  addEventListener("popstate", showAddress);
+  addEventListener("popstate", onPopState);
   return showAddress();
 }

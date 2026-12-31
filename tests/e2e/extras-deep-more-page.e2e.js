@@ -264,11 +264,15 @@ test("a link to a reply on the page you're on already takes you to it", async ()
     const post = await postAs(person, unique("a talk"));
     const [first, second] = [await replyAs(person, post, "the first answer"), await replyAs(person, post, "the second answer")];
     await person.goto(`/posts/${post}`);
+    await person.page.locator(`#reply-${first}`).waitFor();
+    const asked = [];
+    person.page.on("request", (request) => { if (new URL(request.url()).pathname === `/api/posts/${post}`) asked.push(request.url()); });
     for (const id of [second, first]) {
       const lit = person.page.locator(`#reply-${id}.reply-target`).waitFor();
       await person.page.locator(`#reply-${id}`).waitFor();
       await person.page.evaluate((reply) => { location.hash = `#reply-${reply}`; }, id);
       await lit;
     }
+    assert.deepEqual(asked, [], "the post isn't asked for again just to scroll");
   });
 });
