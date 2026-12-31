@@ -132,6 +132,7 @@ class PackedThread {
       ...(byId.get(post.authorId) ?? { ...AUTHORLESS, author_username: this.nameOf(post.authorId) }),
       suggestion_status: null, slow_mode_seconds: null, locked: this.isLocked && post.id === this.root ? 1 : 0, unlisted: 0, featured_link: null,
       parent_body: post.parentId ? parentBody : null, like_count: 0, dislike_count: 0, viewer_reaction: null,
+      picture_ids: post.pictures,
     }));
   }
 }

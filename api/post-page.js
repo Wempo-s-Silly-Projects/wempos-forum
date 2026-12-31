@@ -33,6 +33,7 @@ import { HttpError, json } from "./core/http.js";
 import { isReply, requireViewablePost } from "./core/post-access.js";
 import { blockBinds, openReplySql } from "./core/post-cards.js";
 import { POST_SELECT, countPostView, publicPost } from "./core/shapers.js";
+import { missingPictures } from "./packed/pictures.js";
 import { packedReplies } from "./packed/read.js";
 import { unpinAfterReading } from "./pin-options.js";
 import { pollFor } from "./polls.js";
@@ -62,6 +63,7 @@ async function replyPage(env, viewer, parent, { before = null, seeAll = false } 
     .sort((a, b) => Number(b.id) - Number(a.id));
   const shown = found.slice(0, REPLIES_PAGE_SIZE);
   return {
+    rows: shown,
     replies: shown.map((row) => publicPost(row, levelOf(parent) + 1)).reverse(),
     packedCounts: packed.counts,
     nextBefore: found.length > REPLIES_PAGE_SIZE ? Number(shown.at(-1).id) : packed.next,
@@ -79,6 +81,9 @@ async function withReplyCounts(env, viewer, { replies, packedCounts }, seeAll = 
   return replies.map((reply) => ({ ...reply, subReplyCount: (counts.get(reply.id) ?? 0) + (packedCounts.get(reply.id) ?? 0) }));
 }
 
+// `missingPictures` is only there for a post out of an old forum that lacks some.
+const picturesFor = (id, pictures, missing) => ({ attachments: pictures.get(id) ?? [], ...(missing.has(id) ? { missingPictures: missing.get(id) } : {}) });
+
 const viewerOf = async (request, env) => (await readSession(request, env))?.user ?? null;
 
 async function moreReplies(request, env, url, idText) {
@@ -87,12 +92,13 @@ async function moreReplies(request, env, url, idText) {
   const before = url.searchParams.get("before");
   if (before !== null && !/^[1-9][0-9]{0,14}$/.test(before)) throw new HttpError(400, "that reply cursor is invalid.");
   const page = await replyPage(env, viewer, parent, { before: before === null ? null : Number(before) });
-  const [pictures, counted] = await Promise.all([
+  const [pictures, missing, counted] = await Promise.all([
     visibleAttachments(env, viewer, page.replies.map(({ id }) => id)),
+    missingPictures(env, page.rows),
     // Nobody can reply to a reply's reply, so those have no count.
     isReply(parent) ? page.replies : withReplyCounts(env, viewer, page),
   ]);
-  const replies = counted.map((reply) => ({ ...reply, attachments: pictures.get(reply.id) ?? [] }));
+  const replies = counted.map((reply) => ({ ...reply, ...picturesFor(reply.id, pictures, missing) }));
   return json({ replies: await withPostNotices(env, viewer, replies), nextBefore: page.nextBefore });
 }
 
@@ -104,15 +110,16 @@ async function pageAround(env, viewer, row, post) {
     viewerMarksOn(env, viewer, row),
     pollFor(env, row, viewer),
   ]);
-  const [pictures, counted] = await Promise.all([
+  const [pictures, missing, counted] = await Promise.all([
     visibleAttachments(env, viewer, [post.id, ...page.replies.map(({ id }) => id)]),
+    missingPictures(env, [row, ...page.rows]),
     withReplyCounts(env, viewer, page, seeAll),
   ]);
   const [{ notice }, ...replies] = await withPostNotices(env, viewer, [post, ...counted]);
   return {
-    replies: replies.map((reply) => ({ ...reply, attachments: pictures.get(reply.id) ?? [] })),
+    replies: replies.map((reply) => ({ ...reply, ...picturesFor(reply.id, pictures, missing) })),
     repliesNextBefore: page.nextBefore,
-    attachments: pictures.get(post.id) ?? [],
+    ...picturesFor(post.id, pictures, missing),
     ...marks,
     ...(poll ? { poll } : {}),
     ...(notice ? { notice } : {}),

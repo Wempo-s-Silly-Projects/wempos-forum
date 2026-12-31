@@ -37,6 +37,7 @@ import { ROLE_OWNER_DB, isStaffViewer } from "../core/roles.js";
 import { NO_PASSWORD } from "../import/writer.js";
 import { indexInserts } from "../search-index.js";
 import { searchIndexOn } from "../import/budget.js";
+import { movePicturesStatements } from "./pictures.js";
 import { hasOpenParents, packedThread, unseenBy } from "./read.js";
 import { bytesFromHex, hasPackedForums, isPackedMemberId, isPackedPostId, packedForums, rowsWith } from "./store.js";
 
@@ -153,6 +154,7 @@ async function wakeStatements(env, thread, waking, now) {
   return [
     await memberStatement(env, [...new Set(posts.map(({ authorId }) => authorId))]),
     database.prepare(POSTS_SQL).bind(thread.board, JSON.stringify(rowsToAdd)),
+    ...movePicturesStatements(database, posts.map(({ id }) => id)),
     ...(hasRoot && thread.tags.length ? [database.prepare("INSERT OR IGNORE INTO thread_tags (post_id, tag_id) SELECT ?, id FROM forum_tags WHERE id IN (SELECT value FROM json_each(?))")
       .bind(thread.root, JSON.stringify(thread.tags))] : []),
     // In the owner's name: the owner tier is 'admin' in the database.

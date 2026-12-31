@@ -43,8 +43,10 @@ import { CHUNK_BYTES, PRIVATE_PICTURE, cachedImageResponse, createAvatarVersion,
 import { mediaBucket } from "./core/media-store.js";
 import { POLY_WORLD_MIME, mimeSql, polyWorldResponse } from "./core/poly-world.js";
 import { isStaffViewer } from "./core/roles.js";
+import { viewablePost } from "./core/post-access.js";
 import { canViewPost, publicChainSql } from "./core/visibility.js";
 import { gifBytes } from "./gif-media.js";
+import { packedAttachments, packedPicture, packedPictureBytes } from "./packed/pictures.js";
 import { hasClockTables } from "./removal-clock.js";
 
 const QUEUE_LIMIT = 100;
@@ -116,6 +118,21 @@ async function guardedPicture(request, env, row, approved) {
   return picture && keptByNobody(picture);
 }
 
+// A picture on a post that is still in an old forum's pack (packed/pictures.js).
+async function oldPicture(request, env, id) {
+  const row = await packedPicture(env, id);
+  if (!row || await isTakenDownHash(env, row.hash)) return null;
+  const picture = () => cachedImageResponse(request, `/__edge-cache/attachments/${row.id}/${row.hash}`, async () => {
+    const bytes = await packedPictureBytes(env, row.id);
+    return bytes && imageResponse(bytes, row.mime, FOREVER);
+  });
+  // For everybody only if a guest may read the post.
+  if (await viewablePost(env, Number(row.post_id), null)) return picture();
+  const viewer = (await readSession(request, env))?.user ?? null;
+  const found = await viewablePost(env, Number(row.post_id), viewer) ? await picture() : null;
+  return found && keptByNobody(found);
+}
+
 async function servePicture(request, env, id) {
   // Asked on every request, so a picture goes when its post does; only the
   // bytes come from the cache.
@@ -128,7 +145,7 @@ async function servePicture(request, env, id) {
   const approved = async () => (isApproved
     ? cachedImageResponse(request, `/__edge-cache/attachments/${row.id}/${row.hash || "none"}`, () => approvedPicture(env, row))
     : null);
-  const picture = isApproved && row.is_open ? await approved() : await guardedPicture(request, env, row, approved);
+  const picture = isApproved && row.is_open ? await approved() : await guardedPicture(request, env, row, approved) ?? await oldPicture(request, env, id);
   return picture ?? fail(404, "attachment_not_found");
 }
 
@@ -167,7 +184,7 @@ export async function visibleAttachments(env, viewer, postIds) {
       // Pictures of one post share a second, so the id keeps their order still.
       "ORDER BY created_at ASC, id ASC",
   ).bind(JSON.stringify(postIds)));
-  const byPost = new Map();
+  const byPost = new Map(await packedAttachments(env, postIds.map(Number)));
   for (const row of found) {
     if (row.status !== "approved" && !(row.status === "pending" && seesPending(viewer, row))) continue;
     const postId = Number(row.post_id);

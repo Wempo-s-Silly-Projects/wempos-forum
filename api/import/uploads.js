@@ -54,7 +54,7 @@ const MAX_COUNT = 100_000_000;
 const MAX_SUMMARY_BYTES = 1024 * 1024;
 const SMALLEST_GZIP = 18;
 /** So an upload can't fill the database before a single post is written. */
-const MAX_DATABASE_WHILE_UPLOADING = 300 * 1024 * 1024;
+export const MAX_DATABASE_WHILE_UPLOADING = 300 * 1024 * 1024;
 
 const trimmed = (value) => (typeof value === "string" ? value.trim() : "");
 const sizeOf = (value) => (Number.isSafeInteger(value) && value > 0 ? value : 0);

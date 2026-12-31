@@ -124,7 +124,7 @@ const fetchOrNull = async (fetchImage, url) => {
 };
 
 /** One picture, ready to store, or { missing: [kind, reason, note] }, or { isWaiting } while the picture scanner is down. */
-async function readPicture(context, picture, waitingBytes) {
+export async function readPicture(context, picture, waitingBytes) {
   const missing = (kind, reason, note = "") => ({ missing: [kind, reason, note] });
   if (Number(picture.size) > MAX_PICTURE_BYTES) return missing("image", "image_too_big");
   if (picture.contentType && !/^image\//i.test(picture.contentType)) return missing("file", "file_not_image");
