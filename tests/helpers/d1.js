@@ -27,7 +27,7 @@
 // its migration runner and its rate limiters.
 
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statfsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
@@ -50,7 +50,11 @@ const MAX_BOUND_PARAMETERS = 100;
 // own database. So it happens once, into a file that each test gets a copy of.
 // tests/d1-template.test.js holds a copy to a full run, table by table.
 const TEMPLATES = fileURLToPath(new URL("../../node_modules/.cache/forum-test-db/", import.meta.url));
-const COPIES = existsSync("/dev/shm") ? "/dev/shm" : tmpdir();
+// Memory is the quickest place for those, where there is plenty of it: Docker
+// gives /dev/shm 64 MB unless told otherwise.
+const ROOM_FOR_COPIES = 2 ** 30;
+const freeIn = (folder) => { const { bavail, bsize } = statfsSync(folder); return bavail * bsize; };
+const COPIES = existsSync("/dev/shm") && freeIn("/dev/shm") >= ROOM_FOR_COPIES ? "/dev/shm" : tmpdir();
 // What decides how a database is made, besides the migrations.
 const MAKERS = ["./d1.js", "../../deploy/host/migrate.js", "../../deploy/host/sqlite-d1.js"].map((path) => new URL(path, import.meta.url));
 

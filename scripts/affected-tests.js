@@ -93,6 +93,9 @@ const LEFT_BEHIND_MS = 1000;
 // Below this, waiting isn't worth a lane of its own.
 const WAITS_MS = 1000;
 const SHELL_ENV_USE = /\$\{?([A-Za-z_]\w*)/g;
+// Every way to get at the environment. More of these than names means some code
+// takes all of it, or picks from it by a name made up on the way.
+const ANY_ENV_USE = /\bprocess(?:\s*\??\.\s*env\b|\s*(?:\?\.)?\s*\[)|\benv\b[^;{}]*\}\s*(?:=\s*process\b|from\s*["'](?:node:)?process["'])/g;
 const ENV_USE = /\bprocess\.env(?:\.([A-Za-z_]\w*)|\[\s*["']([A-Za-z_]\w*)["']\s*\])/g;
 
 const sha = (data) => createHash("sha256").update(data).digest("hex").slice(0, 24);
@@ -367,7 +370,8 @@ export class Hasher {
     // In a circle of imports, the other module may not be loaded yet.
     if (file === null || asking.includes(file) || this.#reaches(file, path)) return false;
     const text = this.module(file)?.texts[name];
-    return text?.call === call && text.needs.every((need) => this.#holds(need, file, [...asking, path]));
+    const fits = text !== undefined && (call === false ? text.call === false : text.call !== false && call >= text.call);
+    return fits && text.needs.every((need) => this.#holds(need, file, [...asking, path]));
   }
 
   // Whether loading a file does nothing, down through all it imports. What was
@@ -457,7 +461,11 @@ export class Hasher {
     let names = [];
     try {
       const use = MODULE.test(path) ? ENV_USE : /\.(?:ba)?sh$/.test(path) ? SHELL_ENV_USE : null;
-      if (use) names = [...readFileSync(join(this.root, path), "utf8").matchAll(use)].map((m) => m[1] ?? m[2] ?? "");
+      const text = use ? readFileSync(join(this.root, path), "utf8") : "";
+      if (use) names = [...text.matchAll(use)].map((m) => m[1] ?? m[2] ?? "");
+      if (use === ENV_USE && (text.match(ANY_ENV_USE) ?? []).length > names.length) names.push(ALL_ENV);
+      // However it is asked for: this one decides whether there is a self-hosted run.
+      if (text.includes(RUNTIME)) names.push(RUNTIME);
     } catch { /* missing file or folder: no names in it */ }
     this.#env.set(path, names);
     return names;
@@ -569,6 +577,12 @@ function touchedSince(root, path, since) {
     if (info) return Math.max(info.mtimeMs, info.ctimeMs) >= since;
   }
   return true;
+}
+
+// The same for whether something is there at all, which an edit doesn't change.
+function cameOrWent(root, path, since) {
+  const info = look(join(root, path));
+  return info ? info.birthtimeMs >= since : touchedSince(root, path, since);
 }
 
 function filesOf(root, kind, path) {
@@ -686,7 +700,8 @@ function saveRecord(options, file, tracePath, hasher, runStart, ms) {
     writeFileSync(programsPath(options, file), `${known ?? (startedAny ? "follow" : "none")}\n${reason ?? ""}`);
   }
   const usable = inputs.some(({ path }) => path === file) && !needsPrograms && !inputs.some(({ kind }) => kind === "o") &&
-    !inputs.some(({ kind, path }) => kind !== "e" && filesOf(options.root, kind, path).some((name) => touchedSince(options.root, name, runStart)));
+    !inputs.some(({ kind, path }) => (kind === "e" ? cameOrWent(options.root, path, runStart)
+      : filesOf(options.root, kind, path).some((name) => touchedSince(options.root, name, runStart))));
   if (!usable) {
     rmSync(target, { force: true });
     return;

@@ -46,7 +46,9 @@ const sha = (data) => createHash("sha256").update(data).digest("hex").slice(0, 2
 
 // SQL without its comments and layout.
 function tidy(sql) {
-  return (sql.match(TOKEN) ?? []).map((token) => (/^(--|\/\*|\s)/.test(token) ? " " : token)).join("").replace(/ +/g, " ").trim();
+  const tokens = (sql.match(TOKEN) ?? []).map((token) => (/^(--|\/\*|\s)/.test(token) ? " " : token));
+  // Token by token, because spaces inside quoted text mean something.
+  return tokens.filter((token, index) => token !== " " || tokens[index - 1] !== " ").join("").trim();
 }
 
 // Rows stamped with the clock would differ on every build.

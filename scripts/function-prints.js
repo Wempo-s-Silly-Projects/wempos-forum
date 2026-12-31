@@ -43,7 +43,8 @@ import { createHash } from "node:crypto";
 import { parse } from "acorn";
 
 // A constant built from text another module exports only does nothing on load
-// while that export is text (or, for a call, a function that only joins text).
+// while that export is text (or, for a call, a function that only joins text and
+// gets everything it asks for).
 
 const isNode = (value) =>
   typeof value === "object" && value !== null && typeof Reflect.get(value, "type") === "string";
@@ -87,6 +88,19 @@ function isTextOrNumber(node, known) {
   return (value.type === "Literal" && typeof value.value === "number") || isText(node, known);
 }
 
+// Whether this is a number, text or the like: working with an object or a
+// function can run code of its own, or fail.
+function isSimple(node, known) {
+  const simple = (value) => isSimple(value, known);
+  if (node.type === "Literal") return !node.regex;
+  if (node.type === "UnaryExpression" || node.type === "MemberExpression") return true; // isPlain takes -1 and "text".length only
+  if (node.type === "BinaryExpression") return simple(node.left) && simple(node.right);
+  if (node.type !== "Identifier" || !known.plain.has(node.name)) return PLAIN_NAMES.has(node.name) || isText(node, known);
+  const value = known.plain.get(node.name);
+  return value !== null && simple(value);
+}
+
+// `call` is false for text, or how many arguments a function gets.
 function needsFrom(local, call, known) {
   const source = known.imported.get(local);
   if (source) known.needs.push({ from: source.from, name: source.name, call });
@@ -94,11 +108,11 @@ function needsFrom(local, call, known) {
 }
 
 // joinSql("u.id") with a function that only joins text to what it is given.
-// One it isn't given reads as "undefined", which breaks nothing.
+// One it isn't given is undefined, and that has no length to read.
 function isJoined({ callee, arguments: given }, known) {
   if (callee.type !== "Identifier" || !given.every((item) => item.type !== "SpreadElement" && isText(item, known))) return false;
   const joiner = known.joiners.get(callee.name);
-  return joiner ? joinsText(callee.name, joiner, known) : needsFrom(callee.name, true, known);
+  return joiner ? given.length >= joiner.params.length && joinsText(callee.name, joiner, known) : needsFrom(callee.name, given.length, known);
 }
 
 function joinsText(name, { params, body }, known) {
@@ -145,7 +159,7 @@ function isPlain(node, known) {
     case "Identifier": return known.plain.has(node.name) || PLAIN_NAMES.has(node.name) || needsFrom(node.name, false, known);
     case "TemplateLiteral": return node.expressions.every((part) => (part.type === "Literal" && plain(part)) || isText(part, known));
     case "UnaryExpression": return ["-", "+", "!"].includes(node.operator) && node.argument.type === "Literal" && plain(node.argument);
-    case "BinaryExpression": return PLAIN_OPERATORS.has(node.operator) && node.left.type !== "PrivateIdentifier" && plain(node.left) && plain(node.right);
+    case "BinaryExpression": return PLAIN_OPERATORS.has(node.operator) && node.left.type !== "PrivateIdentifier" && plain(node.left) && plain(node.right) && isSimple(node, known);
     case "ArrayExpression": return node.elements.every((item) => item !== null && item.type !== "SpreadElement" && plain(item));
     case "ObjectExpression": return node.properties.every((item) => item.type === "Property" && !item.computed && plain(item.value));
     case "MemberExpression":
@@ -403,7 +417,7 @@ function exportedTexts(program, known) {
   for (const name of program.body.flatMap((statement) => (statement.type === "ExportNamedDeclaration" && statement.declaration ? topNames(statement) : []))) {
     known.needs = [];
     const [value, joiner] = [known.plain.get(name), known.joiners.get(name)];
-    if (joiner ? joinsText(name, joiner, known) : value && isText(value, known)) texts[name] = { call: joiner !== undefined, needs: known.needs };
+    if (joiner ? joinsText(name, joiner, known) : value && isText(value, known)) texts[name] = { call: joiner ? joiner.params.length : false, needs: known.needs };
   }
   return texts;
 }

@@ -26,6 +26,10 @@ export const EVERYTHING = "*";
 const NAMED_PRAGMAS = new Set(["table_info", "table_xinfo", "index_list", "index_info", "index_xinfo", "foreign_key_list"]);
 const SWITCHES = new Set(["foreign_keys", "defer_foreign_keys", "journal_mode", "synchronous"]);
 
+// Text and comments, or a name in quotes: "a name", `a name` or [a name].
+const QUOTED = /'(?:[^']|'')*'|--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|"((?:[^"]|"")*)"|`((?:[^`]|``)*)`|\[([^\]]*)\]/g;
+const ONE_WORD = /^[\p{L}_][\p{L}\p{N}_$]*$/u;
+
 // Every word in some SQL, quoted or not, or just "*" when it looks at the
 // database as a whole.
 export function wordsOf(sql) {
@@ -33,6 +37,10 @@ export function wordsOf(sql) {
   const pragmas = [...sql.matchAll(/\bpragma(?:\s+(?:\w+\s*\.\s*)?|_)(\w+)(\s*\(\s*[^\s)])?/gi)];
   const wide = pragmas.some(([, name = "", argument]) =>
     !SWITCHES.has(name.toLowerCase()) && !(NAMED_PRAGMAS.has(name.toLowerCase()) && argument !== undefined));
+  // One written in a way the line above can't read, such as PRAGMA "table_list".
+  const unread = (sql.match(/\bpragma(?:\b|_)/gi) ?? []).length > pragmas.length;
+  // A name in quotes can hold anything, and then it isn't one of the words.
+  const oddName = [...sql.matchAll(QUOTED)].some(([, ...names]) => names.some((name) => name !== undefined && !ONE_WORD.test(name)));
   const inside = words.some((word) => (word.startsWith("sqlite_") && word !== "sqlite_version") || ["vacuum", "attach", "dbstat"].includes(word));
-  return wide || inside ? [EVERYTHING] : words;
+  return wide || unread || oddName || inside ? [EVERYTHING] : words;
 }
