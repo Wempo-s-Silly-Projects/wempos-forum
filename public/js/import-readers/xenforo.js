@@ -76,9 +76,14 @@ const VISIBLE = "visible";
 const LET_IN = new Set(["valid", "email_confirm_edit", "email_bounce"]);
 const NEWS_NAME = /announce|news|updates/i;
 const SLUG_MAX = 80;
-/** XenForo's own hashes. A member brought in from another forum has that
- *  forum's class here, whose layout is not public. */
-const OWN_LOGIN = new Set(["XF:Core12", "XenForo_Authentication_Core12", "XF:Core", "XenForo_Authentication_Core"]);
+/** scheme_class without its "XF:" or "XenForo_Authentication_" -> whose hash it
+ *  is. A member brought in from another forum keeps that forum's until they set
+ *  a new password. From EQdkp Plus' open bridge (AGPL), read 2026-12-31:
+ *  https://github.com/EQdkpPlus/core/blob/master/core/bridges/xenforo21.bridge.class.php */
+const LOGINS = new Map(Object.entries({
+  Core12: "xenforo", Core: "xenforo", vBulletin: "vbulletin", vBulletin5: "vbulletin", MyBb: "mybb", PhpBb3: "phpbb", SMF: "smf",
+  IpsForums3x: "invision", IpsForums4x: "invision",
+}));
 
 export function convertXenforoText(text, codes = new CustomCodes()) {
   const { tree, count, files } = withoutHidden(parseBbcode(text, { codes, openHides: true }), codes);
@@ -107,12 +112,13 @@ function serializedText(text) {
   return out;
 }
 
-/** xf_user_authenticate: { hash } since 1.2 (bcrypt), { hash, salt } before. */
+/** xf_user_authenticate: { hash } since 1.2 (bcrypt), { hash, salt } before; { token } from vBulletin 5. */
 function xenforoPassword(row) {
-  if (!OWN_LOGIN.has(str(row.scheme_class))) return {};
+  const engine = LOGINS.get(str(row.scheme_class).replace(/^(?:XF:|XenForo_Authentication_)/, ""));
+  if (!engine) return {};
   const fields = serializedText(str(row.data));
-  const hash = fields.get("hash") ?? "";
-  return withPasswordHash(hash, "xenforo", hash.startsWith("$2") ? {} : { salt: fields.get("salt") ?? "" });
+  const hash = fields.get("hash") ?? fields.get("token") ?? "";
+  return withPasswordHash(hash, engine, hash.startsWith("$2") ? {} : { salt: fields.get("salt") ?? "" });
 }
 
 /** XenForo-style URL slug: "My First Thread!" -> "my-first-thread". */

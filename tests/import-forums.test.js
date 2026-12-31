@@ -249,6 +249,15 @@ INSERT INTO \`xf_user_authenticate\` (\`user_id\`, \`scheme_class\`, \`data\`) V
     ["XenForo_Authentication_Core12", { hash: bcrypt("pony", "2a") }, "bcrypt"],
     ["XenForo_Authentication_Core", { hash: salted("sha256"), salt: "salt", hashFunc: "sha256" }, "xenforo-sha256"],
     ["XF:Core", { hash: salted("sha1"), salt: "salt", hashFunc: "sha1" }, "xenforo-sha1"],
+    // brought in from another forum before
+    ["XF:vBulletin", { hash: salted("md5"), salt: "salt" }, "vbulletin"],
+    ["XenForo_Authentication_vBulletin", { hash: salted("md5"), salt: "salt" }, "vbulletin"],
+    ["XF:vBulletin5", { token: bcrypt(hex("md5", "pony")) }, "vbulletin-bcrypt"],
+    ["XF:MyBb", { hash: hex("md5", hex("md5", "salt") + hex("md5", "pony")), salt: "salt" }, "mybb-md5"],
+    ["XF:IpsForums3x", { hash: hex("md5", hex("md5", "salt") + hex("md5", "pony")), salt: "salt" }, "invision"],
+    ["XF:IpsForums4x", { hash: bcrypt("pony") }, "bcrypt"],
+    ["XF:PhpBb3", { hash: bcrypt("pony") }, "phpbb-bcrypt"],
+    ["XF:SMF", { username: "ada", hash: hex("sha1", "adapony") }, "smf-sha1"],
   ]) {
     const found = await member(scheme, php(fields));
     assert.equal(found.sourceUsername, "Ada");
@@ -258,7 +267,7 @@ INSERT INTO \`xf_user_authenticate\` (\`user_id\`, \`scheme_class\`, \`data\`) V
   }
   const hash = bcrypt("pony");
   for (const [scheme, data] of [
-    ["XF:NoPassword", "a:0:{}"], ["XF:vBulletin", php({ hash: hex("md5", "x"), salt: "abc" })], ["XF:Core12", ""], ["XF:Core12", "a:1:{"],
+    ["XF:NoPassword", "a:0:{}"], ["Evil:vBulletin", php({ hash: hex("md5", "x"), salt: "abc" })], ["XF:constructor", php({ hash })], ["XF:Core12", ""], ["XF:Core12", "a:1:{"],
     ["XF:Core12", `a:1:{s:4:"hash";s:999:"${hash}";}`], ["XF:Core12", `a:1:{s:-9:"hash";s:60:"${hash}";}`], ["XF:Core12", `a:1:{i:0;s:60:"${hash}";}`],
   ]) assert.equal((await member(scheme, data)).passwordHash, undefined, data);
 });

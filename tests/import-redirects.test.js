@@ -103,6 +103,14 @@ test("every source's old path shapes parse to a topic or post id", () => {
     ["mybb", "/topic/board/some_title/?pid=99", "post:99"],
     ["xenforo", "/brews/12/", "topic:12"],
     ["xenforo", "/brews/my-slug.12/post-99", "post:99"],
+    ["xenforo", "/community/threads/my-slug.12/preview", "topic:12"],
+    ["discourse", "/posts/by_number/12/3", "topic:12"],
+    ["burningboard", "/board/print.php?threadid=12&page=1", "topic:12"],
+    ["smf", "/smf/index.php/topic,12.0/all.html", "topic:12"],
+    ["smf", "/smf/index.php/topic,12.msg99/topicseen.html", "post:99"],
+    ["smf", "/smf/index.php/topic,12.15/prev_next,next.html", "topic:12"],
+    ["smf", "/smf/index.php/action,printpage/topic,12.0.html", "topic:12"],
+    ["bbpress", "/?reply=99", "post:99"],
   ];
   for (const [source, path, want] of cases) assert.deepEqual(parsed(path, source).slice(0, 1), [want], source + " " + path);
 });
