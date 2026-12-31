@@ -21,6 +21,8 @@
 // One opened post or reply, and pages of its replies:
 //   GET /api/posts/:id
 //   GET /api/posts/:id/replies?before=<reply id>
+//   GET /api/posts/:id/replies?after= | around= | at= | by= | word=
+//       a window of replies somewhere else in the thread (thread-jumps.js)
 //
 // Replies come a hundred at a time, oldest first on the page, newest page
 // first. Hidden replies and replies by banned members stay out for everyone;
@@ -29,16 +31,18 @@ import { visibleAttachments } from "./attachments.js";
 import { readSession } from "./core/auth.js";
 import { db, rows } from "./core/db.js";
 import { edgeCachedJson } from "./core/edge-cache.js";
-import { HttpError, json } from "./core/http.js";
+import { HttpError, json, rateLimit } from "./core/http.js";
 import { isReply, requireViewablePost } from "./core/post-access.js";
-import { blockBinds, openReplySql } from "./core/post-cards.js";
-import { POST_SELECT, countPostView, publicPost } from "./core/shapers.js";
+import { blockBinds, loadPosts, openReplySql } from "./core/post-cards.js";
+import { countPostView, publicPost } from "./core/shapers.js";
 import { unpinAfterReading } from "./pin-options.js";
 import { pollFor } from "./polls.js";
 import { viewerMarksOn } from "./post-marks.js";
 import { withPostNotices } from "./post-notices.js";
+import { idsBefore, jumpIn, jumpTo } from "./thread-jumps.js";
 
 const REPLIES_PAGE_SIZE = 100;
+const JUMP_PAGE_SIZE = 40;
 
 // How deep a post sits: 0 for a post, 1 for a reply.
 const levelOf = (post) => (isReply(post) ? 1 : 0);
@@ -48,15 +52,16 @@ const readable = (alias, viewer, seeAll) => (seeAll
   ? { sql: "", binds: [] }
   : { sql: ` AND ${openReplySql(alias, viewer)}`, binds: blockBinds(viewer) });
 
-async function replyPage(env, viewer, parent, { before = null, seeAll = false } = {}) {
-  const filter = readable("p", viewer, seeAll);
-  const found = await rows(db(env).prepare(
-    `${POST_SELECT}WHERE p.parent_id = ?${before === null ? "" : " AND p.id < ?"}${filter.sql} ORDER BY p.id DESC LIMIT ${REPLIES_PAGE_SIZE + 1}`,
-  ).bind(viewer?.id ?? -1, Number(parent.id), ...(before === null ? [] : [before]), ...filter.binds));
-  const shown = found.slice(0, REPLIES_PAGE_SIZE);
+async function replyPage(env, viewer, parent, { before = null, seeAll = false, limit = REPLIES_PAGE_SIZE } = {}) {
+  // The owner's page has hidden replies on it, and those aren't in the index.
+  const ids = seeAll
+    ? (await rows(db(env).prepare(`SELECT id FROM posts WHERE parent_id = ? ORDER BY id DESC LIMIT ${limit + 1}`).bind(Number(parent.id)))).map(({ id }) => Number(id))
+    : await idsBefore(env, viewer, parent, before, limit + 1);
+  const shown = ids.slice(0, limit);
+  const found = await loadPosts(env, viewer, shown.toReversed());
   return {
-    replies: shown.map((row) => publicPost(row, levelOf(parent) + 1)).reverse(),
-    nextBefore: found.length > REPLIES_PAGE_SIZE ? Number(shown.at(-1).id) : null,
+    replies: found.map((row) => publicPost(row, levelOf(parent) + 1)),
+    nextBefore: ids.length > limit ? shown.at(-1) : null,
   };
 }
 
@@ -64,8 +69,11 @@ async function replyPage(env, viewer, parent, { before = null, seeAll = false } 
 async function withReplyCounts(env, viewer, replies, seeAll = false) {
   if (!replies.length) return replies;
   const filter = readable("c", viewer, seeAll);
+  // The kept numbers (migration 0370) are of public replies, one row for each
+  // member. The owner's page counts hidden ones too, one by one.
+  const [from, sum] = seeAll ? ["posts c", "COUNT(*)"] : ["(SELECT parent_id, author_id, n, 'public' AS visibility FROM thread_index_under) c", "SUM(c.n)"];
   const counted = await rows(db(env).prepare(
-    `SELECT c.parent_id, COUNT(*) AS replies FROM posts c WHERE c.parent_id IN (SELECT value FROM json_each(?))${filter.sql} GROUP BY c.parent_id`,
+    `SELECT c.parent_id, ${sum} AS replies FROM ${from} WHERE c.parent_id IN (SELECT value FROM json_each(?))${filter.sql} GROUP BY c.parent_id`,
   ).bind(JSON.stringify(replies.map(({ id }) => id)), ...filter.binds));
   const counts = new Map(counted.map((row) => [Number(row.parent_id), Number(row.replies)]));
   return replies.map((reply) => ({ ...reply, subReplyCount: counts.get(reply.id) ?? 0 }));
@@ -73,19 +81,37 @@ async function withReplyCounts(env, viewer, replies, seeAll = false) {
 
 const viewerOf = async (request, env) => (await readSession(request, env))?.user ?? null;
 
+function pageSize(params, standard) {
+  const text = params.get("limit");
+  if (text === null) return standard;
+  if (!/^[1-9][0-9]{0,2}$/.test(text) || Number(text) > REPLIES_PAGE_SIZE) throw new HttpError(400, `the limit must be 1–${REPLIES_PAGE_SIZE}.`);
+  return Number(text);
+}
+
+async function windowPage(env, viewer, parent, jump, params) {
+  const { ids, ...edges } = await jumpTo(env, viewer, parent, jump, params, pageSize(params, JUMP_PAGE_SIZE));
+  const found = await loadPosts(env, viewer, ids);
+  return { replies: found.map((row) => publicPost(row, levelOf(parent) + 1)), ...edges };
+}
+
 async function moreReplies(request, env, url, idText) {
+  const params = url.searchParams;
+  const jump = jumpIn(params);
+  if (jump) await rateLimit(request, env, "thread-jump");
   const viewer = await viewerOf(request, env);
   const parent = await requireViewablePost(env, idText, viewer);
-  const before = url.searchParams.get("before");
+  const before = params.get("before");
   if (before !== null && !/^[1-9][0-9]{0,14}$/.test(before)) throw new HttpError(400, "that reply cursor is invalid.");
-  const page = await replyPage(env, viewer, parent, { before: before === null ? null : Number(before) });
+  const { replies: found, ...edges } = await (jump
+    ? windowPage(env, viewer, parent, jump, params)
+    : replyPage(env, viewer, parent, { before: before === null ? null : Number(before), limit: pageSize(params, REPLIES_PAGE_SIZE) }));
   const [pictures, counted] = await Promise.all([
-    visibleAttachments(env, viewer, page.replies.map(({ id }) => id)),
+    visibleAttachments(env, viewer, found.map(({ id }) => id)),
     // Nobody can reply to a reply's reply, so those have no count.
-    isReply(parent) ? page.replies : withReplyCounts(env, viewer, page.replies),
+    isReply(parent) ? found : withReplyCounts(env, viewer, found),
   ]);
   const replies = counted.map((reply) => ({ ...reply, attachments: pictures.get(reply.id) ?? [] }));
-  return json({ replies: await withPostNotices(env, viewer, replies), nextBefore: page.nextBefore });
+  return json({ replies: await withPostNotices(env, viewer, replies), ...edges });
 }
 
 // Everything on the page besides the post itself.
