@@ -40,6 +40,7 @@ import { MAX_FAILURES, runnableJob } from "../import/jobs.js";
 import { MISSING_REASONS } from "../import/source.js";
 import { oldForumPictures } from "../import/staged.js";
 import { readPicture } from "../import/write-posts.js";
+import { changeStatements } from "./changes.js";
 import { movePicturesStatements } from "./pictures.js";
 import { packedPost } from "./read.js";
 import { bytesFromHex, forgetPackedForums } from "./store.js";
@@ -196,7 +197,9 @@ class PictureRun {
       ...job, next: n + 1, tries: 0, brought: job.brought + (picture.bytes ? 1 : 0),
       missing: reason ? { ...job.missing, [reason]: (job.missing[reason] ?? 0) + 1 } : job.missing,
     };
-    const results = await this.db.batch([...statements, this.saveStatement(n + 1, estimate)]);
+    // Whoever keeps the finished page makes it again, with the picture on it.
+    const fresh = statements.length ? await changeStatements(this.env, [{ kind: "fresh", ref: line.post, root: line.root }]) : [];
+    const results = await this.db.batch([...statements, ...fresh, this.saveStatement(n + 1, estimate)]);
     this.charge(results, estimate);
     this.dbBytes = sizeAfter(results) || this.dbBytes;
     return true;

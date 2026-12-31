@@ -385,6 +385,20 @@ test("with the bucket on, the bytes live there and go from there", async () => {
   assert.deepEqual([...bucket.objects.keys()], [`attachments/${two.id}`]);
 });
 
+test("a finished page hears of a picture that came, and of one that went", async () => {
+  const { env, first, minutes } = await pictureWorld([[["ann", [image("a")]]]]);
+  const { top } = row(env, "SELECT COALESCE(MAX(id), 0) AS top FROM page_changes");
+  const news = () => env.FORUM_DB.prepare("SELECT kind, ref, root, word, bumps FROM page_changes WHERE id > ? AND kind <> 'all'").bind(top).runSync().results;
+  await minutes(1);
+  assert.deepEqual(news().map(({ kind, ref, root }) => [kind, ref, root]), [["fresh", first, first]]);
+  const { id } = row(env, "SELECT id FROM packed_pictures");
+  const { gen } = row(env, "SELECT gen FROM guest_cache_gen");
+  row(env, "INSERT INTO ncii_hashes (hash, created_at) VALUES (?, 1)", createHash("sha256").update(pictureOf("a")).digest("hex"));
+  const went = news().slice(1).filter(({ word }) => word === id);
+  assert.deepEqual(went.map((one) => ({ ...one })), [{ kind: "picture", ref: first, root: null, word: id, bumps: 1 }]);
+  assert.equal(row(env, "SELECT gen FROM guest_cache_gen").gen - gen, news().reduce((sum, { bumps }) => sum + bumps, 0));
+});
+
 test("the scanner's round over stored pictures reaches the packed ones", async () => {
   const w = await pictureWorld([[["ann", [image("a")]]]]);
   await w.minute();
