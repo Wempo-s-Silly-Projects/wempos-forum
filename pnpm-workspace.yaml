@@ -40,6 +40,9 @@ minimumReleaseAgeIgnoreMissingTime: false
 minimumReleaseAgeExclude:
   - eslint@10.17.0
   - eslint-scope@9.1.3 # comes with eslint 10.17.0
+  - tar@8.2.2
+  - minimatch@11.0.25
+  - '@isaacs/nonrecursive-glob-match@1.1.13'
 # Drop exclusions above once the lockfile no longer uses that version.
 minimumReleaseAgeExcludePrune: true
 # Fail an install if a package's publish trust drops (say it was published
@@ -69,12 +72,13 @@ packages:
 # audit`). licensee only reads node_modules (Arborist.loadActual), so these
 # majors are safe; `pnpm lint:licenses` and tests/run-licensee.test.js
 # exercise it. miniflare, wrangler's local server, pins ws 8.23.1. Drop each
-# one once its package asks for a patched version itself.
+# one once its package asks for a patched version itself. Keep one range per
+# package: when two overlap, pnpm takes the first one.
 overrides:
-  'tar@<8.2.2': 8.1.12 # go to 8.2.2 once it's 7 days old, on 2027-01-03; 8.2.0 and 8.2.1 have a hole of their own
-  'glob@>=13.0.5 <15.0.5': 15.0.10
-  'minimatch@>=7.0.0 <11.0.25': 11.0.22 # go to 11.0.25 once it's 7 days old, on 2027-01-01
-  'ws@>=8.0.0 <8.23.2': 8.23.2
+  'tar@<8.2.2': ^8.2.2
+  'glob@>=10.4.0 <15.0.5': ^15.0.5
+  'minimatch@>=7.0.0 <11.0.25': ^11.0.25
+  'ws@>=8.0.0 <8.23.2': ^8.23.2
 
 allowedDeprecatedVersions:
   # via licensee (npm's own libraries)
