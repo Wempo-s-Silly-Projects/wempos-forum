@@ -51,6 +51,8 @@ pub(super) struct Browser {
     /// The forum's captcha keeps an app out that nobody is signed in to.
     locked: bool,
     trying: Option<Trying>,
+    /// An answer came to a try that's gone, before anybody knew who's reading.
+    late: bool,
 }
 
 impl Browser {
@@ -60,6 +62,7 @@ impl Browser {
             can: None,
             locked: false,
             trying: None,
+            late: false,
             ..self
         }
     }
@@ -67,6 +70,12 @@ impl Browser {
     pub(super) fn is_waiting(&self) -> bool {
         self.trying.is_some()
     }
+}
+
+/// Whether it looks like what the forum's page sends a browser back with.
+fn is_answer(address: &Url) -> bool {
+    let has = |wanted: &str| address.query_pairs().any(|(name, _)| name == wanted);
+    address.host_str() == Some("app-signin") && has("state") && (has("code") || has("error"))
 }
 
 pub(super) fn is_captcha(error: &ForumError) -> bool {
@@ -132,6 +141,7 @@ impl App {
         let mut steps = vec![Step::Session(None)];
         steps.extend(self.drop_copies(None));
         steps.extend(self.knock());
+        steps.extend(self.say_late());
         steps
     }
 
@@ -242,7 +252,7 @@ impl App {
     pub(super) fn copy_sign_in(&self) -> Vec<Step> {
         let page = self.browser.trying.as_ref();
         let page = page.and_then(|trying| trying.page.as_ref());
-        page.map(|page| Step::Copy(page.to_string()))
+        page.map(|page| Step::CopySecret(page.to_string()))
             .into_iter()
             .collect()
     }
@@ -256,20 +266,36 @@ impl App {
     /// The browser opened the app with this address. Any page and any other
     /// app can do that, so it only counts with this try's own secret in it.
     pub fn came_back(&mut self, address: &str) -> Vec<Step> {
-        let trying = self.browser.trying.as_ref();
-        let answer = match (trying, Url::parse(address)) {
-            (Some(trying), Ok(address)) => trying.tried.read(&address),
-            _ => Returned::NotOurs,
+        let Ok(address) = Url::parse(address) else {
+            return vec![];
         };
-        // The phone ended the app in the meantime, and the try with it.
-        if answer == Returned::NotOurs && trying.is_none() && !self.is_taken() {
-            self.door = Some(Door {
-                trouble: Some(self.words.fill("door.startOver", &[])),
-                ..Door::default()
-            });
-            return self.look_at_door();
+        if let Some(trying) = &self.browser.trying {
+            let answer = trying.tried.read(&address);
+            return self.returned(answer);
         }
-        self.returned(answer)
+        // The phone ended the app in the meantime, and the try with it.
+        self.browser.late = self.door.is_none() && is_answer(&address);
+        if self.unsure {
+            return vec![];
+        }
+        self.say_late()
+    }
+
+    /// Says so, once it's sure that nobody is signed in.
+    pub(super) fn say_late(&mut self) -> Vec<Step> {
+        if !std::mem::take(&mut self.browser.late) || self.me.is_some() {
+            return vec![];
+        }
+        let trouble = Some(self.words.fill("door.startOver", &[]));
+        if let Some(door) = &mut self.door {
+            door.trouble = trouble;
+            return vec![];
+        }
+        self.door = Some(Door {
+            trouble,
+            ..Door::default()
+        });
+        self.look_at_door()
     }
 
     /// What the browser came back with.
@@ -299,6 +325,7 @@ impl App {
     /// What this member's session says about it.
     pub(super) fn notice_app_session(&mut self) {
         self.browser.locked = false;
+        self.browser.late = false;
         if self.came_by_browser() {
             self.browser.can = Some(true);
         }
@@ -377,7 +404,7 @@ mod tests {
         waiting(&mut app);
         assert_eq!(at_the_door(&app)["waiting"], true);
         assert!(
-            matches!(&act(&mut app, "copySignIn", json!([]))[..], [Step::Copy(page)] if page.contains("/app-signin?"))
+            matches!(&act(&mut app, "copySignIn", json!([]))[..], [Step::CopySecret(page)] if page.contains("/app-signin?"))
         );
         let steps = app.browser_said(Some(Returned::Code("c1".into())));
         let [Step::Ask(ask @ Ask::Redeem { code, .. })] = &steps[..] else {
@@ -429,9 +456,36 @@ mod tests {
         assert_eq!(app.came_back(&back), [], "only once");
 
         // Android ended the app while the browser was open.
+        let nobody = || Ok(Answer::Member(None));
         let mut app = super::super::tests::app();
-        assert_eq!(app.came_back(&back), [Step::Ask(Ask::Door)]);
+        assert_eq!(app.came_back(&back), [], "somebody may be signed in");
+        assert!(at_the_door(&app).is_null());
+        let steps = app.receive(&Ask::Who, nobody());
+        assert!(steps.contains(&Step::Ask(Ask::Door)), "{steps:?}");
         assert!(at_the_door(&app)["trouble"].is_string());
+
+        // Somebody was signed in all along.
+        let mut app = super::super::tests::app();
+        app.came_back(&back);
+        let me = json!({ "id": 7, "username": "sleepy_cactus" });
+        app.receive(&Ask::Who, Ok(Answer::Member(Some(me))));
+        assert!(at_the_door(&app).is_null());
+
+        // Any page can open the app with an address like that.
+        let mut app = super::super::tests::app();
+        app.receive(&Ask::Who, nobody());
+        for odd in [
+            "wempos-forum://app-signin",
+            "https://elsewhere.example/?code=1&state=2",
+        ] {
+            assert_eq!(app.came_back(odd), []);
+        }
+        app.knock();
+        app.receive(&Ask::Door, Ok(Answer::Door(false)));
+        act(&mut app, "typed", json!(["password", "half a pass"]));
+        let before = at_the_door(&app);
+        assert_eq!(app.came_back(&back), []);
+        assert_eq!(at_the_door(&app), before, "nothing typed is lost");
     }
 
     #[test]

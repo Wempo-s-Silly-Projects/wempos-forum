@@ -24,6 +24,7 @@
 //! Nothing in the HTML runs or loads.
 
 use html5ever::tendril::TendrilSink;
+use html5ever::Parser;
 use markup5ever_rcdom::{Handle, NodeData, RcDom};
 
 const LONGEST: usize = 200_000;
@@ -31,6 +32,13 @@ const LONGEST: usize = 200_000;
 const MOST_TAGS: usize = 10_000;
 /// Nobody writes deeper than this; what lies under it is left out.
 const DEEPEST: usize = 200;
+/// A few tags can make a page of millions: what isn't closed opens again in
+/// every paragraph. So the page is looked at while it's read.
+const MOST_NODES: usize = 40_000;
+const DEEPEST_PAGE: usize = 1_000;
+const A_BIT: usize = 128;
+/// Bytes. Every quote in a quote makes all of its lines longer.
+const LONGEST_MADE: usize = LONGEST * 4;
 const DROPPED: [&str; 32] = [
     "script", "style", "noscript", "template", "iframe", "frame", "frameset", "object", "embed",
     "img", "picture", "source", "svg", "math", "canvas", "video", "audio", "track", "map", "form",
@@ -270,43 +278,47 @@ fn item(node: &Handle, inside: &str, list: Option<&Handle>) -> String {
     format!("{mark}{inside}\n")
 }
 
-fn inside(node: &Handle, deep: usize) -> String {
+/// None: it gets longer than anybody can use.
+fn inside(node: &Handle, deep: usize) -> Option<String> {
     let mut made = String::new();
     if deep < DEEPEST {
         for one in node.children.borrow().iter() {
-            join(&mut made, &markup(one, node, deep + 1));
+            join(&mut made, &markup(one, node, deep + 1)?);
+            if made.len() > LONGEST_MADE {
+                return None;
+            }
         }
     }
-    made
+    Some(made)
 }
 
-fn markup(node: &Handle, parent: &Handle, deep: usize) -> String {
+fn markup(node: &Handle, parent: &Handle, deep: usize) -> Option<String> {
     if let NodeData::Text { contents } = &node.data {
-        return squeezed(&contents.borrow());
+        return Some(squeezed(&contents.borrow()));
     }
     let Some(tag_name) = tag(node) else {
-        return String::new();
+        return Some(String::new());
     };
     if DROPPED.contains(&tag_name) {
-        return String::new();
+        return Some(String::new());
     }
     if tag_name == "pre" {
         let children = node.children.borrow();
         if let Some(code) = children.first().filter(|one| tag(one) == Some("code")) {
-            return fence(node, code);
+            return Some(fence(node, code));
         }
         let mut text = String::new();
         plain(node, 0, &mut text);
-        return format!("\n\n{}\n\n", text.trim_matches('\n'));
+        return Some(format!("\n\n{}\n\n", text.trim_matches('\n')));
     }
     if tag_name == "code" {
         let mut text = String::new();
         plain(node, 0, &mut text);
-        return code(&text);
+        return Some(code(&text));
     }
-    let words = inside(node, deep);
+    let words = inside(node, deep)?;
     if !is_block(tag_name) {
-        return match tag_name {
+        return Some(match tag_name {
             "br" => "  \n".into(),
             "b" | "strong" => around("**", &words),
             "i" | "em" => around("*", &words),
@@ -321,16 +333,16 @@ fn markup(node: &Handle, parent: &Handle, deep: usize) -> String {
                 _ => words,
             },
             _ => words,
-        };
+        });
     }
     if tag_name == "hr" {
-        return "\n\n* * *\n\n".into();
+        return Some("\n\n* * *\n\n".into());
     }
     let words = words.trim_matches(' ');
     if words.trim().is_empty() {
-        return "\n\n".into();
+        return Some("\n\n".into());
     }
-    match tag_name {
+    Some(match tag_name {
         "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
             let level = tag_name[1..].parse().unwrap_or(1);
             format!("\n\n{} {}\n\n", "#".repeat(level), words.trim_matches('\n'))
@@ -346,7 +358,43 @@ fn markup(node: &Handle, parent: &Handle, deep: usize) -> String {
         "li" => item(node, words, Some(parent)),
         "ul" | "ol" if tag(parent) == Some("li") => format!("\n{}", words.trim_end_matches('\n')),
         _ => format!("\n\n{words}\n\n"),
+    })
+}
+
+fn is_too_big(page: &Handle) -> bool {
+    let mut left = vec![(page.clone(), 0)];
+    let mut nodes = 0;
+    while let Some((node, deep)) = left.pop() {
+        nodes += 1;
+        if nodes > MOST_NODES || deep > DEEPEST_PAGE {
+            return true;
+        }
+        if let NodeData::Element {
+            template_contents, ..
+        } = &node.data
+        {
+            let hidden = template_contents.borrow();
+            left.extend(hidden.iter().map(|one| (one.clone(), deep + 1)));
+        }
+        let children = node.children.borrow();
+        left.extend(children.iter().map(|one| (one.clone(), deep + 1)));
     }
+    false
+}
+
+fn read(html: &str) -> Option<RcDom> {
+    let mut parser: Parser<RcDom> = html5ever::parse_document(RcDom::default(), Default::default());
+    let mut rest = html;
+    while !rest.is_empty() {
+        let end = (A_BIT..rest.len()).find(|at| rest.is_char_boundary(*at));
+        let (bit, after) = rest.split_at(end.unwrap_or(rest.len()));
+        parser.process(bit.into());
+        rest = after;
+        if is_too_big(&parser.tokenizer.sink.sink.document) {
+            return None;
+        }
+    }
+    Some(parser.finish())
 }
 
 /// None: nothing in it is formatted, so the plain text will do.
@@ -355,11 +403,11 @@ pub fn to_markup(html: &str) -> Option<String> {
     if tags > MOST_TAGS || html.encode_utf16().count() > LONGEST {
         return None;
     }
-    let page = html5ever::parse_document(RcDom::default(), Default::default()).one(html);
+    let page = read(html)?;
     if !is_formatted(&page.document, 0) {
         return None;
     }
-    let made = inside(&page.document, 0);
+    let made = inside(&page.document, 0)?;
     let made = made.trim();
     (!made.is_empty()).then(|| made.to_owned())
 }
@@ -420,6 +468,14 @@ mod tests {
             assert!(start.elapsed().as_secs() < 20, "{part}");
         }
         assert_eq!(to_markup(&"<b>x".repeat(MOST_TAGS + 1)), None);
+        let start = std::time::Instant::now();
+        let open: String = (0..4_990).map(|id| format!("<b id={id}>")).collect();
+        let again = "<p>x".repeat(5_000);
+        assert_eq!(to_markup(&format!("<p>{open}{again}")), None);
+        let quotes = "<blockquote>".repeat(190);
+        let lines = "x\n".repeat(90_000);
+        assert_eq!(to_markup(&format!("{quotes}<pre>{lines}")), None);
+        assert!(start.elapsed().as_secs() < 20);
         let odd = "<a href=\"javascript:alert(1)\">hi</a> <a href=\"//evil.example\">you</a><script>no()</script>";
         assert_eq!(to_markup(odd).as_deref(), Some("hi you"));
     }

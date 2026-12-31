@@ -38,7 +38,8 @@ use crate::session::{BrowserTry, Returned};
 const PATIENCE: Duration = Duration::from_secs(5 * 60);
 /// Browsers like to open a line and say nothing.
 const ONE_LINE: Duration = Duration::from_secs(10);
-const REQUEST_MAX: usize = 8 << 10;
+/// Cookies of anything else that runs on this computer come along.
+const REQUEST_MAX: usize = 64 << 10;
 const AT_ONCE: usize = 8;
 
 pub struct Listener {

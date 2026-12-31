@@ -2039,8 +2039,10 @@ impl App {
             (Ask::Who, Ok(Answer::Member(member))) => {
                 self.unsure = false;
                 let Some(member) = member else {
-                    let gone = self.drop_copies(None);
-                    return std::iter::once(Step::Session(None)).chain(gone).collect();
+                    let mut steps = vec![Step::Session(None)];
+                    steps.extend(self.drop_copies(None));
+                    steps.extend(self.say_late());
+                    return steps;
                 };
                 if self.me.as_ref().map(id_of) == Some(id_of(&member)) {
                     let news = self.unread() < unread_of(&member);
