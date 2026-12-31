@@ -170,9 +170,14 @@ function pictureName({ sourceId, url }) {
   return pictureKey(plain) ?? (/^\d{1,15}$/.test(sourceId ?? "") ? String(sourceId) : null);
 }
 
+/** A list page takes cards from all over the forum and opens every pack one is in, so these stay small. */
+const CARDS_TEXT_BYTES = 16 * 1024;
+
 /** Collects rows for one table and sends them in requests of a good size. */
 class RowSender {
   static LIMIT = 1_700_000;
+  // The server seals each of these, which takes it four times as long.
+  static LIMITS = { secrets: 400_000 };
   #rows = new Map();
   #going = new Set();
   #failure = null;
@@ -187,7 +192,7 @@ class RowSender {
   async add(table, row) {
     const waiting = this.#rows.get(table) ?? { rows: [], size: 0 };
     const text = JSON.stringify(row);
-    if (waiting.rows.length && waiting.size + text.length > RowSender.LIMIT) await this.#put(table, waiting);
+    if (waiting.rows.length && waiting.size + text.length > (RowSender.LIMITS[table] ?? RowSender.LIMIT)) await this.#put(table, waiting);
     waiting.rows.push(text);
     waiting.size += text.length + 1;
     this.#rows.set(table, waiting);
@@ -253,7 +258,7 @@ export async function packForum(forum, server, { onProgress = () => {}, now = Ma
   const sendPacks = async (table, packs) => {
     for await (const { first, last, bytes } of packs) await rows.add(table, [first, last, toHex(bytes)]);
   };
-  const [threads, cards] = [new PackWriter(), new PackWriter()];
+  const [threads, cards] = [new PackWriter(), new PackWriter(CARDS_TEXT_BYTES)];
   const links = { post: new KeyMap(), topic: new KeyMap(), member: new KeyMap(), place: new KeyMap(), file: new KeyMap() };
   const orders = []; // [old topic, runs], of the topics that aren't in the old order here
   const lists = new Map();

@@ -23,7 +23,7 @@
 // on this computer (workerd, never a real site), brings the backup in the way
 // `pnpm import:run` does, and then opens pages.
 //
-//   pnpm import:measure --posts 50000 [--seed 1] [--folder <for the backup>] [--json]
+//   pnpm import:measure --posts 50000 [--shelves <extra databases>] [--seed 1] [--folder <for the backup>] [--json]
 //
 // CPU comes from the Worker's own profiler and counts only the time its code
 // ran, not the database's. It's this computer's CPU, not Cloudflare's, so run
@@ -39,7 +39,7 @@ import { parseArgs } from "node:util";
 import { randomToken, sha256Hex } from "../api/core/crypto.js";
 import { DAILY_ROWS, MAX_DATABASE_BYTES, ROWS } from "../api/import/budget.js";
 import { estimateImport } from "../api/import/estimate.js";
-import { ROOT, startForum } from "../tests/e2e/server.js";
+import { startForum } from "../tests/e2e/server.js";
 import { runImport } from "./import-run.js";
 
 // Read 2026-12-31: https://developers.cloudflare.com/workers/platform/limits/ and https://developers.cloudflare.com/d1/platform/limits/
@@ -128,7 +128,7 @@ function* madeUpBackup(posts, seed) {
   yield* tableOf("acl_roles_data", ["role_id", "auth_option_id", "auth_setting"], ["(17, 13, 1)", "(17, 20, 1)"]);
   yield table("acl_users", ["user_id", "forum_id", "auth_option_id", "auth_role_id", "auth_setting"]);
   yield table("ext", ["ext_name", "ext_active", "ext_state"]);
-  yield* tableOf("forums", ["forum_id", "parent_id", "forum_name", "forum_type"], BOARDS.map(([id, parent, name, type]) => `(${id}, ${parent}, ${quoted(name)}, ${type})`));
+  yield* tableOf("forums", ["forum_id", "parent_id", "forum_name", "forum_type", "forum_password"], BOARDS.map(([id, parent, name, type]) => `(${id}, ${parent}, ${quoted(name)}, ${type}, '')`));
 
   yield table("posts", POST);
   const topics = [];
@@ -160,7 +160,7 @@ function* madeUpBackup(posts, seed) {
     }
   }
   yield* tableOf("topics", TOPIC, topics.map(({ id, board, title, first }) => `(${id}, ${board}, ${quoted(title)}, ${id === 5 ? 1 : 0}, ${below(30) ? 0 : 1}, 1, ${first})`));
-  yield* tableOf("user_group", ["group_id", "user_id", "user_pending"], ["(1, 1, 0)"]);
+  yield* tableOf("user_group", ["group_id", "user_id", "user_pending", "group_leader"], ["(1, 1, 0, 0)"]);
   yield table("users", USER);
   // Shaped like phpBB's hashes, of no password at all.
   const letters = "./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
@@ -309,7 +309,7 @@ async function importIt({ forum, profile }, path) {
       },
     });
   } catch (error) {
-    stopped = error instanceof Error ? error.message : "unknown";
+    stopped = error instanceof Error ? (error.cause ?? error).message : "unknown";
   }
   marks.end = clock();
   const during = [began, Date.now()];
@@ -417,7 +417,7 @@ function databaseFiles(persistDir) {
     .reduce((sum, name) => sum + statSync(join(persistDir, name)).size, 0);
 }
 
-async function measure(posts, seed, parent) {
+async function measure(posts, seed, parent, shelves) {
   const folder = mkdtempSync(join(parent, "import-measure-"));
   const path = join(folder, "backup.sql");
   let forum;
@@ -426,13 +426,12 @@ async function measure(posts, seed, parent) {
     const wrote = clock();
     await writeBackup(path, posts, seed);
     const report = { posts, seed, backupMb: statSync(path).size / MB, writeSeconds: seconds(clock() - wrote), cpu: cpus()[0]?.model, oldWay: theOldWay(posts, membersFor(posts)) };
-    forum = await startForum();
+    forum = await startForum({}, null, { shelves });
     profile = await profiler(inspectorOf(forum.persistDir));
     const world = { forum, profile };
     const emptyBytes = databaseFiles(forum.persistDir);
     report.loadBefore = await quiet();
     const { marks, during, ...got } = await importIt(world, path);
-    const shelves = Math.max(0, readFileSync(join(ROOT, "wrangler.toml"), "utf8").split("[env.")[0].match(/^binding = "PACKS_\d+"/gm)?.length ?? 0);
     Object.assign(report, got, {
       readSeconds: seconds((marks.read ?? marks.end) - marks.begin), packSeconds: seconds((marks.sent ?? marks.end) - (marks.read ?? marks.end)),
       openSeconds: marks.sent ? seconds(marks.end - marks.sent) : null, totalSeconds: seconds(marks.end - marks.begin),
@@ -448,7 +447,8 @@ async function measure(posts, seed, parent) {
     for (const page of report.pages ?? []) page.rowsRead = (await rowsBetween(forum.baseUrl, page.during)).read / page.asked;
     // One database says its own size. Files can lag a few MB behind.
     const databaseBytes = shelves ? databaseFiles(forum.persistDir) : size;
-    Object.assign(report, { shelves, written, databaseMb: databaseBytes / MB, bytesPerPost: (databaseBytes - emptyBytes) / report.summary.posts });
+    Object.assign(report, { shelves, written, databaseMb: databaseBytes / MB, bytesPerPost: (databaseBytes - emptyBytes) / (report.summary?.posts ?? posts) });
+    if (got.stopped) report.summary ??= { posts: 0, members: 0 };
     return report;
   } finally {
     profile?.close();
@@ -475,13 +475,13 @@ function textOf(report) {
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { posts: { type: "string" }, seed: { type: "string", default: "1" }, folder: { type: "string", default: tmpdir() }, json: { type: "boolean", default: false } } });
-  const [posts, seed] = [Number(values.posts), Number(values.seed)];
-  if (!Number.isSafeInteger(posts) || posts < 100 || !Number.isSafeInteger(seed)) {
-    process.stderr.write("usage: pnpm import:measure --posts 50000 [--seed 1] [--folder <for the backup>] [--json]\n");
+  const { values } = parseArgs({ options: { posts: { type: "string" }, seed: { type: "string", default: "1" }, shelves: { type: "string", default: "0" }, folder: { type: "string", default: tmpdir() }, json: { type: "boolean", default: false } } });
+  const [posts, seed, shelves] = [Number(values.posts), Number(values.seed), Number(values.shelves)];
+  if (!Number.isSafeInteger(posts) || posts < 100 || !Number.isSafeInteger(seed) || !(shelves >= 0 && shelves <= 9)) {
+    process.stderr.write("usage: pnpm import:measure --posts 50000 [--shelves <extra databases>] [--seed 1] [--folder <for the backup>] [--json]\n");
     return 2;
   }
-  const report = await measure(posts, seed, values.folder);
+  const report = await measure(posts, seed, values.folder, shelves);
   process.stdout.write(values.json ? JSON.stringify(report, null, 2) + "\n" : textOf(report));
   return report.stopped ? 1 : 0;
 }
