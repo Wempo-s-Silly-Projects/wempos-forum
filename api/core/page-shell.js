@@ -29,7 +29,7 @@ import { firstReads, readerLanguage, siteTextsRead, withFirstScreen } from "../f
 import { hasSaturdayFools } from "../saturday-fools.js";
 import { MCP_SETUP_PATH, pageAt, pageModule } from "../../public/js/shared/routes.js";
 import { withPageHead } from "../seo.js";
-import { PLAIN, plainPath } from "../plain/address.js";
+import { PLAIN, plainPath, withPlainRefresh } from "../plain/address.js";
 import { robotUserAgent } from "./crawler-budget.js";
 import { emojiStylesheet } from "./emoji-set.js";
 import { escapeAttribute } from "./escape.js";
@@ -98,7 +98,7 @@ function withPlainTwin(html, request, url) {
   const twin = plainPath(url.pathname, url.search);
   const linked = html.replace(PLAIN_LINK, (_, late) => `href="${escapeAttribute((twin ?? PLAIN) + (late ? `${twin?.includes("?") ? "&" : "?"}late=1` : ""))}"`);
   return twin && !robotUserAgent(request)
-    ? linked.replace("</head>", () => `<noscript><meta http-equiv="refresh" content="0;url=${escapeAttribute(twin)}"></noscript></head>`) : linked;
+    ? withPlainRefresh(linked, twin) : linked;
 }
 
 const metaTags = (metas) => Object.entries(metas).map(([name, content]) => `<meta name="${name}" content="${escapeAttribute(content)}">`).join("");

@@ -33,7 +33,10 @@ import { errorMessage } from "../../public/js/core/api.js";
 import { brand, pageModuleOn } from "../../public/js/core/site.js";
 import { pageModule } from "../../public/js/shared/routes.js";
 import { countPlainForm } from "../analytics.js";
-import { shareSessionLookup } from "../core/auth.js";
+import { isSignedIn } from "../core/agent-auth.js";
+import { SESSION_COOKIE, shareSessionLookup } from "../core/auth.js";
+import { cookieValue } from "../core/cookies.js";
+import { withWaiterBudget } from "../core/crawler-budget.js";
 import { emojiStylesheet } from "../core/emoji-set.js";
 import { escapeAttribute } from "../core/escape.js";
 import { HttpError, documentSecurityHeaders } from "../core/http.js";
@@ -41,13 +44,15 @@ import { loginGate } from "../core/login-required.js";
 import { maintenanceEnabled } from "../core/maintenance-state.js";
 import { forumFacts } from "../core/page-shell.js";
 import { onWorkingPaper } from "../core/paper.js";
+import { secondsUntilUtcMidnight } from "../core/utc-day.js";
 import { ensureFilterWords } from "../filterstore.js";
 import { readerLanguage, siteTextsRead, translatorFor } from "../first-screen.js";
-import { PLAIN, plainHref } from "./address.js";
+import { PLAIN, plainHref, plainPath, withPlainRefresh } from "./address.js";
 import { hasToken, isOwnForm, readForm } from "./door.js";
 import { press, sendForm, signInHref } from "./draw.js";
 import { plainRoute, signInFirst } from "./pages.js";
 import { DONE, PlainRefusal, plainForm } from "./sends.js";
+import { canWait, hasWaited, wait } from "./wait.js";
 
 // Lynx and w3m answer a 401 by asking for a password of their own.
 const pageStatus = (status) => (status === 401 ? 403 : status);
@@ -132,13 +137,13 @@ const normalPath = ({ pathname, search }) => {
   return path.replace(/^(\/posts\/\d+)\/.*$/, "$1");
 };
 
-function wholePage({ title, body, language, env, settings, normal }) {
+function wholePage({ title, body, language, env, settings, normal, head = "" }) {
   const size = { larger: "large", largest: "larger" }[settings.default_text_size];
   const emoji = emojiStylesheet(env);
   const styles = [...STYLES, ...(emoji ? [emoji] : [])].map((href) => `<link rel="stylesheet" href="${escapeAttribute(href)}">`).join("");
   return `<!DOCTYPE html><html lang="${escapeAttribute(language)}" dir="${directionOf(language)}"${size ? ` data-text-size="${size}"` : ""}><head><meta charset="utf-8">` +
     `<meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeAttribute(title)}</title><meta name="robots" content="noindex">` +
-    `<link rel="canonical" href="${escapeAttribute(normal)}"><link rel="icon" href="/favicon.ico">${styles}</head><body class="plain-page">${body}</body></html>`;
+    `<link rel="canonical" href="${escapeAttribute(normal)}"><link rel="icon" href="/favicon.ico">${styles}${head}</head><body class="plain-page">${body}</body></html>`;
 }
 
 // ---- putting a page together
@@ -177,10 +182,11 @@ async function show(context, url, route, { problem = null, typed = null } = {}) 
   const read = route && !needsMember ? await readPage({ ...route, user }, ask, inOnePaper) : {};
   const status = problem?.status ?? read.refused?.status ?? (route ? 200 : 404);
   const here = url.pathname + url.search;
-  const done = DONE[url.searchParams.get("done") ?? ""];
+  const code = url.searchParams.get("done") ?? "";
+  const done = Object.hasOwn(DONE, code) ? DONE[code] : null;
   const normal = normalPath(url);
   const html = inOnePaper(() => {
-    const view = { user, token: session.data.csrfToken, here, typed, once: keptKey(problem, typed), isLate: url.searchParams.has("late") };
+    const view = { user, origin: url.origin, token: session.data.csrfToken, here, typed, once: keptKey(problem, typed), isLate: url.searchParams.has("late") };
     const parts = () => {
       if (!route) return [heading(t("errors.notFound"))];
       if (needsMember) return [signInFirst(view, route.page.title(route, []), t("errors.signInRequired"))];
@@ -217,6 +223,9 @@ async function receive(context, url) {
   const [home] = pageOf(PLAIN, url.origin);
   // Nothing from another site's form is shown or kept.
   if (!isOwnForm(request)) return show(context, home, { ...plainRoute(home), isOpen: false }, { problem: { status: 403, message: () => t("plain.notOurs") } });
+  // The bot check wants a look first. As a new GET, so a password is never sent along.
+  const session = await ask("GET", "/api/session");
+  if (session.status !== 200) return redirect(form.from(new URLSearchParams(), url.origin), cookies);
   let typed;
   try {
     typed = await readForm(request);
@@ -226,12 +235,12 @@ async function receive(context, url) {
   }
   const [from, route] = pageOf(form.from(typed, url.origin), url.origin);
   const again = (problem) => show(context, from, form.page ?? route, { problem, typed });
-
-  const session = await ask("GET", "/api/session");
-  // The bot check wants a look first. As a new GET, so a password is never sent along.
-  if (session.status !== 200) return redirect(from.pathname + from.search, cookies);
   context.session = session;
-  if (!hasToken(typed, session.data)) return again({ status: 403, message: () => t("plain.formStale") });
+  const isStale = !hasToken(typed, session.data);
+  // Pressed twice: the first press used the guest's cookie up and set the member's.
+  // The new guest cookie made just now would sign them out again, so it stays here.
+  if (isStale && form.isGuests && !session.data.user && cookieValue(request, SESSION_COOKIE)) return redirect(from.pathname + from.search);
+  if (isStale) return again({ status: 403, message: () => t("plain.formStale") });
   if (!session.data.user && !form.isGuests) return again({ status: 403, message: () => t("errors.signInRequired") });
 
   const token = typed.get("csrf");
@@ -249,6 +258,63 @@ async function receive(context, url) {
   const to = new URL(sent.to, url.origin);
   if (sent.done) to.searchParams.set("done", sent.done);
   return redirect(to.pathname + to.search + to.hash, cookies);
+}
+
+// ---- the door
+
+/** Anubis's page needs a script. A browser without one goes on to the plain twin of where it was going, where it waits instead. */
+export async function withPlainWayIn(challenge, env, url) {
+  const going = url.searchParams.get("redir") ?? "";
+  const isPage = challenge.status === 200 && (challenge.headers.get("Content-Type") ?? "").includes("text/html");
+  if (!isPage || !canWait(env) || !URL.canParse(going, url.origin)) return challenge;
+  const { origin, pathname, search } = new URL(going, url.origin);
+  const twin = origin === url.origin ? plainPath(pathname, search) : null;
+  if (!twin) return challenge;
+  const headers = new Headers(challenge.headers);
+  headers.delete("Content-Length");
+  return new Response(withPlainRefresh(await challenge.text(), twin), { status: challenge.status, headers });
+}
+
+/** A page with only a few words on it, for someone who isn't let in (yet). */
+async function wordsOnly(request, env, url, { title, words, status, link = null, wait: seconds = null, headers: more = {}, cookies = [] }) {
+  const { settings, metas } = await forumFacts(env, request, { guest: await loginGate(request, env) });
+  const language = readerLanguage(request, metas);
+  const translator = await translatorFor(language, env, metas, null);
+  const html = onWorkingPaper({ metas, translator, address: (href) => href }, () => {
+    const body = String(el("main", { id: "main-content", class: "main-content" }, heading(t(title)), el("p", { text: t(words) }), link && el("p", {}, el("a", { href: link, text: t("plain.waitGo") }))));
+    const head = seconds === null ? "" : `<meta http-equiv="refresh" content="${seconds};url=${escapeAttribute(link)}">`;
+    return wholePage({ title: `${t(title)} · ${brand().siteName}`, body, language, env, settings, normal: url.origin + normalPath(url), head });
+  });
+  const headers = documentSecurityHeaders({ "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex", Vary: "Cookie, Accept-Language", ...more });
+  for (const cookie of cookies) headers.append("Set-Cookie", cookie);
+  return new Response(request.method === "HEAD" ? null : html, { status, headers });
+}
+
+async function waitingPage(request, env, url) {
+  const { to, again, seconds, needsCookies, cookies } = await wait(request, env, url);
+  if (to) return redirect(to, cookies);
+  return wordsOnly(request, env, url, needsCookies ? { title: "plain.waitTitle", words: "plain.waitCookies", status: 403, link: again, cookies }
+    : { title: "plain.waitTitle", words: "plain.waitText", status: 200, link: again, wait: seconds, cookies });
+}
+
+/**
+ * The bot check for the plain pages. check(): Anubis's own, null when it lets
+ * them in. serve(env, isChecked): the page; isChecked: what it asks the API
+ * for is already checked. Anyone who only waited is counted (wait.js).
+ */
+export async function throughPlainDoor({ request, env, ctx, url }, check, serve) {
+  const isForm = request.method === "POST";
+  const passed = await hasWaited(request, env);
+  // A form is checked with the API request it turns into, like the app's own.
+  if (isForm && !passed) return serve(env, false);
+  const refused = await check();
+  if (!refused) return serve(env, false);
+  if (refused.status !== 307 || !canWait(env)) return refused;
+  // Someone signed in needs no check at the API either.
+  if (await isSignedIn(request, env)) return serve(env, false);
+  const refuse = (status, now) => wordsOnly(request, env, url, { title: "plain.waitTitle", words: status === 503 ? "plain.waitFull" : "errors.rateLimited", status,
+    headers: { "Retry-After": String(status === 503 ? secondsUntilUtcMidnight(now) : 60) } });
+  return withWaiterBudget({ request, env, ctx, refuse, answer: (counted) => (passed ? serve(counted, true) : waitingPage(request, counted, url)) });
 }
 
 /** Answers /plain and everything under it. answer(request) asks this Worker. */

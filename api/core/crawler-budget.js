@@ -90,29 +90,11 @@ export async function classifyRequest(request, env, path = new URL(request.url).
   return hasCredentials && (await isSignedIn(request, env)) ? "member" : "bot";
 }
 
-// ---- this isolate's tally --------------------------------------------------
+// ---- this isolate's tallies -------------------------------------------------
 
 const emptyTally = () => ({ requests: 0, rowsRead: 0, blocked: 0 });
 // known: the whole day's total at the last flush; pending: not yet flushed.
 const freshState = (day) => ({ day, pending: emptyTally(), known: null, lastFlush: 0, flushing: null, share: null, shareReadAt: 0, pruned: false });
-
-let state = freshState(utcDay(Date.now()));
-
-const count = (field, amount) => {
-  state = { ...state, pending: { ...state.pending, [field]: state.pending[field] + amount } };
-};
-
-export function resetCrawlerBudget(now = Date.now()) {
-  state = freshState(utcDay(now));
-}
-
-export const crawlerBudgetSnapshot = () => ({ day: state.day, pending: state.pending, known: state.known, share: state.share });
-
-// A new UTC day starts clean. The old day's last few counts are dropped.
-function rollDay(now) {
-  const day = utcDay(now);
-  if (day !== state.day) state = { ...freshState(day), share: state.share, shareReadAt: state.shareReadAt };
-}
 
 export function dailyLimits(sharePercent) {
   const share = Math.min(100, Math.max(0, sharePercent));
@@ -122,36 +104,129 @@ export function dailyLimits(sharePercent) {
   };
 }
 
-function shareIsSpent() {
-  const { known, pending, share } = state;
-  if (!known || share === null) return false;
-  const limits = dailyLimits(share);
-  return known.requests + pending.requests >= limits.requests || known.rowsRead + pending.rowsRead >= limits.rowsRead;
+const ADD_SQL =
+  "INSERT INTO crawler_budget (day, requests, rows_read, blocked) VALUES (?, ?, ?, ?) " +
+  "ON CONFLICT(day) DO UPDATE SET requests = requests + excluded.requests, " +
+  "rows_read = rows_read + excluded.rows_read, blocked = blocked + excluded.blocked " +
+  "RETURNING requests, rows_read, blocked";
+
+/** One share of the day. row: what its row in crawler_budget is called on a day. part: how much of crawler_share_percent it gets. */
+class Tally {
+  #state = freshState(utcDay(Date.now()));
+  #row;
+  #part;
+  // One wrapper per binding per isolate, so code that caches by database
+  // identity keeps working.
+  #wrappers = new WeakMap();
+
+  constructor({ row, part }) {
+    this.#row = row;
+    this.#part = part;
+  }
+
+  reset(now) { this.#state = freshState(utcDay(now)); }
+
+  snapshot() {
+    const { day, pending, known, share } = this.#state;
+    return { day, pending, known, share };
+  }
+
+  /** Waits for a flush in flight (tests). */
+  async settle() { await this.#state.flushing; }
+
+  #set(changes) { this.#state = { ...this.#state, ...changes }; }
+
+  count(field, amount) {
+    const { pending } = this.#state;
+    this.#set({ pending: { ...pending, [field]: pending[field] + amount } });
+  }
+
+  // A new UTC day starts clean. The old day's last few counts are dropped.
+  rollDay(now) {
+    const day = utcDay(now);
+    const { share, shareReadAt } = this.#state;
+    if (day !== this.#state.day) this.#state = { ...freshState(day), share, shareReadAt };
+  }
+
+  isSpent() {
+    const { known, pending, share } = this.#state;
+    if (!known || share === null) return false;
+    const limits = dailyLimits(share * this.#part);
+    return known.requests + pending.requests >= limits.requests || known.rowsRead + pending.rowsRead >= limits.rowsRead;
+  }
+
+  /** The database, counting the rows that are read. */
+  #counted(database) {
+    if (!this.#wrappers.has(database)) this.#wrappers.set(database, new CountedDb(database, (result) => this.#countRows(result)));
+    return this.#wrappers.get(database);
+  }
+
+  #countRows(result) {
+    const read = Number(result?.meta?.rows_read ?? 0);
+    if (Number.isFinite(read) && read > 0) this.count("rowsRead", read);
+    return result;
+  }
+
+  countingEnv(env) {
+    return { ...env, FORUM_DB: this.#counted(db(env)), ...(env.SEARCH_DB ? { SEARCH_DB: this.#counted(env.SEARCH_DB) } : {}) };
+  }
+
+  async #refreshShare(env, now) {
+    if (this.#state.share !== null && now - this.#state.shareReadAt < SHARE_TTL_MS) return;
+    const value = await getSetting(env, "crawler_share_percent");
+    this.#set({ share: typeof value === "number" ? value : DEFAULT_SHARE_PERCENT, shareReadAt: now });
+  }
+
+  async #flush(env, now) {
+    const { day, pending: sent, pruned } = this.#state;
+    this.#set({ pending: emptyTally(), lastFlush: now });
+    try {
+      await this.#refreshShare(env, now);
+      const add = db(env).prepare(ADD_SQL).bind(this.#row(day), sent.requests, sent.rowsRead, sent.blocked);
+      const prune = db(env).prepare("DELETE FROM crawler_budget WHERE day < ?").bind(utcDay(now - KEEP_DAYS * DAY_MS));
+      const [added] = await db(env).batch(pruned ? [add] : [add, prune]);
+      const total = added?.results?.[0];
+      if (this.#state.day !== day || !total) return;
+      this.#set({
+        pruned: true,
+        known: { requests: Number(total.requests) || 0, rowsRead: Number(total.rows_read) || 0, blocked: Number(total.blocked) || 0 },
+      });
+    } catch (error) {
+      // Counting must never take the forum down; keep the counts for next time.
+      if (this.#state.day === day) for (const [field, amount] of Object.entries(sent)) this.count(field, amount);
+      console.error("crawler budget flush failed:", error instanceof Error ? error.name : "unknown");
+    }
+  }
+
+  flushWhenDue(env, ctx, now) {
+    const { flushing: busy, known, lastFlush, pending: { requests, rowsRead, blocked } } = this.#state;
+    if (busy) return;
+    const waited = now - lastFlush >= FLUSH_EVERY_MS && requests + rowsRead + blocked > 0;
+    if (known !== null && requests < FLUSH_EVERY_REQUESTS && !waited) return;
+    const flushing = this.#flush(env, now).finally(() => this.#set({ flushing: null }));
+    this.#set({ flushing });
+    ctx?.waitUntil?.(flushing);
+  }
 }
 
-// ---- counting the rows a bot reads -----------------------------------------
-
-function countRows(result) {
-  const read = Number(result?.meta?.rows_read ?? 0);
-  if (Number.isFinite(read) && read > 0) count("rowsRead", read);
-  return result;
-}
+// ---- counting the rows that are read ----------------------------------------
 
 class CountedStatement {
-  constructor(statement) {
+  constructor(statement, countRows) {
     this.statement = statement;
+    this.countRows = countRows;
   }
 
   bind(...values) {
-    return new CountedStatement(this.statement.bind(...values));
+    return new CountedStatement(this.statement.bind(...values), this.countRows);
   }
 
   async all() {
-    return countRows(await this.statement.all());
+    return this.countRows(await this.statement.all());
   }
 
   async run() {
-    return countRows(await this.statement.run());
+    return this.countRows(await this.statement.run());
   }
 
   // first() hides the meta, so read the same rows with all().
@@ -167,17 +242,18 @@ class CountedStatement {
 }
 
 class CountedDb {
-  constructor(database) {
+  constructor(database, countRows) {
     this.database = database;
+    this.countRows = countRows;
   }
 
   prepare(sql) {
-    return new CountedStatement(this.database.prepare(sql));
+    return new CountedStatement(this.database.prepare(sql), this.countRows);
   }
 
   async batch(statements) {
     const results = await this.database.batch(statements.map((one) => (one instanceof CountedStatement ? one.statement : one)));
-    results.forEach(countRows);
+    results.forEach(this.countRows);
     return results;
   }
 
@@ -186,72 +262,20 @@ class CountedDb {
   }
 }
 
-// One wrapper per binding per isolate, so code that caches by database
-// identity keeps working.
-const wrappers = new WeakMap();
+const crawlers = new Tally({ row: (day) => day, part: 1 });
+// Guests on the plain pages who only passed the short wait (api/plain/wait.js):
+// a quarter of the crawlers' share, on top of it and never out of it.
+const waiters = new Tally({ row: (day) => `${day} plain`, part: 0.25 });
 
-function counted(database) {
-  if (!wrappers.has(database)) wrappers.set(database, new CountedDb(database));
-  return wrappers.get(database);
+export function resetCrawlerBudget(now = Date.now()) {
+  for (const tally of [crawlers, waiters]) tally.reset(now);
 }
 
-const countingEnv = (env) => ({
-  ...env,
-  FORUM_DB: counted(db(env)),
-  ...(env.SEARCH_DB ? { SEARCH_DB: counted(env.SEARCH_DB) } : {}),
-});
-
-// ---- sharing the tally -----------------------------------------------------
-
-const ADD_SQL =
-  "INSERT INTO crawler_budget (day, requests, rows_read, blocked) VALUES (?, ?, ?, ?) " +
-  "ON CONFLICT(day) DO UPDATE SET requests = requests + excluded.requests, " +
-  "rows_read = rows_read + excluded.rows_read, blocked = blocked + excluded.blocked " +
-  "RETURNING requests, rows_read, blocked";
-
-async function refreshShare(env, now) {
-  if (state.share !== null && now - state.shareReadAt < SHARE_TTL_MS) return;
-  const value = await getSetting(env, "crawler_share_percent");
-  state = { ...state, share: typeof value === "number" ? value : DEFAULT_SHARE_PERCENT, shareReadAt: now };
-}
-
-async function flush(env, now) {
-  const { day, pending: sent, pruned } = state;
-  state = { ...state, pending: emptyTally(), lastFlush: now };
-  try {
-    await refreshShare(env, now);
-    const add = db(env).prepare(ADD_SQL).bind(day, sent.requests, sent.rowsRead, sent.blocked);
-    const prune = db(env).prepare("DELETE FROM crawler_budget WHERE day < ?").bind(utcDay(now - KEEP_DAYS * DAY_MS));
-    const [added] = await db(env).batch(pruned ? [add] : [add, prune]);
-    const total = added?.results?.[0];
-    if (state.day !== day || !total) return;
-    state = {
-      ...state,
-      pruned: true,
-      known: { requests: Number(total.requests) || 0, rowsRead: Number(total.rows_read) || 0, blocked: Number(total.blocked) || 0 },
-    };
-  } catch (error) {
-    // Counting must never take the forum down; keep the counts for next time.
-    if (state.day === day) for (const [field, amount] of Object.entries(sent)) count(field, amount);
-    console.error("crawler budget flush failed:", error instanceof Error ? error.name : "unknown");
-  }
-}
-
-function flushWhenDue(env, ctx, now) {
-  if (state.flushing) return;
-  const { requests, rowsRead, blocked } = state.pending;
-  const waited = now - state.lastFlush >= FLUSH_EVERY_MS && requests + rowsRead + blocked > 0;
-  if (state.known !== null && requests < FLUSH_EVERY_REQUESTS && !waited) return;
-  const flushing = flush(env, now).finally(() => {
-    state = { ...state, flushing: null };
-  });
-  state = { ...state, flushing };
-  ctx?.waitUntil?.(flushing);
-}
+export const crawlerBudgetSnapshot = () => crawlers.snapshot();
 
 /** Waits for a flush in flight (tests). */
 export async function settleCrawlerBudget() {
-  await state.flushing;
+  await Promise.all([crawlers.settle(), waiters.settle()]);
 }
 
 // ---- the gate --------------------------------------------------------------
@@ -271,13 +295,35 @@ function refusal(path, now, status) {
   return new Response(message + "\n", { status, headers: { ...headers, "Content-Type": "text/plain; charset=utf-8" } });
 }
 
-async function hammering(request, env) {
+async function hammering(request, env, who) {
   if (!env.BOT_RATE_LIMITER) return false;
   try {
     const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-    return !(await env.BOT_RATE_LIMITER.limit({ key: await sha256Hex("bot:" + ip) })).success;
+    return !(await env.BOT_RATE_LIMITER.limit({ key: await sha256Hex(`${who}:${ip}`) })).success;
   } catch {
     return false;
+  }
+}
+
+/** Counts this request in the tally and runs answer(env) with an env that counts its reads, or answers refuse(status, now). */
+async function spend(tally, who, { request, env, ctx, answer, refuse }) {
+  const now = Date.now();
+  tally.rollDay(now);
+  const turnAway = (status) => {
+    tally.count("blocked", 1);
+    tally.flushWhenDue(env, ctx, now);
+    return refuse(status, now);
+  };
+  if (tally.isSpent()) return turnAway(503);
+  if (await hammering(request, env, who)) return turnAway(429);
+  // Others may have come in during that wait. From this check to the count
+  // nothing waits, so bots that arrive together can't all slip through.
+  if (tally.isSpent()) return turnAway(503);
+  tally.count("requests", 1);
+  try {
+    return await answer(tally.countingEnv(env));
+  } finally {
+    tally.flushWhenDue(env, ctx, Date.now());
   }
 }
 
@@ -290,22 +336,8 @@ export async function withCrawlerBudget(request, env, ctx, answer) {
   const path = new URL(request.url).pathname;
   if (UNCOUNTED_PREFIXES.some((prefix) => path.startsWith(prefix))) return answer(env);
   if ((await classifyRequest(request, env, path)) !== "bot") return answer(env);
-  const now = Date.now();
-  rollDay(now);
-  const refuse = (status) => {
-    count("blocked", 1);
-    flushWhenDue(env, ctx, now);
-    return refusal(path, now, status);
-  };
-  if (shareIsSpent()) return refuse(503);
-  if (await hammering(request, env)) return refuse(429);
-  // Others may have come in during that wait. From this check to the count
-  // nothing waits, so bots that arrive together can't all slip through.
-  if (shareIsSpent()) return refuse(503);
-  count("requests", 1);
-  try {
-    return await answer(countingEnv(env));
-  } finally {
-    flushWhenDue(env, ctx, Date.now());
-  }
+  return spend(crawlers, "bot", { request, env, ctx, answer, refuse: (status, now) => refusal(path, now, status) });
 }
+
+/** The same for guests who only passed the plain pages' wait. CRAWLER_BUDGET=off doesn't lift it: it comes with the easier check. */
+export const withWaiterBudget = (parts) => spend(waiters, "plain", parts);

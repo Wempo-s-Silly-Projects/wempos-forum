@@ -31,6 +31,8 @@ import { HttpError, parseContentType, readLimitedBody } from "../core/http.js";
 
 // The longest post there is (staff's), with every character written as %XX.
 const MAX_FORM_BYTES = 1024 * 1024;
+// What our own forms send (api/post-replay.js takes no other).
+const ONCE = /^[A-Za-z0-9_-]{16,128}$/;
 const FORM_TYPE = "application/x-www-form-urlencoded";
 
 const originOf = (address) => (URL.canParse(address) ? new URL(address).origin : null);
@@ -59,5 +61,6 @@ export async function readForm(request) {
   }
   const typed = new URLSearchParams();
   for (const [name, value] of new URLSearchParams(text)) typed.append(name, value.replace(/\r\n?/g, "\n"));
+  if (typed.has("once") && !ONCE.test(typed.get("once"))) throw new HttpError(400, "that form couldn't be read. go back and try again.");
   return typed;
 }

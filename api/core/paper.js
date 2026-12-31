@@ -121,16 +121,18 @@ class PaperElement extends PaperNode {
     const isField = tag === "textarea" || tag === "select";
     const inside = tag === "textarea" ? `\n${escapeAttribute(this.value)}` : this.children.join("");
     if (!LIVE_TAGS.has(tag)) return inside;
-    const isListedHere = (name) => LIVE_ATTRIBUTES.has(name) || isListed(name);
-    const attributes = [...this.attributes].filter(([name]) => isListedHere(name) && !(isField && name === "value") && name !== "method")
-      .map(([name, value]) => [name, name === "href" ? live.address(value, this) : value])
-      .filter(([name, value]) => !ADDRESSES.has(name) || isSafeLinkUrl(value)).map(([name, value]) => ` ${name}="${escapeAttribute(value)}"`);
-    const { icon } = this.dataset;
-    if (icon) attributes.push(` data-icon="${escapeAttribute(icon)}"`);
-    const switches = LIVE_SWITCHES.filter((name) => this[name]).map((name) => ` ${name}`);
+    // A long conversation has thousands of these and 10 ms to draw them in, so no lists in between.
+    let start = `<${tag}`;
+    for (const [name, value] of this.attributes) {
+      if (name === "method" || (isField && name === "value") || !(LIVE_ATTRIBUTES.has(name) || isListed(name))) continue;
+      const said = name === "href" ? live.address(value, this) : value;
+      if (!ADDRESSES.has(name) || isSafeLinkUrl(said)) start += ` ${name}="${escapeAttribute(said)}"`;
+    }
+    if (this.dataset.icon) start += ` data-icon="${escapeAttribute(this.dataset.icon)}"`;
+    for (const name of LIVE_SWITCHES) if (this[name]) start += ` ${name}`;
     // Only a form that says so itself (searching) puts what's typed in the address.
-    const sending = tag === "form" ? ` method="${this.getAttribute("method") === "get" ? "get" : "post"}"` : "";
-    const start = `<${tag}${attributes.join("")}${switches.join("")}${sending}>`;
+    if (tag === "form") start += ` method="${this.getAttribute("method") === "get" ? "get" : "post"}"`;
+    start += ">";
     return LIVE_EMPTY_TAGS.has(tag) ? start : `${start}${inside}</${tag}>`;
   }
 

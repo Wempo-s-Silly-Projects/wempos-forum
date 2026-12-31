@@ -23,6 +23,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createSession } from "../api/core/auth.js";
+import { resetCrawlerBudget, settleCrawlerBudget, utcDay } from "../api/core/crawler-budget.js";
 import { hashPassword } from "../api/core/passwords.js";
 import { plainHref, plainPath, nextPage } from "../api/plain/address.js";
 import worker from "../worker.js";
@@ -341,4 +342,114 @@ test("the app's page leads here when its scripts don't run", async () => {
   const robot = (await (await site.visitor()).go("/posts/1")).html;
   assert.doesNotMatch(robot, /http-equiv="refresh"/);
   assert.match(robot, /<noscript><p[^>]*>[^\n]*href="\/plain\/posts\/1"/);
+});
+
+async function setPassword(site, id, password) {
+  const { salt, hash, version } = await hashPassword(password, site.env.PASSWORD_PEPPER);
+  site.run("UPDATE users SET password_salt = ?, password_hash = ?, password_version = ? WHERE id = ?", salt, hash, version, id);
+}
+
+/** An Anubis that asks every browser for its sum, lets text browsers in and refuses "BadBot". */
+const doorman = { getByName: () => ({ async fetch(request) {
+  const agent = request.headers.get("User-Agent") ?? "";
+  if (new URL(request.url).pathname === "/.within.website/") return new Response("<html><head></head><body>do the sum</body></html>", { headers: { "Content-Type": "text/html" } });
+  return new Response(null, { status: agent.includes("BadBot") ? 403 : agent.includes("Mozilla") ? 401 : 200 });
+} }) };
+
+/** A browser with scripts off, with every cookie it's given. */
+function scriptless(site, agent = FIREFOX) {
+  const jar = new Map();
+  const go = async (path, fields = null) => {
+    const body = fields && new URLSearchParams(fields).toString();
+    const reply = await worker.fetch(new Request(new URL(path, ORIGIN), { method: body === null ? "GET" : "POST", redirect: "manual", ...(body !== null && { body }),
+      headers: { "User-Agent": agent, "CF-Connecting-IP": "203.0.113.9", Cookie: [...jar].map((pair) => pair.join("=")).join("; "), ...(body !== null && { "Content-Type": "application/x-www-form-urlencoded" }) } }), site.env, { waitUntil() {} });
+    for (const line of reply.headers.getSetCookie()) {
+      const [, name, value] = /^([^=]+)=([^;]*)/.exec(line);
+      if (/Max-Age=0/i.test(line)) jar.delete(name);
+      else jar.set(name, value);
+    }
+    const html = await reply.text();
+    return { status: reply.status, to: reply.headers.get("Location"), html, forms: formsIn(html) };
+  };
+  return { go, jar };
+}
+
+test("without scripts a short wait opens the plain pages, and nothing else", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  resetCrawlerBudget();
+  const site = await plainForum();
+  Object.assign(site.env, { CAPTCHA: "anubis", ANUBIS: doorman });
+  site.post(1, ANN, { body: "hello there" });
+  const { go, jar } = scriptless(site);
+  const first = await go("/plain/posts/1?x=1");
+  assert.equal(first.status, 200);
+  assert.doesNotMatch(first.html, /hello there|<script/);
+  assert.match(first.html, /<meta http-equiv="refresh" content="3;url=\/plain\/posts\/1\?x=1&amp;waited=1">/);
+  assert.doesNotMatch((await go("/plain/posts/1?x=1&waited=1")).html, /hello there/, "too early");
+  t.mock.timers.tick(3000);
+  const passed = await go("/plain/posts/1?x=1&waited=1");
+  assert.deepEqual([passed.status, passed.to], [303, "/plain/posts/1?x=1"]);
+  assert.match((await go(passed.to)).html, /hello there/);
+
+  const asked = await go("/posts/1");
+  assert.equal(asked.status, 307, "the app keeps the full check");
+  const sum = (await go(asked.to)).html;
+  assert.match(sum, /<noscript><meta http-equiv="refresh" content="0;url=\/plain\/posts\/1"><\/noscript><\/head><body>do the sum/);
+  assert.doesNotMatch((await go(`/.within.website/?redir=${encodeURIComponent("https://evil.example/posts/1")}`)).html, /refresh/);
+  assert.equal((await go("/api/posts/1")).status, 401, "so does the API");
+  const copied = scriptless(site, `${FIREFOX} other`);
+  for (const [name, value] of jar) copied.jar.set(name, value);
+  assert.doesNotMatch((await copied.go("/plain/posts/1")).html, /hello there/, "a pass belongs to one browser");
+  const refused = scriptless(site, "Mozilla/5.0 BadBot");
+  assert.equal((await refused.go("/plain/posts/1")).status, 403, "who Anubis refuses can't wait");
+
+  const signIn = (await go("/plain/signin")).forms.find(({ action }) => action === "/plain/signin");
+  await setPassword(site, ANN, "right horse battery");
+  assert.equal((await go("/plain/signin", { ...signIn.fields, username: "Ann", password: "right horse battery" })).to, "/plain");
+  assert.match((await go("/plain")).html, /action="\/plain\/signout"/);
+});
+
+test("a browser without cookies isn't sent round for ever, and waiting has a small share of the day", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  resetCrawlerBudget();
+  const site = await plainForum();
+  Object.assign(site.env, { CAPTCHA: "anubis", ANUBIS: doorman });
+  site.post(1, ANN, { body: "hello there" });
+  const visitor = scriptless(site);
+  await visitor.go("/plain");
+  visitor.jar.clear();
+  const lost = await visitor.go("/plain?waited=1");
+  assert.equal(lost.status, 403);
+  assert.doesNotMatch(lost.html, /http-equiv="refresh"/);
+
+  await settleCrawlerBudget();
+  resetCrawlerBudget();
+  site.run("INSERT OR REPLACE INTO crawler_budget (day, requests, rows_read, blocked) VALUES (?, 5000, 0, 0)", `${utcDay(Date.now())} plain`);
+  await visitor.go("/plain");
+  await settleCrawlerBudget();
+  assert.equal((await visitor.go("/plain")).status, 503);
+  const ann = scriptless(site);
+  const [name, value] = (await createSession(new Request(ORIGIN), site.env, ANN)).setCookie.split(";")[0].split("=");
+  ann.jar.set(name, value);
+  assert.match((await ann.go("/plain/posts/1")).html, /hello there/, "members are never counted");
+});
+
+test("odd and doubled forms: a second sign-in doesn't sign out, a made-up key or code breaks nothing", async () => {
+  const site = await plainForum();
+  await setPassword(site, ANN, "right horse battery");
+  const { go, jar } = scriptless(site);
+  const { fields } = (await go("/plain/signin?next=/plain/new")).forms.find(({ action }) => action === "/plain/signin");
+  const guest = new Map(jar);
+  const sent = { ...fields, username: "Ann", password: "right horse battery" };
+  assert.equal((await go("/plain/signin", sent)).to, "/plain/new");
+  const second = scriptless(site);
+  for (const [name, value] of guest) second.jar.set(name, value);
+  const twice = await second.go("/plain/signin", sent);
+  assert.deepEqual([twice.status, twice.to], [303, "/plain/signin?next=%2Fplain%2Fnew"]);
+  assert.deepEqual([...second.jar], [...guest], "no new guest cookie over the member's");
+  assert.match((await go(twice.to)).html, /href="\/plain\/new">open the page/);
+
+  assert.equal((await go("/plain?done=constructor")).status, 200);
+  const { csrf } = (await go("/plain")).forms[0].fields;
+  assert.equal((await go("/plain/new", { csrf, body: "hi", board: "help", once: "a\r\nX: y" })).status, 400);
 });

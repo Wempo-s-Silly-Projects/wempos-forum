@@ -61,6 +61,12 @@ async function orAlready(gone, sending) {
 
 const afterSignIn = (typed, origin) => ({ to: nextPage(typed.get("next"), origin), count: "plain-signin" });
 
+/** The sign-in form, which still knows where to go after. */
+const signInAgain = (typed, origin) => {
+  const next = nextPage(typed.get("next"), origin);
+  return `${PLAIN}/signin${next === PLAIN ? "" : `?next=${encodeURIComponent(next)}`}`;
+};
+
 /** Back to the page the post was on, where the post is. */
 const backTo = (typed, id, origin) => {
   const page = new URL(nextPage(typed.get("page"), origin, at(id)), origin);
@@ -164,7 +170,7 @@ const signIn = async ({ typed, origin, request }) => {
 };
 
 const FORMS = Object.freeze([
-  [/^\/signin$/, () => ({ from: () => `${PLAIN}/signin`, isGuests: true, send: signIn })],
+  [/^\/signin$/, () => ({ from: signInAgain, isGuests: true, send: signIn })],
   [/^\/code$/, () => ({ from: () => `${PLAIN}/signin`, isGuests: true, page: CODE_ROUTE, async send({ typed, origin, request }) {
     await request("POST", "/api/auth/totp", { challenge: typed.get("challenge"), code: text(typed, "code") });
     return afterSignIn(typed, origin);

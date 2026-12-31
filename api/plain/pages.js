@@ -36,7 +36,7 @@ import { timeTag } from "../../public/js/core/time.js";
 import { drawText } from "../../public/js/text/draw.js";
 import { FEED_VIEWS } from "../../public/js/shared/routes.js";
 import { PAGE_READS, PAGE_SCREENS } from "../first-screen-pages.js";
-import { PLAIN } from "./address.js";
+import { PLAIN, nextPage } from "./address.js";
 import { canVoteOn, firstWords, fullPost, hasSpoilers, hidden, more, postList, press, sendForm, signInLink, writingBox } from "./draw.js";
 
 const query = (values) => {
@@ -239,7 +239,7 @@ const notifications = {
 
 const signin = {
   title: () => t("common.signIn"),
-  draw: (view, { params }) => (view.user ? [heading(t("common.signIn")), el("p", {}, el("a", { href: PLAIN, text: t("shell.home") }))]
+  draw: (view, { params }) => (view.user ? [heading(t("common.signIn")), el("p", {}, el("a", { href: nextPage(params.get("next"), view.origin), text: t("plain.waitGo") }))]
     : [heading(t("common.signIn")), sendForm(view, `${PLAIN}/signin`, {}, hidden("next", typedOr(view, "next", params.get("next"))),
       inputField({ id: "plain-username", name: "username", label: t("auth.username"), autocomplete: "username", required: true, maxlength: 24, value: typedOr(view, "username") }),
       password("plain-password", "password", t("auth.password"), "current-password"), press(t("common.signIn"), { look: "primary" })),

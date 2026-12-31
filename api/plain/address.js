@@ -20,6 +20,7 @@
 
 // Which page of the plain version (/plain/...) stands for a page of the app.
 import { pageAt } from "../../public/js/shared/routes.js";
+import { escapeAttribute } from "../core/escape.js";
 
 export const PLAIN = "/plain";
 const SAME_NAME = ["signin", "settings", "notifications", "mine", "rules", "about", "terms", "privacy", "copyright", "take-it-down", "leaderboard", "tags"];
@@ -47,6 +48,10 @@ export function plainPath(pathname, search = "", hash = "") {
   const reply = page.name === "post" && REPLY.exec(hash)?.[1];
   return reply ? `${PLAIN}/posts/${reply}` : pathOf(page);
 }
+
+/** The page, sending a browser that runs no scripts on to its plain twin. The rest of the browsers skip a <noscript>. */
+export const withPlainRefresh = (html, twin) =>
+  html.replace("</head>", () => `<noscript><meta http-equiv="refresh" content="0;url=${escapeAttribute(twin)}"></noscript></head>`);
 
 /** Where a link leads on a plain page: to its plain twin if it has one, else where it did. */
 export function plainHref(href, origin) {

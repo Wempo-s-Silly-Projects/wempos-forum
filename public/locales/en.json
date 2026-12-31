@@ -2727,5 +2727,10 @@
   "plain.newestReplies": "back to the newest replies",
   "plain.openConversation": "open the whole conversation",
   "plain.undoReaction": "take it back",
-  "plain.signedOut": "you're signed out. see you soon!"
+  "plain.signedOut": "you're signed out. see you soon!",
+  "plain.waitTitle": "checking you're not a robot",
+  "plain.waitText": "one sec! this page opens by itself in a few seconds. if it doesn't, press the link below.",
+  "plain.waitGo": "open the page",
+  "plain.waitCookies": "this check needs cookies, and your browser didn't send ours back. allow cookies for this site, then press the link below.",
+  "plain.waitFull": "browsers without JavaScript have used up their share of today, so this page is closed until 00:00 UTC. signed-in members can still use it, and the normal version with JavaScript on always works."
 }

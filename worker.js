@@ -138,7 +138,7 @@ import { handleRulesRoutes } from "./api/rules.js";
 import { handleAboutRoutes } from "./api/about.js";
 import { handleLegalRoutes } from "./api/legal.js";
 import { LIVE_PATH, openLiveConnection, pokeAfterWrite } from "./api/live/live.js";
-import { handlePlain, isPlain } from "./api/plain/index.js";
+import { handlePlain, isPlain, throughPlainDoor, withPlainWayIn } from "./api/plain/index.js";
 import { runScheduledJobs } from "./api/scheduled.js";
 import { handleAvatarRoutes } from "./api/avatars.js";
 import { handleNotificationsRoutes } from "./api/notifications.js";
@@ -229,13 +229,13 @@ async function serveStatic(request, env, ctx) {
   }
 }
 
-async function answerApiRequest(request, env, ctx, path) {
+async function answerApiRequest(request, env, ctx, path, isChecked) {
   try {
     const closed = await maintenanceRefusal(request, env, path);
     if (closed) return negotiateApiError(request, closed);
     // The key's own two addresses check it themselves, after their module's switch.
     if (!path.startsWith("/api/key/")) await assertKeyLetIn(request, env);
-    const gated = await anubisCheck(request, env, isSignedIn);
+    const gated = isChecked ? null : await anubisCheck(request, env, isSignedIn);
     if (gated) return negotiateApiError(request, gated);
     await requireLoginForApi(request, env, path);
     if (path === LIVE_PATH) return await openLiveConnection(request, env);
@@ -274,9 +274,9 @@ async function adminHandoff(request, env, url) {
 }
 
 /** The pages without scripts. What they ask the API for comes back in through the front door. */
-async function plainPages(request, env, ctx, url) {
+async function plainPages(request, env, ctx, url, isChecked) {
   const ask = async (read) => {
-    const reply = await answerRequest(read, env, ctx);
+    const reply = await answerRequest(read, env, ctx, isChecked);
     pokeAfterWrite(read, reply, env, ctx);
     return reply;
   };
@@ -287,7 +287,8 @@ async function plainPages(request, env, ctx, url) {
   }
 }
 
-async function answerRequest(request, env, ctx) {
+// isChecked: a plain page asks, and its visitor is past the bot check already. Never true for a request from outside.
+async function answerRequest(request, env, ctx, isChecked = false) {
   const url = new URL(request.url);
   const canonical = configuredOrigin(env?.SITE_ORIGIN);
   if (canonical && url.hostname.endsWith(".workers.dev") && url.origin !== canonical) {
@@ -299,7 +300,7 @@ async function answerRequest(request, env, ctx) {
   if (locked) return locked;
   const otherHost = adminHostRouting(request, env, url);
   if (otherHost) return otherHost;
-  if (url.pathname.startsWith("/api/")) return answerApiRequest(request, env, ctx, url.pathname);
+  if (url.pathname.startsWith("/api/")) return answerApiRequest(request, env, ctx, url.pathname, isChecked);
   const library = await handleCdnCopy(request, env, url);
   if (library) return library;
   const closed = await maintenanceRefusal(request, env, url.pathname);
@@ -308,12 +309,12 @@ async function answerRequest(request, env, ctx) {
   const document = await answerAgents(request, env, ctx, url);
   if (document) return document;
   const anubisPage = await anubisProxy(request, env);
-  if (anubisPage) return withChallengeLinks(anubisPage, url.pathname);
-  const isForm = isPlain(url.pathname) && request.method === "POST";
-  // A plain form is checked with the API request it turns into, like the app's own.
-  const gated = isForm ? null : await anubisCheck(request, env);
+  if (anubisPage) return withChallengeLinks(await withPlainWayIn(anubisPage, env, url), url.pathname);
+  if (isPlain(url.pathname)) {
+    return throughPlainDoor({ request, env, ctx, url }, () => anubisCheck(request, env), (pageEnv, passed) => plainPages(request, pageEnv, ctx, url, passed));
+  }
+  const gated = await anubisCheck(request, env);
   if (gated) return gated;
-  if (isPlain(url.pathname)) return plainPages(request, env, ctx, url);
   return (await adminHandoff(request, env, url)) ?? (await polytoriaSandbox(request, env, url)) ?? serveStatic(request, env, ctx);
 }
 
