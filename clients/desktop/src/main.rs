@@ -29,6 +29,8 @@
 mod emoji;
 mod motion;
 mod screens;
+#[cfg(feature = "phone-test")]
+mod sizes;
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -64,13 +66,18 @@ use wempos_forum_core::picture::{self, MOST_BYTES};
 use wempos_forum_core::session::{BrowserTry, ForumClient};
 use wempos_forum_core::{Ask, ForumError, Frame, Kept, Room, Step, Timestamp};
 
-/// The phone's screens in a window of their own (`--features phone`): an app beside
-/// the desktop one, with its own settings and its own sign-in.
-const PHONE: bool = cfg!(feature = "phone");
-const APP_ID: &str = if PHONE {
-    "com.wempos-forum.phone"
+/// An app of its own to try the phone's and the tablet's screens on a computer
+/// (`--features phone-test`), with its own settings and its own sign-in.
+const PHONE_TEST: bool = cfg!(feature = "phone-test");
+const APP_ID: &str = if PHONE_TEST {
+    "com.wempos-forum.phone-test"
 } else {
     "com.wempos-forum.desktop"
+};
+const NAME: &str = if PHONE_TEST {
+    "Phone and Tablet Test"
+} else {
+    "Wempo's Forum"
 };
 /// For the member's list of signed-in apps. Not the computer's own name: people
 /// put their real one in there.
@@ -104,8 +111,16 @@ const MONO: &str = if cfg!(target_os = "macos") {
     "DejaVu Sans Mono"
 };
 /// As far as the edge a window opens and stops, at least.
-const SMALLEST: (f32, f32) = (360., 480.);
-const USUAL: (f32, f32) = if PHONE { (412., 860.) } else { (1320., 840.) };
+const SMALLEST: (f32, f32) = if PHONE_TEST {
+    (320., 320.)
+} else {
+    (360., 480.)
+};
+const USUAL: (f32, f32) = if PHONE_TEST {
+    (412., 892.)
+} else {
+    (1320., 840.)
+};
 const FRAMES: u8 = 4;
 /// More than fit in a post, so the app can say which ones it left out.
 const MOST_FILES: usize = 10;
@@ -174,12 +189,12 @@ fn faces() -> Vec<Face> {
     .collect()
 }
 
-/// The name a forum's session has in the computer's password store. The phone app
-/// has its own: signing out of one app would leave the other with a dead one.
+/// The name a forum's session has in the computer's password store. The test
+/// app has its own: signing out of one app would leave the other with a dead one.
 fn key_name(client: &ForumClient) -> String {
     let origin = client.origin().as_str();
-    if PHONE {
-        format!("{origin}#phone")
+    if PHONE_TEST {
+        format!("{origin}#phone-test")
     } else {
         origin.to_owned()
     }
@@ -833,11 +848,7 @@ impl Forum {
         wempos_forum_core::Window {
             now: Timestamp::now(),
             dark: self.dark(window),
-            room: if PHONE {
-                Room::Phone
-            } else {
-                Room::of(window.viewport_size().width.into())
-            },
+            room: Room::of(window.viewport_size().width.into()),
             shares: false,
         }
     }
@@ -884,8 +895,16 @@ impl Render for Forum {
             .as_ref()
             .is_some_and(|drawn| drawn.dark == dark && drawn.room == look.room);
         if !fresh {
-            window.set_window_title(&self.app.title());
-            let view = self.app.view(&look);
+            if PHONE_TEST {
+                window.set_window_title(&format!("{} (phone and tablet test)", self.app.title()));
+            } else {
+                window.set_window_title(&self.app.title());
+            }
+            let mut view = self.app.view(&look);
+            if PHONE_TEST {
+                // What the phone's own app says too: fingers, not keys.
+                view["touch"] = true.into();
+            }
             if self.looks.0 != view["look"] {
                 let wanted = view["look"].clone();
                 // The desktops have no one way to say that somebody needs more contrast.
@@ -963,6 +982,8 @@ impl Render for Forum {
                 if held.secondary(cx) {
                     match key.key.as_str() {
                         "q" => cx.quit(),
+                        #[cfg(feature = "phone-test")]
+                        size if sizes::pick(size, window, cx) => {}
                         "w" if !this.app.is_reading() => window.remove_window(),
                         name => {
                             let with = [Some(name.into()), typing].into_iter().flatten();
@@ -1085,16 +1106,6 @@ fn first_place(frame: Option<Frame>, cx: &App) -> WindowBounds {
     }
 }
 
-gpui::actions!(forum, [Quit]);
-
-/// A Mac app has no Command-Q of its own: it comes from the menu at the top.
-fn mac_menu(cx: &mut App) {
-    cx.on_action(|_: &Quit, cx| cx.quit());
-    cx.bind_keys([gpui::KeyBinding::new("cmd-q", Quit, None)]);
-    let quit = gpui::MenuItem::action("Quit Wempo's Forum", Quit);
-    cx.set_menus([gpui::Menu::new("Wempo's Forum").items([quit])]);
-}
-
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let forum = std::env::var("WEMPO_FORUM").unwrap_or_else(|_| read_kept().origin().into());
     let client = ForumClient::new(&forum)?;
@@ -1104,9 +1115,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let network = Runtime::new()?;
     gpui_platform::application().run(move |cx: &mut App| {
         wempiler_gpui::init(cx);
-        if cfg!(target_os = "macos") {
-            mac_menu(cx);
-        }
+        #[cfg(feature = "phone-test")]
+        sizes::menu(cx);
         cx.set_reduce_motion(motion::less());
         let mut fonts = FONTS.map(Into::into).to_vec();
         #[cfg(target_os = "linux")]
@@ -1118,7 +1128,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             window_bounds: Some(first_place(read_kept().frame, cx)),
             window_min_size: Some(size(px(SMALLEST.0), px(SMALLEST.1))),
             titlebar: Some(gpui::TitlebarOptions {
-                title: Some("Wempo's Forum".into()),
+                title: Some(NAME.into()),
                 ..Default::default()
             }),
             app_id: Some(APP_ID.to_owned()),

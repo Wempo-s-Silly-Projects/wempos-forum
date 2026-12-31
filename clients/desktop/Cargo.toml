@@ -6,8 +6,8 @@ version = "0.1.0"
 edition.workspace = true
 
 [features]
-# The phone's screens in a window, as an app of its own.
-phone = []
+# An app of its own to try the phone's and the tablet's screens on a computer.
+phone-test = []
 
 [dependencies]
 arboard = { version = "3.6", default-features = false, features = ["wayland-data-control"] }

@@ -328,11 +328,13 @@ In order of build:
 | Windows | .exe (NSIS) |
 | Linux | .AppImage + .deb + .rpm |
 
-**The phone app on a Mac.** `clients/desktop/mac-app.sh` builds "Wempo's Forum
-Mobile.app": the desktop app with the cargo feature `phone`, so it always draws
-the phone's screens and opens as tall and narrow as one. It's an app of its own
-(`com.wempos-forum.phone`) with its own settings and sign-in, beside the desktop
-app. It needs a Mac; the "Mac app" workflow does it on GitHub's and keeps the
+**Trying the phone and the tablet on a Mac.** `clients/desktop/mac-app.sh`
+builds "Phone and Tablet Test.app". It's for testing only and doesn't replace the
+desktop app: the same code with the cargo feature `phone-test`, in the sizes of a
+phone and a tablet, upright and sideways (the Size menu, or Command 1 to 4). It
+has its own id (`com.wempos-forum.phone-test`), settings and sign-in. What needs
+a real phone isn't in it: the keyboard, sharing, the camera, swiping with a
+finger. It needs a Mac; the "Mac app" workflow does it on GitHub's and keeps the
 zip with the run. The app has no Apple certificate. A Mac that downloads it says
 it couldn't check it for malware, with only "Done" and "Move to Trash". To open
 it anyway: press Done, go to System Settings > Privacy & Security, scroll down

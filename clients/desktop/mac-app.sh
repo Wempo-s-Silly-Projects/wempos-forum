@@ -2,9 +2,10 @@
 # SPDX-FileCopyrightText: 2026 ItsWempo
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# The phone app as a Mac app: bash clients/desktop/mac-app.sh [folder]
-# Needs a Mac with Rust and Xcode's command line tools. It makes "Wempo's Forum
-# Mobile.app" and a zip of it, for the kind of Mac it runs on. There's no Apple
+# A Mac app to try the phone's and the tablet's screens, not the desktop app:
+# bash clients/desktop/mac-app.sh [folder]
+# Needs a Mac with Rust and Xcode's command line tools. It makes "Phone and Tablet
+# Test.app" and a zip of it, for the kind of Mac it runs on. There's no Apple
 # certificate behind it, so a Mac that downloads it asks before the first start
 # (docs/native-clients.md, "Packaging").
 set -euo pipefail
@@ -14,7 +15,7 @@ if [[ "$(uname)" != Darwin ]]; then
   exit 1
 fi
 
-name="Wempo's Forum Mobile"
+name="Phone and Tablet Test"
 desktop="$(cd "$(dirname "$0")" && pwd)"
 out="${1:-$desktop/../target/mac}"
 mkdir -p "$out"
@@ -25,14 +26,14 @@ trap 'rm -rf "$scratch"' EXIT
 
 export MACOSX_DEPLOYMENT_TARGET=12.0
 cd "$desktop/.."
-cargo build --release --locked -p wempos-forum-desktop --features phone
+cargo build --release --locked -p wempos-forum-desktop --features phone-test
 version="$(cargo pkgid -p wempos-forum-desktop | sed 's/.*[#@]//')"
 built="${CARGO_TARGET_DIR:-target}/release/wempos-forum-desktop"
 
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$scratch/forum.iconset"
-cp "$built" "$app/Contents/MacOS/wempos-forum-mobile"
-strip -x "$app/Contents/MacOS/wempos-forum-mobile"
+cp "$built" "$app/Contents/MacOS/phone-and-tablet-test"
+strip -x "$app/Contents/MacOS/phone-and-tablet-test"
 
 # The website's own icon, in the sizes a Mac asks for.
 for size in 16 32 128 256; do
@@ -52,8 +53,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <dict>
   <key>CFBundleName</key><string>$name</string>
   <key>CFBundleDisplayName</key><string>$name</string>
-  <key>CFBundleIdentifier</key><string>com.wempos-forum.phone</string>
-  <key>CFBundleExecutable</key><string>wempos-forum-mobile</string>
+  <key>CFBundleIdentifier</key><string>com.wempos-forum.phone-test</string>
+  <key>CFBundleExecutable</key><string>phone-and-tablet-test</string>
   <key>CFBundleIconFile</key><string>forum</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$version</string>
@@ -70,7 +71,7 @@ plutil -lint "$app/Contents/Info.plist"
 codesign --force --sign - "$app"
 codesign --verify --strict --verbose=2 "$app"
 
-zip="$out/wempos-forum-mobile-mac-$(uname -m).zip"
+zip="$out/phone-and-tablet-test-mac-$(uname -m).zip"
 rm -f "$zip"
 ditto -c -k --keepParent "$app" "$zip"
 echo "made $app"

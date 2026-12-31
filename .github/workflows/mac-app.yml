@@ -1,6 +1,7 @@
 name: Mac app
 
-# Builds the phone app as a Mac app (clients/desktop/mac-app.sh), opens it once
+# Builds the Mac app for trying the phone's and the tablet's screens
+# (clients/desktop/mac-app.sh), opens it once
 # and keeps the zip with the run. Nothing is published. By hand, and on a pull
 # request that changes how it's put together.
 on:
@@ -33,7 +34,7 @@ jobs:
         env:
           WEMPO_FORUM: http://127.0.0.1:9
         run: |
-          "$RUNNER_TEMP/mac/Wempo's Forum Mobile.app/Contents/MacOS/wempos-forum-mobile" > "$RUNNER_TEMP/mac/app.log" 2>&1 &
+          "$RUNNER_TEMP/mac/Phone and Tablet Test.app/Contents/MacOS/phone-and-tablet-test" > "$RUNNER_TEMP/mac/app.log" 2>&1 &
           app=$!
           sleep 20
           screencapture -x "$RUNNER_TEMP/mac/screen.png" || echo "no picture of the screen here"
