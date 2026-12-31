@@ -350,7 +350,8 @@ export async function costOfMaking(file, workDir, most) {
     // The longest thread is the worst page there is.
     const { id } = await forum.env.FORUM_DB.prepare("SELECT parent_id AS id FROM posts WHERE parent_id IS NOT NULL GROUP BY parent_id ORDER BY COUNT(*) DESC LIMIT 1").first();
     forum.spent();
-    add("longest thread", [await make(`/posts/${id}`, buildReady)]);
+    const whole = (address, ...how) => buildWhole(address, { page: () => buildReady(address, ...how), further: (some) => buildFurther(some, ...how) });
+    add("longest thread", [await make(`/posts/${id}`, whole)]);
     const shown = [];
     for (const address of [...pictures].slice(0, most)) shown.push(await make(address, buildPicture));
     add("picture", shown);

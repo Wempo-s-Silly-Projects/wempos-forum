@@ -451,8 +451,8 @@ function holes(known, { withFile, noFile }) {
     list("/tag/<no tag>", (n) => `/tag/nothing-${n}`, ENDLESS),
     list("/api/avatars/<member without a picture, or none>", (n) => `/api/avatars/${at(bare)(n)}`, ENDLESS, /^\/api\/avatars\//),
     list("/api/attachments/<none, or on no page>", (n) => `/api/attachments/00000000-0000-4000-9000-${String(n).padStart(12, "0")}`, ENDLESS, /^\/api\/attachments\//),
-    list("/api/emoji/i/<id> (has a file, but no route leads to it)", (n) => `/api/emoji/i/${1 + n}`, 1, /^\/api\/emoji\/i\//),
-    list("/api/gifs/<id> (gets a file, but no route leads to it)", (n) => `/api/gifs/g${n}`, 1, /^\/api\/gifs\//),
+    list("/api/emoji/i/<none, or on no page>", (n) => `/api/emoji/i/none${n}`, ENDLESS, /^\/api\/emoji\/i\//),
+    list("/api/gifs/<none, or on no page>", (n) => `/api/gifs/g${n}`, ENDLESS, /^\/api\/gifs\//),
     list("/api/posts?<anything>", (n) => `/api/posts?board=general&n=${n}`, ENDLESS, /^\/api\/posts(?:\?|$)/),
     list("/api/posts/<id>, .../replies, .../tags", (n) => `/api/posts/${at(replies)(n)}/replies`, ENDLESS, /^\/api\/posts\//),
     list("/api/session", () => "/api/session", 1, /^\/api\/session/),
@@ -550,7 +550,7 @@ const afterAReply = ({ costs }) => Math.round(["home", "board", "thread"].reduce
 /** How many pages go when something of one member or thread changes. */
 function dropsOf(files, { members, threads }) {
   const pages = new Map();
-  for (const { page, mentions } of files.values()) for (const mention of mentions) (pages.get(mention) ?? pages.set(mention, new Set()).get(mention)).add(page);
+  for (const { page, mentions = [] } of files.values()) for (const mention of mentions) (pages.get(mention) ?? pages.set(mention, new Set()).get(mention)).add(page);
   const all = new Set([...files.values()].map(({ page }) => page)).size;
   const sizes = (keys) => {
     const found = keys.map((list) => new Set(list.flatMap((mention) => [...pages.get(mention) ?? []])).size).sort((a, b) => a - b);
@@ -585,7 +585,7 @@ function makerReport(made, known, measured, larger) {
     objectRequests: { now: doRequests(sumOf(now)), grown: doRequests(sumOf(grown)) },
     objectRowsWritten: { now: made.objectRows.written, grownAbout: Math.round(objectRowsAPage * sumOf(grown)) },
     rowsReadAfterOneNewReply: { now: afterAReply(measured), ...(larger ? { grownMeasured: afterAReply(larger) } : {}) },
-    threadsTooLongToMake: { queriesInOneRun: MOST_QUERIES, threads: without.length, of: threads, fewestReplies: without.length ? Math.min(...without) : null, mostRepliesWithAFile: Math.max(...withFile), queriesForTheLongest: measured.costs["longest thread"].queries },
+    threadsTooLongToMake: { queriesInOneRun: MOST_QUERIES, threads: without.length, of: threads, fewestReplies: without.length ? Math.min(...without) : null, mostRepliesWithAFile: Math.max(...withFile), queriesForAllOfTheLongest: measured.costs["longest thread"].queries },
   };
 }
 
