@@ -97,9 +97,10 @@ class ForumOnAForum {
       screen.waitUntil(PATIENCE_MS) { screen.onAllNodes(hasSetTextAction() and hasContentDescription("password")).fetchSemanticsNodes().isEmpty() }
       picture("3-member")
       screen.onAllNodesWithText("plants?").onFirst().performScrollTo().performClick()
-      screen.waitUntil(PATIENCE_MS) { screen.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size == 1 }
+      // A post with a few replies has a box to look through them as well; the one to write in comes last.
+      screen.waitUntil(PATIENCE_MS) { screen.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
       picture("4-post")
-      screen.onNode(hasSetTextAction()).performScrollTo().performTextInput(said)
+      screen.onAllNodes(hasSetTextAction()).onLast().performScrollTo().performTextInput(said)
       picture("5-reply")
       screen.onAllNodesWithText("reply").onLast().performScrollTo().performClick()
       waitFor("reply posted")
