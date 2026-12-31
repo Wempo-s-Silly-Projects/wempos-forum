@@ -2607,6 +2607,8 @@
   "import.lost.files": "Һүрәт булмаған файлдар",
   "import.lost.extras": "Стикерҙар, үҙенсәлекле эмодзи, һылтанма алдан ҡарауҙары һәм һорау алыуҙар",
   "import.lost.system": "Система хәбәрҙәре һәм буш хәбәрҙәр",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "Баш тартҡан кешеләрҙең яҙмалары",
   "import.lost.places": "Ябыҡ каналдар һәм тауыш каналдары",
   "import.lost.other": "Башҡа нәмәләр",

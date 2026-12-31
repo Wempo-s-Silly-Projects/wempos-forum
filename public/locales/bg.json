@@ -2607,6 +2607,8 @@
   "import.lost.files": "файлове, които не са снимки",
   "import.lost.extras": "стикери, собствени емоджита, прегледи на линкове и анкети",
   "import.lost.system": "системни и празни съобщения",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "публикации от хора, които отказаха",
   "import.lost.places": "лични канали и гласови канали",
   "import.lost.other": "други неща",

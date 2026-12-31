@@ -2607,6 +2607,8 @@
   "import.lost.files": "ပုံမဟုတ်တဲ့ ဖိုင်တွေ",
   "import.lost.extras": "စတစ်ကာ၊ စိတ်ကြိုက်အီမိုဂျီ၊ လင့်ခ်အစမ်းကြည့်ရှုမှုနဲ့ စစ်တမ်းတွေ",
   "import.lost.system": "စနစ်မက်ဆေ့ချ်တွေနဲ့ အလွတ်မက်ဆေ့ချ်တွေ",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "ငြင်းထားတဲ့သူတွေရဲ့ ပို့စ်တွေ",
   "import.lost.places": "သီးသန့်ချန်နယ်တွေနဲ့ အသံချန်နယ်တွေ",
   "import.lost.other": "တခြားအရာတွေ",

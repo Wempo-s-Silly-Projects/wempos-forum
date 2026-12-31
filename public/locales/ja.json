@@ -2607,6 +2607,8 @@
   "import.lost.files": "画像以外のファイル",
   "import.lost.extras": "スタンプ、カスタム絵文字、リンクプレビュー、アンケート",
   "import.lost.system": "システムメッセージと空のメッセージ",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "断った人の投稿",
   "import.lost.places": "非公開チャンネルとボイスチャンネル",
   "import.lost.other": "その他",

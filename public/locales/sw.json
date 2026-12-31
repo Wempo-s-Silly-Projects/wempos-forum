@@ -2607,6 +2607,8 @@
   "import.lost.files": "faili ambazo si picha",
   "import.lost.extras": "vibandiko, emoji maalum, muhtasari wa viungo na kura za maoni",
   "import.lost.system": "jumbe za mfumo na jumbe tupu",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "machapisho ya watu waliokataa",
   "import.lost.places": "vituo vya faragha na vituo vya sauti",
   "import.lost.other": "vitu vingine",

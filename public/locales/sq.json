@@ -2607,6 +2607,8 @@
   "import.lost.files": "skedarë që nuk janë imazhe",
   "import.lost.extras": "ngjitëse, emoji të personalizuara, parapamje lidhjesh dhe sondazhe",
   "import.lost.system": "mesazhe të sistemit dhe mesazhe bosh",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "postime nga njerëz që thanë jo",
   "import.lost.places": "kanale private dhe kanale zanore",
   "import.lost.other": "gjëra të tjera",

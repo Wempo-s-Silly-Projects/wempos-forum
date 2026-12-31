@@ -2607,6 +2607,8 @@
   "import.lost.files": "fail yang bukan gambar",
   "import.lost.extras": "pelekat, emoji tersuai, pratonton pautan dan undian",
   "import.lost.system": "mesej sistem dan mesej kosong",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "siaran daripada orang yang kata tidak",
   "import.lost.places": "saluran peribadi dan saluran suara",
   "import.lost.other": "perkara lain",

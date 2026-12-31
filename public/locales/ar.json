@@ -2719,6 +2719,8 @@
   "import.lost.files": "ملفات ليست صورًا",
   "import.lost.extras": "ملصقات وإيموجي مخصصة ومعاينات روابط واستطلاعات",
   "import.lost.system": "رسائل النظام والرسائل الفارغة",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "منشورات من رفضوا",
   "import.lost.places": "القنوات الخاصة والقنوات الصوتية",
   "import.lost.other": "أشياء أخرى",

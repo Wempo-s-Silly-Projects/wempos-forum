@@ -27,9 +27,8 @@ import { el } from "../core/dom.js";
 import { t } from "../core/i18n.js";
 import { claimSection } from "./import-claim.js";
 import { packedForum, reportParts, takeOut } from "./import-packed.js";
-import { importSetup, tokenField } from "./import-setup.js";
+import { importSetup, setupFor, tokenField } from "./import-setup.js";
 import { BACKUPS } from "../import-readers/sources.js";
-import { uploadSetup } from "./import-upload.js";
 import { button, count, errorText, labelled, muted, statusLine } from "./parts.js";
 
 const BASE = "/api/admin/import";
@@ -116,7 +115,7 @@ function importPage(first) {
       await takeOut(filling.id).catch((error) => { status.textContent = errorText(error, "import.error.generic"); });
       await refreshAll();
     }, "button-link");
-    return el("div", {}, el("h3", { text: filling.name }), notice(t("import.packed.unfinished")), uploadSetup(filling.source, refreshAll, filling), cancel);
+    return el("div", {}, el("h3", { text: filling.name }), notice(t("import.packed.unfinished")), setupFor(filling.source, refreshAll, filling), cancel);
   };
   const showSetup = () => {
     settingUp = true;

@@ -2607,6 +2607,8 @@
   "import.lost.files": "不是图片的文件",
   "import.lost.extras": "贴纸、自定义表情、链接预览和投票",
   "import.lost.system": "系统消息和空消息",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "拒绝的人发的帖子",
   "import.lost.places": "私密频道和语音频道",
   "import.lost.other": "其他内容",

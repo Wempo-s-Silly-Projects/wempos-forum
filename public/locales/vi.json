@@ -2607,6 +2607,8 @@
   "import.lost.files": "tệp không phải ảnh",
   "import.lost.extras": "nhãn dán, emoji tùy chỉnh, bản xem trước liên kết và bình chọn",
   "import.lost.system": "tin nhắn hệ thống và tin nhắn trống",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "bài viết của những người đã từ chối",
   "import.lost.places": "kênh riêng tư và kênh thoại",
   "import.lost.other": "những thứ khác",

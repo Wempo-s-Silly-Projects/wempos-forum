@@ -2607,6 +2607,8 @@
   "import.lost.files": "fitxers que no són imatges",
   "import.lost.extras": "adhesius, emojis personalitzats, previsualitzacions d'enllaços i enquestes",
   "import.lost.system": "missatges del sistema i missatges buits",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "publicacions de gent que ha dit que no",
   "import.lost.places": "canals privats i canals de veu",
   "import.lost.other": "altres coses",

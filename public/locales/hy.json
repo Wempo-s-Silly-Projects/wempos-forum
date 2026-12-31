@@ -2607,6 +2607,8 @@
   "import.lost.files": "ֆայլեր, որոնք նկար չեն",
   "import.lost.extras": "սթիքերներ, հատուկ էմոջիներ, հղումների նախադիտումներ և հարցումներ",
   "import.lost.system": "համակարգային և դատարկ հաղորդագրություններ",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "«ոչ» ասած մարդկանց գրառումներ",
   "import.lost.places": "փակ ալիքներ և ձայնային ալիքներ",
   "import.lost.other": "այլ բաներ",

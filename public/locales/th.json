@@ -2607,6 +2607,8 @@
   "import.lost.files": "ไฟล์ที่ไม่ใช่รูปภาพ",
   "import.lost.extras": "สติกเกอร์ อีโมจิที่สร้างเอง ตัวอย่างลิงก์ และโพล",
   "import.lost.system": "ข้อความระบบและข้อความว่าง",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "โพสต์ของคนที่ปฏิเสธ",
   "import.lost.places": "ช่องส่วนตัวและช่องเสียง",
   "import.lost.other": "อย่างอื่น",

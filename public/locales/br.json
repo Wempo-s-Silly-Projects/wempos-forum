@@ -2607,6 +2607,8 @@
   "import.lost.files": "restroù ha n'int ket skeudennoù",
   "import.lost.extras": "pegsunioù, emojioù personelaet, rakweloù liammoù ha sontadegoù",
   "import.lost.system": "kemennadennoù ar reizhiad ha kemennadennoù goullo",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "kemennadennoù an dud o deus lavaret nann",
   "import.lost.places": "kanolioù prevez ha kanolioù mouezh",
   "import.lost.other": "traoù all",

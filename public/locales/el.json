@@ -2607,6 +2607,8 @@
   "import.lost.files": "αρχεία που δεν είναι εικόνες",
   "import.lost.extras": "αυτοκόλλητα, προσαρμοσμένα emoji, προεπισκοπήσεις συνδέσμων και δημοσκοπήσεις",
   "import.lost.system": "μηνύματα συστήματος και κενά μηνύματα",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "αναρτήσεις όσων είπαν όχι",
   "import.lost.places": "ιδιωτικά κανάλια και κανάλια φωνής",
   "import.lost.other": "άλλα",

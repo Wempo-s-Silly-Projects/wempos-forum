@@ -2607,6 +2607,8 @@
   "import.lost.files": "schedarii chì ùn sò micca fiure",
   "import.lost.extras": "autocullanti, emoji persunalizati, anteprime di ligami è scandagli",
   "import.lost.system": "messaghji di u sistema è messaghji vioti",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "messaghji di a ghjente chì hà dettu innò",
   "import.lost.places": "canali privati è canali vucali",
   "import.lost.other": "altre cose",

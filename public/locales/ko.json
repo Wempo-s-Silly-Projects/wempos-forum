@@ -2607,6 +2607,8 @@
   "import.lost.files": "사진이 아닌 파일",
   "import.lost.extras": "스티커, 커스텀 이모지, 링크 미리보기, 투표",
   "import.lost.system": "시스템 메시지와 빈 메시지",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "싫다고 한 사람들의 글",
   "import.lost.places": "비공개 채널과 음성 채널",
   "import.lost.other": "그 밖의 것",

@@ -2607,6 +2607,8 @@
   "import.lost.files": "tiedostot, jotka eivät ole kuvia",
   "import.lost.extras": "tarrat, omat emojit, linkkien esikatselut ja kyselyt",
   "import.lost.system": "järjestelmäviestit ja tyhjät viestit",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "kieltäytyneiden viestit",
   "import.lost.places": "yksityiset kanavat ja puhekanavat",
   "import.lost.other": "muut",

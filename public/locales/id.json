@@ -2607,6 +2607,8 @@
   "import.lost.files": "file yang bukan gambar",
   "import.lost.extras": "stiker, emoji khusus, pratinjau tautan, dan polling",
   "import.lost.system": "pesan sistem dan pesan kosong",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "postingan dari orang yang bilang tidak",
   "import.lost.places": "channel privat dan channel suara",
   "import.lost.other": "hal lainnya",

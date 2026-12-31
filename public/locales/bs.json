@@ -2635,6 +2635,8 @@
   "import.lost.files": "fajlovi koji nisu slike",
   "import.lost.extras": "naljepnice, vlastiti emojiji, pregledi linkova i ankete",
   "import.lost.system": "sistemske i prazne poruke",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "objave ljudi koji su rekli ne",
   "import.lost.places": "privatni kanali i glasovni kanali",
   "import.lost.other": "ostalo",

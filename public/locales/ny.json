@@ -2607,6 +2607,8 @@
   "import.lost.files": "mafayilo omwe si zithunzi",
   "import.lost.extras": "stickers, custom emoji, link previews and polls",
   "import.lost.system": "mauthenga a makina ndi mauthenga opanda kanthu",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "mapositi a anthu amene anakana",
   "import.lost.places": "matchanelo achinsinsi ndi matchanelo a mawu",
   "import.lost.other": "zinthu zina",

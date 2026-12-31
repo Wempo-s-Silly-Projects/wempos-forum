@@ -2663,6 +2663,8 @@
   "import.lost.files": "pliki, które nie są obrazkami",
   "import.lost.extras": "naklejki, własne emoji, podglądy linków i ankiety",
   "import.lost.system": "wiadomości systemowe i puste",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "posty osób, które odmówiły",
   "import.lost.places": "kanały prywatne i głosowe",
   "import.lost.other": "inne rzeczy",

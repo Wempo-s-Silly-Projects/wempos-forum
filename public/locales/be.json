@@ -2663,6 +2663,8 @@
   "import.lost.files": "файлы, якія не з'яўляюцца выявамі",
   "import.lost.extras": "стыкеры, уласныя эмодзі, перадпрагляды спасылак і апытанні",
   "import.lost.system": "сістэмныя і пустыя паведамленні",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "допісы тых, хто адмовіўся",
   "import.lost.places": "прыватныя і галасавыя каналы",
   "import.lost.other": "іншае",

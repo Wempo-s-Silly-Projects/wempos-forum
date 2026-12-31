@@ -2607,6 +2607,8 @@
   "import.lost.files": "filer som ikke er bilder",
   "import.lost.extras": "klistremerker, egne emojier, lenkeforhåndsvisninger og avstemninger",
   "import.lost.system": "systemmeldinger og tomme meldinger",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "innlegg fra folk som har sagt nei",
   "import.lost.places": "private kanaler og talekanaler",
   "import.lost.other": "andre ting",

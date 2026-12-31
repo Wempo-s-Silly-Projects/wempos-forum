@@ -2607,6 +2607,8 @@
   "import.lost.files": "படங்கள் அல்லாத கோப்புகள்",
   "import.lost.extras": "ஸ்டிக்கர்கள், தனிப்பயன் எமோஜி, இணைப்பு முன்னோட்டங்கள், வாக்கெடுப்புகள்",
   "import.lost.system": "சிஸ்டம் செய்திகளும் வெற்றுச் செய்திகளும்",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "வேண்டாம் என்று சொன்னவர்களின் இடுகைகள்",
   "import.lost.places": "தனிப்பட்ட சேனல்களும் குரல் சேனல்களும்",
   "import.lost.other": "மற்றவை",

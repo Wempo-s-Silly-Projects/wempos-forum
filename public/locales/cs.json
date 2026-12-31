@@ -2663,6 +2663,8 @@
   "import.lost.files": "soubory, které nejsou obrázky",
   "import.lost.extras": "samolepky, vlastní emoji, náhledy odkazů a ankety",
   "import.lost.system": "systémové a prázdné zprávy",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "příspěvky lidí, kteří řekli ne",
   "import.lost.places": "soukromé a hlasové kanály",
   "import.lost.other": "další věci",

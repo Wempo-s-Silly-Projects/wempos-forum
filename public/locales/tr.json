@@ -2607,6 +2607,8 @@
   "import.lost.files": "resim olmayan dosyalar",
   "import.lost.extras": "çıkartmalar, özel emojiler, bağlantı önizlemeleri ve anketler",
   "import.lost.system": "sistem mesajları ve boş mesajlar",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "hayır diyenlerin gönderileri",
   "import.lost.places": "özel kanallar ve ses kanalları",
   "import.lost.other": "diğer şeyler",

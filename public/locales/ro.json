@@ -2634,6 +2634,8 @@
   "import.lost.files": "fișiere care nu sunt imagini",
   "import.lost.extras": "stickere, emoji personalizate, previzualizări de linkuri și sondaje",
   "import.lost.system": "mesaje de sistem și mesaje goale",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "postări ale celor care au spus nu",
   "import.lost.places": "canale private și canale vocale",
   "import.lost.other": "alte lucruri",

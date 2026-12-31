@@ -2607,6 +2607,8 @@
   "import.lost.files": "Dateien, die keine Bilder sind",
   "import.lost.extras": "Sticker, eigene Emojis, Linkvorschauen und Umfragen",
   "import.lost.system": "Systemnachrichten und leere Nachrichten",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "Beiträge von Leuten, die Nein gesagt haben",
   "import.lost.places": "private Kanäle und Sprachkanäle",
   "import.lost.other": "Sonstiges",

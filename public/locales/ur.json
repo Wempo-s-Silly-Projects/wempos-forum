@@ -2607,6 +2607,8 @@
   "import.lost.files": "وہ فائلیں جو تصویریں نہیں ہیں",
   "import.lost.extras": "اسٹیکرز، کسٹم ایموجی، لنک کے پریویو اور رائے شماریاں",
   "import.lost.system": "سسٹم کے اور خالی پیغامات",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "نہ کہنے والوں کی پوسٹس",
   "import.lost.places": "نجی چینلز اور وائس چینلز",
   "import.lost.other": "دوسری چیزیں",

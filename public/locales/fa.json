@@ -2607,6 +2607,8 @@
   "import.lost.files": "فایل‌هایی که تصویر نیستند",
   "import.lost.extras": "استیکرها، ایموجی‌های سفارشی، پیش‌نمایش پیوندها و نظرسنجی‌ها",
   "import.lost.system": "پیام‌های سیستمی و خالی",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "پست‌های کسانی که نه گفتند",
   "import.lost.places": "کانال‌های خصوصی و کانال‌های صوتی",
   "import.lost.other": "چیزهای دیگر",

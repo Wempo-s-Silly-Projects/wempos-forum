@@ -2607,6 +2607,8 @@
   "import.lost.files": "যেসব ফাইল ছবি নয়",
   "import.lost.extras": "স্টিকার, কাস্টম ইমোজি, লিংক প্রিভিউ আর পোল",
   "import.lost.system": "সিস্টেম মেসেজ আর ফাঁকা মেসেজ",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "যারা না বলেছেন তাদের পোস্ট",
   "import.lost.places": "প্রাইভেট চ্যানেল আর ভয়েস চ্যানেল",
   "import.lost.other": "অন্যান্য জিনিস",

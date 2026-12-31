@@ -2607,6 +2607,8 @@
   "import.lost.files": "irudiak ez diren fitxategiak",
   "import.lost.extras": "eranskailuak, emoji pertsonalizatuak, esteken aurrebistak eta inkestak",
   "import.lost.system": "sistemaren mezuak eta mezu hutsak",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "ezetz esan dutenen bidalketak",
   "import.lost.places": "kanal pribatuak eta ahots-kanalak",
   "import.lost.other": "beste gauza batzuk",

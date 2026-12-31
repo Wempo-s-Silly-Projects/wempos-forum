@@ -2607,6 +2607,8 @@
   "import.lost.files": "קבצים שאינם תמונות",
   "import.lost.extras": "מדבקות, אימוג'י מותאמים אישית, תצוגות מקדימות של קישורים וסקרים",
   "import.lost.system": "הודעות מערכת והודעות ריקות",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "פוסטים של מי שאמרו לא",
   "import.lost.places": "ערוצים פרטיים וערוצים קוליים",
   "import.lost.other": "דברים אחרים",

@@ -2607,6 +2607,8 @@
   "import.lost.files": "mga file na hindi larawan",
   "import.lost.extras": "mga sticker, custom emoji, preview ng link at poll",
   "import.lost.system": "mga mensahe ng system at mga walang laman na mensahe",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "mga post ng mga taong tumanggi",
   "import.lost.places": "mga pribadong channel at voice channel",
   "import.lost.other": "iba pang bagay",

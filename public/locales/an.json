@@ -2607,6 +2607,8 @@
   "import.lost.files": "fichers que no son imáchens",
   "import.lost.extras": "adhesivos, emojis personalizaus, previsualizacions de vinclos y encuestas",
   "import.lost.system": "mensaches d'o sistema y vuedos",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "publicacions de chent que ha dito que no",
   "import.lost.places": "canals privaus y canals de voz",
   "import.lost.other": "atras cosas",

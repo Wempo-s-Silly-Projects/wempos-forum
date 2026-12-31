@@ -2607,6 +2607,8 @@
   "import.lost.files": "Ol fael we oli no pikja",
   "import.lost.extras": "Ol stika, spesel emoji, smol lukluk blong link mo pol",
   "import.lost.system": "Ol mesej blong sistem mo ol emti mesej",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "Ol pos blong ol man we oli talem no",
   "import.lost.places": "Ol praevet janel mo ol voes janel",
   "import.lost.other": "Ol narafala samting",

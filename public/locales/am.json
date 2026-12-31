@@ -2607,6 +2607,8 @@
   "import.lost.files": "ምስል ያልሆኑ ፋይሎች",
   "import.lost.extras": "ተለጣፊዎች፣ ብጁ ኢሞጂ፣ የአገናኝ ቅድመ እይታዎች እና የድምጽ መስጫዎች",
   "import.lost.system": "የሲስተም እና ባዶ መልዕክቶች",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "አይሆንም ያሉ ሰዎች ልጥፎች",
   "import.lost.places": "የግል ቻናሎች እና የድምጽ ቻናሎች",
   "import.lost.other": "ሌሎች ነገሮች",

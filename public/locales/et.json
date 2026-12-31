@@ -2607,6 +2607,8 @@
   "import.lost.files": "failid, mis pole pildid",
   "import.lost.extras": "kleepsud, kohandatud emojid, linkide eelvaated ja küsitlused",
   "import.lost.system": "süsteemisõnumid ja tühjad sõnumid",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "keeldunud inimeste postitused",
   "import.lost.places": "privaatsed kanalid ja häälkanalid",
   "import.lost.other": "muud asjad",

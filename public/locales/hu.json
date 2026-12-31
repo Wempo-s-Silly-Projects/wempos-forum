@@ -2607,6 +2607,8 @@
   "import.lost.files": "fájlok, amik nem képek",
   "import.lost.extras": "matricák, egyéni emojik, linkelőnézetek és szavazások",
   "import.lost.system": "rendszerüzenetek és üres üzenetek",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "azok bejegyzései, akik nemet mondtak",
   "import.lost.places": "privát csatornák és hangcsatornák",
   "import.lost.other": "egyéb dolgok",

@@ -2607,6 +2607,8 @@
   "import.lost.files": "dosieroj, kiuj ne estas bildoj",
   "import.lost.extras": "glumarkoj, propraj emoĝioj, antaŭrigardoj de ligiloj kaj balotoj",
   "import.lost.system": "sistemaj kaj malplenaj mesaĝoj",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "afiŝoj de homoj, kiuj diris ne",
   "import.lost.places": "privataj kanaloj kaj voĉkanaloj",
   "import.lost.other": "aliaj aferoj",

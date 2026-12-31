@@ -2607,6 +2607,8 @@
   "import.lost.files": "ছবি নোহোৱা ফাইল",
   "import.lost.extras": "ষ্টিকাৰ, কাষ্টম ইম'জি, লিংকৰ পূৰ্বদৰ্শন আৰু মতদান",
   "import.lost.system": "ছিষ্টেমৰ আৰু খালী বাৰ্তা",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "নাই বুলি কোৱা মানুহৰ পোষ্ট",
   "import.lost.places": "ব্যক্তিগত চেনেল আৰু ভইচ চেনেল",
   "import.lost.other": "আন বস্তু",

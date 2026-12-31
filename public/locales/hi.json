@@ -2607,6 +2607,8 @@
   "import.lost.files": "वे फ़ाइलें जो तस्वीरें नहीं हैं",
   "import.lost.extras": "स्टिकर, कस्टम इमोजी, लिंक प्रीव्यू और पोल",
   "import.lost.system": "सिस्टम के और खाली मैसेज",
+  "import.lost.neverSaved": "things nobody saved a copy of",
+  "import.lost.takenDown": "things that were taken down later",
   "import.lost.optedOut": "ना कहने वालों की पोस्ट",
   "import.lost.places": "प्राइवेट चैनल और वॉइस चैनल",
   "import.lost.other": "दूसरी चीज़ें",
