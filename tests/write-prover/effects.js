@@ -106,6 +106,7 @@ export const EFFECTS = Object.freeze({
   "PATCH /api/posts/:id": ["added lookout_queue", "added post_edits", "changed posts edited_at, body"],
   "PATCH /api/posts/:id | a wiki post": ["added lookout_queue", "added post_edits", "changed posts edited_at, body"],
   "DELETE /api/posts/:id": ["removed posts"],
+  "DELETE /api/posts/sent/:key": ["added post_archive", "removed posts"],
   "POST /api/posts/:id/replies": ["added notifications", "added posts", "added site_settings", "added thread_reply_tally", "added thread_reply_totals", "changed posts last_activity_at"],
   "POST /api/posts/:id/replies | the post is locked": ["added notifications", "added posts", "added site_settings", "added thread_reply_tally", "added thread_reply_totals", "changed posts last_activity_at"],
   "PUT /api/posts/:id/reaction": ["added reactions"],

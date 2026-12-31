@@ -46,12 +46,13 @@ function speedCell(metric, summary) {
     el("span", { class: "health-samples muted", text: t("desk.health.samples", { count: count(summary.count) }) }));
 }
 
-const speed = ({ retentionDays, rows }) => el("div", { class: "visits-panel health-panel" },
+const speed = ({ retentionDays, rows, waited }) => el("div", { class: "visits-panel health-panel" },
   muted(t("desk.health.privacyNote", { days: retentionDays ?? KEPT_DAYS })),
   list(rows).length ? table("visits-table health-table", t("admin.section.siteHealth"),
     ["page", "metric", "week", "month"].map((column) => t(`desk.health.${column}Column`)),
     rows.map(({ route, metric, week, month }) => el("tr", {}, el("th", { scope: "row", text: route }), el("td", { text: metric }), speedCell(metric, week), speedCell(metric, month))))
-    : empty("desk.health.empty"));
+    : empty("desk.health.empty"),
+  waited && el("p", { class: "visits-total", text: t("desk.health.waited", { sent: count(waited.sent), dropped: count(waited.dropped) }) }));
 
 const viewsOf = ({ views }) => Number(views) || 0;
 

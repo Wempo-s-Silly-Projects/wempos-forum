@@ -19,12 +19,19 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Changing a post that is already there:
-//   PATCH  /api/posts/:id                     { body }   the author, or anyone who may edit wikis
+//   PATCH  /api/posts/:id                     { body, base? }   the author, or anyone who may edit wikis
 //   GET    /api/posts/:id/edits               every earlier version, for whoever can read the post
 //   DELETE /api/posts/:id                     the author
+//   DELETE /api/posts/sent/:key               the author: whatever they sent with that Idempotency-Key
 //   PUT    /api/posts/:id/reaction            { value: "like" | "dislike" }
 //   DELETE /api/posts/:id/reaction
 //   POST   /api/posts/:id/suggestion-status   { status }  staff
+//
+// `base` says which text the change started from: { text: SHA-256 of it in hex,
+// at: its editedAt or null }. An edit that waited for a signal
+// (public/js/core/line.js) sends it, so a repeat isn't saved twice and newer
+// words are never overwritten: a 409 edit_conflict instead. The answer has the
+// `base` for the next change.
 //
 // Staff can't edit or delete someone's post here; hiding one is moderation.
 import { aiAfterEdit } from "./ai/after-write.js";
@@ -32,7 +39,8 @@ import { markDeletedPostsStatement } from "./core/archive.js";
 import { assertCanPublish, assertNotBanned, readSession, requireStaff, requireUser } from "./core/auth.js";
 import { viewerBlockFilterSql } from "./core/blocks.js";
 import { GENERAL_BOARD, SUGGESTIONS_BOARD } from "./core/boards.js";
-import { db, nowSeconds, rows, wroteRow } from "./core/db.js";
+import { sha256Hex } from "./core/crypto.js";
+import { db, nowSeconds, rows, scalar, wroteRow } from "./core/db.js";
 import { isEditWindowOpen, tooOldToEdit, tryQuietEdit } from "./core/edit-rules.js";
 import { hideRepliesUnderUnreadable } from "./core/holds.js";
 import { HttpError, fail, json, rateLimit, readJson, requireRowChanged } from "./core/http.js";
@@ -65,19 +73,32 @@ async function countWrite(request, env, user) {
 
 // ---- editing ----------------------------------------------------------------------
 
-/** Keeps the old version and stores the new one, in one step. False: the post is gone, or no longer a wiki. */
-async function saveEdit(env, editor, post, body, now, asWiki) {
+/** The text this change started from, or null when the sender didn't say. */
+function readBase(sent) {
+  if (sent === undefined || sent === null) return null;
+  const at = sent.at === null ? 0 : Date.parse(sent.at) / 1000;
+  if (!/^[0-9a-f]{64}$/.test(sent.text) || !Number.isFinite(at)) throw new HttpError(400, "invalid base for this edit.");
+  return { text: sent.text, at: Math.floor(at) };
+}
+
+/** Did an earlier try of this same change get through, even if somebody changed the post again since? */
+const isSavedAlready = async (env, post, body, base) => post.body === body || Boolean(await scalar(db(env).prepare(
+  "SELECT 1 FROM post_edits WHERE post_id = ? AND body = ? AND edited_at >= ? LIMIT 1",
+).bind(Number(post.id), body, base.at)));
+
+/** Keeps the old version and stores the new one, in one step. False: the post is gone, changed meanwhile, or no longer a wiki. */
+async function saveEdit(env, editor, post, body, now, { asWiki, onlyOver }) {
   const database = db(env);
-  const wiki = asWiki ? ` AND ${openWikiSql("posts")}` : "";
-  const binds = [Number(post.id), Number(post.author_id)];
+  const still = `${asWiki ? ` AND ${openWikiSql("posts")}` : ""}${onlyOver === null ? "" : " AND posts.body = ?"}`;
+  const binds = [Number(post.id), Number(post.author_id), ...(onlyOver === null ? [] : [onlyOver])];
   const [, saved] = await database.batch([
     // Each version is dated from when it became the current one.
     database.prepare(
       "INSERT INTO post_edits (post_id, editor_id, body, edited_at) SELECT posts.id, ?, posts.body, COALESCE(posts.edited_at, posts.created_at) " +
-        `FROM posts WHERE posts.id = ? AND posts.author_id = ?${wiki}`,
+        `FROM posts WHERE posts.id = ? AND posts.author_id = ?${still}`,
     ).bind(editor.id, ...binds),
     // An edit never moves the post up the feed.
-    database.prepare(`UPDATE posts SET body = ?, edited_at = ? WHERE id = ? AND author_id = ?${wiki}`).bind(body, now, ...binds),
+    database.prepare(`UPDATE posts SET body = ?, edited_at = ? WHERE id = ? AND author_id = ?${still}`).bind(body, now, ...binds),
   ]);
   return wroteRow(saved);
 }
@@ -92,17 +113,28 @@ async function edit(request, env, ctx, idText) {
   // An API key is for the member's own posts, as docs/api.md says.
   const asWiki = !carriesKey(request) && await canEditAsWiki(env, request, post, user);
   if (!isAuthor && !asWiki) fail(403, "only_author_edit");
+  const sent = await readJson(request, jsonBytesFor(user.role));
+  const base = readBase(sent.base);
+  const { body, flagged } = await readPostText(env, request, user, sent);
+  const answer = async (editedAt) => json({ id: postId, editedAt, ...(base && { base: { text: await sha256Hex(body), at: editedAt } }) });
+  if (base && await isSavedAlready(env, post, body, base)) return answer(toIso(post.edited_at));
   if (!asWiki && !(await isEditWindowOpen(env, request, post.created_at))) throw tooOldToEdit();
-  const { body, flagged } = await readPostText(env, request, user, await readJson(request, jsonBytesFor(user.role)));
+  if (base && base.text !== await sha256Hex(post.body)) fail(409, "edit_conflict");
   await assertNewUserLimits(env, request, user, { body });
   // Somebody else's edit always shows in the history.
   const quiet = isAuthor && await tryQuietEdit(env, request, post, body);
   const now = nowSeconds();
-  if (!quiet && !(await saveEdit(env, user, post, body, now, asWiki))) fail(404, "post_not_found");
+  if (!quiet && !(await saveEdit(env, user, post, body, now, { asWiki, onlyOver: base && post.body }))) {
+    if (!base) fail(404, "post_not_found");
+    // Another change was faster. When that was this one's own repeat, it's saved.
+    const newer = await findPost(env, user, idText);
+    if (!(await isSavedAlready(env, newer, body, base))) fail(409, "edit_conflict");
+    return answer(toIso(newer.edited_at));
+  }
   await reportWatchedWords(env, { postId, authorId: user.id, words: flagged });
   afterTextStored(env, request, ctx, { postId, body });
   aiAfterEdit(env, request, ctx, { id: postId, editorId: user.id });
-  return json({ id: postId, editedAt: toIso(quiet ? post.edited_at : now) });
+  return answer(toIso(quiet ? post.edited_at : now));
 }
 
 // A wiki has versions by several members, so each one is also hidden with its
@@ -168,13 +200,19 @@ export async function deleteOwnPost(env, user, idText) {
   return [postId, ...replies.map(({ id }) => Number(id))];
 }
 
-async function remove(request, env, ctx, idText) {
+async function removing(request, env, ctx, find) {
   const { user } = await requireUser(request, env);
   await assertNotBanned(env, user.id);
   await countWrite(request, env, user);
-  updateSearchIndex(env, request, ctx, await deleteOwnPost(env, user, idText));
+  updateSearchIndex(env, request, ctx, await deleteOwnPost(env, user, await find(user)));
   return json({ deleted: true });
 }
+
+const remove = (request, env, ctx, idText) => removing(request, env, ctx, () => idText);
+
+// Thrown away while nobody knew whether it had arrived. A 404 says it hadn't.
+const removeSent = (request, env, ctx, key) => removing(request, env, ctx, async (user) =>
+  await scalar(db(env).prepare("SELECT id FROM posts WHERE author_id = ? AND idempotency_key = ? LIMIT 1").bind(user.id, key), "id") ?? fail(404, "post_not_found"));
 
 // ---- likes and dislikes -------------------------------------------------------------
 
@@ -229,6 +267,8 @@ const ACTIONS = Object.freeze({
 const ONLY_THESE_METHODS = Object.freeze(["reaction", "suggestion-status"]);
 
 export function handlePostEditRoutes(request, env, url, path, method, ctx) {
+  const sent = method === "DELETE" && /^\/api\/posts\/sent\/([A-Za-z0-9_-]{16,128})$/.exec(path);
+  if (sent) return removeSent(request, env, ctx, sent[1]);
   const match = /^\/api\/posts\/([0-9]+)(?:\/(edits|reaction|suggestion-status))?$/.exec(path);
   if (!match) return null;
   const [, idText, what = ""] = match;

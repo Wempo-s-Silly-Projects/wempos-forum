@@ -167,6 +167,7 @@ export const RULES = Object.freeze({
   "PATCH /api/posts/:id": own(PUBLISHERS, "write post-write"),
   "PATCH /api/posts/:id | a wiki post": split(PUBLISHERS, PUBLISHERS_NOT_BLOCKED, "write post-write"),
   "DELETE /api/posts/:id": own(MEMBERS, "write post-write"),
+  "DELETE /api/posts/sent/:key": own(MEMBERS, "write post-write"),
   "POST /api/posts/:id/replies": split(PUBLISHERS, PUBLISHERS_NOT_BLOCKED, "write post-write"),
   // Only admins have the last word on a locked post.
   "POST /api/posts/:id/replies | the post is locked": can(STAFF, "write post-write"),

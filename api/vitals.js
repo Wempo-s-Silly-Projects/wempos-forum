@@ -22,6 +22,8 @@
 // see the 75th percentile per kind of page.
 //
 //   POST /api/vitals               { route, metrics: { LCP: 1234, ... } } (always 204)
+//                                  or metrics: { WAIT_SENT: 2 }: how much writing that waited for
+//                                  a signal (public/js/core/line.js) went out, or was thrown away
 //   GET  /api/admin/site-health    the last 7 and 28 days, for staff
 //
 // A measurement only adds one to a bucket of today's histogram, so nothing
@@ -55,9 +57,13 @@ const METRICS = Object.freeze({
   FCP: time(1800, 3000),
   TTFB: time(800, 1800),
 });
+// Plain sums, in the same table without a histogram.
+const SUMS = Object.freeze(["WAIT_SENT", "WAIT_DROPPED"]);
+const MOST_AT_ONCE = 1000;
 const COLUMNS = Object.freeze(Array.from({ length: MS_EDGES.length + 1 }, (_, index) => "b" + index));
 
-const isMeasured = ([name, value]) =>
+const isMeasured = ([name, value]) => (SUMS.includes(name) ? Number.isSafeInteger(value) && value > 0 && value <= MOST_AT_ONCE : hasLimits(name, value));
+const hasLimits = (name, value) =>
   Object.hasOwn(METRICS, name) && typeof value === "number" && value >= 0 && value <= METRICS[name].most;
 
 function columnFor(name, value) {
@@ -72,6 +78,12 @@ function keep(env, body) {
   if (!measured.length || !measured.every(isMeasured)) return;
   const day = utcDay();
   for (const [name, value] of measured) {
+    if (SUMS.includes(name)) {
+      addCount(`vital:${day} ${body.route} ${name}`, (database, times) => database.prepare(
+        "INSERT INTO web_vitals_daily (day, route, metric, count) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(day, route, metric) DO UPDATE SET count = count + ?4",
+      ).bind(day, body.route, name, times), value);
+      continue;
+    }
     const column = columnFor(name, value);
     addCount(`vital:${day} ${body.route} ${name} ${column}`, (database, times) => database.prepare(
       `INSERT INTO web_vitals_daily (day, route, metric, count, ${column}) VALUES (?1, ?2, ?3, ?4, ?4) ` +
@@ -110,7 +122,9 @@ async function siteHealth(request, env) {
   const [week, month] = await Promise.all([readWindow(env, WINDOWS.week), readWindow(env, WINDOWS.month)]);
   const keyOf = ({ route, metric }) => `${route} ${metric}`;
   const weekByKey = new Map(week.map((row) => [keyOf(row), row]));
+  const sumOf = (name) => month.filter(({ metric }) => metric === name).reduce((sum, { total }) => sum + Number(total), 0);
   return json({
+    waited: { sent: sumOf("WAIT_SENT"), dropped: sumOf("WAIT_DROPPED") },
     retentionDays: RETENTION_DAYS,
     windows: WINDOWS,
     rows: month.filter(({ metric }) => Object.hasOwn(METRICS, metric)).map((row) => ({

@@ -108,6 +108,18 @@ test("page speed: whole reports only, shown as the 75th percentile", async () =>
   assert.equal(percentileOf("LCP", [...new Array(20).fill(0), 1]), 60_000);
 });
 
+test("writing that waited for a signal is only added up", async () => {
+  const { env, guest, admin, run } = await forum();
+  const send = (metrics) => guest("vitals", "POST", { route: "post", metrics });
+  await send({ WAIT_SENT: 3 });
+  await send({ WAIT_SENT: 2, WAIT_DROPPED: 1 });
+  for (const bad of [0, -1, 1.5, 1001, "1"]) await send({ WAIT_SENT: bad });
+  await flushCounts(env);
+  assert.deepEqual(run("SELECT metric, count FROM web_vitals_daily ORDER BY metric").map((row) => ({ ...row })), [{ metric: "WAIT_DROPPED", count: 1 }, { metric: "WAIT_SENT", count: 5 }]);
+  const { body } = await admin("admin/site-health");
+  assert.deepEqual([body.waited, body.rows], [{ sent: 5, dropped: 1 }, []]);
+});
+
 test("browser errors keep a fingerprint, never the text", async () => {
   const { guest, admin, run } = await forum();
   const error = { route: "home", kind: "window-error", message: "secret thing broke", stack: "at x", build: "1" };

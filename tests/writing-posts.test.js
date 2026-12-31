@@ -21,11 +21,12 @@
 // Writing posts and replies, over HTTP: what gets stored, who hears about it,
 // and everything that can stop it.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { swapWatched, watchedIn } from "../api/watched-words.js";
 import { entryCovers, linksIn } from "../api/screened-urls.js";
 import { safeFeaturedLink } from "../public/js/shared/featured-link.js";
-import { ANN, BOB, NOW, forum } from "./helpers/forum.js";
+import { ANN, BOB, NOW, forum, justBefore } from "./helpers/forum.js";
 
 const PIXEL = Uint8Array.from(
   atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
@@ -220,6 +221,63 @@ test("an edit keeps the old version, and only the author can make one", async ()
   assert.deepEqual((await guest("posts/1/edits")).body.edits.map((edit) => edit.body), ["first"]);
   setting("setting.post_edit_time_limit", 1);
   assert.equal((await ann("posts/1", "PATCH", { body: "third" })).status, 403);
+});
+
+const baseOf = (text, at = null) => ({ text: createHash("sha256").update(text).digest("hex"), at });
+
+test("an edit that waited is saved once, and never over newer words", async () => {
+  const { run, post, ann } = await forum();
+  const history = () => run("SELECT body FROM post_edits WHERE post_id = 1 ORDER BY id").map(({ body }) => body);
+  post(1, ANN, { body: "first" });
+  const late = { body: "second", base: baseOf("first") };
+  const { status, body } = await ann("posts/1", "PATCH", late);
+  assert.equal(status, 200);
+  assert.deepEqual(body.base, baseOf("second", body.editedAt), "what the next change starts from");
+  assert.equal((await ann("posts/1", "PATCH", late)).status, 200, "its answer got lost, so it comes again");
+  assert.deepEqual(history(), ["first"]);
+
+  await ann("posts/1", "PATCH", { body: "from my laptop" });
+  assert.equal((await ann("posts/1", "PATCH", late)).status, 200, "it did get through");
+  const { status: refused, body: why } = await ann("posts/1", "PATCH", { body: "other", base: baseOf("first") });
+  assert.deepEqual([refused, why.code], [409, "edit_conflict"]);
+  assert.deepEqual([run("SELECT body FROM posts WHERE id = 1")[0].body, history()], ["from my laptop", ["first", "second"]]);
+  for (const base of ["first", { text: "x", at: null }, { ...baseOf("first"), at: "soon" }]) {
+    assert.equal((await ann("posts/1", "PATCH", { body: "x", base })).status, 400);
+  }
+});
+
+test("two tries of one edit at the same moment save it once; somebody else's wins", async () => {
+  const { env, run, post, ann } = await forum();
+  post(1, ANN, { body: "first" });
+  const late = { body: "second", base: baseOf("first") };
+  justBefore(env, "INSERT INTO post_edits", () => ann("posts/1", "PATCH", late));
+  assert.equal((await ann("posts/1", "PATCH", late)).status, 200);
+  assert.equal(run("SELECT COUNT(*) AS n FROM post_edits")[0].n, 1);
+  justBefore(env, "INSERT INTO post_edits", () => ann("posts/1", "PATCH", { body: "faster" }));
+  assert.equal((await ann("posts/1", "PATCH", { body: "third", base: baseOf("second", new Date().toISOString()) })).status, 409);
+  assert.equal(run("SELECT body FROM posts WHERE id = 1")[0].body, "faster");
+});
+
+test("a repeat finds its post, even hidden since or sent with other words", async () => {
+  const { run, ann } = await forum();
+  const { body: { id } } = await ann("posts", "POST", { body: "hello" }, once("k1"));
+  const other = await ann("posts", "POST", { body: "hello!" }, once("k1"));
+  assert.deepEqual([other.status, other.body.sentAs, other.body.base], [409, id, baseOf("hello")]);
+  await ann(`posts/${id}`, "PATCH", { body: "changed" });
+  assert.equal((await ann("posts", "POST", { body: "hello!" }, once("k1"))).body.base, null, "changed since, so nothing to start from");
+  run("UPDATE posts SET visibility = 'hidden' WHERE id = ?", id);
+  assert.deepEqual((await ann("posts", "POST", { body: "hello" }, once("k1"))).body, { id });
+});
+
+test("what may have arrived can be taken back by its key, by its author only", async () => {
+  const { run, ann, bob } = await forum();
+  await ann("posts", "POST", { body: "oops" }, once("k1"));
+  const path = `posts/sent/${once("k1")["Idempotency-Key"]}`;
+  assert.equal((await bob(path, "DELETE")).status, 404);
+  assert.equal((await ann(path, "DELETE")).status, 200);
+  assert.equal((await ann(path, "DELETE")).status, 404);
+  assert.equal(run("SELECT COUNT(*) AS n FROM posts")[0].n, 0);
+  assert.equal((await ann("posts", "POST", { body: "oops" }, once("k1"))).status, 410, "a very late try doesn't bring it back");
 });
 
 test("a wiki can be edited by others until it stops being one", async () => {

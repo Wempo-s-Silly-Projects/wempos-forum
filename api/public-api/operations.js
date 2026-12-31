@@ -46,6 +46,8 @@ const ok = shape({ ok: always(true) });
 const listOf = (name, schema) => shape({ [name]: list(schema) });
 const tags = listOf("tags", Schema.Tag);
 
+const editBase = note("the text an edit starts from: its SHA-256 in hex, and that version's editedAt", shape({ text, at: maybe(date) }));
+
 const op = (method, path, name, summary, details) => Object.freeze({ method, path, name, summary, errors: [], ...details });
 const get = (path, name, summary, answer, details = {}) => op("GET", path, name, summary, { answers: { 200: answer }, ...details });
 const send = (method, path, name, summary, body, answers, details = {}) =>
@@ -294,9 +296,11 @@ const WRITING = [
       202: note("it waits for a moderator", shape({ id: whole, held: always(true) })),
     }, { key: "post", errors: [409, 410, 422] }),
   send("PATCH", "/api/posts/{id}", "editPost", "Change your own post or reply",
-    shape({ body: text }), { 200: shape({ id: whole, editedAt: maybe(date) }) }, { key: OWN_TEXT, errors: [404, 409, 422] }),
+    shape({ body: text, "base?": editBase }), { 200: shape({ id: whole, editedAt: maybe(date), "base?": editBase }) }, { key: OWN_TEXT, errors: [404, 409, 422] }),
   send("DELETE", "/api/posts/{id}", "deletePost", "Delete your own post, with its replies, or your own reply",
     null, { 200: shape({ deleted: always(true) }) }, { key: OWN_TEXT, errors: [404, 409] }),
+  send("DELETE", "/api/posts/sent/{key}", "takeBackPost", "Delete what you sent with this Idempotency-Key. 404: nothing arrived with it.",
+    null, { 200: shape({ deleted: always(true) }) }, { errors: [404, 409] }),
   send("PUT", "/api/posts/{id}/tags", "tagPost", "Set the tags on your own post", shape({ tagIds: list(whole) }), { 200: tags }, { key: "post", errors: [404] }),
   send("POST", "/api/posts/{id}/poll", "createPoll", "Put a poll on your own post",
     shape({ question: text, options: list(text), "closesIn?": note("seconds from now", maybe(whole)) }), { 201: ok }, { key: "post", errors: [404, 409] }),

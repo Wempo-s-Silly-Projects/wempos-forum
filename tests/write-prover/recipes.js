@@ -285,6 +285,7 @@ export const RECIPES = {
   "PATCH /api/posts/:id": onPost({ body: "edited text here" }),
   "PATCH /api/posts/:id | a wiki post": plain({ body: "edited text here" }, ({ whose }) => { const id = post(whose); setting(`wiki.${id}`, { author: whose, by: whose, at: now() }); return { id }; }),
   "DELETE /api/posts/:id": onPost(),
+  "DELETE /api/posts/sent/:key": plain(undefined, ({ whose }) => { const key = "sent-with-this-key"; run("UPDATE posts SET idempotency_key = ? WHERE id = ?", key, post(whose)); return { key }; }),
   "POST /api/posts/:id/replies": onPost({ body: "same here" }),
   "POST /api/posts/:id/replies | the post is locked": plain({ body: "same here" }, ({ whose }) => { const id = post(whose); add("thread_locks", { post_id: id, locked_by: OWNER, locked_at: now() }); return { id }; }),
   "PUT /api/posts/:id/reaction": onPost({ value: "like" }),

@@ -46,7 +46,7 @@ export function replayKey(request) {
 export async function earlierTry(env, authorId, key) {
   if (!key) return null;
   const post = await db(env).prepare(
-    `SELECT id, parent_id, body, board, visibility, staged_at, idempotency_fingerprint, ${WAITING_SQL} AS waiting ` +
+    `SELECT id, parent_id, body, board, visibility, staged_at, edited_at, idempotency_fingerprint, ${WAITING_SQL} AS waiting ` +
       "FROM posts WHERE author_id = ? AND idempotency_key = ? LIMIT 1",
   ).bind(authorId, key).first();
   if (!post && await db(env).prepare("SELECT 1 FROM post_archive WHERE author_id = ? AND idempotency_key = ? LIMIT 1").bind(authorId, key).first()) {
@@ -82,14 +82,18 @@ export async function replayed(env, authorId, key, fingerprint) {
   const post = await earlierTry(env, authorId, key);
   if (!post) return null;
   if ((post.idempotency_fingerprint || await oldFingerprint(env, post)) !== fingerprint) {
-    throw new HttpError(409, "Idempotency-Key was already used for a different submission. submit again to create the changed content.");
+    // Which post that was, and what to start an edit from while nobody changed it.
+    const base = post.edited_at === null ? { text: await sha256Hex(String(post.body ?? "")), at: null } : null;
+    const error = "Idempotency-Key was already used for a different submission. submit again to create the changed content.";
+    throw new HttpError(409, error, { payload: { error, sentAs: Number(post.id), base } });
   }
   if (post.visibility === "public") return json({ id: Number(post.id) });
   if (post.staged_at === null && Number(post.waiting) === 1) return waitingReply(Number(post.id));
-  // staged_at is only set while pictures upload; staff hiding a post doesn't
-  // set it, so a hidden post is never deleted here.
+  // staged_at is only set while pictures upload. Without it staff hid the post,
+  // but it did go through, and its author can still open it.
+  if (post.staged_at === null) return json({ id: Number(post.id) });
   const tooOld = nowSeconds() - ABANDONED_AFTER_SECONDS;
-  if (post.staged_at === null || Number(post.staged_at) > tooOld) fail(409, "post_processing");
+  if (Number(post.staged_at) > tooOld) fail(409, "post_processing");
   await db(env).prepare("DELETE FROM posts WHERE id = ? AND visibility = 'hidden' AND staged_at <= ?").bind(post.id, tooOld).run();
   return replayed(env, authorId, key, fingerprint);
 }

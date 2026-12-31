@@ -123,6 +123,7 @@ export const ERROR_MESSAGES = Object.freeze({
   username_not_allowed: "that username isn't allowed.",
   replies_one_level: "replies only go one level deep.",
   slow_mode: "slow mode is on for this post. wait a little before replying again.",
+  edit_conflict: "this post was changed somewhere else after you started, so nothing was written over it.",
   thread_locked: "this post is locked. only admins can reply.",
   poll_closed: "this poll is closed.",
   poll_choose_option: "pick one of the poll options first!",

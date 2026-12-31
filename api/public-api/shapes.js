@@ -102,6 +102,8 @@ const LEADERS = shape({
 /** What an error can bring along. */
 const ERROR_FIELDS = {
   "code?": text,
+  "sentAs?": note("the post that this Idempotency-Key made before", whole),
+  "base?": note("what an edit of that post can start from, or null when it was changed since", maybe(shape({ text, at: maybe(date) }))),
   "missing?": note("what the member still has to fill in", list(text)),
   "fields?": note("the answers that didn't fit", list(text)),
   "totpRequired?": note("a two-step code is needed", yesNo),
