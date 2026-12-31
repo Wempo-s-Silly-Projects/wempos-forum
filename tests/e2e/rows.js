@@ -46,4 +46,4 @@ export const changeRows = (...statements) => changeRowsOf(shared(), statements);
  * goes before the first-time setup. forum: one the spec started itself.
  */
 export const everythingOn = (forum = shared()) => changeRowsOf(forum,
-  [["INSERT INTO instance_modules (id, enabled, updated_at) SELECT value, 1, 1 FROM json_each(?)", JSON.stringify(OFF_AT_FIRST)]]);
+  [["INSERT INTO instance_modules (id, enabled, updated_at) SELECT value, 1, 1 FROM json_each(?) WHERE true ON CONFLICT(id) DO UPDATE SET enabled = 1", JSON.stringify(OFF_AT_FIRST)]]);

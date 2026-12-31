@@ -27,8 +27,8 @@ import { t } from "./i18n.js";
 export const SIGN_IN_PATH = "/signin";
 export const SIGN_UP_PATH = "/register";
 
-export const signUpLink = () => el("a", { class: "button button-primary", icon: "user-plus", href: SIGN_UP_PATH, text: t("join.signUp") });
-export const signInLink = () => el("a", { class: "button button-secondary", icon: "log-in", href: SIGN_IN_PATH, text: t("common.signIn") });
+export const signUpLink = ({ icon = "user-plus" } = {}) => el("a", { class: "button button-primary", icon, href: SIGN_UP_PATH, text: t("join.signUp") });
+export const signInLink = ({ icon = "log-in" } = {}) => el("a", { class: "button button-secondary", icon, href: SIGN_IN_PATH, text: t("common.signIn") });
 /** Both, for somebody new first. */
 export const joinLinks = (...more) => el("div", { class: "join-links" }, signUpLink(), signInLink(), more);
 

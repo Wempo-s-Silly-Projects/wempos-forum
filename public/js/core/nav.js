@@ -128,8 +128,9 @@ const bell = () => el("a", { id: "notification-bell", class: "button button-seco
 
 function headerItem(item) {
   if (item.id === "notifications") return bell();
-  if (item.id === "signup") return signUpLink();
-  if (item.id === "signin") return signInLink();
+  // Two buttons with words: without their icons the search box keeps its room.
+  if (item.id === "signup") return signUpLink({ icon: null });
+  if (item.id === "signin") return signInLink({ icon: null });
   return iconButton(item.icon, { class: "button button-secondary icon-button", href: hrefOf(item), label: t(item.label), "data-app-link": true });
 }
 

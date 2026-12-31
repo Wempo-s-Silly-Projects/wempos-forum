@@ -98,12 +98,18 @@ export async function signUp(member, username) {
   assert.equal(made.user.username, username);
 }
 
-// Nobody can sign up before there's an owner. For specs that run on their own.
+// Nobody can sign up before there's an owner. For specs that run on their own;
+// two that start together may both find nobody, and the first one wins.
 export async function ownerIsSetUp() {
   const owner = await visitor();
-  if ((await owner.get("/api/setup/status")).required) {
+  const isMissing = async () => (await owner.get("/api/setup/status")).required;
+  if (await isMissing()) {
     await everythingOn({ baseUrl: directUrl, setupSecret });
-    await owner.expectStatus(201, "POST", "/api/setup", { username: "e2eowner", password: PASSWORD, setupKey: setupSecret });
+    try {
+      await owner.expectStatus(201, "POST", "/api/setup", { username: "e2eowner", password: PASSWORD, setupKey: setupSecret });
+    } catch (error) {
+      if (await isMissing()) throw error;
+    }
   }
   await owner.close();
 }
