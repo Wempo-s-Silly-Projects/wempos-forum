@@ -634,7 +634,7 @@ function postsOf(page, root, links, markers, signedIn) {
 /** The print view has no ids: its posts only have their place. */
 function printedOf(root) {
   const whole = root.all("div.post").filter((el) => !el.up?.closest("div.post"));
-  const boxes = whole.length > 0 ? whole : root.all((el) => el.is("table") && el.first("hr") !== null && isDate(el.text));
+  const boxes = whole.length > 0 ? whole : [...new Set(root.all("hr").map((hr) => hr.closest("table")))].filter((el) => el && isDate(el.text));
   return boxes.map((box) => {
     const body = box.first(".content") ?? box.first("hr")?.up;
     const name = box.first(".author strong") ?? box.first("b");
