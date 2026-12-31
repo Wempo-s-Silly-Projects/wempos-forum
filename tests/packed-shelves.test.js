@@ -338,6 +338,16 @@ test("a full forum says how many databases it needs before anything is sent, and
   assert.equal((await send({ io }, TOPICS, { packedId: id })).isOpen, true);
 });
 
+test("an owner whose databases hold more says so, and needs no extra ones", async () => {
+  for (const [DATABASE_MB, isEnough] of [["lots", false], ["-1", false], ["10000", true]]) {
+    const made = await shelvedWorld({});
+    made.env.FORUM_DB.bytes = 450 * 1024 * 1024 - 1000;
+    made.env.DATABASE_MB = DATABASE_MB;
+    if (isEnough) assert.equal((await send(made)).isOpen, true);
+    else await assert.rejects(send(made), (error) => error.code === "import_needs_databases", DATABASE_MB);
+  }
+});
+
 test("a shelf that fills up on the way stops the upload, and the same file goes on with one more", async () => {
   const one = await newShelf();
   one.before = ([sql]) => { if (sql.startsWith("INSERT OR REPLACE")) one.bytes = SHELF_BYTES; };

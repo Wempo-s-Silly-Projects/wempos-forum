@@ -35,7 +35,7 @@ import { CHUNK_BYTES, createAvatarVersion, imageChunks, imageDimensionsStatement
 import { hexPieces, joinedHexRows, r2Only } from "../core/media-store.js";
 import { isModuleOn } from "../core/modules.js";
 import { ROLE_OWNER_DB, publicRole } from "../core/roles.js";
-import { MAX_DATABASE_BYTES, databaseBytes, rowsWritten, sizeAfter } from "../import/budget.js";
+import { databaseBytes, mostDatabaseBytes, rowsWritten, sizeAfter } from "../import/budget.js";
 import { MAX_FAILURES, runnableJob } from "../import/jobs.js";
 import { MISSING_REASONS } from "../import/source.js";
 import { oldForumPictures } from "../import/staged.js";
@@ -140,7 +140,7 @@ class PictureRun {
     if (this.job.tries >= MAX_FAILURES) return { reason: "unsupported" };
     if (line.left) return { reason: MISSING_REASONS.includes(line.left) ? line.left : "unsupported" };
     const context = {
-      dbBytes: this.dbBytes, run: { env: this.env, batch: { bytes: 0 }, budget: { maxBytes: MAX_DATABASE_BYTES } },
+      dbBytes: this.dbBytes, run: { env: this.env, batch: { bytes: 0 }, budget: { maxBytes: mostDatabaseBytes(this.env) } },
       // Only a web address may go to the network; staged pieces belong to another import.
       fetchImage: async (address) => (line.file ? this.fromBackup(line.file) : /^https?:\/\//i.test(address) ? this.fromOldForum(address) : null),
     };

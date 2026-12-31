@@ -46,7 +46,7 @@ import { json, rateLimit, readJson, readLimitedBody } from "../core/http.js";
 import { routesFrom } from "../core/routes.js";
 import { forgetStaffAction, noteStaffAction } from "../core/staff-log.js";
 import { isAiAgentLookalike } from "../core/username-rules.js";
-import { MAX_DATABASE_BYTES, databaseBytes, sizeAfter } from "../import/budget.js";
+import { databaseBytes, mostDatabaseBytes, sizeAfter } from "../import/budget.js";
 import { startOwnerWrite } from "../import/owner.js";
 import { refuse, refuseActive, refuseState, refuseSummary } from "../import/refusals.js";
 import { listOf } from "../import/source.js";
@@ -251,7 +251,7 @@ async function takeRows(request, env) {
     refuseState();
   }
   const size = await databaseBytes(db(env), sizeAfter([written]));
-  if (size > MAX_DATABASE_BYTES) refuse(413, "import_too_big", "this backup is too big for the free database. it won't fit, sorry :(");
+  if (size > mostDatabaseBytes(env)) refuse(413, "import_too_big", "this backup is too big for the free database. it won't fit, sorry :(");
   return json({ ok: true });
 }
 

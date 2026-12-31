@@ -602,6 +602,12 @@ stays in the main database.
 2. deploy the forum. if a build deploys it, commit the config first.
 3. pick the same backup file on the import page again. it carries on.
 
+the 500 MB is the free plan's limit. if your databases hold more, because you
+pay Cloudflare or run the database yourself, set `DATABASE_MB` under `[vars]`
+to what one of them holds (`"10000"` for D1 on the paid plan). then you need
+no extra databases. the free plan stays the normal way, and nothing in the
+forum needs a paid one.
+
 keep those bindings for as long as the old forum is there: without them its
 threads can't be read, and it can't be taken out either. a backup of your main
 database doesn't have the posts in the extra ones, so export those too
