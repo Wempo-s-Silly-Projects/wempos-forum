@@ -247,6 +247,19 @@ test("published pages: one address each, gone while the post is hidden", async (
   assert.equal((await guest("published-pages/house-rules")).status, 404);
 });
 
+/** Asks for a path and says how many times that asked the database. */
+function countingWork(env, ask) {
+  const prepare = env.FORUM_DB.prepare.bind(env.FORUM_DB);
+  let asked = 0;
+  env.FORUM_DB.prepare = (sql) => { asked += 1; return prepare(sql); };
+  return async (path) => {
+    await ask(path); // fills the short caches
+    asked = 0;
+    await ask(path);
+    return asked;
+  };
+}
+
 test("old addresses: a 301 to where things live now, in one hop", async () => {
   const { env, post, switchOn, owner, ann, guest } = await forum();
   env.ASSETS = { fetch: async () => new Response("no such page", { status: 404 }) };
@@ -264,6 +277,9 @@ test("old addresses: a 301 to where things live now, in one hop", async () => {
   assert.deepEqual(await visit("/ext?b=9&c=3"), [301, "https://example.com/a?b=1&c=3"]);
   assert.deepEqual(await visit("/secret"), [404, null]);
   assert.deepEqual(await visit("/nothing-here"), [404, null]);
+  const work = countingWork(env, (path) => guest(".." + path));
+  assert.equal(await work("/secret"), await work("/nothing-here"), "and it takes no more work");
+  assert.equal((await owner("../secret")).headers.get("Location"), "/posts/2");
   assert.deepEqual(await statuses(
     ann("admin/permalinks"),
     add({ from: "/old", postId: 1 }),

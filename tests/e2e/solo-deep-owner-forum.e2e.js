@@ -127,7 +127,13 @@ test("first posts wait in turn until two are let up; staff never wait, and a no 
       assert.equal(JSON.stringify(pending).includes("secret"), false, "a spoiler is in the queue");
       assert.equal((await asks(admin, "GET", `/api/posts/${root}/replies`)).replies.length, 0, "a waiting reply is up");
 
-      const decide = (id, verdict, status = 200) => asks(admin, "POST", `${LIST}/${id}/${verdict}`, {}, status);
+      // Approving sends back the version the desk was shown, so edited text never slips out.
+      const versionFor = async (id) => {
+        const { pending, rejected } = await asks(admin, "GET", LIST);
+        return [...pending, ...rejected].find((row) => row.id === id)?.version;
+      };
+      const decide = async (id, verdict, status = 200) =>
+        asks(admin, "POST", `${LIST}/${id}/${verdict}`, verdict === "approve" && status < 400 ? { version: await versionFor(id) } : {}, status);
       await decide(three, "reject");
       await decide(three, "reject", 404);
       assert.deepEqual((await listed("rejected")).map(({ id }) => id), [three]);
