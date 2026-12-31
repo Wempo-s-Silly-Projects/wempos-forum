@@ -29,7 +29,7 @@ import { assertNotBanned, requireSignedInRead } from "./core/auth.js";
 import { db, nowSeconds } from "./core/db.js";
 import { HttpError, json, rateLimit } from "./core/http.js";
 import { ACTIVE_BAN_SQL } from "./core/visibility.js";
-import { likesOfSql, publicFaceSql, rootIdSql } from "./user-summary.js";
+import { likesFrom, likesOfSql, publicFaceSql, rootIdSql } from "./user-summary.js";
 
 const FIRST_YEAR = 2020;
 
@@ -38,7 +38,7 @@ const FIRST_YEAR = 2020;
 const FACE = publicFaceSql("p");
 const OWN = `p.author_id = ?1 AND p.created_at >= ?2 AND p.created_at < ?3 AND ${FACE}`;
 const likesSql = (whose) =>
-  `(SELECT COUNT(*) FROM reactions r JOIN posts p ON p.id = r.post_id WHERE ${whose} = ?1 AND r.value = 'like' ` +
+  `(SELECT COUNT(*) FROM ${likesFrom(whose)} WHERE ${whose} = ?1 AND r.value = 'like' ` +
     `AND r.user_id <> p.author_id AND NOT ${ACTIVE_BAN_SQL("r.user_id")} AND r.created_at >= ?2 AND r.created_at < ?3 AND ${FACE})`;
 
 const COUNTS_SQL =

@@ -39,6 +39,7 @@ import { runImportTick } from "./import/tick.js";
 import { pruneKidRequests } from "./kids/index.js";
 import { runLookoutJob } from "./lookout/own-run.js";
 import { runMediaTick } from "./media-tick.js";
+import { refreshMemberCounts } from "./member-counts.js";
 import { DUE_TIMERS_SQL, runDueTimers } from "./post-timers.js";
 import { pruneEmailTokens } from "./recovery-email.js";
 import { isClockReady, runPictureSearch, runRemovalClock } from "./removal-clock.js";
@@ -50,6 +51,7 @@ import { WEBHOOKS_ON_SQL, retryWebhooks } from "./webhook-calls.js";
 const EVERY_MINUTE = "* * * * *";
 const DAILY = "17 3 * * *";
 const USAGE_GUARD_MINUTES = 15;
+const MEMBER_COUNTS_MINUTES = 5;
 
 async function fileWorks(env, path, type) {
   const response = await env.ASSETS.fetch(new Request("https://health.internal" + path));
@@ -77,7 +79,7 @@ export async function forumWorks(env, answerApi) {
 // hand has no cron name and does everything.
 const daily = ({ cron }) => cron !== EVERY_MINUTE;
 const everyMinute = ({ cron }) => cron !== DAILY;
-const everyQuarterHour = ({ cron, now }) => cron === EVERY_MINUTE && now.getUTCMinutes() % USAGE_GUARD_MINUTES === 0;
+const every = (minutes, at = 0) => ({ cron, now }) => cron === EVERY_MINUTE && now.getUTCMinutes() % minutes === at;
 
 // The minutes after the daily run, until four.
 const minuteOnly = ({ cron }) => cron === EVERY_MINUTE;
@@ -121,7 +123,9 @@ const JOBS = Object.freeze([
   { name: "pictures in R2", when: everyMinute, run: (env, answerApi, cron, now) => runMediaTick(env, now) },
   { name: "community import", when: everyMinute, run: (env) => runImportTick(env) },
   { name: "fediverse", when: everyMinute, run: (env) => sweepFediverse(env) },
-  { name: "turso usage guard", when: everyQuarterHour, run: (env) => runTursoUsageGuard(env) },
+  { name: "turso usage guard", when: every(USAGE_GUARD_MINUTES), run: (env) => runTursoUsageGuard(env) },
+  // A minute later than the round ones, which have enough to do.
+  { name: "member counts", when: every(MEMBER_COUNTS_MINUTES, 1), run: (env) => refreshMemberCounts(env) },
   { name: "automod catch-up", when: nightly, run: (env) => reviewMissed(env) },
   // Last: the heaviest work, and it can always wait a minute.
   { name: "removal picture search", when: minuteOnly, run: drillOrPictureSearch },

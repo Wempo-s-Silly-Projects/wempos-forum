@@ -38,12 +38,13 @@ const GALLERY_SIZE = 24;
 
 const galleryRows = (env, viewer) => {
   const blocks = viewerBlockFilterSql(viewer, "p.author_id");
+  // The + keeps SQLite on the index with the board in it, instead of walking every thread there is.
   return rows(db(env).prepare(
     "SELECT p.id, p.body, p.created_at, u.username FROM posts p JOIN users u ON u.id = p.author_id " +
       `WHERE p.parent_id IS NULL AND p.visibility = 'public' AND ${banFilterSql("p")}${unlistedFilterSql("p.id", viewer)}${blocks} ` +
       `AND p.board = 'showcase' AND EXISTS (SELECT 1 FROM attachments a WHERE a.post_id = p.id AND a.status = 'approved' AND ${worldSql("a")} = 0 ` +
       "AND NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes h WHERE h.hash = a.hash)) " +
-      `ORDER BY p.id DESC LIMIT ${GALLERY_SIZE}`,
+      `ORDER BY +p.id DESC LIMIT ${GALLERY_SIZE}`,
   ).bind(...(blocks ? [viewer.id, viewer.id] : [])));
 };
 

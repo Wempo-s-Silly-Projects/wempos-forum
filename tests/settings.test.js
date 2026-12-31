@@ -25,7 +25,7 @@ import {
   storedKey,
 } from "../api/core/settings.js";
 import { testEnv } from "./helpers/d1.js";
-import { OWNER_CONFIG_TTL_MS, forgetOwnerConfig } from "../api/core/owner-config.js";
+import { OWNER_CONFIG_MAX_MS, OWNER_CONFIG_TTL_MS, forgetOwnerConfig } from "../api/core/owner-config.js";
 
 const NOW_MS = Date.UTC(2026, 11, 26);
 
@@ -116,9 +116,56 @@ test("settings and modules share one kept copy: a save drops it, time ends it, a
   await slow;
   assert.equal(await read(), 6);
   // While the table can't be read the forum is closed, and it opens again at once.
-  t.mock.timers.tick(OWNER_CONFIG_TTL_MS);
+  t.mock.timers.tick(OWNER_CONFIG_MAX_MS);
   await env.FORUM_DB.exec("ALTER TABLE site_settings RENAME TO away");
   assert.equal(await getSetting(env, "login_required"), true);
   await env.FORUM_DB.exec("ALTER TABLE away RENAME TO site_settings");
   assert.equal(await getSetting(env, "login_required"), false);
+});
+
+test("an old copy costs one small read while nobody saves, and a save anywhere ends it in three seconds", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: NOW_MS });
+  forgetOwnerConfig();
+  const env = testEnv();
+  env.FORUM_DB.migrate();
+  const run = (sql) => env.FORUM_DB.prepare(sql).runSync();
+  const { prepare } = env.FORUM_DB;
+  let asked = [];
+  env.FORUM_DB.prepare = function listen(sql) {
+    asked.push(sql);
+    return prepare.call(this, sql);
+  };
+  const fullReads = () => asked.filter((sql) => sql.includes("instance_modules")).length;
+  const read = (key) => getSetting(env, key, new Request("https://forum.test"));
+  assert.equal(await read("login_required"), false);
+  assert.equal(fullReads(), 1);
+
+  asked = [];
+  t.mock.timers.tick(OWNER_CONFIG_TTL_MS);
+  assert.equal(await read("login_required"), false);
+  assert.equal(await read("login_required"), false);
+  assert.deepEqual(asked, ["SELECT gen FROM guest_cache_gen WHERE id = 1"], "one small read, and it counts for three seconds again");
+
+  // Another isolate saves: this one never hears forgetOwnerConfig().
+  run("INSERT INTO site_settings (key, value, updated_at) VALUES ('setting.login_required', 'true', 0)");
+  t.mock.timers.tick(OWNER_CONFIG_TTL_MS);
+  assert.equal(await read("login_required"), true);
+
+  // A database without the triggers, changed by hand: a minute at most.
+  for (const name of ["insert", "update", "delete"]) run(`DROP TRIGGER guest_cache_gen_setting_${name}`);
+  run("UPDATE site_settings SET value = 'false' WHERE key = 'setting.login_required'");
+  for (let passed = 0; passed < OWNER_CONFIG_MAX_MS; passed += OWNER_CONFIG_TTL_MS) {
+    await read("login_required");
+    t.mock.timers.tick(OWNER_CONFIG_TTL_MS);
+  }
+  assert.equal(await read("login_required"), false);
+
+  // Without the counter it's a full read every time, as before.
+  run("DROP TABLE guest_cache_gen");
+  t.mock.timers.tick(OWNER_CONFIG_MAX_MS);
+  await read("login_required");
+  asked = [];
+  t.mock.timers.tick(OWNER_CONFIG_TTL_MS);
+  await read("login_required");
+  assert.ok(fullReads() > 0);
 });
