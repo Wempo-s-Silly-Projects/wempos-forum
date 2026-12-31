@@ -215,6 +215,14 @@ test("a layout page of a board, and the list of boards", () => {
   assert.deepEqual([index.kind, index.boards], ["index", [{ id: "kitchen", name: "Kitchen" }, { id: "cakes", name: "Cakes", topicCount: 3, postCount: 12, parentId: "kitchen" }]]);
 });
 
+test("themes of 2021 to 2023 hand their lists to a script, in an attribute", () => {
+  const props = (o) => `<div data-react="x" data-props="${JSON.stringify(o).replaceAll('"', "&quot;")}"></div>`;
+  const facts = readPage("categories", wrap(props({ itemData: [{ to: `${SITE}categories/tarts`, name: "Tarts", counts: [{ labelCode: "discussions", count: 2 }, { labelCode: "Comments", count: 5 }] }] })
+    + props({ discussions: [{ discussionID: 40, name: "Fig", categoryID: 4, category: CAKES, countComments: 0, closed: false, pinned: false }] }), { path: "categories" }));
+  assert.deepEqual(facts.boards, [{ id: "tarts", name: "Tarts", topicCount: 2, postCount: 7 }, { id: "cakes", name: "Cakes" }]);
+  assert.deepEqual(facts.topics, [{ id: "40", title: "Fig", boardId: "cakes", postCount: 1, pinned: false, locked: false }]);
+});
+
 test("detect: any of its own signs, but not an address like it alone", () => {
   assert.ok(detect(page("discussion/12/plum", wrap(topicPage(post({ topic: 12, text: "x" }), "")))) > 0.5);
   assert.ok(detect(page("discussion/12/plum", layoutPage({ layout: [] }))) > 0.5);

@@ -436,10 +436,15 @@ function jsonLists(roots, ownTopic) {
   const slugs = new Map(); // category number -> slug
   for (const root of roots) {
     for (const one of things(root)) {
-      if (one.categoryID > 0 && typeof one.name === "string" && one.discussionID === undefined && slugOf(one)) {
-        slugs.set(one.categoryID, slugOf(one));
-        const count = (label) => one.counts?.find?.(({ labelCode }) => labelCode === label)?.count;
-        const board = known({ id: slugOf(one), name: clean(one.name), above: one.parentCategoryID, topicCount: one.countDiscussions ?? count("discussions"), postCount: count("posts") });
+      if ((one.categoryID > 0 || Array.isArray(one.counts)) && typeof one.name === "string" && one.discussionID === undefined && slugOf(one)) {
+        if (one.categoryID > 0) slugs.set(one.categoryID, slugOf(one));
+        const count = (label) => (Array.isArray(one.counts) ? one.counts.find((each) => each?.labelCode?.toLowerCase?.() === label)?.count : undefined);
+        const topicCount = one.countDiscussions ?? count("discussions");
+        const comments = one.countComments ?? count("comments");
+        const board = known({
+          id: slugOf(one), name: clean(one.name), above: one.parentCategoryID, topicCount,
+          postCount: count("posts") ?? (topicCount === undefined || comments === undefined ? undefined : topicCount + comments),
+        });
         boards.set(board.id, { ...boards.get(board.id), ...board });
       } else if (Number.isInteger(one.discussionID) && one.commentID === undefined && typeof one.name === "string" && one.countComments !== undefined && String(one.discussionID) !== ownTopic) {
         topics.set(String(one.discussionID), known({
