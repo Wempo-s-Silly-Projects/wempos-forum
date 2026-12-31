@@ -27,6 +27,7 @@ import { gunzipCapped, gzipBytes } from "./upload-format.js";
 
 const TOPICS_PER_PILE = 1000;
 const OPEN_PIECE_CHARS = 256 * 1024;
+const USUAL_SHARE = 0.4; // of text, once it is zipped
 const MAX_PIECE_BYTES = 64 * 1024 * 1024;
 
 const isTopicStart = (post) => post.topicId === null || post.topicId === undefined || post.topicId === post.sourceId;
@@ -34,6 +35,8 @@ const isTopicStart = (post) => post.topicId === null || post.topicId === undefin
 export class TopicPiles {
   #topics = new Map(); // the first post's old id -> the topic's number, in the order they came
   #piles = [];
+  #zipped = { from: 0, to: 0 };
+  #waiting = 0;
   posts = 0;
 
   async add(post) {
@@ -47,6 +50,7 @@ export class TopicPiles {
     const line = JSON.stringify([topic, post]);
     pile.lines.push(line);
     pile.size += line.length;
+    this.#waiting += line.length;
     this.posts += 1;
     if (pile.size >= OPEN_PIECE_CHARS) await this.#put(pile);
   }
@@ -54,9 +58,19 @@ export class TopicPiles {
   async #put(pile) {
     if (!pile.lines.length) return;
     const text = pile.lines.join("\n");
+    const { size } = pile;
     pile.lines = [];
     pile.size = 0;
-    pile.pieces.push(new Blob([await gzipBytes(new TextEncoder().encode(text))]));
+    const bytes = await gzipBytes(new TextEncoder().encode(text));
+    this.#waiting -= size;
+    this.#zipped = { from: this.#zipped.from + size, to: this.#zipped.to + bytes.length };
+    pile.pieces.push(new Blob([bytes]));
+  }
+
+  /** About how much all of it is, zipped. What isn't zipped yet counts like the rest. */
+  get bytes() {
+    const { from, to } = this.#zipped;
+    return Math.round(to + this.#waiting * (from ? to / from : USUAL_SHARE));
   }
 
   /** Every topic's posts, as they came. Each pile is forgotten once it was read. */

@@ -44,6 +44,8 @@ const MAX_BODY_CHARS = 700_000;
 const EXCERPT_CHARS = 400;
 const MISSING_PER_ROW = 5000;
 const NAMES_PER_QUESTION = 2000;
+/** Packs come out 5 to 15% smaller than the piles (forums of made-up posts, 2026-12-31). A bit too much is better than too little. */
+const PACKED_SHARE = 0.95;
 const TOO_BIG_DETAIL = "post too big to upload";
 
 const toHex = (bytes) => bytes.toHex?.() ?? Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -203,7 +205,7 @@ export async function readForum(batches, onProgress = () => {}) {
 
 /**
  * Packs a forum that was read. `server` is { names(names), reserve({ posts,
- * members, places }), rows(table, jsonText), files?(paths) }, where files sends
+ * members, places, bytes }), rows(table, jsonText), files?(paths) }, where files sends
  * the pictures inside the backup and answers where they are (pack-pictures.js). Answers the counts, and the ids
  * of pinned topics.
  */
@@ -211,7 +213,9 @@ export async function packForum(forum, server, { onProgress = () => {}, now = Ma
   const { members, piles } = forum;
   await members.name((names) => server.names(names));
   const total = piles.posts;
-  const { firstPost, firstMember, places } = await server.reserve({ posts: total, members: members.list.length, places: [...forum.places.values()] });
+  const { firstPost, firstMember, places } = await server.reserve({
+    posts: total, members: members.list.length, places: [...forum.places.values()], bytes: Math.round(piles.bytes * PACKED_SHARE),
+  });
   const rows = new RowSender((table, body) => server.rows(table, body), width);
   const sendPacks = async (table, packs) => {
     for await (const { first, last, bytes } of packs) await rows.add(table, [first, last, toHex(bytes)]);

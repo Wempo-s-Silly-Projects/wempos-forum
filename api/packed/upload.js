@@ -25,7 +25,7 @@
 //
 //   POST /api/admin/import/packed/start    { source, communityName, oldSiteUrl?, fileBytes, consent, command? }
 //   POST /api/admin/import/packed/names    { names }          the ones that can't be had, and `unchecked` to ask again
-//   POST /api/admin/import/packed/reserve  { id, posts, members, places }
+//   POST /api/admin/import/packed/reserve  { id, posts, members, places, bytes? }    bytes: about how much all packs are
 //   PUT  /api/admin/import/packed/rows?id=&table=              [[...], ...]
 //   PUT  /api/admin/import/packed/files?id=&seq=               pictures out of a Discourse backup, one after another
 //   POST /api/admin/import/packed/open     { id, summary, pinned, pictures }
@@ -53,8 +53,9 @@ import { hasImportKey, keyOpens, newImportKey, refuseKey } from "../import/uploa
 import { MAX_DATABASE_WHILE_UPLOADING, readStart } from "../import/uploads.js";
 import { changeStatements } from "./changes.js";
 import { namesInPacks } from "./members.js";
-import { bytesFromHex, forgetPackedForums } from "./store.js";
 import { sealSecrets } from "./secrets.js";
+import { RUNS_SQL, canBeRemovedSql, checkRoom, clearShelves, closeShelves, putOnShelves, refuseMissingShelf } from "./shelves.js";
+import { bytesFromHex, forgetPackedForums, shelfFrom, shelvesIn } from "./store.js";
 import { wakePinned } from "./wake.js";
 
 const MAX_ROWS_BYTES = 1_950_000; // one bound value, and D1 takes 2 MB
@@ -161,13 +162,14 @@ async function reserve(request, env) {
     refuse(400, "import_empty", "there's nothing in that backup that everyone could read, so there's nothing to bring over.");
   }
   const database = db(env);
-  await database.batch(reserveStatements(database, body));
+  const reserved = await database.batch(reserveStatements(database, body));
   const forum = await forumRow(env, body.id);
   const [firstPost, firstMember] = [Number(forum.first_post), Number(forum.first_member)];
   // Carrying on with another file would mix two forums' ids.
   if (Number(forum.last_post) - firstPost + 1 !== posts || Number(forum.last_member) - firstMember + 1 !== members) {
     refuse(409, "import_other_file", "that's not the file this import started with. use the same one, or cancel and start over.");
   }
+  if (isCount(body.bytes, Number.MAX_SAFE_INTEGER)) await checkRoom(env, forum, body.bytes, sizeAfter(reserved));
   const tags = await tagsFor(database, places, Number(user.id));
   return json({
     firstPost, firstMember,
@@ -181,12 +183,14 @@ const range = (table, kind) => ({
   sql: `INSERT OR REPLACE INTO ${table} (first_id, last_id, data) SELECT value ->> 0, value ->> 1, unhex(value ->> 2) FROM json_each(?1), packed_forums f ` +
     `WHERE f.id = ?2 AND f.status = 'filling' AND value ->> 0 >= f.first_${kind} AND value ->> 1 <= f.last_${kind}`,
 });
+const threads = range("packed_threads", "post");
 const keyed = (table, columns) => ({
   sql: `INSERT OR REPLACE INTO ${table} (forum_id, ${columns.join(", ")}, data) SELECT f.id, ${columns.map((_, at) => `value ->> ${at}`).join(", ")}, unhex(value ->> ${columns.length}) ` +
     "FROM json_each(?1), packed_forums f WHERE f.id = ?2 AND f.status = 'filling'",
 });
 const TABLES = Object.freeze({
-  threads: range("packed_threads", "post"),
+  // A pack that is on a shelf stays there, even when the shelf isn't bound any more.
+  threads: { sql: `${threads.sql} AND NOT EXISTS (SELECT 1 FROM packed_threads t WHERE t.first_id = value ->> 0 AND length(t.data) = 1)`, canBeOnShelf: true },
   cards: range("packed_cards", "post"),
   members: range("packed_members", "member"),
   secrets: { ...range("packed_secrets", "member"), isSecret: true },
@@ -217,11 +221,21 @@ async function takeRows(request, env) {
   const id = Number(searchParams.get("id"));
   const sent = new TextDecoder().decode(await readLimitedBody(request, MAX_ROWS_BYTES));
   const text = table.isSecret ? await sealed(env, sent) : sent;
-  const written = await db(env).prepare(table.sql).bind(text, id).run().catch((error) => {
+  const onDamage = (error) => {
     if (/malformed JSON|constraint/i.test(String(error?.message))) refuse(400, "import_piece_format", "that piece arrived damaged. try again?");
     throw error;
-  });
-  if (!wroteRow(written)) refuseState();
+  };
+  if (table.canBeOnShelf && shelvesIn(env).length) {
+    await putOnShelves(env, id, text).catch(onDamage);
+    return json({ ok: true });
+  }
+  const written = await db(env).prepare(table.sql).bind(text, id).run().catch(onDamage);
+  if (!wroteRow(written)) {
+    const forum = await fillingForum(env, id);
+    const isOnShelf = table.canBeOnShelf && await db(env).prepare("SELECT 1 FROM packed_threads WHERE first_id BETWEEN ? AND ? AND length(data) = 1 LIMIT 1").bind(forum.first_post, forum.last_post).first();
+    if (isOnShelf) refuseMissingShelf();
+    refuseState();
+  }
   const size = await databaseBytes(db(env), sizeAfter([written]));
   if (size > MAX_DATABASE_BYTES) refuse(413, "import_too_big", "this backup is too big for the free database. it won't fit, sorry :(");
   return json({ ok: true });
@@ -267,9 +281,8 @@ async function open(request, env) {
   const pinned = listOf(body.pinned).filter((id) => isCount(id, forum.last_post) && id >= forum.first_post).slice(0, MAX_PINNED);
   const summary = summaryOf(body.summary);
   const database = db(env);
-  const here = await database.prepare("SELECT COALESCE(SUM(last_id - first_id + 1), 0) AS posts FROM packed_threads WHERE first_id BETWEEN ? AND ?")
-    .bind(forum.first_post, forum.last_post).first();
-  if (Number(here.posts) !== summary.posts) refuse(409, "import_pieces_missing", "some pieces didn't arrive. keep this page open and try again.");
+  const runs = await rows(database.prepare(RUNS_SQL).bind(forum.first_post, forum.last_post));
+  if (runs.reduce((sum, run) => sum + Number(run.posts), 0) !== summary.posts || !(await closeShelves(env, forum, runs))) refuse(409, "import_pieces_missing", "some pieces didn't arrive. keep this page open and try again.");
   const pictures = isCount(body.pictures, MOST_POSTS) ? body.pictures : 0;
   const pieces = await picturePieces(database, forum.id, pictures);
   // Before it opens, so an open forum never lacks it. The job only looks at open ones.
@@ -281,8 +294,8 @@ async function open(request, env) {
   const first = Number(forum.first_post);
   await database.batch([
     // status is NOT NULL: opened twice at once, the second changes nothing at all.
-    database.prepare("UPDATE packed_forums SET status = CASE status WHEN 'filling' THEN 'open' END, opened_at = ?, summary_json = ?, key_json = '{}' WHERE id = ?")
-      .bind(nowSeconds(), JSON.stringify(summary), forum.id),
+    database.prepare("UPDATE packed_forums SET status = CASE status WHEN 'filling' THEN 'open' END, opened_at = ?, summary_json = ?, shelves_json = ?, key_json = '{}' WHERE id = ?")
+      .bind(nowSeconds(), JSON.stringify(summary), JSON.stringify(runs.filter(({ shelf }) => shelf !== null).map(({ shelf, first: start, last }) => [Number(start), Number(last), shelfFrom(shelf)])), forum.id),
     dropGuestCopiesStatement(database),
     ...await changeStatements(env, [{ kind: "fresh", ref: first, root: first }], { bumps: true }),
   ]).catch((error) => {
@@ -297,7 +310,7 @@ async function open(request, env) {
 
 const REMOVALS = [
   ["packed_threads", "first_id", "post"], ["packed_cards", "first_id", "post"], ["packed_members", "first_id", "member"], ["packed_secrets", "first_id", "member"],
-  ["packed_pictures", "post_id", "post"],
+  ["packed_pictures", "post_id", "post"], ["packed_shelf_moves", "first_id", "post"],
 ];
 
 async function remove(request, env) {
@@ -309,14 +322,19 @@ async function remove(request, env) {
   await database.prepare("UPDATE packed_forums SET status = 'removing' WHERE id = ?").bind(id).run();
   forgetPackedForums(env);
   await dropGuestCopies(database);
+  // Shelves first: the rows here say on which ones there is something.
+  const isOnShelves = await clearShelves(env, forum, REMOVE_PER_CALL);
   const gone = await database.batch([
     ...REMOVALS.map(([table, column, kind]) => database.prepare(
-      `DELETE FROM ${table} WHERE ${column} IN (SELECT ${column} FROM ${table} WHERE ${column} BETWEEN ? AND ? LIMIT ${REMOVE_PER_CALL})`,
+      `DELETE FROM ${table} WHERE ${column} IN (SELECT ${column} FROM ${table} WHERE ${column} BETWEEN ? AND ? ${table === "packed_threads" ? `AND ${canBeRemovedSql(env)} ` : ""}LIMIT ${REMOVE_PER_CALL})`,
     ).bind(forum[`first_${kind}`] ?? 0, forum[`last_${kind}`] ?? 0)),
     ...["packed_lists", "packed_links", "packed_names", "packed_missing", "packed_picture_sources", "packed_picture_files", "packed_picture_jobs"].map((table) => database.prepare(`DELETE FROM ${table} WHERE forum_id = ?`).bind(id)),
   ]);
-  const left = gone.slice(0, REMOVALS.length).some((result) => Number(result.meta?.changes) >= REMOVE_PER_CALL);
-  if (!left) await database.prepare("DELETE FROM packed_forums WHERE id = ?").bind(id).run();
+  const left = isOnShelves || gone.slice(0, REMOVALS.length).some((result) => Number(result.meta?.changes) >= REMOVE_PER_CALL);
+  if (!left) {
+    const removed = await database.prepare("DELETE FROM packed_forums WHERE id = ? AND NOT EXISTS (SELECT 1 FROM packed_threads WHERE first_id BETWEEN first_post AND last_post)").bind(id).run();
+    if (!wroteRow(removed)) refuseMissingShelf();
+  }
   return json({ ok: true, left });
 }
 

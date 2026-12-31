@@ -28,6 +28,20 @@
 // or member that goes, and when it isn't what it was before reading, the whole
 // batch fails and the next run starts over.
 //
+// On a forum with shelves (migration 0166) the pack is in another database, and
+// no transaction reaches both. So the new bytes are first written down here, in
+// packed_shelf_moves, in that same guarded batch, then brought to the shelf, and
+// only then forgotten. It can stop after any of the three:
+//   - before the batch: nothing happened, and the work is still on the list.
+//   - after it: the move is still here, and every run finishes a move before it
+//     reads any other pack. Until then the shelf has a pack with too much in it,
+//     which nobody sees, as before the rewrite. All that was learned from the old
+//     bytes (lists, counts, changes) is in the batch already.
+//   - after the shelf: the same bytes go there again, which changes nothing.
+// Two runs at once can't undo each other: each batch has a version of its own,
+// and a shelf keeps the bytes with the highest one. A run that read a pack before
+// somebody else's move also read an older version, so its own batch fails.
+//
 // Ids never move. A post that is taken out leaves its number and its place in
 // the thread (thread-pack.js), and a row keeps its first_id and last_id even
 // when the threads at its edges are gone.
@@ -37,7 +51,7 @@ import { db, unlessTableMissing } from "../core/db.js";
 import { isValidPasswordPepper } from "../core/passwords.js";
 import { changeStatements } from "./changes.js";
 import { openSecrets, sealSecrets } from "./secrets.js";
-import { CLEAN, bytesFromHex, hasPackedForums, rowsWith, toCleanStatement } from "./store.js";
+import { CLEAN, bytesFromHex, hasPackedForums, rowsWith, shelfDb, shelfFrom, toCleanStatement } from "./store.js";
 import { minus } from "./wake.js";
 
 /** Rows one run opens. Zipping one again costs more than twice as much, so after that a run is over. */
@@ -46,7 +60,7 @@ const MAX_LIST_ENTRIES = 500;
 
 /** For the one question the scheduled jobs ask each minute: is there anything to do? */
 export const PACKS_TO_CLEAN_SQL = "FROM packed_forums WHERE status = 'open' AND (EXISTS (SELECT 1 FROM packed_clean_work) " +
-  "OR EXISTS (SELECT 1 FROM packed_awake WHERE is_clean = 0) OR EXISTS (SELECT 1 FROM packed_erased WHERE is_clean = 0))";
+  "OR EXISTS (SELECT 1 FROM packed_awake WHERE is_clean = 0) OR EXISTS (SELECT 1 FROM packed_erased WHERE is_clean = 0) OR EXISTS (SELECT 1 FROM packed_shelf_moves))";
 
 const hexOf = (bytes) => bytes.toHex?.() ?? Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 const idSet = (result) => new Set(result.results.map(({ id }) => Number(id)));
@@ -61,6 +75,15 @@ async function readable(table, id, read) {
   }
 }
 
+/** Brings a rewritten pack to its shelf. Doing it twice, or too late, changes nothing there. */
+async function finishMove(env, { shelf, first, version, data }) {
+  const packs = shelfDb(env, shelf);
+  await (data === ""
+    ? packs.prepare("DELETE FROM packed_threads WHERE first_id = ? AND version < ?").bind(first, version)
+    : packs.prepare("UPDATE packed_threads SET data = unhex(?1), version = ?2 WHERE first_id = ?3 AND version < ?2").bind(data, version, first)).run();
+  await db(env).prepare("DELETE FROM packed_shelf_moves WHERE first_id = ? AND version = ?").bind(first, version).run();
+}
+
 /** One step of a run: what it reads belongs to `version`, and it writes only while that still holds. */
 class Step {
   #env;
@@ -68,6 +91,7 @@ class Step {
   wasLost = false;
   opened = 0;
   hasRewritten = false;
+  #move = null;
 
   constructor(env, version) {
     this.#env = env;
@@ -90,6 +114,19 @@ class Step {
     return this.sql(`UPDATE ${table} SET data = unhex(?) WHERE first_id = ?`, hexOf(await seal(await packLines(lines))), first);
   }
 
+  /** The same for a pack of threads, as statements. On a shelf it is a move, which write() finishes. */
+  async #replacedPack(first, shelf, lines) {
+    if (shelf === null) return [await this.replaced("packed_threads", first, lines)];
+    this.hasRewritten = true;
+    this.#move = { shelf, first, version: this.#version + 1, data: lines.length ? hexOf((await packLines(lines)).bytes) : "" };
+    return [
+      // An import that is taken out meanwhile leaves no move behind.
+      this.sql("INSERT INTO packed_shelf_moves (first_id, shelf, version, data) SELECT ?1, ?2, ?3, unhex(?4) WHERE EXISTS (SELECT 1 FROM packed_threads WHERE first_id = ?1)",
+        first, shelf, this.#move.version, this.#move.data),
+      ...(lines.length ? [] : [this.sql("DELETE FROM packed_threads WHERE first_id = ?", first)]),
+    ];
+  }
+
   async write(statements) {
     try {
       // version is NOT NULL.
@@ -97,7 +134,9 @@ class Step {
     } catch (error) {
       if (!/NOT NULL constraint failed: packed_clean\.version/i.test(String(error?.message))) throw error;
       this.wasLost = true;
+      return;
     }
+    if (this.#move) await finishMove(this.#env, this.#move);
   }
 
   // ---- threads -------------------------------------------------------------------
@@ -115,9 +154,11 @@ class Step {
           "AND a.root_id >= COALESCE((SELECT MAX(root_id) FROM packed_awake WHERE root_id <= t.first_id), t.first_id) WHERE t.first_id = ?", id,
       ),
     ]);
+    const shelf = shelfFrom(row?.data);
+    const { data } = (shelf === null ? row : await shelfDb(this.#env, shelf).prepare("SELECT hex(data) AS data FROM packed_threads WHERE first_id = ?").bind(id).first()) ?? {};
     const read = row && await readable("packed_threads", id, async () => {
       this.opened += 1;
-      const pack = await openPack(bytesFromHex(row.data));
+      const pack = await openPack(bytesFromHex(data));
       return { pack, parts: pack.parts.map(([first]) => pack.part(first)) };
     });
     if (!read) return this.write(also);
@@ -133,10 +174,10 @@ class Step {
     const lefts = parts.filter(({ left }) => left);
     const end = parts.at(-1);
     return this.write([
-      ...(parts.some(({ leaves, posts }) => leaves || posts) ? [await this.replaced("packed_threads", id, parts.flatMap(({ part, leaves, posts }) => {
+      ...(parts.some(({ leaves, posts }) => leaves || posts) ? await this.#replacedPack(id, shelf, parts.flatMap(({ part, leaves, posts }) => {
         if (leaves) return [];
         return [posts ? partLine({ ...part, posts }) : read.pack.raw(part.posts[0].id)];
-      }))] : []),
+      })) : []),
       ...also,
       ...lefts.map(({ part, left }) => this.sql("UPDATE packed_awake SET left_json = ? WHERE root_id = ?", left, part.root)),
       ...(roots.length ? [toCleanStatement(this.#env, "cards", roots), this.#leaveLists(leaving)] : []),
@@ -379,14 +420,21 @@ function cleanedPart(part, { live, gone, erased, dead, authors, awake: awakes })
   };
 }
 
-const NEXT_SQL = "SELECT c.version, EXISTS (SELECT 1 FROM packed_awake WHERE is_clean = 0) AS has_awake, EXISTS (SELECT 1 FROM packed_erased WHERE is_clean = 0) AS has_erased, w.* " +
-  "FROM packed_clean c LEFT JOIN (SELECT kind, scope, id, at FROM packed_clean_work ORDER BY kind, scope, id LIMIT 1) w WHERE c.id = 1";
+const NEXT_SQL = "SELECT c.version, EXISTS (SELECT 1 FROM packed_awake WHERE is_clean = 0) AS has_awake, EXISTS (SELECT 1 FROM packed_erased WHERE is_clean = 0) AS has_erased, w.*, m.* " +
+  "FROM packed_clean c LEFT JOIN (SELECT kind, scope, id, at FROM packed_clean_work ORDER BY kind, scope, id LIMIT 1) w " +
+  "LEFT JOIN (SELECT shelf, first_id AS first, version AS move_version, hex(data) AS data FROM packed_shelf_moves ORDER BY version LIMIT 1) m WHERE c.id = 1";
 
 /** The scheduled job: a few rows a run, until there is nothing left to take out. */
 export async function cleanPacks(env) {
   if (!(await hasPackedForums(env))) return;
   for (let opened = 0; opened < MAX_OPENED;) {
     const next = await unlessTableMissing("packed_clean", db(env).prepare(NEXT_SQL).first());
+    if (next?.shelf) {
+      // A run stopped halfway: nothing else comes before this.
+      await finishMove(env, { ...next, version: next.move_version });
+      opened += 0.5;
+      continue;
+    }
     const step = next && new Step(env, next.version);
     if (next?.kind) await step.run(next);
     // With the work list empty, every thread that woke is out of its pack.
