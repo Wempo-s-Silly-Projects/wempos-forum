@@ -343,7 +343,7 @@ const pageTitle = (saved) => flat(saved.root.first("title")?.kids.join("") ?? ""
 function titleOf(saved, site, hides, page) {
   const said = new Set();
   for (const el of saved.root.walk()) if (el.is("h1", "h2", "h3", "strong", "b", "a", "span") && !hides(el)) said.add(el.text);
-  const pieces = pageTitle(saved).replace(/ \[Archive\]/, "").split(" - ");
+  const pieces = pageTitle(saved).slice(0, 2000).replace(/ \[Archive\]/, "").split(" - ");
   const tries = [];
   for (let n = pieces.length; n > 0; n -= 1) tries.push(pieces.slice(0, n).join(" - "));
   for (let n = 1; n < pieces.length; n += 1) tries.push(pieces.slice(n).join(" - "));
@@ -528,6 +528,9 @@ function quotesIn(saved, body, lite) {
 
 const HIDDEN = /^(?:bbcode[-_]?hide|(?:hide|hidden)[-_]?(?:tag|content|text|post|box|bbcode))$/i;
 
+const STAFF_ICON = /(?:trashcan(?:_small)?|post_deleted|moderated(?:_small)?)[\w-]*\.\w+$/i;
+const STAFF_ONLY = /(?:^|\s)(?:postbit-?)?(?:is-)?(?:deleted|moderated|unapproved)(?:$|\s)/i;
+
 function readPost(saved, number, top, others) {
   const inside = new Set(others);
   for (const el of top.walk()) if (MENU(el)) inside.add(el);
@@ -562,6 +565,8 @@ function readPost(saved, number, top, others) {
   if (note) post.edited = note.at;
   if (!body) return post;
   post.body = body;
+  // Staff see posts that are deleted or wait for approval, words and all.
+  if (own.some((el) => (el.is("img") ? STAFF_ICON.test(el.attr("src")) : el.is("div", "li", "table", "td") && STAFF_ONLY.test(el.attr("class"))))) post.hidden = true;
   const drop = dropsIn(body);
   if (drop.length) post.drop = drop;
   const attachments = attachmentsIn(saved, [...first, ...body.walk()]);
@@ -603,6 +608,7 @@ function readTopic(saved, row, { own, linked }) {
   const target = saved.to(title).t ?? saved.to(title).tail ?? linked;
   const number = own ?? linked;
   const topic = { id: number, title: title.text };
+  if (icons.some((src) => STAFF_ICON.test(src)) || [row, ...row.elements].some((el) => STAFF_ONLY.test(el.attr("class")))) topic.hidden = true;
   if (icons.some((src) => /moved/.test(src)) || row.hasClass("moved", "redirect") || (own && linked && own !== linked)) return { ...topic, movedTo: linked && linked !== own ? linked : target };
   if (icons.some((src) => /^sticky/.test(src)) || row.hasClass("sticky") || row.closest("#stickies")) topic.pinned = true;
   if (has(/^thread.*_lock|^(?:lock|locked|closed)$/)) topic.locked = true;
