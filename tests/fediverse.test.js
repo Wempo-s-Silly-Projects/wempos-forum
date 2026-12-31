@@ -429,7 +429,7 @@ test("a member can keep their posts here, and what already went out is taken bac
   await sweepFediverse(l.env);
   l.post(100, ANN, { at: NOW - 60 });
   await sweepFediverse(l.env);
-  assert.deepEqual((await l.ann("me/fediverse")).body, { optOut: false });
+  assert.deepEqual((await l.ann("me/fediverse")).body, { optOut: false, allowed: true });
   assert.equal((await l.guest("me/fediverse")).status, 401);
   assert.equal((await l.ann("me/fediverse", "PUT", { optOut: "yes" })).status, 400);
   assert.deepEqual((await l.ann("me/fediverse", "PUT", { optOut: true })).body, { optOut: true });
@@ -721,7 +721,7 @@ test("everybody starts as out, and only what they write after saying yes goes ou
   const l = await lab(t);
   l.run("DELETE FROM fedi_member_prefs");
   l.post(100, ANN, { at: NOW - 500 });
-  assert.deepEqual((await l.ann("me/fediverse")).body, { optOut: true });
+  assert.deepEqual((await l.ann("me/fediverse")).body, { optOut: true, allowed: true });
   assert.equal((await ap(l, "/ap/u/" + ANN)).status, 404);
   assert.equal((await l.ann("me/fediverse", "PUT", { optOut: false })).status, 200);
   assert.equal((await ap(l, "/ap/u/" + ANN)).status, 200);
@@ -750,6 +750,7 @@ test("a kid account can't join in and doesn't see outside posts", async (t) => {
   assert.deepEqual((await l.bob("fediverse/boards/general")).body, { items: [] });
   assert.equal((await l.bob("fediverse/remote-posts/" + thread.id)).status, 404);
   assert.equal((await l.bob("me/fediverse", "PUT", { optOut: true })).status, 403);
+  assert.equal((await l.bob("me/fediverse")).body.allowed, false, "and the settings page doesn't offer it");
 });
 
 const unfollow = (l) => inbox(l, { type: "Undo", object: { id: REMOTE + "/f/1", type: "Follow", actor: ACTOR, object: BOARD } });

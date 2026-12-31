@@ -55,6 +55,7 @@ export const SECTIONS = Object.freeze([
   page("branding", look, "branding"),
   page("sidebar-links", look, "sidebarLinks", { module: "custom-sidebar-sections" }),
   page("shared-drafts", panels, "sharedDrafts", { module: "shared-drafts" }),
+  page("fediverse", () => import("./fediverse.js"), "fediverse", { module: "fediverse" }),
   page("silence", panels, "silence", { module: "user-silence", label: "modules.label.silence", lede: "modules.desc.silence" }),
   page("bulk-actions", panels, "bulkActions", { module: "bulk-actions", label: "modules.label.bulkActions", lede: "modules.desc.bulkActions" }),
   page("move-reply", panels, "moveReply", { module: "move-posts", label: "modules.label.movePosts", lede: "modules.desc.movePosts" }),
