@@ -130,6 +130,10 @@ const NOTIFICATION_SELECT_FILTERED =
 const memberBinds = (userId) => [userId, ...Array(VIEWABLE_POST_BINDS).fill(userId)];
 const isStaffRole = (role) => role === "owner" || role === "admin";
 
+/** "dsa:hidden:<post id>:" tells an author their post was hidden (dsa-reports.js). Older rows may have more behind it, which isn't theirs to read. */
+export const DSA_HIDDEN_LABEL = "dsa:hidden:";
+const withoutDetails = (label) => (label.startsWith(DSA_HIDDEN_LABEL) ? `${label.split(":", 3).join(":")}:` : label);
+
 function publicNotification(row) {
   const hasTarget = row.target_post_id !== null && row.target_post_id !== undefined;
   return {
@@ -142,7 +146,7 @@ function publicNotification(row) {
     // Spoilers masked before the cut, at output only.
     postPreview: maskedExcerpt(String(row.reply_body || ""), PREVIEW_CHARS),
     // Server-written copy only; the browser draws it with textContent.
-    label: row.label !== null && row.label !== undefined ? String(row.label) : null,
+    label: row.label !== null && row.label !== undefined ? withoutDetails(String(row.label)) : null,
   };
 }
 

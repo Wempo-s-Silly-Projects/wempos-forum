@@ -20,6 +20,8 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Fixed
 
+- The search box in the header isn't squeezed to almost nothing anymore in
+  windows between 900 and 1160 pixels wide. It gets a row of its own there.
 - With math switched on, a few odd spellings of a spoiler could show up without
   their cover. Now math never touches a spoiler.
 - Uploaded pictures keep only the parts needed to draw them. Notes a phone or an
