@@ -20,7 +20,7 @@
 
 // This file contains logic derived from Polytoria (https://github.com/Polytoria/polytoria-game), MPL-2.0
 // (PolyFormat.cs, PackedFormat.cs, XmlFormat.cs, MathUtils.cs). The input file is hostile.
-import { inflateRaw, zstdDecompress } from './decompress.js';
+import { inflateRaw, tooBig, zstdDecompress } from './decompress.js';
 import { SCHEMA } from './schema.js';
 
                                                                                           
@@ -65,13 +65,13 @@ function warn(ctx     , message        )       {
 	else if (ctx.warnings.size < LIMITS.warnings) ctx.warnings.set(m, 1);
 }
 function newNode(ctx     , className        , name        , id        , depth        )       {
-	if (++ctx.nodes > LIMITS.nodes) throw new Error(`more than ${LIMITS.nodes} instances`);
-	if (depth > LIMITS.depth) throw new Error(`instances nested deeper than ${LIMITS.depth}`);
+	if (++ctx.nodes > LIMITS.nodes) throw tooBig(`more than ${LIMITS.nodes} instances`);
+	if (depth > LIMITS.depth) throw tooBig(`instances nested deeper than ${LIMITS.depth}`);
 	return { className: className.slice(0, 100), name: name.slice(0, 500), id: id.slice(0, 100), props: nil       (), children: [] };
 }
 
 function clean(ctx     , v         , depth        )        {
-	if (++ctx.values > LIMITS.values) throw new Error('too many property values');
+	if (++ctx.values > LIMITS.values) throw tooBig('too many property values');
 	if (v === null || typeof v === 'boolean' || typeof v === 'number') return v;
 	if (typeof v === 'string') {
 		if (v.length > LIMITS.string) warn(ctx, 'A very long string was cut short');
@@ -146,7 +146,7 @@ function fromObject(ctx     , obj         , depth        , files              , 
 
 	const props = isObj(obj.Properties) ? obj.Properties : {};
 	const keys = Object.keys(props);
-	if (keys.length > LIMITS.props) throw new Error('an instance has too many properties');
+	if (keys.length > LIMITS.props) throw tooBig('an instance has too many properties');
 	for (const k of keys) {
 		let v = clean(ctx, props[k], 0);
 		if (isA(node.className, 'Part')) {
@@ -188,7 +188,7 @@ function openZip(b            )                                      {
 	while (end >= 0 && end > b.length - 65558 && v.getUint32(end, true) !== 0x06054b50) end--;
 	if (end < 0 || v.getUint32(end, true) !== 0x06054b50) throw new Error('broken zip archive');
 	const count = v.getUint16(end + 10, true);
-	if (count > LIMITS.zipEntries) throw new Error('zip archive has too many entries');
+	if (count > LIMITS.zipEntries) throw tooBig('zip archive has too many entries');
 	const entries = new Map                                                      ();
 	let p = v.getUint32(end + 16, true);
 	for (let i = 0; i < count; i++) {
@@ -212,7 +212,7 @@ function openZip(b            )                                      {
 		if (e.method !== 0 && e.method !== 8) throw new Error('unsupported zip compression method ' + e.method);
 		const out = e.method === 8 ? inflateRaw(raw, LIMITS.expanded - total) : raw;
 		total += out.length;
-		if (total > LIMITS.expanded) throw new Error('zip contents are over the size limit');
+		if (total > LIMITS.expanded) throw tooBig('zip contents are over the size limit');
 		cache.set(name, out);
 		return out;
 	};
@@ -275,7 +275,7 @@ function scanXml(src        , h     )       {
 			m.lastIndex = p;
 			const name = m.exec(src)?.[1];
 			if (!name) throw new Error('bad XML tag');
-			if (++tags > LIMITS.values) throw new Error('XML has too many tags');
+			if (++tags > LIMITS.values) throw tooBig('XML has too many tags');
 			const attrs = nil        ();
 			p = attr.lastIndex = m.lastIndex;
 			for (let a = attr.exec(src); a; a = attr.exec(src)) { attrs[a[1]] = decodeEntities(a[2] ?? a[3]); p = attr.lastIndex; }
@@ -284,7 +284,7 @@ function scanXml(src        , h     )       {
 			p = i + 1;
 			h.open(name, attrs);
 			if (selfClosing) h.empty(name);
-			else if (++depth > LIMITS.depth + 8) throw new Error('XML nested too deeply');
+			else if (++depth > LIMITS.depth + 8) throw tooBig('XML nested too deeply');
 		}
 	}
 }
@@ -363,7 +363,7 @@ function loadXml(ctx     , src        )                                 {
 			if (name === 'JustifyText') name = 'HorizontalAlignment';
 			else if (name === 'VerticalAlign') name = 'VerticalAlignment';
 		}
-		if (Object.keys(item.node.props).length >= LIMITS.props) throw new Error('an instance has too many properties');
+		if (Object.keys(item.node.props).length >= LIMITS.props) throw tooBig('an instance has too many properties');
 		item.node.props[name.slice(0, 100)] = value;
 	}
 
@@ -412,7 +412,7 @@ function loadXml(ctx     , src        )                                 {
 }
 
 export function parseWorld(bytes            )        {
-	if (bytes.length > LIMITS.input) throw new Error('file is too big');
+	if (bytes.length > LIMITS.input) throw tooBig('file is too big');
 	if (!bytes.length) throw new Error('file is empty');
 	const ctx      = { nodes: 0, values: 0, warnings: new Map() };
 	let out                                                ;

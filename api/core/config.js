@@ -51,7 +51,7 @@ export const NEW_MEMBER_WINDOW_SECONDS = 7 * 24 * 60 * 60;
 // (public/js/vendor-cdn.js). Only its /npm/ path is admitted.
 export const VENDOR_CDN_SOURCE = "https://cdn.jsdelivr.net/npm/";
 // The inline import map in public/index.html, by its exact hash.
-export const VENDOR_IMPORT_MAP_HASH = "sha256-f1VpYnsRBFgm7h7h2wqMcG9GnaZwjtsijEe99yf4mzg=";
+export const VENDOR_IMPORT_MAP_HASH = "sha256-P5MXjYLNq0xwX0NLNbEqaCSaY8QnIX4iIvyb7SQR8xU=";
 // WaveSurfer's static shadow <style>.
 export const WAVESURFER_STYLE_HASH = "sha256-x/KmdM/SGREoWmRNaCGscEMcg0v66RABBc4c26fxqKA=";
 // Video embeds load only after the reader presses play.

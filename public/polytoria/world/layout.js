@@ -24,6 +24,8 @@
 import { isA } from './poly-format.js';
 
 const MIN_SCALE = 0.001;
+// Far past any real world. Without it a file's numbers multiply to Infinity.
+const MAX_SIZE = 1e6;
 const HIDDEN = ['HiddenBase', 'Hidden', 'ServerHidden', 'PlayerDefaults', 'Inventory', 'Temporary'];
 
 export function eulerToQuat(x, y, z) {
@@ -48,9 +50,10 @@ export function rotate(q, v) {
 
 const vec = (v) => {
 	if (!Array.isArray(v) || v.length !== 3) return null;
-	return v.map((n) => (Number.isFinite(Number(n)) ? Number(n) : 0));
+	return v.map((n) => bounded(typeof n === 'number' || typeof n === 'string' ? Number(n) : 0));
 };
-const size = (v) => v.map((n) => Math.max(n, MIN_SCALE));
+const bounded = (n) => (Number.isFinite(n) ? Math.min(Math.max(n, -MAX_SIZE), MAX_SIZE) : 0);
+const size = (v) => v.map((n) => Math.min(Math.max(n, MIN_SCALE), MAX_SIZE));
 
 const conj = ([x, y, z, w]) => [-x, -y, -z, w];
 
@@ -77,12 +80,12 @@ export function layout(root) {
 				else if (key === 'Size') scale = size(v);
 				else if (key === 'LocalPosition') {
 					const local = [v[0] * ps[0], v[1] * ps[1], v[2] * ps[2]];
-					pos = up ? rotate(up.quat, local).map((n, i) => n + up.pos[i]) : local;
+					pos = up ? rotate(up.quat, local).map((n, i) => bounded(n + up.pos[i])) : local.map(bounded);
 				} else if (key === 'LocalRotation') {
 					quat = up ? mulQuat(up.quat, eulerToQuat(...v)) : eulerToQuat(...v);
 					localEuler = v;
 				}
-				else if (key === 'LocalSize') scale = size(v).map((n, i) => n * ps[i]);
+				else if (key === 'LocalSize') scale = size(size(v).map((n, i) => n * ps[i]));
 			}
 		}
 		const hide = hidden || HIDDEN.includes(node.className);

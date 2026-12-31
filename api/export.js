@@ -29,6 +29,7 @@ import { requireSignedInRead } from "./core/auth.js";
 import { db } from "./core/db.js";
 import { json, rateLimit } from "./core/http.js";
 import { readMemberFactsForExport } from "./core/member-facts.js";
+import { mimeSql } from "./core/poly-world.js";
 import { SOCIAL_PLATFORMS, socialsFromRow } from "./core/shapers.js";
 import { readSignupConsentRecord } from "./core/signup-consent.js";
 import { normalizeTotpAlgorithm } from "./core/totp.js";
@@ -120,7 +121,7 @@ export const EXPORT_SECTIONS = Object.freeze([
   // Ids only: the page fetches each image itself. Picked GIFs are someone else's.
   {
     name: "uploads", cap: 500,
-    sql: "SELECT id, post_id, status, mime, created_at FROM attachments WHERE created_by = ?1 AND source_kind <> 'gif' " +
+    sql: `SELECT id, post_id, status, ${mimeSql("attachments")} AS mime, created_at FROM attachments WHERE created_by = ?1 AND source_kind <> 'gif' ` +
       "AND status <> 'rejected' ORDER BY created_at DESC, id DESC",
     shape: (row) => ({ id: row.id, postId: Number(row.post_id), status: row.status, mime: row.mime, uploadedAt: iso(row.created_at) }),
   },
