@@ -47,6 +47,7 @@ import { isStaffViewer } from "./core/roles.js";
 import { canViewPost, publicChainSql } from "./core/visibility.js";
 import { gifBytes } from "./gif-media.js";
 import { descriptionTotals, mayDescribe, saveDescription } from "./picture-descriptions.js";
+import { withWords, wordsColumn } from "./picture-words.js";
 import { hasClockTables } from "./removal-clock.js";
 
 const QUEUE_LIMIT = 100;
@@ -157,6 +158,7 @@ const publicPicture = (row, viewer) => ({
   description: row.description ?? null,
   descriptionIsDraft: Number(row.description_is_draft) === 1,
   ...(mayDescribe(viewer, row) && { canDescribe: true }),
+  words: row.words ?? "",
 });
 
 /**
@@ -166,12 +168,12 @@ const publicPicture = (row, viewer) => ({
  */
 export async function visibleAttachments(env, viewer, postIds) {
   if (!postIds.length) return new Map();
-  const found = await rows(db(env).prepare(
-    `SELECT id, post_id, status, created_by, version, description, description_is_draft, ${mimeSql("attachments")} AS mime, ${sizeSql("width")}, ${sizeSql("height")} FROM attachments ` +
+  const found = await withWords((there) => rows(db(env).prepare(
+    `SELECT id, post_id, status, created_by, version, description, description_is_draft, ${mimeSql("attachments")} AS mime, ${sizeSql("width")}, ${sizeSql("height")}, ${wordsColumn(there)} FROM attachments ` +
       `WHERE post_id IN (SELECT value FROM json_each(?)) AND (status <> 'approved' OR ${NOT_REVOKED_SQL}) AND ${HAS_BYTES_SQL} ` +
       // Pictures of one post share a second, so the id keeps their order still.
       "ORDER BY created_at ASC, id ASC",
-  ).bind(JSON.stringify(postIds)));
+  ).bind(JSON.stringify(postIds))));
   const byPost = new Map();
   for (const row of found) {
     if (row.status !== "approved" && !(row.status === "pending" && seesPending(viewer, row))) continue;

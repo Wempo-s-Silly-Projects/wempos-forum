@@ -35,6 +35,7 @@ import { unlistedFilterSql } from "./core/post-flags.js";
 import { isStaffViewer } from "./core/roles.js";
 import { maskSpoilers, maskedExcerpt } from "./core/spoilers.js";
 import { viewableBySql } from "./core/visibility.js";
+import { openWordsSql, withWords } from "./picture-words.js";
 import { FEED_PAGE_SIZE } from "./posts-feed.js";
 import { rebuildIndexStep } from "./search-index.js";
 
@@ -101,11 +102,13 @@ const ROOT_SQL = "COALESCE((SELECT up.parent_id FROM posts up WHERE up.id = p.pa
 async function readableRows(env, viewer, ids) {
   // Staff search what everyone sees; hidden posts are for the admin panel.
   const readable = viewableBySql("p", isStaffViewer(viewer) ? null : viewer);
-  const found = await rows(db(env).prepare(
-    `SELECT p.id, p.parent_id, p.body, p.board, p.created_at, u.username, ${ROOT_SQL} AS root_id ` +
+  const found = await withWords((there) => rows(db(env).prepare(
+    `SELECT p.id, p.parent_id, p.body, ${openWordsSql("p", there)} AS picture_words, p.board, p.created_at, u.username, ${ROOT_SQL} AS root_id ` +
       "FROM json_each(?) j JOIN posts p ON p.id = j.value JOIN users u ON u.id = p.author_id " +
-      `WHERE ${readable.sql}${unlistedFilterSql(ROOT_SQL, viewer)}`,
-  ).bind(JSON.stringify(ids), ...readable.binds));
+      `WHERE ${readable.sql}${unlistedFilterSql(ROOT_SQL, viewer)}` +
+      // Its picture words changed after it was indexed, so why it matched may be gone.
+      (there ? " AND NOT EXISTS (SELECT 1 FROM picture_words_stale s WHERE s.post_id = p.id)" : ""),
+  ).bind(JSON.stringify(ids), ...readable.binds)));
   return new Map(found.map((row) => [Number(row.id), row]));
 }
 
@@ -124,6 +127,12 @@ export function searchExcerpt(body, words) {
   return (start > 0 ? "…" : "") + maskedExcerpt(text.slice(start), EXCERPT_CHARS);
 }
 
+/** From the post, or from its pictures when only they have the words. */
+function excerptOf({ body, picture_words: pictures }, words) {
+  const has = (text) => words.some((word) => maskSpoilers(String(text ?? "")).toLowerCase().includes(word));
+  return searchExcerpt(!has(body) && has(pictures) ? pictures : body, words);
+}
+
 const publicHit = (row, words) => ({
   id: Number(row.id),
   threadId: Number(row.root_id),
@@ -131,7 +140,7 @@ const publicHit = (row, words) => ({
   board: row.board || "general",
   createdAt: new Date(Number(row.created_at) * 1000).toISOString(),
   author: row.username,
-  excerpt: searchExcerpt(row.body, words),
+  excerpt: excerptOf(row, words),
 });
 
 /** The readable matches after the cursor in rank order, one more than a page when there are that many. */

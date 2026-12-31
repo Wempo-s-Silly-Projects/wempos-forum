@@ -37,6 +37,7 @@ import { isModuleOn } from "./core/modules.js";
 import { MAX_POLY_WORLD_BYTES, POLY_WORLD_MIME, isPolyWorldName, sniffPolyWorld } from "./core/poly-world.js";
 import { isAdminOrOwner, jsonBytesFor } from "./core/roles.js";
 import { countStatement, descriptionBinds } from "./picture-descriptions.js";
+import { storeWords, withWords } from "./picture-words.js";
 
 const MAX_PICTURES = 3;
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
@@ -135,9 +136,8 @@ export async function readComposed(request, env, user, earlierPostId = null) {
   return { fields, files, gifs: await pickedGifs(env, gifIds, earlierPostId), gifIds, pictures: files.length + gifIds.length, hasUpload: true };
 }
 
-async function fileStatements(env, { postId, authorId, now }, file) {
+async function fileStatements(env, { postId, authorId, now }, file, id) {
   const database = db(env);
-  const id = crypto.randomUUID();
   const isWorld = file.mime === POLY_WORLD_MIME;
   // Into R2 before the row exists, or not at all (docs/r2-migration.md).
   const inR2 = await storeUploadInR2(env, id, file.bytes, file.hash);
@@ -175,14 +175,20 @@ export async function storePictures(env, postId, authorId, { files, gifs }) {
   const database = db(env);
   const owner = { postId, authorId, now: nowSeconds() };
   const uploads = [];
+  const words = [];
   // One at a time: three big pictures at once are a lot of memory.
-  for (const file of files) uploads.push(...await fileStatements(env, owner, file));
+  for (const file of files) {
+    const id = crypto.randomUUID();
+    uploads.push(...await fileStatements(env, owner, file, id));
+    if (file.words) words.push(storeWords(database, id, file.words, owner.now));
+  }
   try {
-    await database.batch([
+    await withWords((there) => database.batch([
       ...uploads,
+      ...(there ? words : []),
       ...gifs.map((gif) => gifStatement(database, owner, gif)),
       countStatement(database, [...files, ...gifs]),
-    ].filter(Boolean));
+    ].filter(Boolean)));
   } catch (error) {
     if (/CHECK constraint failed: status IN/i.test(String(error?.message))) fail(409, "gif_no_longer_available");
     throw error;
