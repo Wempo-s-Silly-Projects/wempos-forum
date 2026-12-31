@@ -23,39 +23,59 @@
 // rules as the site's own lists.
 import { viewerBlockFilterSql } from "./core/blocks.js";
 import { db, rows } from "./core/db.js";
-import { blockBinds, openReplySql, replyCounts } from "./core/post-cards.js";
-import { listedPosts } from "./posts-feed.js";
+import { blockBinds, hiddenAuthors, openReplySql, replyCounts } from "./core/post-cards.js";
+import { canViewPost } from "./core/visibility.js";
+import { packedRepliesBelow, packedReplyCount, packedRoots } from "./packed/lists.js";
+import { packedPost } from "./packed/read.js";
+import { hasPackedForums, isPackedPostId } from "./packed/store.js";
+import { byActivity, listedPosts } from "./posts-feed.js";
 
-const ROW_SQL = "SELECT p.id AS id, p.author_id, p.parent_id, p.body, p.visibility, p.board, p.created_at AS created_at, p.edited_at, " +
+const ROW_SQL = "SELECT p.id AS id, p.author_id, p.parent_id, p.body, p.visibility, p.board, p.created_at AS created_at, p.edited_at, p.last_activity_at, " +
   "u.username AS author_username FROM posts p";
 const AUTHOR_SQL = " JOIN users u ON u.id = p.author_id ";
 
-/** The post's row whoever asks: check canViewPost before showing any of it. */
-export const postRow = (env, id) => db(env).prepare(`${ROW_SQL}${AUTHOR_SQL}WHERE p.id = ? LIMIT 1`).bind(id).first();
+const postRow = (env, id) => db(env).prepare(`${ROW_SQL}${AUTHOR_SQL}WHERE p.id = ? LIMIT 1`).bind(id).first();
+
+/** The post's row if this viewer (null: a guest) may see it, else null. The viewer may still be on their way. */
+export async function openRow(env, id, viewerSoon) {
+  const [viewer, row] = await Promise.all([viewerSoon, postRow(env, id)]);
+  return await canViewPost(env, row, viewer) ? row : packedPost(env, id, viewer);
+}
+
+/** A list with the threads of an old forum that are still packed in it (api/packed/). */
+async function withPacked(env, viewer, found, { scope, limit, order }) {
+  if (!(await hasPackedForums(env))) return found;
+  const packed = await packedRoots(env, { scope, after: null, limit, hidden: (await hiddenAuthors(env, viewer)).all });
+  return [...found, ...packed].sort(order).slice(0, limit);
+}
 
 /**
  * A guest's list, latest activity first. The index is named because SQLite
  * otherwise sorts every post on the forum to show these few.
  */
-export function latestRoots(env, board, limit) {
+export async function latestRoots(env, board, limit) {
   const index = board ? "idx_posts_root_board_activity" : "idx_posts_root_activity";
   const wanted = listedPosts(null);
-  return rows(db(env).prepare(
+  const found = await rows(db(env).prepare(
     `${ROW_SQL} INDEXED BY ${index}${AUTHOR_SQL}WHERE ${wanted.sql}${board ? " AND p.board = ?" : ""} ` +
       "ORDER BY p.last_activity_at DESC, p.id DESC LIMIT ?",
   ).bind(...wanted.binds, ...(board ? [board] : []), limit));
+  return withPacked(env, null, found, { scope: board ? `board:${board}` : "all", limit, order: byActivity });
 }
 
 /**
  * Newest first by id, on one board or with a word (in lower case) in them if
  * asked. A guest's list minus the viewer's blocks: staff see no unlisted posts.
+ * Packed threads aren't looked through for a word here: that takes a search index.
  */
-export function newestRoots(env, viewer, { board = null, word = null, limit }) {
+export async function newestRoots(env, viewer, { board = null, word = null, limit }) {
   const wanted = listedPosts(null);
   const extra = [...(board ? [["p.board = ?", board]] : []), ...(word ? [["instr(lower(p.body), ?) > 0", word]] : [])];
-  return rows(db(env).prepare(
+  const found = await rows(db(env).prepare(
     `${ROW_SQL}${AUTHOR_SQL}WHERE ${wanted.sql}${viewerBlockFilterSql(viewer, "p.author_id")}${extra.map(([sql]) => " AND " + sql).join("")} ORDER BY p.id DESC LIMIT ?`,
   ).bind(...wanted.binds, ...blockBinds(viewer), ...extra.map(([, value]) => value), limit));
+  if (word) return found;
+  return withPacked(env, viewer, found, { scope: board ? `new:board:${board}` : "new:all", limit, order: (a, b) => Number(b.id) - Number(a.id) });
 }
 
 /**
@@ -73,19 +93,34 @@ function repliesBelow(select, viewer, postId) {
 }
 
 /** Those replies, oldest first. The post itself has to be checked before. */
-export function openReplies(env, viewer, postId, limit) {
+export async function openReplies(env, viewer, postId, limit) {
   const { sql, binds } = repliesBelow(ROW_SQL + AUTHOR_SQL, viewer, postId);
-  return rows(db(env).prepare(`${sql} ORDER BY created_at, id LIMIT ?`).bind(...binds, limit));
+  const found = await rows(db(env).prepare(`${sql} ORDER BY created_at, id LIMIT ?`).bind(...binds, limit));
+  const packed = await packedBelow(env, viewer, postId, limit);
+  return packed.length ? [...found, ...packed].sort((a, b) => a.created_at - b.created_at || a.id - b.id).slice(0, limit) : found;
 }
+
+const packedBelow = async (env, viewer, postId, limit) =>
+  (await isPackedPostId(env, postId) ? packedRepliesBelow(env, postId, limit, (await hiddenAuthors(env, viewer)).all) : []);
 
 const asCard = (row) => ({ id: Number(row.id), author: { id: Number(row.author_id) } });
 
 /** Map of post id to how many replies this viewer could read. For posts, not replies. */
-export const replyCountsOf = (env, viewer, roots) => replyCounts(env, viewer, roots.map(asCard));
+export async function replyCountsOf(env, viewer, roots) {
+  const isCounted = (row) => row.replyCount !== undefined;
+  const counts = await replyCounts(env, viewer, roots.filter((row) => !isCounted(row)).map(asCard));
+  for (const row of roots.filter(isCounted)) counts.set(Number(row.id), row.replyCount);
+  return counts;
+}
 
 /** How many replies this viewer could read under one post or reply. Only posts have kept totals. */
 export async function replyCountOf(env, viewer, row) {
-  if (row.parent_id === null) return (await replyCountsOf(env, viewer, [row])).get(Number(row.id)) ?? 0;
-  const { sql, binds } = repliesBelow("SELECT p.id FROM posts p", viewer, Number(row.id));
-  return Number((await db(env).prepare(`SELECT COUNT(*) AS n FROM (${sql})`).bind(...binds).first()).n);
+  const id = Number(row.id);
+  if (row.parent_id === null) {
+    const packed = await isPackedPostId(env, id) ? await packedReplyCount(env, id, (await hiddenAuthors(env, viewer)).all) : null;
+    return packed ?? (await replyCountsOf(env, viewer, [row])).get(id) ?? 0;
+  }
+  const { sql, binds } = repliesBelow("SELECT p.id FROM posts p", viewer, id);
+  const live = Number((await db(env).prepare(`SELECT COUNT(*) AS n FROM (${sql})`).bind(...binds).first()).n);
+  return live + (await packedBelow(env, viewer, id, Infinity)).length;
 }

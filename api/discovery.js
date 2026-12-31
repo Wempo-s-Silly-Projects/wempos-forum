@@ -28,9 +28,11 @@ import {
 import { siteName } from "./branding.js";
 import { ANUBIS_RESERVED_PREFIX as CHALLENGE_PAGE } from "./core/anubis.js";
 import { MARKDOWN, PLAIN_TEXT, documentReply, jsonDocument } from "./core/documents.js";
+import { boundDb } from "./core/db.js";
 import { siteOrigin } from "./core/site.js";
 import { answerFeed } from "./feeds.js";
 import { answerMarkdownPage, markdownPageAt, markdownReply, wantsMarkdown } from "./markdown-pages.js";
+import { hasPackedForums } from "./packed/store.js";
 import { openApiDocument } from "./openapi.js";
 import { MCP_SETUP_PATH } from "../public/js/shared/routes.js";
 
@@ -39,8 +41,14 @@ const HOME_LINKS = '</.well-known/api-catalog>; rel="api-catalog", ' +
   `<${README_URL}>; rel="service-doc", ` +
   '</auth.md>; rel="describedby"; type="text/markdown"';
 
+// The crawler rules have to come even when the database doesn't.
+const hasOldThreads = async (env) => Boolean(boundDb(env)) && hasPackedForums(env).catch((error) => {
+  console.error("couldn't ask for old forums:", error?.name ?? "error");
+  return false;
+});
+
 const DOCUMENTS = Object.freeze({
-  "/robots.txt": (request, env, origin) => documentReply(request, robotsText(origin), PLAIN_TEXT),
+  "/robots.txt": async (request, env, origin) => documentReply(request, robotsText(origin, { oldThreads: await hasOldThreads(env) }), PLAIN_TEXT),
   "/auth.md": (request, env, origin) => documentReply(request, authMarkdown(origin), MARKDOWN),
   "/openapi.json": async (request, env, origin) =>
     jsonDocument(request, openApiDocument(env, origin, await siteName(env)), "application/openapi+json"),

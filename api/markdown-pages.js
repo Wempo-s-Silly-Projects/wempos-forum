@@ -29,9 +29,8 @@ import { LIVE_CACHE, MARKDOWN, documentReply, noDatabase } from "./core/document
 import { edgeCachedGuestText } from "./core/edge-cache.js";
 import { siteOrigin } from "./core/site.js";
 import { maskSpoilers, postTitle } from "./core/spoilers.js";
-import { canViewPost } from "./core/visibility.js";
 import { agentSearchOn } from "./feeds.js";
-import { latestRoots, openReplies, postRow, replyCountsOf } from "./public-posts.js";
+import { latestRoots, openReplies, openRow, replyCountsOf } from "./public-posts.js";
 
 const LIST_LENGTH = 30;
 const MOST_REPLIES = 500;
@@ -122,8 +121,8 @@ function replyList(postId, replies, origin) {
 }
 
 async function postPage(env, id, origin) {
-  const row = Number.isSafeInteger(id) && id > 0 ? await postRow(env, id) : null;
-  if (!(await canViewPost(env, row, null))) return null;
+  const row = Number.isSafeInteger(id) && id > 0 ? await openRow(env, id, null) : null;
+  if (!row) return null;
   const replies = await openReplies(env, null, id, MOST_REPLIES);
   return `# ${escaped(postTitle(row))}
 

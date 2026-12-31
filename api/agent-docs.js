@@ -40,7 +40,8 @@ export const cardVersion = (env) => (typeof env.VERSION === "string" && env.VERS
 // each group repeats these.
 const PRIVATE_PATHS = ["/api/", "/admin", "/login", "/setup", "/notifications", "/bookmarks"].map((path) => `Disallow: ${path}`).join("\n");
 
-export const robotsText = (origin) => `# Wempo's Forum — ${origin}
+/** `oldThreads`: an old forum's packed threads have a sitemap of their own (feeds.js). */
+export const robotsText = (origin, { oldThreads = false } = {}) => `# Wempo's Forum — ${origin}
 # Policy: search engines and AI search/answer tools may index and cite the
 # forum; AI model-training crawlers may not use members' posts.
 # Note (RFC 9309): a crawler follows only the ONE group that best matches its
@@ -79,7 +80,7 @@ Content-Signal: search=no, ai-input=no, ai-train=no
 Disallow: /
 
 Sitemap: ${origin}/sitemap.xml
-`;
+${oldThreads ? `Sitemap: ${origin}/sitemap.xml?old=all\n` : ""}`;
 
 // ---- auth.md --------------------------------------------------------------------
 

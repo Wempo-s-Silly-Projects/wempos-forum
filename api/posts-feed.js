@@ -105,7 +105,7 @@ async function finishMixedPage(env, viewer, { pinned = [], picked, wanted, order
 }
 
 // Newest activity first, a post without any last (as SQLite sorts it).
-const byActivity = (a, b) =>
+export const byActivity = (a, b) =>
   ((b.last_activity_at ?? -Infinity) - (a.last_activity_at ?? -Infinity)) || Number(b.id) - Number(a.id);
 
 /**
