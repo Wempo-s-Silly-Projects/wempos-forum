@@ -25,8 +25,9 @@
 // - OSI approved, and the FSF calls it free or says nothing: yes.
 // - Neither the OSI nor the FSF approves it: no.
 // - The FSF rejects it: no, even when the OSI approves it.
-// Before adding one, look it up on https://spdx.org/licenses/ and
-// https://www.gnu.org/licenses/license-list.html. It also has to be
+// Before adding one, look it up on https://spdx.org/licenses/ (OSI) and
+// https://www.gnu.org/licenses/license-list.html (FSF; the SPDX marks miss some
+// of its verdicts, such as MIT-0 and 0BSD). It also has to be
 // compatible with AGPL-3.0-or-later.
 
 import { execFileSync } from "node:child_process";
@@ -34,12 +35,13 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ALLOWED = new Set([
-  // OSI approved and free per the FSF
-  "AGPL-3.0-only", "AGPL-3.0-or-later", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause",
-  "GPL-3.0-or-later", "ISC", "LGPL-3.0-or-later", "MIT", "MPL-2.0",
-  // OSI approved, no word from the FSF
-  "0BSD", "BlueOak-1.0.0", "MIT-0",
-  // Free per the FSF, not OSI approved. The rule doesn't cover these; kept for now.
+  // OSI approved and on the FSF's free list
+  "0BSD", "AGPL-3.0-only", "AGPL-3.0-or-later", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause",
+  "GPL-3.0-or-later", "ISC", "LGPL-3.0-or-later", "MIT", "MIT-0", "MPL-2.0",
+  // OSI approved, not on the FSF's list at all
+  "BlueOak-1.0.0",
+  // Free per the FSF, which advises against both for software, and not OSI
+  // approved. The rule doesn't cover these; kept for now.
   "CC0-1.0", "CC-BY-4.0",
 ]);
 
