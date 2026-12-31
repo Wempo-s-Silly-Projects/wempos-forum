@@ -184,8 +184,7 @@ test("ready/wrangler.toml: no version has its own address, no files, and beta st
     [live, "wempos-forum-files", "wempos-forum", "wempos-forum.com"],
     [beta, "wempos-forum-beta-files", "wempos-forum-beta", "beta.wempos-forum.com"],
   ]) {
-    assert.match(config, new RegExp(`^name = "${name}"$`, "m"));
-    assert.match(config, new RegExp(`^service = "${forum}"$`, "m"));
+    for (const line of [`name = "${name}"`, `service = "${forum}"`]) assert.ok(config.split("\n").includes(line), line);
     assert.match(config, /^workers_dev = false$/m);
     assert.match(config, /^preview_urls = false$/m);
     assert.doesNotMatch(config, /^\s*\[(?:env\.beta\.)?assets\]|^assets/m);

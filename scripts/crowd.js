@@ -177,12 +177,14 @@ async function checkEveryAddress(site, { up, wanted }) {
 // ---- following every link --------------------------------------------------------------------------
 
 const LINK = /<(?:loc|link|guid|url)(?:\s[^>]*)?>([^<]+)<|\s(?:href|src|action|poster)="([^"]*)"|\ssrcset="([^"]*)"|<meta property="og:[^"]*" content="(https?:[^"]*)"/g;
-const plain = (text) => text.replaceAll("&amp;", "&").replaceAll("&#39;", "'").replaceAll("&quot;", '"');
+const plain = (text) => text.replaceAll("&#39;", "'").replaceAll("&quot;", '"').replaceAll("&amp;", "&");
+// A script counts for its own address, not for what's in it.
+const NOT_MARKUP = /<!--[\s\S]*?(?:-->|$)|(<script\b[^>]*>)[\s\S]*?(?:<\/script\b[^>]*>|$)/gi;
 
 /** The addresses on this forum that a page or feed links to, without the part after #. */
 export function linksIn(text, base) {
   const found = new Set();
-  const markup = text.replace(/<!--[\s\S]*?-->/g, "").replace(/(<script\b[^>]*>)[\s\S]*?<\/script>/g, "$1");
+  const markup = text.replace(NOT_MARKUP, (_, opening = "") => opening);
   for (const [, xml, one, set, meta] of markup.matchAll(LINK)) {
     for (const link of set ? set.split(",").map((part) => part.trim().split(/\s/)[0]) : [xml ?? one ?? meta]) {
       const url = URL.canParse(plain(link.trim()), ORIGIN + base) ? new URL(plain(link.trim()), ORIGIN + base) : null;
