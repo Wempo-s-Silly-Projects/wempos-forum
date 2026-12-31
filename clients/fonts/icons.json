@@ -23,5 +23,5 @@
   "svgkit/smile": "e1b4", "svgkit/highlighter": "e1b5", "svgkit/ban": "e1b6",
   "box": "e1c1", "box-done": "e1c2", "svgkit/rss": "e1c3",
   "svgkit/smartphone": "e1c4", "svgkit/database": "e1c5", "svgkit/save": "e1c6", "svgkit/fingerprint": "e1c7", "svgkit/send": "e1c8",
-  "svgkit/download": "e1c9"
+  "svgkit/download": "e1c9", "svgkit/play": "e1ca", "svgkit/film": "e1cb", "svgkit/music": "e1cc"
 }

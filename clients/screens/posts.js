@@ -48,6 +48,7 @@ const ICONS = {
   copy: "\ue11e", smile: "\ue1b4", marker: "\ue1b5", clipboard: "\ue197", capitals: "\ue1a4", unlock: "\ue131",
   folder: "\ue19a", plus: "\ue1a1", rising: "\ue1c0", answer: "\ue196", box: "\ue1c1", boxDone: "\ue1c2", tree: "\ue19e", rss: "\ue1c3",
   sliders: "\ue11f", gavel: "\ue19c", unfollow: "\ue1a8", terminal: "\ue182", smartphone: "\ue1c4", database: "\ue1c5", save: "\ue1c6", fingerprint: "\ue1c7", send: "\ue1c8", download: "\ue1c9",
+  play: "\ue1ca", film: "\ue1cb", music: "\ue1cc",
 };
 const TAG_ICONS = [ICONS.globe, ICONS.palette, ICONS.tag, ICONS.image, ICONS.sparkles];
 const TAG_LOOKS = ["", "tag-red", "tag-yellow"];
@@ -126,6 +127,14 @@ function behind(preview, words) {
     el("div", { class: "box-title" }, countIcon(ICONS.link), found.site), found.title && el("span", { class: "found-title", text: found.title }), found.about && el("p", { class: "small", text: found.about }));
 }
 
+/** What a link on its own line plays. It opens in the browser, or in the app the device has for it. */
+function player({ plays, href, text }, words) {
+  return el("div", { class: "player" },
+    el("div", { class: "box-title" }, countIcon(plays === "audio" ? ICONS.music : plays === "model" ? ICONS.puzzle : ICONS.film), el("p", { class: "words grow", text })),
+    el("div", { class: "buttons" }, el("button", { class: "button quiet small-button", on: { click: () => act.openLink(href) } },
+      countIcon(plays === "youtube" ? ICONS.open : ICONS.play), words[plays === "youtube" ? "embed.youtubeOpen" : plays === "model" ? "embed.modelLoad" : "embed.player.play"])));
+}
+
 // ---- Code: public/js/text/code.js
 
 const coloured = ({ look, text }) => el("span", { class: `code-${look || "plain"}`, text });
@@ -164,6 +173,7 @@ function block(post, one, words) {
   const rows = one.rows || [];
   if (kind === "code") return codeBlock(post, one, words);
   if (kind === "details") return details(post, one, words);
+  if (kind === "player") return player(one, words);
   if (kind === "heading") {
     const look = `heading-${level > 2 ? 3 : level}`;
     if (rows.length) return line(post, lines[0], look, rows[0]);

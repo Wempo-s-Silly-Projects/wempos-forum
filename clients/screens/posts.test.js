@@ -127,6 +127,11 @@ it("the bell, and what you can do with a post", () => {
   assert.match(said.reporting, /tell the admins what needs a look.*0 \/ 500.*send report.*without their consent/s);
 });
 
+it("a link that plays something has a card of its own", () => {
+  const cards = find(drawn.marked, ({ props }) => props.class === "player").map(words).join("|");
+  assert.match(cards, /YouTube video.*open on YouTube.*the stairs, up close.*load 3D model/s);
+});
+
 it("every button has an icon", () => {
   const styled = ["button", "view", "tab", "menu-item", "side-item", "bar-item", "post-tag", "footer-link"];
   for (const [name, tree] of Object.entries(drawn)) {

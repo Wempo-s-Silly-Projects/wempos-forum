@@ -42,6 +42,7 @@ ratex-parser = "0.1.16"
 ratex-render = { version = "0.1.16", features = ["embed-fonts"] }
 ratex-types = "0.1.16"
 unicode-segmentation = "1"
+percent-encoding = "2"
 
 [dev-dependencies]
 hmac = "0.12"

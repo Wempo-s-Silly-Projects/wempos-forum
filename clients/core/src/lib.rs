@@ -37,6 +37,7 @@ pub mod card;
 pub mod code;
 pub mod compose;
 pub mod drawing;
+pub mod embed;
 pub mod error;
 pub mod export;
 pub mod feed;

@@ -299,6 +299,7 @@
 .emoji:focus-visible { outline: 3px solid var(--focus); }
 .aside { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; }
 .behind { display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; padding: 0.65rem 0.85rem; background: var(--field); border: 1.5px solid var(--line); border-radius: 0.45rem 0.65rem 0.4rem 0.55rem; }
+.player { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.65rem 0.85rem; background: var(--field); border: 1.5px solid var(--line); border-radius: 0.45rem 0.65rem 0.4rem 0.55rem; }
 .behind:hover { background: var(--quiet-hover); }
 .behind:focus-visible { outline: 3px solid var(--focus); }
 .write-box { justify-content: flex-start; min-height: 7rem; }

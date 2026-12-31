@@ -591,6 +591,7 @@ impl App {
                 pressed: self.pressed.get(&-id),
                 copied: self.copied_code.as_deref(),
                 paper: Some(self.paper(window)),
+                players: self.site.is_on("embeds").then_some(&self.origin),
             };
             let role = json!({ "role": author["role"] });
             let (ago, full) = moment(&note["createdAt"], words, window.now);

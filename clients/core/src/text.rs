@@ -26,9 +26,11 @@
 
 use std::collections::{HashMap, HashSet};
 
+use reqwest::Url;
 use serde_json::{json, Value};
 
 use crate::code::code_block;
+use crate::embed::player;
 use crate::markup::{extras, nicer, read_date, split_details, take_footnotes, Extra, Markup, Part};
 use crate::math::{self, Paper, Piece};
 use crate::words::Words;
@@ -618,6 +620,8 @@ pub struct Reading<'a> {
     pub copied: Option<&'a str>,
     /// What math is drawn on. None leaves it as it was typed.
     pub paper: Option<Paper>,
+    /// Module "embeds": where the forum is, for links that play something.
+    pub players: Option<&'a Url>,
 }
 
 /// The text as data for a screen: `[{ kind, level, info, lines }]`, each line a
@@ -694,7 +698,14 @@ impl Reader<'_> {
         let mut blocks = Vec::new();
         for part in parts {
             match part {
-                Part::Text(text) => blocks.extend(scan(text).iter().map(|block| self.block(block))),
+                Part::Text(text) => {
+                    for block in scan(text) {
+                        match self.with_players(&block) {
+                            Some(made) => blocks.extend(made),
+                            None => blocks.push(self.block(&block)),
+                        }
+                    }
+                }
                 Part::Details {
                     summary,
                     open,
@@ -720,6 +731,26 @@ impl Reader<'_> {
             }
         }
         blocks
+    }
+
+    /// A paragraph with a player in it, in pieces: whatever has an empty line
+    /// around it is looked at by itself. None when nothing in it plays.
+    fn with_players(&mut self, whole: &Block) -> Option<Vec<Value>> {
+        let forum = self.reading.players.filter(|_| !self.reading.plain_links)?;
+        if whole.kind != BlockKind::Paragraph {
+            return None;
+        }
+        let video = self.say("embed.youtubeTitle", &[]);
+        let runs = whole.lines.split(|(line, _)| trim(line).is_empty());
+        let runs: Vec<_> = runs
+            .filter(|run| !run.is_empty())
+            .map(|run| (run, player(&joined(run), forum, &video)))
+            .collect();
+        runs.iter().find(|(_, plays)| plays.is_some())?;
+        let made = runs.into_iter().map(|(run, plays)| {
+            plays.unwrap_or_else(|| self.block(&block(BlockKind::Paragraph, run.to_vec())))
+        });
+        Some(made.collect())
     }
 
     fn block(&mut self, block: &Block) -> Value {
@@ -1039,6 +1070,38 @@ mod tests {
         );
         let (off, boxes) = read(&[], Markup::default());
         assert_eq!((off.as_array().map(Vec::len), boxes), (Some(1), 0));
+    }
+
+    #[test]
+    fn a_link_that_plays_stands_between_its_paragraphs() {
+        let forum: Url = "https://forum.test".parse().expect("an address");
+        let body = "look ||at|| this\n\n/duck.mp4\n \nand ||that||\nhttps://youtu.be/dQw4w9WgXcQ";
+        let read = |plain_links, players| {
+            let reading = Reading {
+                plain_links,
+                players,
+                opened: &[1],
+                ..Reading::default()
+            };
+            read(body, reading)
+        };
+        let made = read(false, Some(&forum));
+        let kinds: Vec<_> = made
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|block| block["kind"].as_str().unwrap_or_default())
+            .collect();
+        assert_eq!(kinds, ["paragraph", "player", "paragraph"]);
+        assert_eq!(made[1]["href"], "https://forum.test/duck.mp4");
+        assert_eq!(
+            made[2]["lines"][0][1]["text"], "that",
+            "still the second one"
+        );
+        for (plain_links, players) in [(true, Some(&forum)), (false, None)] {
+            let made = read(plain_links, players);
+            assert_eq!(made.as_array().map(Vec::len), Some(1), "no player");
+        }
     }
 
     #[test]
