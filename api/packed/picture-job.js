@@ -42,7 +42,7 @@ import { oldForumPictures } from "../import/staged.js";
 import { readPicture } from "../import/write-posts.js";
 import { movePicturesStatements } from "./pictures.js";
 import { packedPost } from "./read.js";
-import { bytesFromHex } from "./store.js";
+import { bytesFromHex, forgetPackedForums } from "./store.js";
 
 export const DAILY_PICTURE_ROWS = 20_000;
 /** Two a minute use up the day's rows, and leave the minute's 50 queries room for the other jobs. */
@@ -222,6 +222,8 @@ export async function runPackedPictureTick(env, nowMs = Date.now(), deps = {}) {
   if (!job || job.leaseUntil >= now) return { ran: false };
   // Switched off, or an ordinary import needs this minute's requests.
   if (!(await isModuleOn(env, "community-import")) || await runnableJob(database)) return { ran: false };
+  // What this copy of the Worker remembers may be from before this forum opened.
+  forgetPackedForums(env);
   const run = new PictureRun(env, job, { nowMs, fetch: deps.fetch ?? ((url, init) => fetch(url, init)) });
   if (!run.hasRoom(MOST_ROWS)) return { ran: false };
   const lease = await database.prepare("UPDATE packed_picture_jobs SET lease_until = ?, tries = tries + 1 WHERE forum_id = ? AND lease_until < ?")

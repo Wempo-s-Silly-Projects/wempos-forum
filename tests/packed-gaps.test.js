@@ -29,6 +29,7 @@ import { sha256Hex } from "../api/core/crypto.js";
 import { onPaper } from "../api/core/paper.js";
 import { hiddenAuthors } from "../api/core/post-cards.js";
 import { forgetOwnerConfig } from "../api/core/owner-config.js";
+import { cleanPacks } from "../api/packed/clean.js";
 import { newestPackedRoots, packedPostsAfter } from "../api/packed/feed.js";
 import { packedPost } from "../api/packed/read.js";
 import { el } from "../public/js/core/dom.js";
@@ -384,4 +385,38 @@ test("a long thread across packs keeps its first post's rule, within the free pl
 test("without an old forum both answer nothing", async () => {
   const { env } = await importWorld();
   assert.deepEqual([await newestPackedRoots(env, 5), await packedPostsAfter(env, null, 5)], [[], { posts: [], next: null }]);
+});
+
+test("the walk goes on after packs that were cleaned away", async () => {
+  // ann's long topic fills packs of its own, then come ben's and dan's.
+  const w = await world([{ replies: Array.from({ length: 900 }, (_, n) => ["ben", 0, `${n} ${"long words ".repeat(60)}`]) }, { by: "ben" }, { by: "dan" }]);
+  const { env, first, memberId } = w;
+  row(env, "INSERT INTO packed_erased (member_id) VALUES (?)", memberId("ann"));
+  for (let run = 0; run < 60; run += 1) await cleanPacks(env);
+  assert.deepEqual((await walk(env, 5)).seen.map(({ id }) => id), [first + 901, first + 902]);
+  row(env, "INSERT INTO packed_gone (post_id) VALUES (?)", first + 902);
+  row(env, "INSERT INTO packed_clean_work (kind, id) VALUES (4, ?)", first + 902);
+  for (let run = 0; run < 5; run += 1) await cleanPacks(env);
+  assert.deepEqual((await walk(env, 1)).seen.map(({ id }) => id), [first + 901]);
+});
+
+test("a list where hardly anything shows stays within a request's 50 questions", async () => {
+  const { env, get, ban, memberId, first } = await world([{ by: "dan" }, ...Array.from({ length: 1000 }, () => ({ by: "ann" }))]);
+  await ban(memberId("ann"));
+  const asked = counted(env);
+  assert.deepEqual((await get("/api/posts")).posts.map(({ id }) => id), [first]);
+  assert.ok(asked.queries <= 45, JSON.stringify(asked));
+});
+
+test("an import can't touch another forum's rows, not even with its own key", async () => {
+  const { env, first, io } = await world(FAMILY);
+  const before = all(env, "SELECT scope, low_at, low_id, forum_id FROM packed_lists ORDER BY 1, 2, 3");
+  const { id } = await io.json("/api/admin/import/packed/start", REQUEST);
+  await io.json("/api/admin/import/packed/reserve", { id, posts: 5, members: 1, places: [] });
+  const put = (table, value) => io.put(`/api/admin/import/packed/rows?id=${id}&table=${table}`, new TextEncoder().encode(JSON.stringify([value]))).catch((error) => error);
+  const [{ scope, low_at: at, low_id: low }] = before;
+  await put("lists", [scope, at, low, "00"]);
+  assert.deepEqual(all(env, "SELECT scope, low_at, low_id, forum_id FROM packed_lists ORDER BY 1, 2, 3"), before);
+  await put("threads", [first + 5000, 0, "0000"]);
+  assert.equal(count(env, "SELECT COUNT(*) AS n FROM packed_threads WHERE last_id < first_id"), 0);
 });

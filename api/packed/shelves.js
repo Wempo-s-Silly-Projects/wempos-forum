@@ -96,7 +96,7 @@ export async function checkRoom(env, forum, bytes, size) {
 // data is NOT NULL: a new pack without a shelf that has room fails.
 const CLAIM_SQL = "INSERT OR REPLACE INTO packed_threads (first_id, last_id, data) " +
   "SELECT value ->> 0, value ->> 1, COALESCE((SELECT t.data FROM packed_threads t WHERE t.first_id = value ->> 0 AND length(t.data) = 1), unhex(?3)) FROM json_each(?1), packed_forums f " +
-  "WHERE f.id = ?2 AND f.status = 'filling' AND value ->> 0 >= f.first_post AND value ->> 1 <= f.last_post RETURNING first_id, hex(data) AS shelf, (SELECT first_post FROM packed_forums WHERE id = ?2) AS first_post";
+  "WHERE f.id = ?2 AND f.status = 'filling' AND value ->> 0 >= f.first_post AND value ->> 0 <= value ->> 1 AND value ->> 1 <= f.last_post RETURNING first_id, hex(data) AS shelf, (SELECT first_post FROM packed_forums WHERE id = ?2) AS first_post";
 const PUT_SQL = "INSERT OR REPLACE INTO packed_threads (first_id, last_id, data) SELECT value ->> 0, value ->> 1, unhex(value ->> 2) FROM json_each(?1) " +
   "WHERE value ->> 0 IN (SELECT value FROM json_each(?2)) AND NOT EXISTS (SELECT 1 FROM packed_closed WHERE first_post = ?3)";
 
