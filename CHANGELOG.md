@@ -17,9 +17,42 @@ The live version is shown at <https://wempos-forum.com/api/version>.
   Off until it's set up ([how](docs/ready-pages.md)).
 - With those files, search runs in your own browser. It finds things with typos
   and without every word, and it doesn't cost the server anything.
+- Signing up has its own page now, at `/register`, with a green button that
+  takes you there. The rules are under the boxes, "José Peña" turns into a
+  name that fits while you type, and when something's wrong it says so in your
+  own language, right where you're looking.
+- New here? After joining you land on a hello and a box to say hi, or back at
+  the post you were reading.
+- Staff see how newcomers are doing: how many join, post and come back per
+  week, and why sign-ups get refused. Only totals, and small numbers stay hidden.
+- The maintenance page plays some calm music while you wait. Where the browser
+  blocks that, it starts at your first tap or key. There's a mute button, and it
+  remembers what you picked.
+- You can sign in to the forum's apps through the browser now. The app opens
+  the forum, you say yes there, and the app never sees your password. Settings
+  (security) lists the apps you signed in to, and you can sign each one out.
+  It's a module (`app-sign-in`), off until the owner switches it on, and needs
+  migration 0300 ([docs/native-clients.md](docs/native-clients.md#auth)).
+- Saturday Fools is back: on Saturday, January 2 every profile picture stands on
+  its head. Point at one and it gets back up. Gone at midnight.
+
+### Changed
+
+- A brand-new forum starts without profile walls and the fun extras. The owner
+  switches them on whenever they like. Forums that exist keep what they have.
+- When the owner closes the forum from the admin panel, visitors get the
+  maintenance page now, music included, instead of a forum where nothing loads.
+  Signing in as the owner and the legal pages still work.
 
 ### Fixed
 
+- The box for a new password says how long it has to be on this forum, on every
+  page that has one.
+- With the forum closed from the admin panel, a signed-out owner couldn't get to
+  the sign-in form, and the legal pages and the takedown form didn't load. They
+  do now.
+- Closing the forum from the admin panel also closes what programs read: the
+  markdown and fediverse versions of the pages, and the sitemap.
 - The search box in the header isn't squeezed to almost nothing anymore in
   windows between 900 and 1160 pixels wide. It gets a row of its own there.
 - With math switched on, a few odd spellings of a spoiler could show up without

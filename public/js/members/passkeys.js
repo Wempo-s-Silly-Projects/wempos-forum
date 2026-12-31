@@ -20,7 +20,8 @@
 
 // Passkeys: the settings panel with yours, and signing in with one. The
 // library that talks to the device is fetched when somebody starts.
-import { api, setCsrfToken } from "../core/api.js";
+import { api } from "../core/api.js";
+import { arrive } from "../core/arrive.js";
 import { el, panel, setMessage } from "../core/dom.js";
 import { form, inputField } from "../core/forms.js";
 import { t } from "../core/i18n.js";
@@ -95,8 +96,7 @@ async function signIn(button) {
     const options = await api("/api/auth/passkey/options", { method: "POST", body: {} });
     const response = await (await webauthn()).startAuthentication({ optionsJSON: options });
     const answer = await api("/api/auth/passkey", { method: "POST", body: { response } });
-    setCsrfToken(answer?.csrfToken);
-    location.reload();
+    arrive(answer);
   } finally {
     button.disabled = false;
   }

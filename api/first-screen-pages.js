@@ -24,9 +24,9 @@
 //
 // Not painted: the desk, setup, and the kid pages (the secret in their link is
 // after a #, which never reaches a server).
-import { el, heading, panel } from "../public/js/core/dom.js";
+import { el, heading } from "../public/js/core/dom.js";
 import { t } from "../public/js/core/i18n.js";
-import { joinPanel } from "../public/js/core/join-panel.js";
+import { guestDoor, joinPanel } from "../public/js/core/join-panel.js";
 import { NOTIFICATIONS_PATH, notificationsPanel } from "../public/js/members/notification-rows.js";
 import { banner, bioLine, closedProfile, nameLines, profilePath } from "../public/js/members/profile-top.js";
 import { GROUPS, filterBox, filterInput, groupTitle, hub, openGroup, signInFirst, tabButton, tabRow } from "../public/js/members/settings-frame.js";
@@ -40,7 +40,7 @@ import {
   ABOUT_PATH, LEGAL_PAGES, RULES_PATH, aboutPage, legalPage, legalPath, mcpSetupPage, publishedPage, publishedPath, rulesPage,
 } from "../public/js/read/text-views.js";
 import { drawText } from "../public/js/text/draw.js";
-import { picture, postList, signInLink, signInPrompt } from "./first-screen-posts.js";
+import { picture, postList, signInPrompt } from "./first-screen-posts.js";
 
 // Enough to fill a phone's screen twice; the app brings the rest.
 const MOST = Object.freeze({ rows: 20, results: 10, replies: 5, blocks: 30 });
@@ -67,7 +67,7 @@ function profile(member, user) {
 }
 
 const search = (route, found, user) => [introduction(),
-  !user && panel(t("auth.doorTitle"), t("auth.signInBody"), signInLink("primary")),
+  !user && guestDoor(),
   searchPage(route, first(first(found, "replies", MOST.replies), "users", MOST.results), postList(found, user))];
 
 const saved = (folder, answer, user, folders) => [

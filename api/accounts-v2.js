@@ -21,6 +21,7 @@
 // Accounts v2: the status a member sees and the one-way upgrade. Upgrading
 // sets a new password (it must differ), signs every other session out and
 // drops passkeys, so a leaked old password or device stops working.
+import { dropWaitingCodes } from "./core/app-sessions.js";
 import { db, nowSeconds, wroteRow } from "./core/db.js";
 import { assertNotBanned, assertStaffTwoFactor, requireSignedInRead, requireUser } from "./core/auth.js";
 import { HttpError } from "./core/errors.js";
@@ -75,6 +76,7 @@ async function upgrade(request, env) {
   if (body.newPassword === body.currentPassword) throw new HttpError(400, ACCOUNTS_V2_SAME_PASSWORD_MESSAGE);
   const password = await hashPassword(body.newPassword, env.PASSWORD_PEPPER);
   const now = nowSeconds();
+  await dropWaitingCodes(request, env, session.user.id);
   const [swap] = await db(env).batch(upgradeStatements(env, session, password, now));
   // Another tab finishing first is a success; anything else that changed no row is a ban.
   if (!wroteRow(swap) && (await readAccountVersion(env, session.user.id)) !== ACCOUNT_VERSION_V2) requireRowChanged(swap);

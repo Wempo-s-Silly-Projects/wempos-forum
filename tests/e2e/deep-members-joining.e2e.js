@@ -59,7 +59,7 @@ test("where every consent has its own box, one box ticks them all, and the meter
   const person = await Person.open("visitor-boxes");
   await person.run("consent-boxes", async () => {
     const page = person.page;
-    await person.goto("/signin");
+    await person.goto("/register");
     await page.selectOption("#signup-consent-country", { label: "South Korea" });
     const all = page.locator("#signup-consent-agreeAll");
     const items = ["terms", "privacy", "overseas"].map((name) => page.locator(`#signup-consent-${name}`));

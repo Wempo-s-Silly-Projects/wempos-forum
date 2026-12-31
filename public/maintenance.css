@@ -105,6 +105,17 @@ a:hover { text-decoration-thickness: 2px; }
 }
 .offline-page p:last-child { margin-top: 1.2rem; }
 .offline-page a { font-weight: 700; }
+.music {
+  min-height: 2.75rem;
+  padding: 0.5rem 1.1rem;
+  border: 2px solid var(--green);
+  border-radius: 0.65rem 1rem 0.6rem 0.9rem;
+  color: var(--link);
+  background: transparent;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; }
 }

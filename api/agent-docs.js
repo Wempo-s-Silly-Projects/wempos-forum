@@ -113,7 +113,7 @@ Hidden posts and content by banned members are never served on any of these.
 
 ## People: sign in on this forum
 
-Humans sign in at ${origin}/signin with the forum's own accounts. Posting,
+Humans make an account at ${origin}/register and sign in at ${origin}/signin. Posting,
 reacting, and every other write needs that browser session, or an API key.
 
 ## API keys: a program acting for one member

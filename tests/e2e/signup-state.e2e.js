@@ -29,7 +29,7 @@ test("the state question follows the country", async () => {
   const person = await Person.open("signup-country");
   await person.run("signup-state", async () => {
     const { page } = person;
-    await person.goto("/signin");
+    await person.goto("/register");
     const state = page.locator("#signup-region");
     const pick = async (country, asked) => {
       await page.selectOption("#signup-consent-country", country);

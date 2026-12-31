@@ -31,6 +31,8 @@ function carryTyping(old, root) {
     // The app's own field may start with other words than the painted one.
     if (!fresh || fresh.value !== field.defaultValue) continue;
     fresh.value = field.value;
+    // Whatever listens to typing hears about it as well.
+    fresh.dispatchEvent(new Event("input", { bubbles: true }));
     if (!isActive) continue;
     fresh.focus();
     if (start !== null) fresh.setSelectionRange(start, end);
