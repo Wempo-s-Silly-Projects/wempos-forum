@@ -82,14 +82,13 @@ impl From<serde_json::Error> for ForumError {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use crate::session::ForumClient;
 
     #[tokio::test]
     async fn no_connection_is_said_in_plain_words() {
         // Nobody listens on port 1.
         let client = ForumClient::new("http://localhost:1").expect("an origin");
-        let error = client.look("/api/session").await.err().expect("no answer");
+        let error = client.look("/api/session").await.expect_err("no answer");
         assert_eq!(
             error.message(),
             "the forum didn't answer: couldn't connect. check your internet, then try again."
