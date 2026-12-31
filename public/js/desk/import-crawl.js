@@ -99,6 +99,7 @@ export function crawlBox(details) {
 
   const paint = (now) => {
     bar.hidden = !state;
+    prove.hidden = Boolean(running || state?.isOver);
     pause.hidden = !running;
     resume.hidden = Boolean(running) || !state || state.isOver;
     forget.hidden = Boolean(running) || !state;

@@ -123,7 +123,8 @@ test("the owner is asked first, a board without a tick stays out, and a cut-off 
   const says = (words) => page.waitForFunction(([where, wanted]) => document.querySelector(where).textContent.startsWith(wanted), [".import-choices > [role=status]", words]);
   assert.match(await total.textContent(), /^16 posts in 4 topics/);
   assert.match(await setup().locator(".import-choices li").allTextContents().then((all) => all.join("\n")), /nobody saved a copy of · 213/);
-  assert.equal(await setup().locator("select").count(), 0, "these pages name their time zone");
+  // Their time zone is only known for half the year, so the page asks which one it was.
+  await setup().getByLabel("which time zone their times are in").selectOption("Europe/Berlin");
   const board = setup().getByLabel("Kiln Keepers (members only) · 2 posts");
   assert.equal(await board.isChecked(), false);
   await board.check();
@@ -150,6 +151,7 @@ test("the owner is asked first, a board without a tick stays out, and a cut-off 
   sent.length = 0;
   await press(START);
   await setup().getByLabel("people who asked to be left out").fill("mossy");
+  await setup().getByLabel("which time zone their times are in").selectOption("Europe/Berlin");
   await press("next");
   await setup().getByText("nobody can see it yet").waitFor();
   assert.deepEqual(sent.filter((url) => /start|remove/.test(url)), [], "it is the same import");
@@ -160,6 +162,7 @@ test("the owner is asked first, a board without a tick stays out, and a cut-off 
   await setup().getByLabel("saved pages or archives").setInputFiles(files);
   await press(START);
   await setup().getByLabel("people who asked to be left out").fill("");
+  await setup().getByLabel("which time zone their times are in").selectOption("Europe/Berlin");
   await press("next");
   await setup().getByText("nobody can see it yet").waitFor();
   assert.deepEqual(sent.filter((url) => /start|remove/.test(url)).map((url) => url.split("/").at(-1)), ["remove", "start"]);
@@ -171,7 +174,8 @@ test("the owner is asked first, a board without a tick stays out, and a cut-off 
 test("a visitor reads an old topic, and nothing private is there", async () => {
   const guest = await visitor();
   await guest.page.goto(BASE_URL);
-  await guest.page.getByText("white stoneware").first().click();
+  await guest.page.getByText("white stoneware").first().waitFor();
+  await guest.page.locator("article", { hasText: "white stoneware" }).first().locator("a[href*='/posts/']").first().click();
   await guest.page.getByText("It's the pot. The lip is too round").waitFor();
   assert.match(guest.page.url(), /\/posts\/\d+/);
   await guest.page.setViewportSize({ width: 1200, height: 844 });

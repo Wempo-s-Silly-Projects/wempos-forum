@@ -73,7 +73,7 @@ function choices(found, skipped) {
   ask.hidden = boards.length === 0;
   const takenDown = tick("import-consent", t("import.pages.takenDown", { count: count(found.takenDown) }), { name: "keepTakenDown" });
   const names = el("textarea", { rows: 4 });
-  const noZone = Math.max(found.datesNoZone, found.datesHourOff ?? 0);
+  const noZone = found.datesNoZone + found.datesHourOff;
   const zone = noZone > 0 && picker(timeZones().map((one) => [one, one.replaceAll("_", " ")]));
   const answers = () => ({
     openBoards: boards.filter(({ box }) => box.checked).map(({ id }) => id), keepTakenDown: takenDown.box.checked, leaveOut: { names: namesIn(names.value) },
