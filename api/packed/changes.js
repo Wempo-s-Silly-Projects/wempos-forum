@@ -39,14 +39,14 @@ async function hasPageChanges(database) {
 /**
  * The statements that write down these changes: none, or one. Each change is
  * { kind, ref, root, word }: 'post' (ref is the post, root its thread, word the
- * board), 'user' (ref is the member, word their name in lower case) or 'fresh'
- * (a forum just opened: ref and root are its first post). `bumps` says that the
+ * board), 'user' (ref is the member, word their name in lower case) or 'all' (a
+ * whole forum came or went: ref, root and word are empty). `bumps` says that the
  * same batch raises guest_cache_gen by one; exactly one row carries that.
  */
 export async function changeStatements(env, changes, { bumps = false } = {}) {
   const database = db(env);
   if (!changes.length || !(await hasPageChanges(database))) return [];
-  const rows = changes.map(({ kind, ref, root = null, word = null }, index) => [kind, ref, root, word, bumps && index === 0 ? 1 : 0]);
+  const rows = changes.map(({ kind, ref = null, root = null, word = null }, index) => [kind, ref, root, word, bumps && index === 0 ? 1 : 0]);
   return [database.prepare(
     "INSERT INTO page_changes (kind, ref, root, word, bumps, at) SELECT value ->> 0, value ->> 1, value ->> 2, value ->> 3, value ->> 4, ? FROM json_each(?) ORDER BY key",
   ).bind(nowSeconds(), JSON.stringify(rows))];

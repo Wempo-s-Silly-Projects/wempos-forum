@@ -71,7 +71,8 @@ test("a member who was never here has a profile like any imported account", asyn
   const before = accounts(env);
   const asleep = await answer(await get("/api/users/ann"));
   assert.deepEqual([asleep.id, asleep.username, asleep.role, asleep.joinedAt, asleep.postsCount], [first, "Ann", "member", new Date(START * 1000).toISOString(), 1]);
-  assert.deepEqual(await answer(await get(`/api/users/${first}/threads`)), { threads: [], postsCount: 1 });
+  const { threads, postsCount } = await answer(await get(`/api/users/${first}/threads`));
+  assert.deepEqual([threads.map(({ body }) => body), postsCount], [["hello"], 1]);
   assert.equal(accounts(env), before, "looking wakes nobody");
   assert.equal((await get("/api/users/Ann%20the%20Great")).status, 404, "an old login is not a name here");
   assert.equal((await get("/api/users/nobody_here")).status, 404);

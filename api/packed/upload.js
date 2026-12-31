@@ -41,9 +41,10 @@ import { BACKUPS } from "../../public/js/import-readers/sources.js";
 import { MAX_UPLOAD_PIECE_BYTES } from "../../public/js/import-readers/upload-format.js";
 import { assertNotBanned, requireAdmin } from "../core/auth.js";
 import { db, nowSeconds, parsedRow, rows, wroteRow } from "../core/db.js";
-import { dropGuestCopies, dropGuestCopiesStatement } from "../core/edge-cache.js";
+import { dropGuestCopiesStatement } from "../core/edge-cache.js";
 import { json, rateLimit, readJson, readLimitedBody } from "../core/http.js";
 import { routesFrom } from "../core/routes.js";
+import { forgetStaffAction, noteStaffAction } from "../core/staff-log.js";
 import { isAiAgentLookalike } from "../core/username-rules.js";
 import { MAX_DATABASE_BYTES, databaseBytes, sizeAfter } from "../import/budget.js";
 import { startOwnerWrite } from "../import/owner.js";
@@ -83,7 +84,16 @@ async function forumForKey(request, env) {
 /** Only the owner, or the command with the owner's key. No limit for the owner: a big forum is hundreds of these. */
 async function ownerOnly(request, env) {
   if (!hasImportKey(request)) return requireAdmin(request, env);
-  return { user: { id: Number((await forumForKey(request, env)).created_by), role: "admin" } };
+  const user = { id: Number((await forumForKey(request, env)).created_by), role: "admin" };
+  noteStaffAction(request, user.id);
+  return { user };
+}
+
+/** The same for one of the many pieces. The staff log has the start and the opening; a line for each piece would bury the rest. */
+async function ownerSending(request, env) {
+  const session = await ownerOnly(request, env);
+  forgetStaffAction(request);
+  return session;
 }
 
 const forumRow = (env, id) => db(env).prepare("SELECT * FROM packed_forums WHERE id = ?").bind(isCount(id, Number.MAX_SAFE_INTEGER) ? id : 0).first();
@@ -109,7 +119,8 @@ async function start(request, env) {
 
 /** The command's hello. The first file it names is the one: another can't be mixed in. */
 async function attach(request, env) {
-  const { id, source, name, old_site: oldSiteUrl } = await forumForKey(request, env);
+  const { id, source, name, old_site: oldSiteUrl, created_by: maker } = await forumForKey(request, env);
+  noteStaffAction(request, maker);
   const { fileBytes } = await readJson(request);
   if (!isCount(fileBytes, Number.MAX_SAFE_INTEGER) || !fileBytes) refuse(400, "import_file", "that file looks empty.");
   const tied = await db(env).prepare("UPDATE packed_forums SET file_bytes = ? WHERE id = ? AND status = 'filling' AND file_bytes IN (0, ?)").bind(fileBytes, id, fileBytes).run();
@@ -118,7 +129,7 @@ async function attach(request, env) {
 }
 
 async function names(request, env) {
-  await ownerOnly(request, env);
+  await ownerSending(request, env);
   const asked = listOf((await readJson(request, MAX_OPEN_BYTES)).names);
   if (asked.length > MAX_NAMES || !asked.every((name) => typeof name === "string" && /^[A-Za-z0-9_]{3,24}$/.test(name))) {
     refuse(400, "import_names", "those names don't look right. reload the page and pick the file again.");
@@ -152,7 +163,7 @@ const reserveStatements = (database, { id, posts, members }) => [["posts", "post
 ]);
 
 async function reserve(request, env) {
-  const { user } = await ownerOnly(request, env);
+  const { user } = await ownerSending(request, env);
   const body = await readJson(request, MAX_OPEN_BYTES);
   await fillingForum(env, body.id);
   const { posts, members } = body;
@@ -211,7 +222,7 @@ async function sealed(env, text) {
 }
 
 async function takeRows(request, env) {
-  await ownerOnly(request, env);
+  await ownerSending(request, env);
   const { searchParams } = new URL(request.url);
   const table = Object.hasOwn(TABLES, searchParams.get("table") ?? "") ? TABLES[searchParams.get("table")] : refuse(400, "import_piece", "that piece doesn't fit. reload the page and pick the file again.");
   const id = Number(searchParams.get("id"));
@@ -229,7 +240,7 @@ async function takeRows(request, env) {
 
 /** Pictures a backup carries. `full` says the free database has no room for more: the import goes on without the rest. */
 async function takeFiles(request, env) {
-  await ownerOnly(request, env);
+  await ownerSending(request, env);
   const { searchParams } = new URL(request.url);
   const [id, seq] = ["id", "seq"].map((name) => Number(searchParams.get(name)));
   if (!isCount(id, Number.MAX_SAFE_INTEGER) || !isCount(seq, MOST_FILE_PIECES) || !seq) refuse(400, "import_piece", "that piece doesn't fit. reload the page and pick the file again.");
@@ -278,13 +289,12 @@ async function open(request, env) {
       "INSERT OR REPLACE INTO packed_picture_jobs (forum_id, total, day, used) SELECT ?1, ?2, ?3, ?4 + (SELECT COUNT(*) FROM packed_picture_files WHERE forum_id = ?1) + 1",
     ).bind(forum.id, pictures, new Date().toISOString().slice(0, 10), pieces).run();
   }
-  const first = Number(forum.first_post);
   await database.batch([
     // status is NOT NULL: opened twice at once, the second changes nothing at all.
     database.prepare("UPDATE packed_forums SET status = CASE status WHEN 'filling' THEN 'open' END, opened_at = ?, summary_json = ?, key_json = '{}' WHERE id = ?")
       .bind(nowSeconds(), JSON.stringify(summary), forum.id),
     dropGuestCopiesStatement(database),
-    ...await changeStatements(env, [{ kind: "fresh", ref: first, root: first }], { bumps: true }),
+    ...await changeStatements(env, [{ kind: "all" }], { bumps: true }),
   ]).catch((error) => {
     if (/NOT NULL constraint failed: packed_forums/i.test(String(error?.message))) refuseState();
     throw error;
@@ -306,9 +316,13 @@ async function remove(request, env) {
   const forum = await forumRow(env, id);
   if (!forum) refuseState();
   const database = db(env);
-  await database.prepare("UPDATE packed_forums SET status = 'removing' WHERE id = ?").bind(id).run();
+  // Only the first of these requests takes anything away from visitors, and only that one is worth a line in the staff log.
+  await database.batch([
+    database.prepare("UPDATE packed_forums SET status = 'removing' WHERE id = ?").bind(id),
+    ...(forum.status === "open" ? [dropGuestCopiesStatement(database), ...await changeStatements(env, [{ kind: "all" }], { bumps: true })] : []),
+  ]);
   forgetPackedForums(env);
-  await dropGuestCopies(database);
+  if (forum.status === "removing") forgetStaffAction(request);
   const gone = await database.batch([
     ...REMOVALS.map(([table, column, kind]) => database.prepare(
       `DELETE FROM ${table} WHERE ${column} IN (SELECT ${column} FROM ${table} WHERE ${column} BETWEEN ? AND ? LIMIT ${REMOVE_PER_CALL})`,

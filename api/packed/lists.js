@@ -37,7 +37,7 @@ const MORE_THAN_NEEDED = 5;
 export const tallySum = (tally, unseen) => tally.reduce((sum, [, a, b, n]) => (unseen.has(a) || unseen.has(b) ? sum : sum + n), 0);
 
 /** Members whose posts must not show at all, on top of the ones this viewer doesn't see. */
-const withErased = async (env, unseen) =>
+export const withErased = async (env, unseen) =>
   new Set([...unseen, ...(await rows(db(env).prepare("SELECT member_id FROM packed_erased"))).map((row) => Number(row.member_id))]);
 
 /** The threads of a scope after a cursor, newest first, a row at a time: [{ id, at }]. */
@@ -100,6 +100,20 @@ export async function packedPage(env, { scope, after, limit, hidden, since = nul
     if (page.length >= limit || entries.length < found.length) break;
   }
   return page.slice(0, limit);
+}
+
+/**
+ * The newest entries of a scope, `most` at the most: [{ id, at }]. Nothing says
+ * yet whether they show: `packedCardsOf` leaves out what doesn't, and so must
+ * the caller with the cards of members this viewer sees nothing from.
+ */
+export async function packedEntries(env, scope, most) {
+  const entries = [];
+  for await (const found of entriesAfter(env, scope, null)) {
+    entries.push(...found);
+    if (entries.length >= most) break;
+  }
+  return entries.slice(0, most);
 }
 
 /** Cards as the post lists give them, by id. */

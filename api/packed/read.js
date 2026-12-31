@@ -44,8 +44,25 @@ export const AUTHORLESS = Object.freeze({
   author_role: "member", author_is_new: 0, author_early_v2: 0, author_cakeday: 0,
 });
 
+/** What the database says about the posts from `first` to `last`: which threads are awake, which posts are in it or gone, and whose must not show. */
+export async function packedState(env, first, last) {
+  const database = db(env);
+  const [awake, live, gone, erased] = (await database.batch([
+    database.prepare("SELECT root_id, is_whole, left_json FROM packed_awake WHERE root_id BETWEEN ? AND ?").bind(first, last),
+    database.prepare("SELECT id, author_id, visibility FROM posts WHERE id BETWEEN ? AND ?").bind(first, last),
+    database.prepare("SELECT post_id FROM packed_gone WHERE post_id BETWEEN ? AND ?").bind(first, last),
+    database.prepare("SELECT member_id FROM packed_erased"),
+  ])).map((result) => result.results ?? []);
+  return {
+    awake: new Map(awake.map((row) => [Number(row.root_id), { isWhole: Number(row.is_whole) === 1, left: row.left_json }])),
+    live: new Map(live.map((row) => [Number(row.id), { authorId: Number(row.author_id), isHidden: row.visibility !== "public" }])),
+    gone: new Set(gone.map((row) => Number(row.post_id))),
+    erased: new Set(erased.map((row) => Number(row.member_id))),
+  };
+}
+
 /** One thread, opened a pack at a time. */
-class PackedThread {
+export class PackedThread {
   #env;
   #packs = [];
   #parts = new Map(); // first id of a part -> the part
@@ -105,20 +122,11 @@ class PackedThread {
     return (await db(this.#env).prepare("SELECT body FROM posts WHERE id = ?").bind(id).first())?.body;
   }
 
-  /** What the database says about it: is it all awake, which posts are, which are gone, and whose must not show. */
-  async loadState() {
-    const database = db(this.#env);
-    const [awake, live, gone, erased] = (await database.batch([
-      database.prepare("SELECT is_whole, left_json FROM packed_awake WHERE root_id = ?").bind(this.root),
-      database.prepare("SELECT id, author_id, visibility FROM posts WHERE id BETWEEN ? AND ?").bind(this.root, this.last),
-      database.prepare("SELECT post_id FROM packed_gone WHERE post_id BETWEEN ? AND ?").bind(this.root, this.last),
-      database.prepare("SELECT member_id FROM packed_erased"),
-    ])).map((result) => result.results ?? []);
-    this.isWhole = Number(awake[0]?.is_whole) === 1;
-    this.left = awake[0]?.left_json ?? null;
-    this.live = new Map(live.map((row) => [Number(row.id), { authorId: Number(row.author_id), isHidden: row.visibility !== "public" }]));
-    this.gone = new Set(gone.map((row) => Number(row.post_id)));
-    this.erased = new Set(erased.map((row) => Number(row.member_id)));
+  /** Takes what packedState says about these ids, or about more. */
+  useState({ awake, live, gone, erased }) {
+    this.isWhole = awake.get(this.root)?.isWhole === true;
+    this.left = awake.get(this.root)?.left ?? null;
+    Object.assign(this, { live, gone, erased });
     return this;
   }
 
@@ -149,7 +157,7 @@ export async function packedThread(env, id) {
   if (!(await isPackedPostId(env, id))) return null;
   const thread = await PackedThread.open(env, id);
   if (!thread) return null;
-  await thread.loadState();
+  thread.useState(await packedState(env, thread.root, thread.last));
   return thread.isWhole ? null : thread;
 }
 
@@ -167,13 +175,15 @@ export async function hasOpenParents(thread, post, unseen, seesHidden) {
   return true;
 }
 
+/** May somebody who sees nothing from `unseen` read this post out of its pack? */
+export const isReadable = async (thread, post, unseen, seesHidden = false) =>
+  thread.isPacked(post) && !unseen.has(post.authorId) && hasOpenParents(thread, post, unseen, seesHidden);
+
 /** One packed post as a row, or null when it isn't there for this viewer. */
 export async function packedPost(env, id, viewer) {
   const thread = await packedThread(env, id);
   const post = await thread?.post(id);
-  if (!post || !thread.isPacked(post)) return null;
-  const unseen = await unseenBy(env, viewer);
-  if (unseen.has(post.authorId) || !(await hasOpenParents(thread, post, unseen, isStaffViewer(viewer)))) return null;
+  if (!post || !(await isReadable(thread, post, await unseenBy(env, viewer), isStaffViewer(viewer)))) return null;
   const [row] = await thread.rows([post], post.parentId ? await thread.bodyOf(post.parentId) : undefined);
   return row;
 }
