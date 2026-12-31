@@ -37,7 +37,7 @@
 // and open take that key instead of a sign-in, and this takes nothing else:
 //   POST /api/admin/import/packed/attach   { fileBytes }
 import { tagLabel, tagSlug } from "../../public/js/import-readers/names.js";
-import { BACKUPS, PAGE_ENGINES } from "../../public/js/import-readers/sources.js";
+import { BACKUPS } from "../../public/js/import-readers/sources.js";
 import { MAX_UPLOAD_PIECE_BYTES } from "../../public/js/import-readers/upload-format.js";
 import { assertNotBanned, requireAdmin } from "../core/auth.js";
 import { db, nowSeconds, parsedRow, rows, wroteRow } from "../core/db.js";
@@ -107,16 +107,14 @@ async function fillingForum(env, id) {
 async function start(request, env) {
   const { user, tokenHash } = await startOwnerWrite(request, env);
   const body = await readJson(request);
-  const { source, communityName, oldSiteUrl } = readStart(body, [...Object.keys(BACKUPS), "pages"]);
-  const engine = source === "pages" ? body.engine : source;
-  if (source === "pages" && !PAGE_ENGINES.includes(engine)) refuse(400, "import_source", "that kind of forum can't come over yet. pick one from the list.");
+  const { source, communityName, oldSiteUrl } = readStart(body, Object.keys(BACKUPS));
   const made = body.command === true ? await newImportKey(tokenHash) : null;
   const fileBytes = !made && isCount(body.fileBytes, Number.MAX_SAFE_INTEGER) ? body.fileBytes : 0;
   const started = await db(env).prepare(
     "INSERT INTO packed_forums (source, engine, name, old_site, created_by, created_at, file_bytes, key_json) SELECT ?, ?, ?, ?, ?, ?, ?, ? " +
       "WHERE NOT EXISTS (SELECT 1 FROM packed_forums WHERE status = 'filling') " +
       "AND NOT EXISTS (SELECT 1 FROM import_jobs WHERE status IN ('scanning', 'scanned', 'importing', 'paused')) RETURNING id",
-  ).bind(source, engine, communityName, oldSiteUrl, Number(user.id), nowSeconds(), fileBytes, JSON.stringify(made?.settings ?? {})).first() ?? refuseActive();
+  ).bind(source, source, communityName, oldSiteUrl, Number(user.id), nowSeconds(), fileBytes, JSON.stringify(made?.settings ?? {})).first() ?? refuseActive();
   return json({ ok: true, id: Number(started.id), ...(made ? { key: made.key } : {}) }, 201);
 }
 
