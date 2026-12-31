@@ -26,6 +26,7 @@ a chat, an issue, a commit, or a Claude/ChatGPT window, ever.
 | `RESEND_API_KEY` | recovery emails | new key in Resend |
 | `OWNER_RECOVERY_KEY` | recovering or handing over the owner's account | new one |
 | `IMAGE_SCAN_PASSWORD` | the picture scanner's account, if in use | new one from the scanner's provider |
+| `FILES_TOKEN` | puts the ready-made pages on Cloudflare, if in use | new API token that can only edit the files Worker |
 | `TURSO_AUTH_TOKEN`, `TURSO_PLATFORM_TOKEN` | Turso, if in use | new ones in Turso |
 | `TENOR_API_KEY` | old GIF key; the code no longer reads it | nothing |
 

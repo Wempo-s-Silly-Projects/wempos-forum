@@ -134,7 +134,7 @@ export class Publisher {
     const state = this.#state;
     const explained = changes.reduce((sum, { bumps }) => sum + bumps, 0);
     const isFirst = state.seen === null;
-    const isUnclear = isFirst || !head || stamp !== state.stamp || head.gen - state.gen !== explained || head.id !== (changes.at(-1)?.id ?? state.seen);
+    const isUnclear = isFirst || !head || stamp !== state.stamp || head.gen - state.gen !== explained || (changes.length > 0 && changes[0].id !== state.seen + 1) || head.id !== (changes.at(-1)?.id ?? state.seen);
     const rows = isUnclear ? [] : await this.source.resolve(changes);
     const groups = rows.map(mentionsIn);
     const all = !isOpen || isUnclear || groups.includes(null);

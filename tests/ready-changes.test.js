@@ -22,7 +22,10 @@
 // take something away from a guest leaves a row, whichever code did it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { MODULES } from "../api/core/modules.js";
+import { wordsOf } from "../scripts/sql-words.js";
 import { ANN, BOB, forum } from "./helpers/forum.js";
+import { readyForum } from "./helpers/ready.js";
 
 const SAVES = "generation and log";
 
@@ -106,4 +109,47 @@ test("seeing members online takes no page away, a site setting takes them all", 
   f.setting("member_counts.at", "5");
   f.setting("translate_usage.3", "5");
   assert.deepEqual(news(), []);
+});
+
+// Tables a guest's page reads that may change without a row in the log, and why.
+const NOT_WATCHED = Object.freeze({
+  attachment_chunks: "a picture's bytes never change under the same id; attachments is watched",
+  gif_chunks: "the same, with gifs",
+  image_dimensions: "a width and a height",
+  automatic_maintenance_state: "every look asks again whether the forum is open (source.js)",
+  blocks: "between two members; a guest has none",
+  guest_cache_gen: "the log follows it",
+  import_jobs: "says how to find an imported tag, shows nothing of its own",
+  import_posts: "the same",
+  import_topics: "the same",
+  presence: "who's online is left out of the file (build.js)",
+  reactions: "counts are left out of the file (feedback-counts.js)",
+  thread_reply_tally: "a count that follows posts",
+  thread_reply_totals: "the same",
+});
+
+test("everything a guest's page reads is in the log, or on the list above", async () => {
+  const f = await readyForum();
+  for (const { id } of MODULES) f.switchOn(id);
+  const id = "0123456789abcdef0123456789abcdef";
+  f.run("INSERT INTO forum_tags (id, slug, label, created_by, created_at) VALUES (1, 'tools', 'tools', 1, 1)");
+  f.post(10, ANN, { body: `hi @Bob :cat: ![a](/api/attachments/${id})` });
+  f.post(11, BOB, { parent: 10 });
+  f.post(12, ANN, { parent: 11 });
+  f.run("INSERT INTO thread_tags (post_id, tag_id) VALUES (10, 1)");
+  const read = new Set();
+  const database = f.env.FORUM_DB;
+  const prepare = database.prepare.bind(database);
+  database.prepare = (sql) => {
+    for (const word of wordsOf(sql)) read.add(word);
+    return prepare(sql);
+  };
+  for (const address of ["/", "/c/general", "/posts/10", "/users/Ann", "/tags", "/tag/tools", "/rules", "/about", "/feed.xml", "/c/general/feed.xml", "/sitemap.xml"]) assert.ok(await f.make.page(address), address);
+  await f.make.picture(`/api/attachments/${id}?v=1`);
+  await f.make.picture(`/api/avatars/${ANN}?v=1`);
+  const names = (sql) => prepare(sql).runSync().results.map(({ name }) => name.toLowerCase());
+  const watched = new Set(names("SELECT DISTINCT tbl_name AS name FROM sqlite_master WHERE type = 'trigger' AND sql LIKE '%INTO page_changes%'"));
+  const unwatched = names("SELECT name FROM sqlite_master WHERE type IN ('table', 'view')").filter((name) => read.has(name) && !watched.has(name));
+  assert.deepEqual(unwatched.filter((name) => !Object.hasOwn(NOT_WATCHED, name)), [], "give these a trigger like the ones in 0300_page_changes.sql, or a reason above");
+  assert.ok(["posts", "users", "bans", "site_settings"].every((name) => watched.has(name) && read.has(name)));
 });

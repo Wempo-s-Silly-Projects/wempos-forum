@@ -19,7 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 // What the publisher reads from the forum's database.
 import { BOARDS } from "../../public/js/shared/boards.js";
-import { db, rows } from "../core/db.js";
+import { db, nowSeconds, rows } from "../core/db.js";
 import { getSetting } from "../core/settings.js";
 import { forgetOwnerConfig } from "../core/owner-config.js";
 import { maintenanceScene } from "../maintenance.js";
@@ -28,7 +28,7 @@ import { MAINTENANCE_SETTING } from "../core/maintenance-state.js";
 import { SITE_LOCK_SETTING, siteCanLock } from "../site-lock.js";
 
 const MOST_CHANGES = 2_000;
-const KEEP_CHANGES_SECONDS = 7 * 86_400;
+const KEEP_CHANGES_SECONDS = 86_400;
 const MOST_PROFILES = 2_000;
 const PLAIN = Object.freeze(["/", "/feed.xml", "/sitemap.xml", "/tags", "/rules", "/about", "/terms", "/privacy", "/copyright"]);
 
@@ -97,9 +97,19 @@ export function forumSource(env, stamp) {
         ...members.map(({ username }) => `/users/${encodeURIComponent(username)}`),
       ];
     },
-
-    async tidy(now) {
-      await database.prepare("DELETE FROM page_changes WHERE at < ?").bind(now - KEEP_CHANGES_SECONDS).run();
-    },
   };
+}
+
+/**
+ * Empties the log of what's older than a day, whether ready-made pages are on
+ * or not. It can hold a deleted member's name. The newest row stays as an empty
+ * one, so the publisher sees it missed nothing; one that did miss something
+ * finds a gap and starts from nothing.
+ */
+export async function prunePageChanges(env) {
+  const old = nowSeconds() - KEEP_CHANGES_SECONDS;
+  await db(env).batch([
+    db(env).prepare("DELETE FROM page_changes WHERE at < ? AND id < (SELECT MAX(id) FROM page_changes)").bind(old),
+    db(env).prepare("UPDATE page_changes SET kind = 'all', ref = NULL, root = NULL, word = NULL WHERE at < ? AND kind <> 'lost'").bind(old),
+  ]);
 }
