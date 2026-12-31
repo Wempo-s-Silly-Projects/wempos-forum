@@ -25,10 +25,11 @@
 // - OSI approved, and the FSF calls it free or says nothing: yes.
 // - Neither the OSI nor the FSF approves it: no.
 // - The FSF rejects it: no, even when the OSI approves it.
+// - It must also work together with AGPL-3.0, the forum's own licence.
 // Before adding one, look it up on https://spdx.org/licenses/ (OSI) and
 // https://www.gnu.org/licenses/license-list.html (FSF; the SPDX marks miss some
-// of its verdicts, such as MIT-0 and 0BSD). It also has to be
-// compatible with AGPL-3.0-or-later.
+// of its verdicts, such as MIT-0 and 0BSD). The FSF list also says which ones
+// are compatible with GPLv3, and so with AGPLv3.
 
 import { execFileSync } from "node:child_process";
 import { dirname, join } from "node:path";
@@ -38,7 +39,8 @@ const ALLOWED = new Set([
   // OSI approved and on the FSF's free list
   "0BSD", "AGPL-3.0-only", "AGPL-3.0-or-later", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause",
   "GPL-3.0-or-later", "ISC", "LGPL-3.0-or-later", "MIT", "MIT-0", "MPL-2.0",
-  // OSI approved, not on the FSF's list at all
+  // OSI approved, not on the FSF's list at all. It only asks you to pass on its
+  // text or a link, so nothing in it clashes with AGPLv3.
   "BlueOak-1.0.0",
   // Free per the FSF, which advises against both for software, and not OSI
   // approved. The rule doesn't cover these; kept for now.

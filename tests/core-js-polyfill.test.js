@@ -28,7 +28,8 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
-import compat from "core-js-compat";
+import { compare } from "core-js-compat/helpers.js";
+import modulesUpTo from "core-js-compat/get-modules-list-for-target-version.js";
 import { documentSecurityHeaders, secureResponse } from "../api/core/http.js";
 import { VENDOR_CDN_SOURCE, VENDOR_IMPORT_MAP_HASH } from "../api/core/config.js";
 import { BROWSER_FLOOR, CORE_JS_MODULES, CORE_JS_VERSION } from "../scripts/build-core-js.js";
@@ -45,7 +46,7 @@ const LOADER_TAG = '<script src="/js/polyfill-loader.js"></script>';
 const VENDOR_SCRIPT = Object.freeze({ tag: "script", src: "/js/vendor/core-js.js", async: false });
 
 // Every built-in public/js/** calls that core-js could fill (inventory
-// Nov 22). Anything below the floor drops out of compat()'s answer; anything
+// Nov 22). Anything below the floor drops out of neededModules' answer; anything
 // it returns must already be in the vendored build.
 const CLIENT_BUILT_IN_INVENTORY = Object.freeze([
   "es.array.at",
@@ -64,7 +65,11 @@ const bundleModules = () => {
 };
 
 const neededModules = (inventory) => {
-  return compat({ targets: { ...BROWSER_FLOOR }, modules: [...inventory], version: CORE_JS_VERSION }).list;
+  // Not core-js-compat's own compat(): it needs browserslist, and with it the
+  // CC-BY-4.0 caniuse-lite. Like compat(), a name also matches as a prefix.
+  const data = JSON.parse(read("node_modules/core-js-compat/data.json"));
+  return modulesUpTo(CORE_JS_VERSION).filter((name) => inventory.some((prefix) => name.startsWith(prefix))
+    && Object.entries(BROWSER_FLOOR).some(([engine, version]) => !data[name][engine] || compare(version, "<", data[name][engine])));
 };
 
 test("index.html loads no third-party script and never mentions cdnjs", () => {
@@ -108,7 +113,7 @@ test("E2 coverage: every module the floor needs for our built-ins is in the buil
 test("E2 coverage bites: a new post-floor built-in without a rebuild is caught", () => {
   const needed = neededModules([...CLIENT_BUILT_IN_INVENTORY, "es.array.find-last"]);
   const built = new Set(bundleModules());
-  // core-js-compat treats a module name as a prefix, so find-last-index rides along.
+  // A module name counts as a prefix, so find-last-index rides along.
   assert.deepEqual(needed.filter((name) => !built.has(name)), ["es.array.find-last", "es.array.find-last-index"]);
 });
 
