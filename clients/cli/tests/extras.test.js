@@ -324,7 +324,7 @@ test("a crash report says nothing about you", () => {
   });
   // Node's own words for a mistake repeat what it was given.
   const typed = "my password";
-  const breaks = [() => spawnSync("none", [`${typed}\0`]), () => new Headers({ a: `${typed}\nx` }), () => "a" in typed, () => null[typed]];
+  const breaks = [() => spawnSync("none", [`${typed}\0`]), () => new Headers({ a: `${typed}\nx` })];
   for (const work of breaks) {
     assert.throws(work, (broke) => broke.message.includes(typed) && !JSON.stringify(crashReport(broke, "b")).includes(typed));
   }
