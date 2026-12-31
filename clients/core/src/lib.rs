@@ -40,6 +40,7 @@ pub mod keys;
 pub mod live;
 pub mod models;
 pub mod search;
+pub mod server;
 pub mod session;
 pub mod site;
 pub mod text;
