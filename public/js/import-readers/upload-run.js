@@ -35,6 +35,7 @@ import { sqlTextOpener } from "./archive.js";
 import { BACKUP_FILE_PREFIX, readDiscourse } from "./discourse.js";
 import { readFlarum } from "./flarum.js";
 import { readMybb } from "./mybb.js";
+import { readNodebb } from "./nodebb.js";
 import { packForum, readForum } from "./pack-forum.js";
 import { readPhpbb } from "./phpbb.js";
 import { SampleNeededError, SamplePicker } from "./sample.js";
@@ -87,6 +88,7 @@ function readerFor({ source, oldSiteUrl, harmlessAddons }, reopen) {
   const onAddons = (on) => needKnownAddons(source, on, harmlessAddons);
   if (source === "discourse") return readDiscourse(reopen, { onAddons });
   const options = { onAddons, ...(oldSiteUrl ? { oldSiteUrl } : {}) };
+  if (source === "nodebb") return readNodebb(reopen, options);
   return SQL_READERS[source](sqlTextOpener(reopen), options);
 }
 

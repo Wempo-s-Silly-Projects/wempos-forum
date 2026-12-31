@@ -40,6 +40,13 @@ const KNOWN = {
     "fof-polls", "fof-reactions", "fof-upload", "irony-login2see", "jslirola-login2seeplus", "v17development-blog", "v17development-seo",
   ]),
   discourse: new Set(),
+  // The ones NodeBB itself installs (install/package.json), whose hooks (each
+  // one's plugin.json) hide nothing from visitors. Read 2026-12-31:
+  // https://github.com/NodeBB/NodeBB/blob/master/install/package.json
+  nodebb: new Set([
+    ...["2factor", "composer-default", "dbsearch", "emoji", "emoji-android", "link-preview", "markdown", "mentions", "spam-be-gone", "web-push"].map((name) => `nodebb-plugin-${name}`),
+    "nodebb-rewards-essentials", "nodebb-widget-essentials", ...["harmony", "lavender", "peace", "persona"].map((name) => `nodebb-theme-${name}`),
+  ]),
 };
 
 /** The owner has to say something about these first. */
