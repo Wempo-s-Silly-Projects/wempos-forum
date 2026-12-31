@@ -46,7 +46,7 @@ function filters({ query, since = SEARCH_SINCE[0], sort = SEARCH_SORTS[0] }) {
 }
 
 const foundReply = (reply, query) => el("article", { class: "reply-search-card" },
-  el("p", { class: "reply-search-thread", text: t(reply.parent ? "feed.replyThreadByParent" : "feed.replyThreadBySomeone") }),
+  el("p", { class: "reply-search-thread", text: t("feed.replyThreadBySomeone") }),
   el("p", { class: "reply-search-body" }, marked(highlightParts(maskSpoilers(reply.body), query))),
   el("a", { class: "button button-quiet", icon: "open", href: `/posts/${reply.threadId}`, text: t("feed.openThread") }));
 

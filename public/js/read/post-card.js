@@ -29,7 +29,7 @@ import { moduleOptedIn, setting } from "../core/site.js";
 import { isStaff } from "../core/state.js";
 import { timeTag } from "../core/time.js";
 import { featuredLinkHost, safeFeaturedLink } from "../shared/featured-link.js";
-import { maskSpoilers } from "../shared/markdown-core.js";
+import { maskSpoilers, plainWords } from "../shared/markdown-core.js";
 import { renderText } from "../text/index.js";
 import { hasPlainLinks, plainLink } from "../text/plain-links.js";
 import { addMenu } from "./card-menu.js";
@@ -111,7 +111,7 @@ function notice({ notice: note, author }) {
 const previewReply = (post, reply) => el("a", { class: "preview-reply", href: `/posts/${post.id}` },
   reply.avatarUrl && el("img", { class: "avatar preview-avatar", src: reply.avatarUrl, alt: "" }),
   el("span", { class: "preview-author", text: reply.authorUsername ?? "" }),
-  el("span", { class: "preview-snippet", text: oneLine(maskSpoilers(reply.snippet)) }),
+  el("span", { class: "preview-snippet", text: plainWords(reply.snippet) }),
   timeTag(reply.createdAt, { class: "preview-time" }));
 
 const previews = (post) => Boolean(post.latestReplies?.length) && el("div", { class: "preview-replies" },
@@ -273,7 +273,7 @@ export function postCard(post, { viewer = null, menu = true, threadId = null } =
   });
   const card = el("article", { class: `post-card${post.visibility === "hidden" ? " post-hidden" : ""}`, data: { postId: post.id } },
     header(post, viewer), notice(post), text,
-    post.parent && el("a", { class: "parent-context", href: `/posts/${post.parent.id}`, text: t("render.inReplyTo", { body: maskSpoilers(post.parent.body) }) }),
+    post.parent && el("a", { class: "parent-context", href: `/posts/${post.parent.id}`, text: t("render.inReplyTo", { body: plainWords(post.parent.body) }) }),
     attachments(post), previews(post), post.poll && pollBlock(post.poll, viewer), buttons(post, viewer, threadId));
   if (threadId) card.id = `reply-${post.id}`;
   // What was typed, for the editor: the text on the page can't be turned back into it.
