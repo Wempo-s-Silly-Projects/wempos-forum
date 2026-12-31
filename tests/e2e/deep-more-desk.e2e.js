@@ -116,8 +116,11 @@ test("a backup code opens the account however it's typed: with a dash, spaces or
     const { codes } = await asks(person, "POST", "/api/me/totp/backups/generate", { currentPassword: PASSWORD, code: authenticatorCode(secret) });
     const plain = codes[0].replaceAll("-", "").toUpperCase();
     const { page } = phone;
+    // Another cookie comes along first, like the ones other programs on this address leave.
+    const another = { name: "a_first_one", value: "hello", url: BASE_URL };
     for (const [code, how] of [[plain, (all) => `${all.slice(0, 5)}-${all.slice(5)}`], [codes[1].replaceAll("-", ""), (all) => ` ${all.slice(0, 5).toLowerCase()} ${all.slice(5).toLowerCase()} `]]) {
       await phone.context.clearCookies();
+      await phone.context.addCookies([another]);
       await phone.goto("/signin");
       await trySignIn(phone, username, PASSWORD);
       const box = page.locator("[name=code]").first();

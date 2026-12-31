@@ -162,12 +162,12 @@ test("a box to write in grows with the words, up to a point; code keeps its line
 }));
 
 test("a player's button fills its picture with the words in the middle, and old searches wrap on a phone", () => onAPage("more-player", async (page) => {
-  await put(page, ["div.embed", {}, ["div.embed-youtube-stage", {}, ["button.embed-youtube-play", {}, ["span.x", {}, "play"], ["span.y", {}, "a much longer title"]]]],
+  await put(page, ["div.embed", {}, ["div.embed-youtube-stage", {}, ["button.embed-youtube-play", {}, ["span.x", { style: "width: 24px; height: 24px" }], ["span.y", {}, "a much longer title"]]]],
     ["div", { style: "position: relative; height: 1px; width: 300px" }, ["div.recent-searches", { role: "group" }, ["span.recent-searches-title", {}, "searched before"], ["div.recent-searches-list", {}, ...Array.from({ length: 8 }, (_, n) => ["button.button", {}, `an old search ${n}`])], ["button.button.recent-searches-clear", {}, "clear"]]]);
   const [[stage], [play], [word], [title]] = await Promise.all([".embed-youtube-stage", ".embed-youtube-play", ".x", ".y"].map((name) => boxes(page.locator(`main ${name}`))));
   assert.ok(stage.width - play.width < 4 && stage.height - play.height < 4, "only a part of it can be pressed");
   const middle = ({ x, width }) => x + width / 2;
-  for (const one of [word, title]) assert.ok(Math.abs(middle(one) - middle(stage)) < 3, "the words aren't in the middle");
+  for (const one of [word, title]) assert.ok(Math.abs(middle(one) - middle(stage)) < 3, "its picture and words aren't in the middle");
   const [[old], items, [title2], [list]] = await Promise.all([".recent-searches", ".recent-searches button", ".recent-searches-title", ".recent-searches-list"].map((name) => boxes(page.locator(`main ${name}`))));
   assert.ok(list.y >= title2.bottom - 1, "the searches don't start below their title");
   assert.deepEqual(items.filter((one) => one.right > old.right + 1), [], "old searches stick out");

@@ -113,6 +113,13 @@ test("a two-step secret from before they were sealed still opens the account, an
   const { person, username, id } = await newMember("oldsecret");
   const phone = await Person.open("more-old-secret");
   await withPeople("more-old-secret", [person, phone], async () => {
+    // Begun back then, finished now.
+    const { secret: begun } = await asks(person, "POST", "/api/me/totp/setup", { currentPassword: PASSWORD });
+    await changeRows(["UPDATE users SET totp_pending_secret = ? WHERE id = ?", begun, id]);
+    assert.deepEqual(await asks(person, "POST", "/api/me/totp/confirm", { code: authenticatorCode(begun) }), { totpEnabled: true });
+    await changeRows(["DELETE FROM totp_used_steps WHERE user_id = ?", id]);
+    await asks(person, "POST", "/api/me/totp/disable", { code: authenticatorCode(begun) });
+
     const secret = await turnOnTwoSteps(person);
     const stored = async () => (await look("SELECT totp_secret FROM users WHERE id = ?", id))[0];
     await changeRows(["UPDATE users SET totp_secret = ? WHERE id = ?", secret, id], ["DELETE FROM totp_used_steps WHERE user_id = ?", id]);
