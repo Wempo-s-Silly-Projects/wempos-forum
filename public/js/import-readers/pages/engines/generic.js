@@ -46,6 +46,8 @@ const OWN_PROFILE = /usercp|memcp|action=(?:edit|control)|control[-_]?(?:panel|c
 const NAME_HINT = /author|user|name|poster|nick|byline/i;
 const STICKY = /(?:^|[^a-z])(?:sticky|pinned|topped|announce)/i;
 const LOCKED = /(?:^|[^a-z])(?:closed|locked)/i;
+/** "by", "@ Pim": no names. */
+const BY = /^(?:by|von|par|door|por|di|da|av|af|przez|от|автор|author|autor|auteur)\s*:?$|^@\s/iu;
 const MAX_KEYS = 8;
 const CAP = 20000;
 
@@ -162,7 +164,9 @@ class Sheet {
     let rows = 1;
     let before = 0;
     const parent = roots[0].up;
-    const kids = parent?.elements ?? [];
+    // Line breaks and empty rows between posts belong to none.
+    const solid = (el) => el.elements.filter((kid) => holds.has(kid) || this.text(kid) !== "");
+    const kids = parent ? solid(parent) : [];
     const index = new Map(kids.map((kid, i) => [kid, i]));
     if (roots.length > 1 && roots.every((root) => root.up === parent)) {
       const gaps = roots.slice(1).map((root, i) => index.get(root) - index.get(roots[i])).sort((a, b) => a - b);
@@ -172,7 +176,7 @@ class Sheet {
     } else if (known) ({ rows, before } = known);
     const list = roots.map((root, i) => {
       if (rows === 1 || root.up === null) return [root];
-      const own = root.up === parent ? kids : root.up.elements;
+      const own = root.up === parent ? kids : solid(root.up);
       const at = root.up === parent ? index.get(root) : own.indexOf(root);
       const next = roots[i + 1]?.up === root.up ? own.indexOf(roots[i + 1]) - before : at - before + rows;
       return own.slice(Math.max(0, at - before), Math.max(at + 1, Math.min(next, at - before + rows + 2)));
@@ -269,7 +273,7 @@ class Sheet {
           if (own === "") continue;
           k += 1;
           texts.push({ el, own, linked });
-          if (own.length <= 60 && worded(own) && !maybeDate(own) && el.elements.length > 0) block.names.push({ el, spot: `${spot}>#${k}`, text: own, link: null });
+          if (own.length <= 60 && worded(own) && !BY.test(own) && !maybeDate(own) && el.elements.length > 0) block.names.push({ el, spot: `${spot}>#${k}`, text: own, link: null });
           for (const word of new Set(own.match(/[\p{L}\p{M}]{2,}[\p{L}\p{N}]*/gu) ?? [])) {
             const seen = words.get(word);
             if (seen === undefined) words.set(word, { last: i, n: 1 });
@@ -306,7 +310,7 @@ class Sheet {
   note(block, el, spot, say) {
     const num = /^[#№(]?\s?(\d{1,3}(?:[.,\u00a0 ]\d{3})*|\d{1,7})\s?[.):]?$/.exec(say);
     if (num) { block.nums.push({ el, spot, value: Number(num[1].replace(/\D/g, "")) }); return; }
-    if (!worded(say) && !/^[\p{L}\p{N}]/u.test(say)) return;
+    if ((!worded(say) && !/^[\p{L}\p{N}]/u.test(say)) || BY.test(say)) return;
     if (findDate(say)) return;
     const a = el.name === "a" ? el : el.first("a");
     const link = a && this.text(a) === say ? this.linkAt.get(a) ?? null : null;
@@ -329,7 +333,10 @@ class Kind {
     this.dates = new Map();
     this.nums = new Map();
     this.titled = 0;
+    this.titles = new Set();
+    this.values = new Set();
     this.counting = 0;
+    this.members = 0;
     this.sigs = new Map();
   }
 
@@ -339,6 +346,7 @@ class Kind {
     if (blocks.length > 1) add(this.shapes, `${cut.up},${cut.rows},${cut.before}`, blocks.length);
     if (marks.every(({ value }, i) => Number(value) === Number(marks[0].value) + i) && Number(marks[0].value) <= 1) this.counting += 1;
     blocks.forEach((block, i) => {
+      if (block.names.some(({ link }) => link && MEMBER.test(link.to.path) && link.to.slots.at(-1)?.value === marks[i].value)) this.members += 1;
       for (const [spot, { fresh, len }] of block.boxes) {
         const box = getOr(this.boxes, spot, () => ({ n: 0, fresh: 0, len: 0 }));
         box.n += 1; box.fresh += Math.min(fresh, 600); box.len += len;
@@ -380,6 +388,8 @@ class Kind {
       if (title) titles.add(unnumbered(title.text));
     }
     if (blocks.length > 1) this.titled += titles.size;
+    for (const title of titles) if (this.titles.size < CAP) this.titles.add(title);
+    for (const { value } of marks) if (this.values.size < CAP) this.values.add(value);
   }
 
   /** What is where in these blocks, by the whole site's vote. */
@@ -431,11 +441,12 @@ class Kind {
     this.number = null;
     for (const [spot, num] of this.nums) if (num.n >= n * 0.5 && num.runs >= num.n * 0.9 && num.n > 3) { this.number = spot; break; }
     this.fixed = [...this.boxes].filter(([spot, box]) => this.body !== null && spot.startsWith(`${this.body}>`) && n >= 5 && cover(box) >= 0.8 && box.fresh / box.n < 0.3 && box.len / box.n < 200).map(([spot]) => spot);
-    const lists = this.titled >= n * 0.6 && n > 1;
+    // As many names as rows are titles; a few that come back are people.
+    const lists = this.titled >= n * 0.6 && n > 1 && this.titles.size >= this.values.size * 0.5;
     const counted = this.counting > this.pages * 0.6 && this.pages > 1;
     this.lone = this.pages === n; // always the only one on its page
-    this.posts = this.date !== null && this.name !== null && this.body !== null && !counted && this.clashes + this.swallows <= this.pages * 0.1 && this.fresh >= (this.lone ? 2.5 : 6) && !(lists && this.fresh < 150);
-    this.score = this.posts ? this.fresh * n * (this.key.startsWith("@") ? 1.5 : 1) : 0;
+    this.posts = this.date !== null && this.name !== null && this.body !== null && !counted && this.members < n * 0.6 && this.clashes + this.swallows <= this.pages * 0.1 && this.fresh >= (this.lone ? 2.5 : 6) && !(lists && this.fresh < 150);
+    this.score = this.posts ? this.fresh * n * (this.key.startsWith("@") ? 1.5 : 1) * (this.counting > 0 && this.counting === this.pages ? 0.1 : 1) : 0;
   }
 
   pickName(cover) {
@@ -484,7 +495,7 @@ export class GenericReader {
     const sheet = new Sheet(page);
     const { own } = sheet;
     const title = sheet.tree.first("title")?.kids.join("") ?? "";
-    for (const part of new Set(titleParts(title))) add(this.titleParts, part);
+    for (const part of new Set(titleParts(title).flatMap((one) => [one, one.split(": ")[0]]))) add(this.titleParts, part);
     const here = new Set();
     for (const { to, text } of sheet.links) {
       if (!to.local) continue;
@@ -500,7 +511,7 @@ export class GenericReader {
         }
         if (i === to.slots.length - 1 || to.slots.length < 3) {
           const texts = getOr(this.linkTexts, slot, () => new Map());
-          if (worded(text) && text.length <= 200 && (texts.has(value) || texts.size < CAP)) add(getOr(texts, value, () => new Map()), text);
+          if (worded(text) && !(to.hash && to.path === own.path) && text.length <= 200 && (texts.has(value) || texts.size < CAP)) add(getOr(texts, value, () => new Map()), text);
         }
       }
     }
@@ -539,7 +550,7 @@ export class GenericReader {
 
   /** A signature: the same last lines under several texts of one person. */
   noteTail(block, id) {
-    for (const [spot, { el }] of block.boxes) {
+    for (const [spot, { el }] of tailBoxes(block)) {
       const text = this.sheetText(el);
       if (text.length < 3 || text.length > 300 || spot.length < 3) continue;
       const last = el.up?.kids.findLast((kid) => typeof kid !== "string" || kid.trim() !== "");
@@ -566,6 +577,7 @@ export class GenericReader {
     let done = 0;
     for (const { key, marks } of keys) {
       if (marks.length === 1 && key.startsWith(">")) continue;
+      if (key.startsWith(">") && prior(key.slice(1, key.indexOf("|"))) === -5) continue; // a member's number is no post's
       const known = this.kinds.get(key)?.known ?? null;
       const cut = sheet.blocks(marks, known);
       if (cut === null) { yield { key, marks, cut, blocks: null }; continue; }
@@ -596,6 +608,8 @@ export class GenericReader {
       const best = same.reduce((a, b) => (b.score > a.score ? b : a), { score: 0, fresh: 0 });
       for (const kind of same) if (kind.fresh < 0.25 * best.fresh) { kind.posts = false; kind.score = 0; }
     }
+    // One page alone, with one block: only a number that says it's a post's.
+    if (this.pages === 1) for (const kind of this.kinds.values()) if (kind.lone && !/(?:^@\w+=|[^a-z])p(?:id)?[-_]?#|post|msg|mess|comment|entry|reply|article/i.test(kind.key.split("|")[0])) kind.posts = false;
     for (const record of this.records) record.ids = record.lists.filter(({ keys }) => keys.some((key) => this.kinds.get(key).posts)).sort((a, b) => b.ids.length - a.ids.length || b.fresh - a.fresh)[0]?.ids ?? null;
     this.pageStep = new Map();
     for (const [slot, steps] of this.pagers) {
@@ -616,18 +630,28 @@ export class GenericReader {
     const pages = this.records.filter(({ ids }) => ids !== null);
     const slots = new Map();
     for (const { slots: own, ids } of pages) {
-      for (const { slot, value } of own) {
-        if (this.pageStep.has(slot)) continue;
-        const seen = getOr(slots, slot, () => ({ slot, of: new Map(), values: new Set(), clash: 0, n: 0, atPost: 0, pages: 0 }));
+      for (const [i, { slot, value }] of own.entries()) {
+        if (i > 0 && /^(?:19|20)\d\d$/.test(value)) break; // "…/2007/12" is a jump to a month
+        if (this.pageStep.has(slot) || value === "0") continue;
+        const seen = getOr(slots, slot, () => ({ slot, of: new Map(), values: new Set(), clash: 0, n: 0, atPost: 0, pages: 0, top: 0 }));
         seen.values.add(value);
+        seen.top = Math.max(seen.top, Number(value) || 0);
         seen.pages += 1;
-        if (ids.includes(value) && (ids.length === 1 || ids[0] !== value)) seen.atPost += 1;
+        if (ids.includes(value) && (ids.length === 1 || ids[0] !== value || prior(slot) === -4)) seen.atPost += 1;
         for (const id of ids) {
           seen.n += 1;
           if (!seen.of.has(id)) seen.of.set(id, value);
           else if (seen.of.get(id) !== value) seen.clash += 1;
         }
       }
+    }
+    // What only some of a topic's pages have, after its number, is a detail of
+    // it: "/79-my-cat" and "/79-my-cat/2".
+    for (const slot of [...slots.keys()]) {
+      if (prior(slot) >= 2) continue;
+      const having = pages.filter(({ slots: own }) => own.some((one) => one.slot === slot));
+      const outer = having[0].slots.map((one) => one.slot).filter((other) => slot.startsWith(`${other}#`));
+      if (outer.some((other) => pages.filter(({ slots: own }) => own.some((one) => one.slot === other)).length > having.length)) slots.delete(slot);
     }
     this.postSlots = new Set();
     let good = [];
@@ -636,7 +660,7 @@ export class GenericReader {
       if (seen.clash > seen.n * 0.05 || (seen.atPost > seen.pages * 0.5 && prior(seen.slot) < 2)) this.postSlots.add(seen.slot);
       else good.push(seen);
     }
-    good.sort((a, b) => b.score - a.score);
+    good.sort((a, b) => b.score - a.score || b.top - a.top); // there are more topics than boards
     this.topicSlots = new Map(); // slot -> true
     this.topicOf = new Map(); // post -> topic
     const taken = new Set();
@@ -658,13 +682,20 @@ export class GenericReader {
       for (const [id, value] of seen.of) if (!this.topicOf.has(id)) this.topicOf.set(id, value);
     }
     for (const slot of taken) this.topicSlots.set(slot, true);
+    if (taken.size === 0) {
+      // Every page was saved by a post's address: the links name the topic.
+      const linked = [...this.linkTexts].filter(([slot]) => prior(slot) >= 2 && !this.pageStep.has(slot) && !this.postSlots.has(slot));
+      const best = linked.sort((a, b) => b[1].size - a[1].size)[0];
+      if (best) this.topicSlots.set(best[0], true);
+    }
     this.lengths = new Map();
     for (const topic of this.topicOf.values()) this.lengths.set(topic, (this.lengths.get(topic) ?? 0) + 1);
     this.dull = new Map(); // link texts that lead everywhere: "last post"
     for (const [slot, values] of this.linkTexts) {
       const spread = new Map();
-      for (const texts of values.values()) for (const text of texts.keys()) add(spread, text);
-      this.dull.set(slot, new Set([...spread].filter(([, n]) => n > Math.max(3, values.size * 0.1)).map(([text]) => text)));
+      for (const texts of values.values()) for (const text of new Set([...texts.keys()].map(unnumbered))) add(spread, text);
+      const dull = new Set([...spread].filter(([, n]) => n > Math.max(3, values.size * 0.1)).map(([text]) => text));
+      this.dull.set(slot, { has: (text) => dull.has(unnumbered(text)) }); // "message #480" too
     }
   }
 
@@ -698,7 +729,11 @@ export class GenericReader {
       }
     }
     // No board page was saved: the address may still say it.
-    if (this.boardSlots.size === 0) for (const slot of this.linkTexts.keys()) if (prior(slot) === -1 && !this.topicSlots.has(slot) && !this.pageStep.has(slot)) this.boardSlots.set(slot, new Set());
+    if (this.boardSlots.size === 0) {
+      const said = [...this.linkTexts.keys()].filter((slot) => prior(slot) === -1 && !this.topicSlots.has(slot) && !this.pageStep.has(slot));
+      const finer = said.filter((slot) => !/cat/i.test(slot.slice(slot.lastIndexOf("?") + 1)));
+      for (const slot of finer.length > 0 ? finer : said) this.boardSlots.set(slot, new Set());
+    }
   }
 
   /** Which column counts the answers? The one that fits the topics we have. */
@@ -808,11 +843,12 @@ export class GenericReader {
 
   /** The signature at the end of the text, if it's in there. */
   readTail(sheet, block, post, drop) {
-    for (const [spot, { el }] of block.boxes) {
+    for (const [spot, { el }] of tailBoxes(block)) {
       if (el === post.body || !sheet.inside(el, post.body) || drop.some((gone) => sheet.inside(el, gone))) continue;
       const marked = /(?:^|[-_\s])(?:sig|signature)(?:$|[-_\s\d])|signature/i.test(`${el.attr("class")} ${el.id}`);
       const last = el.up?.kids.findLast((kid) => typeof kid !== "string" || kid.trim() !== "") === el;
-      if (marked || (last && this.sheetText(el).length > 2 && (this.tails.get(`${spot}\n${this.sheetText(el)}`)?.size ?? 0) > 2 && plain(post.body, [...drop, el]).trim() !== "")) drop.push(el);
+      const ruled = last && TEXTUAL.has(el.name) && /^\s*[-_–—]{10}/.test(el.text.slice(0, 40));
+      if (marked || ruled || (last && this.sheetText(el).length > 2 && (this.tails.get(`${spot}\n${this.sheetText(el)}`)?.size ?? 0) > 2 && plain(post.body, [...drop, el]).trim() !== "")) drop.push(el);
     }
   }
 
@@ -880,15 +916,18 @@ export class GenericReader {
   }
 
   topicId(sheet, posts, inPost) {
-    const from = (to) => to.slots.find(({ slot }) => this.topicSlots.has(slot))?.value ?? null;
+    const from = (to) => to.slots.find(({ slot, value }) => this.topicSlots.has(slot) && value !== "0")?.value ?? null;
     const canonical = sheet.tree.first((el) => el.name === "link" && el.attr("rel") === "canonical");
     const own = from(sheet.own) ?? (canonical && from(readAddress(canonical.attr("href"), sheet.base) ?? { slots: [] }));
     if (own) return own;
     const votes = new Map();
     for (const { id } of posts) if (this.topicOf.has(id)) add(votes, this.topicOf.get(id));
     if (votes.size > 0) return most(votes);
-    for (const link of sheet.links) if (link.to.local && !inPost(link) && from(link.to)) add(votes, from(link.to));
-    return most(votes);
+    const head = tidy(sheet.tree.first("title")?.kids.join("") ?? "");
+    for (const link of sheet.links) if (link.to.local && !inPost(link) && from(link.to)) add(votes, from(link.to), worded(link.text) && head.includes(link.text) ? 9 : 1);
+    if (votes.size > 0) return most(votes);
+    const other = new Set(sheet.links.filter((link) => link.to.local && !inPost(link)).flatMap(({ to }) => to.slots.filter(({ slot }) => prior(slot) === 3).map(({ value }) => value)));
+    return other.size === 1 ? [...other][0] : null;
   }
 
   pageOf(sheet, id, inPost) {
@@ -969,6 +1008,8 @@ export class GenericReader {
       const score = text.length * (HEADINGS.has(el.name) ? 1.5 : 1) * (text === listed ? 2 : 1) * (titleParts(head).includes(text) ? 1.3 : 1);
       if (score > top) { top = score; best = text; }
     }
+    const bare = best.replace(/^(?:re|aw|sv|antw|odp) ?: ?/i, "");
+    if (id !== null && bare !== best && [...this.topicSlots.keys()].some((slot) => this.linkTexts.get(slot)?.get(id)?.has(bare))) return bare;
     // "Re: my cat" on a later page is still "my cat".
     if (listed !== "" && (best === "" ? said : best.endsWith(listed) && best.length < listed.length + 12)) return listed;
     return best || titleParts(head).find((part) => !names.has(part)) || listed;
@@ -1001,7 +1042,7 @@ export class GenericReader {
     }
     // A topic or a board with nothing in it but a door: closed to this visitor.
     const topic = own.slots.find(({ slot }) => this.topicSlots.has(slot))?.value ?? null;
-    if ((topic || board) && topics.length === 0) {
+    if ((topic || board) && topics.length === 0 && this.pages > 1) {
       facts.kind = "closed";
       facts.closed = topic ? { what: "topic", id: topic } : { what: "board", id: board.value };
     }
@@ -1012,7 +1053,7 @@ export class GenericReader {
     const marks = new Map();
     for (const link of sheet.links) {
       if (!link.to.local || (this.linkPages.get(link.to.path) ?? 0) > Math.max(5, this.pages * 0.5)) continue;
-      const hit = link.to.slots.find(({ slot }) => this.topicSlots.has(slot));
+      const hit = link.to.slots.find(({ slot, value }) => this.topicSlots.has(slot) && value !== "0");
       if (!hit) continue;
       const known = marks.get(hit.value);
       const better = known && !known.titled && worded(link.text) && !this.dull.get(hit.slot)?.has(link.text);
@@ -1045,7 +1086,7 @@ export class GenericReader {
 
   /** The topic's own link says nothing: another one of the row may. */
   rowTitle(links, value) {
-    const good = links.filter(({ to, text }) => worded(text) && !MEMBER.test(to.path) && !to.slots.some(({ slot }) => this.boardSlots.has(slot)));
+    const good = links.filter(({ to, text }) => worded(text) && !BY.test(text) && !MEMBER.test(to.path) && !to.slots.some(({ slot }) => this.boardSlots.has(slot)));
     return (good.find(({ to }) => to.slots.some((slot) => slot.value === value)) ?? good[0])?.text ?? "";
   }
 
@@ -1077,6 +1118,7 @@ function prior(slot) {
   if (/^(?:t|tid|th|topic|topicid|topic_id|thread|threadid|thread_id|showtopic|discussion|sujet|thema|tema|conversation)$/.test(last)) return 3;
   if (/^(?:f|fid|frm|frm_id|forum|forumid|forum_id|board|boardid|board_id|showforum|cat|category|channel|section)$/.test(last)) return -1;
   if (/^(?:u|uid|user|userid|member|memberid|profile)$/.test(last)) return -5;
+  if (/^(?:time|date|days?|since|hours?|year|month|limit|count|type|size|width|v|ver|version)$/.test(last)) return -6;
   const path = slot.toLowerCase();
   if (/user|member|profil/.test(path)) return -5;
   if (/topic|thread|discussion|conversation(?!s)|sujet|thema|tema\b|showt/.test(path)) return 2;
@@ -1113,6 +1155,13 @@ function* loose(box) {
     if (typeof node === "string") yield* node.split(/[\s,|·]+/).filter(Boolean);
     else if (node.name !== "a" && !UNREAD.has(node.name)) for (let i = node.kids.length - 1; i >= 0; i -= 1) stack.push(node.kids[i]);
   }
+}
+
+/** Where a signature may sit: a box, or any element that opens with a rule
+ *  of dashes, as "<small>______<br>…</small>". */
+function* tailBoxes(block) {
+  yield* block.boxes;
+  for (const [spot, el] of block.spots) if (TEXTUAL.has(el.name) && el.kids.length < 60 && /^\s*[-_–—=~*]{3}/.test(el.text.slice(0, 40))) yield [spot, { el }];
 }
 
 /** The body's own lines, without what is dropped. */

@@ -94,7 +94,8 @@ export function readAddress(href, base) {
     const shapes = [];
     for (const [key, value] of moving.sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
       shape = `${path}?${key}${key && "="}`;
-      if (/^[0-9a-f]{16,}$/i.test(value) || NAMED.test(key)) { shapes.push(`${key}=~`); continue; }
+      const numbered = /^\d+$/.test(value) && /^(?:member|user|u|author|profile)$/.test(key);
+      if (/^[0-9a-f]{16,}$/i.test(value) || (NAMED.test(key) && !numbered)) { shapes.push(`${key}=~`); continue; }
       walk(value.split("/"));
       shapes.push(shape.slice(path.length + 1));
     }
