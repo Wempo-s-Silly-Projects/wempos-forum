@@ -165,6 +165,8 @@ async function issue(request, env, url) {
   if ((from !== null && !FETCH_SITES.has(from.trim().toLowerCase())) || !STATE_SHAPE.test(state)) return redirect("/");
   const session = await readSession(request, env);
   if (!session?.user) return redirect("/signin");
+  // An app's session stays what it is: this trip would make a whole website session out of it.
+  if (session.app) return redirect("/");
   const member = await userById(env, session.user.id);
   if (!isStaff(member)) return redirect("/");
   const ticket = await signTicket(env, {

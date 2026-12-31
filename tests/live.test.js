@@ -145,6 +145,15 @@ test("the unread number goes to its owner only, and counts only what they may se
   assert.deepEqual([bob.of("unread"), ann.of("unread")], [[{ t: "unread", count: 1 }], []]);
 });
 
+test("staff with an app without the admin tools open get their own number in each", async () => {
+  const { post, run, runtime } = await live();
+  const [desk, app] = [await runtime.member(ADMIN, { staff: true }), await runtime.member(ADMIN)];
+  post(2, ANN, { parent: 1, visibility: "hidden" });
+  say(run, "notifications", "user_id, target_post_id, reply_id", ADMIN, 1, 2);
+  await runtime.poke();
+  assert.deepEqual([desk, app].map((ws) => ws.of("unread").at(-1)?.count), [1, 0]);
+});
+
 test("a burst of bells is finished by the next alarms", async () => {
   const { post, run, runtime } = await live();
   post(2, ANN, { parent: 1 });

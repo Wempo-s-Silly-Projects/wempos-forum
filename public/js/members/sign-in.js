@@ -27,6 +27,7 @@ import { t } from "../core/i18n.js";
 import { SIGN_IN_PATH } from "../core/nav.js";
 import { navigate } from "../core/router.js";
 import { setting } from "../core/site.js";
+import { pageAt } from "../shared/routes.js";
 import { safeLegalUrl } from "../shared/legal-url.js";
 import { LOCALES } from "../shared/locales.js";
 import { showBanned } from "./banned.js";
@@ -43,10 +44,12 @@ const newPassword = (id, label, minlength) => inputField({
   id, name: "password", label, type: "password", autocomplete: "new-password", required: true, minlength, maxlength: MAX_PASSWORD,
 });
 
-// A full page load, so everything on the page belongs to the new member.
+// A full page load, so everything on the page belongs to the new member. An
+// app's question is still waiting where they are; from anywhere else it's home.
 function arrive(answer) {
   setCsrfToken(answer?.csrfToken);
-  location.assign("/");
+  if (pageAt(location.pathname).name === "app-signin") location.reload();
+  else location.assign("/");
 }
 
 /** Puts another panel where this one was, with the keyboard in its first field. */
@@ -317,6 +320,11 @@ async function signInPage({ main: root, user, signal }) {
     root.append(resetPanel());
     return;
   }
+  await signInDoor(root, signal);
+}
+
+/** Signing in, and making an account under it. */
+export async function signInDoor(root, signal) {
   root.append(signInPanel());
   // Signing in has to work without the sign-up form.
   const signUpPart = await aboutYou().then(signUpPanel, signUpFailed);
