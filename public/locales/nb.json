@@ -2715,5 +2715,6 @@
   "import.nodebb.scanning": "reading your old forum first, nothing is copied yet ({done} of {total} boards counted)…",
   "import.nodebb.found": "done reading! about {posts} posts. people and pictures get counted as they come over.",
   "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
-  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on."
+  "import.problem.forumRefused": "your old forum stopped letting us read it. check that it opens without signing in, then carry on.",
+  "ready.busy": "det er kjempetravelt på forumet akkurat nå, så innloggingen tar en pause. her er den offentlige versjonen av siden så lenge, og kontoen din har det fint :3"
 }

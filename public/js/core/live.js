@@ -24,6 +24,7 @@
 //   hello { gap }          connected; with a gap, something may have been missed
 //   reply { id, parent, root, n }, unread { count }, roster { online }
 //   build { build }
+import { isQuiet } from "./ready.js";
 import { liveConnectionOn } from "./site.js";
 
 // The hub says something at least every 50 seconds.
@@ -220,7 +221,8 @@ export const watchPost = live.watch;
 /** Every page says who's looking and what at. */
 export function followLive(user, pageName) {
   if (pageName !== "post") live.watch(0);
-  live.follow(user ? `member:${user.id}` : "guest");
+  const viewer = user ? `member:${user.id}` : "guest";
+  live.follow(isQuiet() ? null : viewer);
 }
 
 export function startLive() {

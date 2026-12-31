@@ -2715,5 +2715,6 @@
   "import.nodebb.scanning": "läser ditt gamla forum först, inget kopieras än ({done} av {total} avdelningar räknade)…",
   "import.nodebb.found": "klart! ungefär {posts} inlägg. personer och bilder räknas när de kommer över.",
   "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
-  "import.problem.forumRefused": "ditt gamla forum låter oss inte läsa längre. kolla att det går att öppna utan inloggning och fortsätt sedan."
+  "import.problem.forumRefused": "ditt gamla forum låter oss inte läsa längre. kolla att det går att öppna utan inloggning och fortsätt sedan.",
+  "ready.busy": "det är jättemycket folk på forumet just nu, så inloggningen tar en paus. här är den offentliga versionen av sidan så länge, och ditt konto mår bra :3"
 }

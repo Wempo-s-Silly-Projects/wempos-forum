@@ -2771,5 +2771,6 @@
   "import.nodebb.scanning": "najpierw czytamy twoje stare forum, nic jeszcze nie jest kopiowane (policzone działy: {done} z {total})…",
   "import.nodebb.found": "przeczytane! postów: około {posts}. osoby i obrazki są liczone, gdy przechodzą.",
   "import.claim.help": "Sprowadź dawnych członków z powrotem: znajdź nazwę, skopiuj link i wyślij go prywatnie tylko tej osobie. Działa raz, przez 14 dni, i pozwala ustawić nowe hasło.",
-  "import.problem.forumRefused": "twoje stare forum nie pozwala nam już czytać. sprawdź, czy otwiera się bez logowania, i kontynuuj."
+  "import.problem.forumRefused": "twoje stare forum nie pozwala nam już czytać. sprawdź, czy otwiera się bez logowania, i kontynuuj.",
+  "ready.busy": "na forum jest teraz straszny tłok, więc logowanie robi sobie przerwę. tymczasem oto publiczna wersja tej strony, a z twoim kontem wszystko w porządku :3"
 }

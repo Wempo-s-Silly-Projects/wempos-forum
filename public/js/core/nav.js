@@ -29,6 +29,7 @@ import { currentLocale, setLocale, t } from "./i18n.js";
 import { icon, iconButton } from "./icons.js";
 import { loadMenuLinks, menuLinkGroups, menuLinksVersion } from "./menu-links.js";
 import { shortcutSheet } from "./keys.js";
+import { noteWho } from "./ready.js";
 import { deskHref } from "./site.js";
 import { isStaff, state } from "./state.js";
 import { paintTitle } from "./tabs.js";
@@ -205,5 +206,6 @@ export async function signOut(forgetAll) {
   }
   emit("signout");
   setCsrfToken("");
+  noteWho(false);
   location.assign("/");
 }
