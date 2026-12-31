@@ -32,7 +32,7 @@ import { DateBook, isSameZone, readZone, zoneFromClock } from "./dates.js";
 import { GenericReader } from "./engines/generic.js";
 import { ENGINES } from "./engines/index.js";
 import { parseHtml } from "./html-tree.js";
-import { CLOSED_DETAIL, NOT_SHOWN_DETAIL, scrubEmails, scrubPost, VisitorView } from "./private.js";
+import { CLOSED_DETAIL, nameKey, NOT_SHOWN_DETAIL, scrubEmails, scrubPost, VisitorView } from "./private.js";
 
 export const NEVER_SAVED_DETAIL = "topic was never saved";
 export const PAGES_NEVER_SAVED_DETAIL = "pages of this topic were never saved";
@@ -90,17 +90,21 @@ class Facts {
   topics = new Map(); // id -> { id, title, boardId, pages, seen, postCount, pinned, locked, poll, posts, listed }
   posts = new Map(); // id -> { id, topicId, number, author, rawAt, rawEdited, pageAt, zone, save, member, size, ... }
   names = new Map(); // author id -> { name, at }
+  saidNames = new Map(); // author id -> every name they had, as nameKey()
+  struck = new Map(); // post id -> the last save that showed it deleted or waiting
+  guestSawFiles = false;
   zones = []; // what visitors' pages say; a member's page has that member's zone
   memberZones = [];
   siteNames = new Map();
   counts = { pages: 0, topicPages: 0, boardPages: 0, signedIn: 0, broken: 0, otherSite: 0, unread: 0 };
 
-  board({ id, name, parentId, topicCount, postCount }, at) {
+  /** The name visitors saw beats the one members did, then the newest. */
+  board({ id, name, parentId, topicCount, postCount }, at, member = false) {
     if (!id) return;
-    const known = this.boards.get(id) ?? { id, name: "", at: -1 };
-    const newer = (at ?? 0) >= known.at;
+    const known = this.boards.get(id) ?? { id, name: "", at: -1, isShown: false };
+    const isBetterName = name && (known.isShown === member ? known.name === "" || !member : (at ?? 0) >= known.at);
     this.boards.set(id, {
-      ...known, name: (newer && name) || known.name || name || "", at: Math.max(known.at, at ?? 0),
+      ...known, ...(isBetterName ? { name, isShown: !member, at: at ?? 0 } : {}),
       parentId: parentId ?? known.parentId, topicCount: Math.max(topicCount ?? 0, known.topicCount ?? 0), postCount: Math.max(postCount ?? 0, known.postCount ?? 0),
     });
   }
@@ -108,24 +112,24 @@ class Facts {
   topic(id) {
     let topic = this.topics.get(id);
     if (!topic) {
-      topic = { id, title: "", boardId: undefined, pages: 0, seen: new Set(), postCount: 0, at: -1, boardAt: -1, boardSure: false, posts: new Map() };
+      topic = { id, title: "", titleShown: false, titleAt: -1, boardId: undefined, pages: 0, seen: new Set(), postCount: 0, at: -1, boardAt: -1, boardSure: false, posts: new Map() };
       this.topics.set(id, topic);
     }
     return topic;
   }
 
   /** What a page says about a topic. The newest page wins on title, board and state. */
-  aboutTopic({ id, title, boardId, page, pages, postCount, pinned, locked, poll, movedTo }, at, isOwnPage = false) {
+  aboutTopic({ id, title, boardId, page, pages, postCount, pinned, locked, poll, movedTo }, at, { isOwnPage = false, member = false } = {}) {
     if (!id || movedTo !== undefined) return null; // the row left behind in the old board
     const topic = this.topic(id);
     const when = at ?? 0;
     if (when >= topic.at) {
-      if (title) topic.title = title;
       if (pinned !== undefined) topic.pinned = pinned;
       if (locked !== undefined) topic.locked = locked;
       topic.at = when;
     }
-    topic.title ||= title ?? "";
+    // The title visitors saw beats the one members did, then the newest.
+    if (title && (topic.titleShown === member ? topic.title === "" || !member : when >= topic.titleAt)) Object.assign(topic, { title, titleShown: !member, titleAt: when });
     // The topic's own page beats a list: announcements are listed in every board.
     if (boardId && (isOwnPage || !topic.boardSure) && (when >= topic.boardAt || (isOwnPage && !topic.boardSure))) Object.assign(topic, { boardId, boardAt: when, boardSure: isOwnPage });
     topic.poll ??= poll;
@@ -161,11 +165,11 @@ const withId = (post, topicId) => (post.id || post.number === undefined ? post :
 const isHidden = ({ hidden, memberOnly, body }) => hidden === true || memberOnly === true || (Array.isArray(memberOnly) && memberOnly.includes(body));
 
 /** Boards without a number (renamed addresses, vBulletin 5) go by their name. */
-const boardWithId = (board) => (!board || board.id || !board.name ? board : { ...board, id: `n:${board.name.trim().toLowerCase()}` });
+const boardWithId = (board) => (!board || board.id || !board.name ? board : { ...board, id: `n:${clean(board.name).toLowerCase()}` });
 
 /** One topic page of the first round. */
 function takeTopicPage(all, facts, page, save, member) {
-  const topic = all.aboutTopic({ ...facts.topic, boardId: facts.board?.id }, page.at, true);
+  const topic = all.aboutTopic({ ...facts.topic, boardId: facts.board?.id }, page.at, { isOwnPage: true, member });
   if (!topic) return;
   const ids = [];
   const zone = noteZone(facts, page);
@@ -178,10 +182,13 @@ function takeTopicPage(all, facts, page, save, member) {
       id: post.id, topicId: topic.id, number: post.number, index, page: facts.topic.page ?? 1, author: post.author, rawAt: post.at, rawEdited: post.edited,
       pageAt: page.at, ownZone: zone, save, member, gone: post.deleted === true, hidden: isHidden(post), isNumberOnly: post.isNumberOnly === true,
     };
+    if (found.gone || found.hidden) all.struck.set(post.id, Math.max(all.struck.get(post.id) ?? 0, page.at ?? 0));
+    if (!member && post.attachments?.length > 0) all.guestSawFiles = true;
     const known = all.posts.get(post.id);
     if (!known || isBetter(found, known)) all.posts.set(post.id, found);
     all.dates.note(post.at, page.at, topic.id, post.number ?? (facts.topic.page ?? 1) * 10_000 + index);
     const { id, name } = post.author ?? {};
+    if (id && name) all.saidNames.set(id, (all.saidNames.get(id) ?? new Set()).add(nameKey(name)));
     if (id && name && (all.names.get(id)?.at ?? -1) <= (page.at ?? 0)) all.names.set(id, { name, at: page.at ?? 0, joined: post.author.joined, ownZone: zone, member, pageAt: page.at });
   }
   topic.views ??= [];
@@ -283,16 +290,17 @@ function takePage(all, read, page, save) {
   if (member) counts.signedIn += 1;
   const site = clean(facts.siteName);
   if (site !== "") all.siteNames.set(site, (all.siteNames.get(site) ?? 0) + 1);
-  if (facts.closed && !member) all.view.refused(facts.closed.what, facts.closed.id, page.at);
+  // What a member may not read, no visitor may either.
+  if (facts.closed) all.view.refused(facts.closed.what, facts.closed.id, page.at);
   if (facts.board) {
     const above = facts.parents?.at(-1);
-    all.board({ ...facts.board, ...(above ? { parentId: above.id } : {}) }, page.at);
+    all.board({ ...facts.board, ...(above ? { parentId: above.id } : {}) }, page.at, member);
   }
-  (facts.parents ?? []).forEach((parent, i, row) => all.board({ ...parent, ...(i > 0 ? { parentId: row[i - 1].id } : {}) }, page.at));
-  for (const board of facts.boards ?? []) if (!board.link) all.board(board, page.at);
+  (facts.parents ?? []).forEach((parent, i, row) => all.board({ ...parent, ...(i > 0 ? { parentId: row[i - 1].id } : {}) }, page.at, member));
+  for (const board of facts.boards ?? []) if (!board.link) all.board(board, page.at, member);
   // A moderator's page shows deleted topics and ones that wait for approval.
   for (const one of [facts.topic, ...(facts.topics ?? [])]) if (one?.deleted || one?.memberOnly || one?.hidden) all.view.refused("topic", one.id, page.at);
-  for (const listed of facts.topics ?? []) all.aboutTopic({ ...listed, boardId: listed.boardId ?? facts.board?.id }, page.at);
+  for (const listed of facts.topics ?? []) all.aboutTopic({ ...listed, boardId: listed.boardId ?? facts.board?.id }, page.at, { member });
   if (facts.kind === "board") counts.boardPages += 1;
   if (facts.kind === "topic" && facts.topic?.id) {
     counts.topicPages += 1;
@@ -323,11 +331,15 @@ function mostCommon(zones) {
 /** After the first round: dates, order, and what may come. */
 function settle(all, { leaveOut = {}, keepTakenDown = false, zone = null }) {
   const people = new Set((leaveOut.members ?? []).map(String));
-  const names = new Set((leaveOut.names ?? []).map((name) => name.trim().toLowerCase()));
+  const askedFor = new Set((leaveOut.names ?? []).map(nameKey));
   const asked = new Set((leaveOut.posts ?? []).map(String));
   const idOf = new Map(); // a name that only one member id ever had
-  for (const [id, { name }] of all.names) idOf.set(name, idOf.has(name) ? null : id);
-  for (const id of people) if (all.names.has(id)) names.add(all.names.get(id).name.trim().toLowerCase());
+  for (const [id, names] of all.saidNames) {
+    for (const name of names) idOf.set(name, idOf.has(name) ? null : id);
+    if ([...names].some((name) => askedFor.has(name))) people.add(id);
+  }
+  // Whoever asked goes under every name they ever had.
+  const names = new Set([...askedFor, ...[...people].flatMap((id) => [...all.saidNames.get(id) ?? []])]);
   all.askedNames = names;
   // A page that names no zone gets the one the others have, or the owner's word.
   const usual = { true: zone ?? mostCommon(all.memberZones), false: zone ?? mostCommon(all.zones) };
@@ -337,7 +349,7 @@ function settle(all, { leaveOut = {}, keepTakenDown = false, zone = null }) {
     Object.assign(post, { at: read?.at ?? null, unit: read?.unit, zoneSure: read?.exact === true && (post.rawAt.unix !== undefined || isSureZone(post.zone, read.at, post.pageAt)), dateUnsure: read?.unsure === true, noZone: read?.exact === false });
     all.topics.get(post.topicId)?.posts.set(post.id, post);
     const { id, name = "", guest } = post.author ?? {};
-    post.authorId = id || (!guest && idOf.get(name)) || guestId(clean(name));
+    post.authorId = id || (!guest && idOf.get(nameKey(name))) || guestId(clean(name));
   }
   for (const topic of all.topics.values()) {
     dropDoubles(topic);
@@ -347,8 +359,9 @@ function settle(all, { leaveOut = {}, keepTakenDown = false, zone = null }) {
     topic.order = inOrder([...topic.posts.values()]);
     spread(topic.order);
     for (const post of topic.order) {
-      if (post.gone || gone.has(post.id)) post.why = "taken-down";
-      else if (asked.has(post.id) || people.has(post.authorId) || names.has((post.author?.name ?? "").trim().toLowerCase())) post.why = "asked";
+      const name = nameKey(post.author?.name);
+      if (asked.has(post.id) || people.has(post.authorId) || askedFor.has(name) || (!post.author?.id && names.has(name))) post.why = "asked";
+      else if (post.gone || gone.has(post.id) || all.struck.get(post.id) >= (post.pageAt ?? 0)) post.why = post.hidden ? "closed" : "taken-down";
       else if (open === false || post.hidden) post.why = "closed";
       else if (open === null) post.why = "not-shown";
       else post.why = null;
@@ -413,7 +426,9 @@ class Second {
     this.places.add(id);
     const name = this.placeName(id);
     const parentId = this.all.boards.get(id)?.parentId;
-    const isShown = parentId && this.all.view.board(parentId) !== false && this.all.boards.get(parentId)?.name;
+    const parent = this.all.boards.get(parentId);
+    const isKnown = parent?.isShown || this.all.view.board(parentId) === true || this.all.counts.signedIn === this.all.counts.pages;
+    const isShown = parent?.name && isKnown && this.all.view.board(parentId) !== false;
     this.out.place({ sourceId: id, name, kind: NEWS_NAME.test(name) ? "announcements" : "forum", ...(isShown ? { category: this.placeName(parentId) } : {}) });
   }
 
@@ -449,7 +464,7 @@ class Second {
   /** Is this a quote of somebody who asked to be left out? */
   isAsked({ author, postId }) {
     const { posts, askedNames } = this.all;
-    return askedNames.has((author ?? "").trim().toLowerCase()) || posts.get(String(postId))?.why === "asked";
+    return askedNames.has(nameKey(author)) || posts.get(String(postId))?.why === "asked";
   }
 
   /** A post's text, from the page picked in the first round. */
@@ -466,11 +481,15 @@ class Second {
     const files = (post.attachments ?? []).map((file) => ({
       id: String(file.id ?? file.url), filename: clean(file.name) || "file", size: 0, mime: file.image ? "image/jpeg" : "", url: file.url,
     }));
-    const { takeFile } = this;
+    // A picture saved with a member's page: only where visitors were shown such files too.
+    const takeFile = (url) => (!known.member || all.guestSawFiles) && this.takeFile(url);
     const { images: attached, missing } = attachmentParts(files, id, place);
     // A picture in the text was often on another site. It comes when its file was saved along with the page.
     const inText = [...new Set(made.remoteImages)].filter((url) => takeFile(url) && !attached.some((image) => image.url === url));
-    const images = [...attached.map((image) => (takeFile(image.url) ? { ...image, url: BACKUP_FILE_PREFIX + image.url } : image)), ...inText.map(savedPicture)];
+    const found = [...attached.map((image) => (takeFile(image.url) ? { ...image, url: BACKUP_FILE_PREFIX + image.url } : image)), ...inText.map(savedPicture)];
+    // An address of a picture can hold an email address, and it is kept with the post.
+    const images = found.filter(({ url }) => scrubEmails(url).count === 0);
+    for (const { url } of found) if (scrubEmails(url).count > 0) out.missing({ kind: "image", reason: "unsupported", sourceId: id, place, detail: clean(url.replace(BACKUP_FILE_PREFIX, "")).slice(0, 300) });
     const shown = { ...made, remoteImages: made.remoteImages.filter((url) => !inText.includes(url)).map((url) => clean(url)), embeds: made.embeds.map((url) => clean(url)) };
     [...missing, ...markupMissing(shown, id, place)].forEach((item) => out.missing(item));
     if (made.hiddenParts > 0) out.missing({ kind: "other", reason: "private_place", sourceId: id, place, detail: `${HIDDEN_PART_DETAIL}: ${made.hiddenParts}` });

@@ -28,45 +28,78 @@ export const CLOSED_DETAIL = "visitors could not read this";
 
 const MAX_NAME = 64;
 const MAX_HOST = 253;
-/** What can sit between the parts of an address: markup and unseen letters. */
-const JUNK = "[\\s*_~|`\\u00ad\\u200b-\\u200f\\u2060\\ufeff]*";
-const LOOSE = `(?:[*~|\`\\u00ad\\u200b-\\u200f\\u2060\\ufeff]|__){0,8}`;
+/** What can sit between the parts of an address: markup and letters nobody sees. */
+const UNSEEN = "\\p{Default_Ignorable_Code_Point}";
+const JUNK = `[\\s*_~|\`\\\\${UNSEEN}]*`;
+const LOOSE = `(?:[*~|\`\\\\${UNSEEN}]|__){0,8}`;
+/** "@" in words nobody uses for anything else, and "at" itself. */
+const AT_NAME = "\\u00e4t|arroba|arobase|klammeraffe|chiocciola|chez|\\u0430\\u0442|\\u0441\\u043e\\u0431\\u0430\\u043a\\u0430";
+/** Signs people put around "at" and "dot": *at*, |at|, "at". */
+const DRESS = "[#|*'\"~]{1,2}";
 /** "@", its look-alikes and codes, and the ways people spell it out. */
-const AT = new RegExp(`@|\\uff20|\\ufe6b|%40|&#0*64;?|&#x0*40;?|&commat;|[([{<]${JUNK}(?:a|at|\\u00e4t|arroba|chez|@|\\u0430\\u0442|\\u0441\\u043e\\u0431\\u0430\\u043a\\u0430)${JUNK}[)\\]}>]|(?<=[\\s_-])(?:at|AT|At|\\u00e4t|\\u00c4T|arroba)(?=[\\s_-])`, "gi");
-const NAME_END = new RegExp(`(?:[*~|\`]|__){0,4}([\\p{L}\\p{N}!#$%'+^_{}~.-]{1,${MAX_NAME}})${LOOSE}[ \\t]{0,2}${LOOSE}[ \\t]{0,2}$`, "u");
-const LABEL = "[\\p{L}\\p{N}](?:[\\p{L}\\p{N}-]{0,61}[\\p{L}\\p{N}])?";
+const AT = new RegExp([
+  "@|\\uff20|\\ufe6b|\\u24d0|\\u24b6|%(?:25)*40|%EF%BC%A0|&#0*64;?|&#x0*40;?|&commat;",
+  `[([{<]{1,2}${JUNK}(?:a|at|@|${AT_NAME})${JUNK}[)\\]}>]{1,2}`,
+  `[ \\t]?${DRESS}(?:at|${AT_NAME})${DRESS}|[ \\t][-_]{1,2}(?:at|${AT_NAME})[-_]{1,2}(?=[ \\t])`,
+  `(?<=[\\s_-])(?:at|AT|At|${AT_NAME})(?=[\\s_-])`,
+].join("|"), "giu");
+const NAME_END = new RegExp(`(?:(?:[*~|\`]|__){0,4}([\\p{L}\\p{N}!#$%'+^_{}~.${UNSEEN}-]{1,${MAX_NAME}})|"[^"\\n]{1,${MAX_NAME}}")${LOOSE}[ \\t]{0,2}${LOOSE}[ \\t]{0,2}$`, "u");
+const LABEL = `[\\p{L}\\p{N}](?:[\\p{L}\\p{N}${UNSEEN}-]{0,61}[\\p{L}\\p{N}])?`;
 const DOT_WORD = "(?:dot|DOT|Dot|punkt|PUNKT|Punkt|punto|point|\\u0442\\u043e\\u0447\\u043a\\u0430)";
-const DOT = `(?:${LOOSE}[.\\u3002\\uff0e]${LOOSE}|[ \\t]?[([{<][ \\t]?(?:\\.|${DOT_WORD})[ \\t]?[)\\]}>][ \\t]?|[ \\t_-]${DOT_WORD}[ \\t_-]|[ \\t]\\.[ \\t]?|\\.[ \\t])`;
-const TIGHT_DOT = `${LOOSE}(?:[.\\u3002\\uff0e]|%2e)${LOOSE}`;
-const TIGHT_HOST = new RegExp(`^${LOOSE}[ \\t]{0,2}${LABEL}(?:${TIGHT_DOT}${LABEL}){1,8}`, "iu");
+const DOT_SIGN = "[.\\u3002\\uff0e\\uff61]";
+const DOT = `(?:${LOOSE}${DOT_SIGN}${LOOSE}|[ \\t]?[([{<]{1,2}[ \\t]?(?:\\.|${DOT_WORD})[ \\t]?[)\\]}>]{1,2}[ \\t]?|[ \\t]?${DRESS}${DOT_WORD}${DRESS}[ \\t]?|[ \\t_-]{1,2}${DOT_WORD}[ \\t_-]{1,2}|[ \\t]\\.[ \\t]?|\\.[ \\t]|,)`;
+const TIGHT_DOT = `${LOOSE}(?:${DOT_SIGN}|%(?:25)*2e)${LOOSE}`;
+/** The forum may have made a link of the host. */
+const LINKED = "(?:\\[|https?:\\/\\/)?";
+const TIGHT_HOST = new RegExp(`^(?:${LINKED}|${LOOSE}[ \\t]{0,2})${LABEL}(?:${TIGHT_DOT}${LABEL}){1,8}`, "iu");
+const NUMBER_HOST = /^\[?(?:\d{1,3}\.){3}\d{1,3}\]?/;
 const LOOSE_HOST = new RegExp(`^${LOOSE}[ \\t_-]{0,2}(${LABEL})((?:${DOT}${LABEL}){1,4})`, "u");
 const ENDINGS = new Set("com net org edu gov mil int info biz name eu de at ch fr es it nl be uk us ca au nz ie se no dk fi pl cz sk hu ro bg gr tr ru ua by br mx ar cl jp cn tw kr in id th vn il za pt lt lv ee si hr rs me tv cc io co ai app dev gg xyz online site example test invalid".split(" "));
 /** "write me at gmail.com" has a bare "at", so the host has to be a mail one. */
 const MAIL_HOST = /^(?:g(?:oogle)?mail|hotmail|yahoo|ymail|outlook|live|msn|aol|icloud|mac|me|gmx|web|t-online|freenet|mail|yandex|rambler|bk|list|inbox|proton(?:mail)?|pm|tutanota|zoho|comcast|verizon|btinternet|orange|wanadoo|free|laposte|libero|wp|o2|onet|interia|seznam|qq|163|126|naver|hanmail|daum)\./i;
 
+const wordsIn = (text) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const endsRight = (host) => ENDINGS.has(wordsIn(host).at(-1) ?? "");
+/** The sign itself, not a word for it. */
+const SIGN = /^(?:@|\uff20|\ufe6b|&)/;
+const HAS_DOT_WORD = new RegExp(DOT_WORD);
+
+/** The host at the start of `after`, or "". `bare`: the sign was only the word "at". */
+function hostIn(before, after, sign) {
+  const bare = /^at$/i.test(sign);
+  const number = NUMBER_HOST.exec(after);
+  if (number && !bare) return number[0];
+  const tight = TIGHT_HOST.exec(after)?.[0] ?? "";
+  if (tight && !bare && /\p{L}/u.test(tight.split(/[.\u3002\uff0e\uff61]|%(?:25)*2e/i).at(-1))) return tight;
+  if (tight && MAIL_HOST.test(tight.replace(/^[^\p{L}\p{N}]+/u, ""))) return tight;
+  const loose = LOOSE_HOST.exec(after);
+  // "me @ work. in the evening": a lone sign takes no dot with a gap on one side.
+  const isSentence = loose && !bare && /\s$/.test(before) && /[^\s.]\.\s|\s\.[^\s.]/.test(loose[0]);
+  if (loose && !isSentence && endsRight(loose[0]) && (!bare || HAS_DOT_WORD.test(loose[2]) || /[([{<]/.test(loose[2]))) return loose[0];
+  // name (at) host, with no ending: still an address, if it was spelled out on purpose.
+  return /^[([]/.test(sign) ? /^[ \t]{0,2}[\p{L}\p{N}-]{2,63}(?![\p{L}\p{N}])/u.exec(after)?.[0] ?? "" : "";
+}
+
 /** Finds the address around the sign at [from, to): [start, end], or null. */
 function around(text, from, to, sign) {
-  const before = text.slice(Math.max(0, from - MAX_NAME - 12), from);
+  let before = text.slice(Math.max(0, from - MAX_NAME - 12), from);
+  let after = text.slice(to, to + MAX_HOST);
+  // A line break beside the sign: "me<br>@site.org". Only with an ending everybody knows: "@jo.hill" may be a member.
+  const [gapBefore] = /[ \t]*\n[ \t]*$/.exec(before) ?? [""];
+  const [gapAfter] = /^[ \t]*\n[ \t]*/.exec(after) ?? [""];
+  const isBroken = gapBefore !== "" || gapAfter !== "";
+  if (isBroken && !SIGN.test(sign)) return null;
+  before = before.slice(0, before.length - gapBefore.length);
+  after = after.slice(gapAfter.length);
   const name = NAME_END.exec(before);
-  if (!name) return null;
-  const after = text.slice(to, to + MAX_HOST);
-  const bare = /^\p{L}+$/u.test(sign);
-  const spelled = bare || /^[([{<]/.test(sign);
-  const tight = TIGHT_HOST.exec(after);
-  let loose = LOOSE_HOST.exec(after);
-  // "me @ work. in the evening": a lone sign takes no dot with a gap.
-  if (loose && !bare && /\s$/.test(before) && /\.\s|\s\./.test(loose[0])) loose = null;
-  const endsRight = (found) => ENDINGS.has(found.split(/[^\p{L}\p{N}]+/u).filter(Boolean).at(-1)?.toLowerCase() ?? "");
-  let host = null;
-  if (tight && !bare && /\p{L}/u.test(tight[0].split(/\.|%2e/i).at(-1))) host = tight[0];
-  else if (tight && MAIL_HOST.test(tight[0].replace(/^[^\p{L}\p{N}]+/u, ""))) host = tight[0];
-  if (!host && loose && endsRight(loose[0]) && (!bare || new RegExp(DOT_WORD).test(loose[2]) || /[([{<]/.test(loose[2]))) host = loose[0];
-  // name (at) host, with no ending: still an address, if it was spelled out on purpose.
-  if (!host && spelled && !bare && /^[([{<]/.test(sign) && /^[ \t]{0,2}[\p{L}\p{N}-]{2,63}\b/u.test(after) && !/^[<{]/.test(sign)) host = /^[ \t]{0,2}[\p{L}\p{N}-]{2,63}/u.exec(after)[0];
-  if (!host) return null;
-  const start = from - (before.length - name.index);
-  return [start, to + host.length];
+  const host = name ? hostIn(before, after, sign) : "";
+  if (host === "" || (isBroken && !endsRight(host))) return null;
+  return [from - gapBefore.length - (before.length - name.index), to + gapAfter.length + host.length];
 }
+
+/** A name as people compare it: another case, look-alike letters and spaces
+ *  nobody sees don't make it somebody else's. */
+export const nameKey = (name) => String(name ?? "").normalize("NFKC").replace(/[\p{Default_Ignorable_Code_Point}\p{Cc}]/gu, (c) => (/\s/.test(c) && c !== "\ufeff" ? " " : "")).replace(/\s+/g, " ").trim().toLowerCase();
 
 /** The text without email addresses, and how many there were. */
 export function scrubEmails(text) {
@@ -150,12 +183,13 @@ export class VisitorView {
   }
 
   /** May this topic's posts come? A post saved signed out always may, unless
-   *  its board or topic closed later. */
+   *  its board or topic closed later. Moved on to a board that nothing shows was
+   *  open: the owner is asked. */
   topic(id, boardId) {
     if (this.#owner.get(boardId) === false) return false;
     const own = VisitorView.#open(this.#topics.get(id));
     if (own === false) return false;
-    if (own === true && this.board(boardId) !== false) return true;
+    if (own === true && !boardId) return true;
     return this.board(boardId);
   }
 }

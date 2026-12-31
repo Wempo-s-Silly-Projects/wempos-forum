@@ -148,7 +148,9 @@ function isSignedIn(root, links) {
     || (script === "login" && q.has("logout"))
     || (script === "search" && q.get("search_id") === "egosearch")
     || (script === "posting" && ["edit", "delete", "soft_delete"].includes(q.get("mode"))))) return true;
-  const guest = links.some(({ script, q }) => (script === "ucp" && ["login", "register", "sendpassword"].includes(q.get("mode"))) || (script === "login" && !q.has("logout")) || (script === "profile" && ["register", "sendpassword"].includes(q.get("mode"))));
+  // A link in somebody's post is no sign of who saved the page.
+  const inWords = (el) => el.closest(".content, .postbody, .signature, blockquote, .quotecontent") !== null;
+  const guest = links.some(({ el, script, q }) => !inWords(el) && ((script === "ucp" && ["login", "register", "sendpassword"].includes(q.get("mode"))) || (script === "login" && !q.has("logout")) || (script === "profile" && ["register", "sendpassword"].includes(q.get("mode")))));
   return !guest && !root.all(`input[type="password"]`).some((el) => el.closest("form")?.first(`input[name="username"]`));
 }
 
@@ -624,12 +626,16 @@ function postsOf(page, root, links, markers, signedIn) {
     if (number) post.number = Number(number.el.text.slice(1));
     if (!raw && region.some((part) => part.first(`a[href*="view=show"]`))) post.ignored = true;
     if (region.some((part) => part.first(`.post_deleted_msg, a[href*="mode=restore"]`))) post.deleted = true;
+    // Waiting for a moderator: only its author and the staff saw it. ("Reported" posts are open to all.)
+    if (region.some((part) => part.matches(WAITING) || part.first(WAITING))) post.hidden = true;
     const hidden = signedIn ? raw?.all((el) => el.classes.some((c) => /^hide-?box/i.test(c))) ?? [] : [];
     if (hidden.length > 0) post.memberOnly = hidden;
     return post;
   });
   return { posts, regions };
 }
+
+const WAITING = '.post-notice.unapproved, .unapproved .postbody, form.mcp_approve, a[href*="mode=approve_details"], input[name="action[approve]"]';
 
 /** The print view has no ids: its posts only have their place. */
 function printedOf(root) {
@@ -829,6 +835,7 @@ function topicsOf(links, images, pageBoard, isCategory) {
     if (byline || user) topic.author = byline?.text ?? user.el.text;
     const last = lasts.findLast((x) => holds(x.el));
     if (last) topic.lastPostId = last.q.get("p");
+    if (links.some((x) => x.script === "mcp" && ["approve_details", "deleted_topics"].includes(x.q.get("mode")) && holds(x.el))) topic.hidden = true;
     return topic;
   }).filter((topic) => topic.boardId || !isCategory);
 }
