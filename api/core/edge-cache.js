@@ -79,7 +79,7 @@ const BUMP = "UPDATE guest_cache_gen SET gen = gen + 1 WHERE id = 1";
 
 /**
  * Makes every guest copy old at once, for a change no trigger watches. `why`
- * goes into the change log for the ready-made pages (migration 0300): "all"
+ * goes into the change log for the ready-made pages (migration 0310): "all"
  * takes every one away, "presence" none, because they never say who's online.
  * The change itself is already saved, so a failure here is only logged: the
  * copies still run out by themselves.

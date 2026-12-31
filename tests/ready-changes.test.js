@@ -18,7 +18,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// The change log behind the ready-made pages (migration 0300): whatever can
+// The change log behind the ready-made pages (migration 0310): whatever can
 // take something away from a guest leaves a row, whichever code did it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -150,6 +150,6 @@ test("everything a guest's page reads is in the log, or on the list above", asyn
   const names = (sql) => prepare(sql).runSync().results.map(({ name }) => name.toLowerCase());
   const watched = new Set(names("SELECT DISTINCT tbl_name AS name FROM sqlite_master WHERE type = 'trigger' AND sql LIKE '%INTO page_changes%'"));
   const unwatched = names("SELECT name FROM sqlite_master WHERE type IN ('table', 'view')").filter((name) => read.has(name) && !watched.has(name));
-  assert.deepEqual(unwatched.filter((name) => !Object.hasOwn(NOT_WATCHED, name)), [], "give these a trigger like the ones in 0300_page_changes.sql, or a reason above");
+  assert.deepEqual(unwatched.filter((name) => !Object.hasOwn(NOT_WATCHED, name)), [], "give these a trigger like the ones in 0310_page_changes.sql, or a reason above");
   assert.ok(["posts", "users", "bans", "site_settings"].every((name) => watched.has(name) && read.has(name)));
 });

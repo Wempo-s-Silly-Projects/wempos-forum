@@ -1,4 +1,4 @@
--- 0300_page_changes.sql: what changed, for the ready-made pages (api/ready/).
+-- 0310_page_changes.sql: what changed, for the ready-made pages (api/ready/).
 --
 -- A guest's page can be a ready-made file, and a file doesn't check anything
 -- when it's opened. So whatever hides, removes or changes something a guest can

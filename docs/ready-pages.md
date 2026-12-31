@@ -6,7 +6,7 @@ Members don't get these files' answers: their browser asks the forum, as always.
 
 ## How it works
 
-1. **The log.** Triggers in `migrations/0300_page_changes.sql` write a row to `page_changes` for every change a guest could notice, whichever code made it. Every bump of `guest_cache_gen` has exactly one row with `bumps = 1`.
+1. **The log.** Triggers in `migrations/0310_page_changes.sql` write a row to `page_changes` for every change a guest could notice, whichever code made it. Every bump of `guest_cache_gen` has exactly one row with `bumps = 1`.
 2. **The publisher** (`api/ready/hub.js`, `publisher.js`), one Durable Object, looks after every write and every minute. It takes away every file that mentions what changed and publishes that first. Only then does it make new pages.
 3. **Making a page** (`build.js`) asks the forum's own Worker for it, as a guest. All rules about who may see what stay in one place.
 4. **The place** (`cloudflare-target.js`): a second Worker with only files, in front of the forum's Worker (`ready/wrangler.toml`). An address with no file goes on to the forum.
