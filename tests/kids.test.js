@@ -219,7 +219,8 @@ test("the parent's link comes by email and never says whose account it is", asyn
   assert.equal(f.one("SELECT COUNT(*) AS n FROM kid_tokens WHERE user_id = ?", id).n, 5, "five live links at most");
 });
 
-test("asking for a parent link costs the same work for a kid, a non-kid and a stranger", async () => {
+test("asking for a parent link costs the same work for a kid, a non-kid and a stranger", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
   // If a real kid's username made the reply do more database work than an
   // ordinary member's or a made-up name's, a timer could tell apart which
   // accounts belong to children. So the foreground must cost the same for all.
