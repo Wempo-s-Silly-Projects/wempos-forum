@@ -24,7 +24,7 @@
 
 use thiserror::Error;
 
-#[derive(Debug, Error)]
+#[derive(Clone, Debug, Error)]
 pub enum ForumError {
     /// The forum answered with a status and a message to show.
     #[error("{0}: {1}")]

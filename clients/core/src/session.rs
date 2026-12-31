@@ -348,6 +348,9 @@ impl ForumClient {
                 url.query_pairs_mut().append_pair("url", address);
                 Answer::Preview(self.get(url).await?)
             }
+            Ask::About { name, what } => {
+                Answer::About(self.get(self.url(&what.address(name))?).await?)
+            }
             Ask::Change(change) => Answer::Changed(self.change(change).await?),
             Ask::Suggested(id) => {
                 let mut body = self

@@ -59,6 +59,14 @@ struct Sentences {
     day: String,
 }
 
+/// Days, hours and minutes, each in every plural form, and how two or three go together.
+#[derive(Deserialize)]
+struct Durations {
+    units: [[String; 6]; 3],
+    pair: String,
+    three: String,
+}
+
 #[derive(Deserialize)]
 struct Times {
     calendar: String,
@@ -67,6 +75,7 @@ struct Times {
     forms: Vec<String>,
     ago: Sentences,
     until: Sentences,
+    left: Durations,
     /// "30 seconds", for every pause slow mode can have.
     pauses: HashMap<u64, String>,
     date: Vec<String>,
@@ -178,15 +187,19 @@ impl Words {
         })
     }
 
-    /// The text for a count: "1 vote", "3 votes".
-    pub fn count(&self, key: &str, number: u64) -> String {
+    /// Which plural form a number takes, by its place in `FORMS`.
+    fn form(&self, number: u64) -> usize {
         let place = if number < 200 {
             number
         } else {
             100 + number % 100
         };
-        let form = self.language.plurals.as_bytes()[place as usize] - b'0';
-        let named = format!("{key}.{}", FORMS[usize::from(form)]);
+        usize::from(self.language.plurals.as_bytes()[place as usize] - b'0')
+    }
+
+    /// The text for a count: "1 vote", "3 votes".
+    pub fn count(&self, key: &str, number: u64) -> String {
+        let named = format!("{key}.{}", FORMS[self.form(number)]);
         let key = if self.raw(&named).is_some() {
             named
         } else {
@@ -288,6 +301,27 @@ impl Words {
     pub fn pause(&self, seconds: u64) -> Option<&str> {
         let pauses = &self.language.times.pauses;
         pauses.get(&seconds).map(String::as_str)
+    }
+
+    /// The date on its own.
+    pub fn on(&self, then: Timestamp) -> String {
+        self.date(&self.language.times.date, then)
+    }
+
+    /// "3d 2h 14m" until then. Zeroes in front are left out, the minutes never are.
+    pub fn left(&self, end: Timestamp, now: Timestamp) -> String {
+        let all = (end.as_millisecond() - now.as_millisecond()).max(0) / 60_000;
+        let parts = [all / 1440, all / 60 % 24, all % 60];
+        let from = parts.iter().position(|part| *part > 0).unwrap_or(2);
+        let Durations { units, pair, three } = &self.language.times.left;
+        let said = parts.iter().zip(units).skip(from).map(|(part, forms)| {
+            let form = &forms[self.form(part.unsigned_abs())];
+            form.replace("{n}", &self.number(*part, 1))
+        });
+        let whole = ["{0}", pair, three][2 - from];
+        said.enumerate().fold(whole.to_owned(), |text, (at, part)| {
+            text.replace(&format!("{{{at}}}"), &part)
+        })
     }
 
     /// The whole date and time.

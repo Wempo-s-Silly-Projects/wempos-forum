@@ -31,7 +31,7 @@ use wempos_forum_core::feed::FeedPage;
 use wempos_forum_core::member::{Change, Secret};
 use wempos_forum_core::server::Server;
 use wempos_forum_core::site::Site;
-use wempos_forum_core::{Answer, App, Ask, ForumError, Kept, Room, Step, Window};
+use wempos_forum_core::{About, Answer, App, Ask, ForumError, Kept, Room, Step, Window};
 
 type Outcome<T> = Result<T, Box<dyn Error>>;
 
@@ -95,6 +95,21 @@ impl Forum {
                 Ask::Check(address) => Answer::Server(server(address, "Moss Forum", "1.0.0")),
                 Ask::Suggested(_) => Answer::Suggested(list("suggested").into()),
                 Ask::Who => Answer::Member(self.me.clone()),
+                Ask::About { name, what } => Answer::About(match what {
+                    About::Posts(_) => json!({ "threads": self.made_up["posts"] }),
+                    About::Profile if name == "pixelpickle" => {
+                        self.made_up["people"]["own"].clone()
+                    }
+                    About::Profile if name == "hidden" => {
+                        json!({ "id": 5, "username": "hidden", "hidden": true })
+                    }
+                    About::Profile => self.made_up["people"]["profile"].clone(),
+                    About::Wall(_) => self.made_up["people"]["wall"].clone(),
+                    About::Following => json!({ "following": true }),
+                    About::Summary => self.made_up["people"]["summary"].clone(),
+                    About::Fields => self.made_up["people"]["fields"].clone(),
+                    About::Card => self.made_up["people"]["card"].clone(),
+                }),
                 Ask::SignIn { .. } => Answer::Code(Secret("made up".into())),
                 Ask::Code { .. } | Ask::SignOut => continue,
                 Ask::Change(change) => Answer::Changed(match change {
@@ -435,6 +450,46 @@ fn main() -> Outcome<()> {
             big,
         )?,
     );
+
+    let moss = ("openLink", json!(["/users/mossgoblin42"]));
+    let myself = ("openLink", json!(["/users/pixelpickle"]));
+    let closed = ("openLink", json!(["/users/hidden"]));
+    let their = [
+        moss.clone(),
+        ("showSpoiler", json!([-61, 0])),
+        ("wallReply", json!(["snaccoon"])),
+    ];
+    states.insert(
+        "guestProfile".into(),
+        forum.after("en", std::slice::from_ref(&moss), desk)?,
+    );
+    for (name, language, acts, window) in [
+        ("profile", "en", &their[..], phone),
+        ("bigProfile", "en", &their[..1], big),
+        ("ownProfile", "en", &[myself][..], phone),
+        ("arabicProfile", "ar", &their[..1], desk),
+        ("closedProfile", "en", &[closed][..], big),
+        (
+            "blocking",
+            "en",
+            &[moss.clone(), ("blockMember", json!([]))][..],
+            phone,
+        ),
+        (
+            "reportingMember",
+            "en",
+            &[moss.clone(), ("reportMember", json!([]))][..],
+            desk,
+        ),
+        (
+            "memberCard",
+            "en",
+            &[("openMember", json!(["mossgoblin42"]))][..],
+            phone,
+        ),
+    ] {
+        states.insert(name.into(), member.after(language, acts, window)?);
+    }
 
     let bell = ("openLink", json!(["/notifications"]));
     let seen = [

@@ -6,8 +6,31 @@
     "app-build": "5.3XTENDED@1a2b3c4",
     "site-name": "Demo forum",
     "site-modules-off": "about",
-    "site-modules-on": "hashtags,featured-link,discourse-cakeday,suggested-topics,composer-messages,topic-templates,discourse-templates",
+    "site-modules-on": "hashtags,featured-link,discourse-cakeday,suggested-topics,composer-messages,topic-templates,discourse-templates,user-summary,user-fields,user-card",
     "site-settings": "{\"canned_replies_groups\": \"members\", \"global_notice\": \"snack night is on friday, bring snacks\", \"topic_views_heat_low\": 20, \"topic_views_heat_medium\": 100, \"topic_views_heat_high\": 500, \"topic_post_like_heat_low\": 0.5, \"topic_post_like_heat_medium\": 1, \"topic_post_like_heat_high\": 2}"
+  },
+  "people": {
+    "profile": {
+      "id": 2, "username": "mossgoblin42", "role": "member", "avatarUrl": null, "pronouns": "they/them", "flair": "certified swamp dweller", "joinedAt": "2025-12-30T09:00:00.000Z",
+      "postsCount": 31, "repliesCount": 84, "status": { "emoji": "🐸", "text": "in the pond until noon" }, "bannerText": "welcome to my swamp", "bannerColor": "#3d6b52", "profileAccent": "#d48764",
+      "bio": "i collect moss and strong opinions about soup.\nask me about either.", "socials": { "github": "mossgoblin42", "discord": "mossgoblin#0042", "youtube": "mossgoblin" },
+      "pinnedThread": { "id": 2, "body": "soup or **sandwich**?", "createdAt": "2026-12-20T10:00:00.000Z" }
+    },
+    "own": {
+      "id": 9, "username": "pixelpickle", "role": "admin", "avatarUrl": null, "joinedAt": "2026-02-03T09:00:00.000Z", "postsCount": 11, "repliesCount": 4, "bio": "",
+      "pinnedThread": { "id": 3, "body": "the stairs are too steep", "createdAt": "2026-12-29T10:00:00.000Z" }
+    },
+    "wall": { "wall": [
+      { "id": 60, "body": "best moss on the whole forum", "pinnedAt": "2026-12-28T10:00:00.000Z", "createdAt": "2026-12-27T10:00:00.000Z", "author": { "id": 1, "username": "Wempo", "role": "owner" } },
+      { "id": 61, "body": "is it true that ||the frog talks||?", "pinnedAt": null, "createdAt": "2026-12-30T20:30:00.000Z", "author": { "id": 12, "username": "snaccoon", "role": "member" } }
+    ] },
+    "summary": {
+      "available": true, "stats": { "posts": 31, "replies": 84, "likesReceived": 205, "likesGiven": 77 },
+      "topPosts": [{ "id": 2, "rootId": 2, "body": "soup or sandwich?", "createdAt": "2026-12-20T10:00:00.000Z", "likes": 12 }], "topReplies": [],
+      "topBoards": [{ "board": "general", "count": 40 }, { "board": "polls", "count": 9 }]
+    },
+    "fields": { "available": true, "fields": [{ "label": "favorite soup", "kind": "text", "value": "tomato, obviously" }, { "label": "has a frog", "kind": "checkbox", "value": "1" }] },
+    "card": { "username": "mossgoblin42", "avatarUrl": null, "role": "member", "minimal": false, "bio": "i collect moss and strong opinions about soup.", "joinedAt": "2025-12-30T09:00:00.000Z", "postCount": 31 }
   },
   "online": [
     {

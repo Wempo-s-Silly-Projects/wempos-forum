@@ -137,9 +137,9 @@ fn filled(value: &Value) -> Option<&str> {
 }
 
 /// `{ ago, full }`, or both empty for a date that isn't one.
-fn moment(value: &Value, look: &Look) -> (String, String) {
+pub fn moment(value: &Value, words: &Words, now: Timestamp) -> (String, String) {
     time(value).map_or_else(Default::default, |then| {
-        (look.words.ago(then, look.now), look.words.full(then))
+        (words.ago(then, now), words.full(then))
     })
 }
 
@@ -151,8 +151,8 @@ fn heat(value: f64, name: &str, site: &Site) -> Option<&'static str> {
     })
 }
 
-fn chips(author: &Value, look: &Look) -> Vec<Value> {
-    let words = look.words;
+/// What stands behind a name. `starter`: whoever wrote the post itself.
+pub fn chips(author: &Value, words: &Words, site: &Site, starter: Option<i64>) -> Vec<Value> {
     let chip = |kind: &str, text: String, title: String| json!({ "kind": kind, "text": text, "title": title });
     let named = |kind: &str, key: &str, title: &str| {
         let title = if title.is_empty() {
@@ -170,7 +170,7 @@ fn chips(author: &Value, look: &Look) -> Vec<Value> {
     let bot = author["username"]
         .as_str()
         .is_some_and(|name| BOTS.contains(&name));
-    let cake = author["cakeday"] == true && look.site.opted_in("discourse-cakeday");
+    let cake = author["cakeday"] == true && site.opted_in("discourse-cakeday");
     [
         role,
         bot.then(|| named("bot", "render.roleAi", "render.roleAiTitle")),
@@ -179,7 +179,7 @@ fn chips(author: &Value, look: &Look) -> Vec<Value> {
         cake.then(|| chip("cake", "\u{1f382}".into(), words.fill("cakeday.title", &[]))),
         (author["earlyV2"] == true).then(|| named("v2", "render.earlyV2", "render.earlyV2Title")),
         filled(&author["flair"]).map(|flair| chip("flair", flair.to_owned(), String::new())),
-        (look.starter.is_some() && author["id"].as_i64() == look.starter)
+        (starter.is_some() && author["id"].as_i64() == starter)
             .then(|| named("op", "render.threadAuthor", "render.threadAuthorTitle")),
     ]
     .into_iter()
@@ -190,7 +190,7 @@ fn chips(author: &Value, look: &Look) -> Vec<Value> {
 fn byline(author: &Value, look: &Look) -> Value {
     let mut member = member(author, look.words);
     if member.is_object() {
-        member["chips"] = chips(author, look).into();
+        member["chips"] = chips(author, look.words, look.site, look.starter).into();
     }
     member
 }
@@ -211,7 +211,7 @@ pub fn member(author: &Value, words: &Words) -> Value {
 }
 
 /// Whether this author's links stay words: a new account's do, staff's never.
-fn plain_links(author: &Value) -> bool {
+pub fn plain_links(author: &Value) -> bool {
     author["isNew"] == true && !matches!(author["role"].as_str(), Some("owner" | "admin"))
 }
 
@@ -279,7 +279,7 @@ fn latest_replies(post: &Value, look: &Look) -> Value {
         .flatten()
         .take(PREVIEW_REPLIES)
         .map(|reply| {
-            let (ago, full) = moment(&reply["createdAt"], look);
+            let (ago, full) = moment(&reply["createdAt"], look.words, look.now);
             json!({
                 "name": reply["authorUsername"].as_str().unwrap_or_default(),
                 "picture": filled(&reply["avatarUrl"]),
@@ -345,7 +345,7 @@ fn history(look: &Look) -> Value {
     let versions = edits.as_array().into_iter().flatten();
     versions
         .map(|edit| {
-            let (ago, full) = moment(&edit["editedAt"], look);
+            let (ago, full) = moment(&edit["editedAt"], look.words, look.now);
             let body = mask_spoilers(edit["body"].as_str().unwrap_or_default());
             json!({ "ago": ago, "full": full, "text": body })
         })
@@ -363,7 +363,7 @@ fn in_reply_to(post: &Value, words: &Words) -> Value {
 }
 
 pub fn card(post: &Value, look: &Look) -> Value {
-    let (ago, full) = moment(&post["createdAt"], look);
+    let (ago, full) = moment(&post["createdAt"], look.words, look.now);
     let body = post["body"].as_str().unwrap_or_default();
     let board_name = |slug: &str| board_label(slug, look.words);
     let reading = Reading {

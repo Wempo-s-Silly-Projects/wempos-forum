@@ -168,3 +168,20 @@ it("the smaller writing tools", () => {
   assert.deepEqual([does(drawn.pollTime, "pollTime"), does(drawn.pollTime, "runPoll"), does(drawn.thread, "runPoll")], [5, 1, 0], "only your own poll");
   assert.equal(find(drawn.part, ({ props }) => props.name === "part")[0].props.readonly, true);
 });
+
+it("a member's page", () => {
+  const does = (tree, name) => find(tree, ({ on }) => on.click?.some((call) => call.do === name)).length;
+  for (const text of ["mossgoblin42", "they/them", "certified swamp dweller", "big forumer", "in the pond until noon", "welcome to my swamp", "i collect moss", "31 posts", "84 replies", "following", "block", "report profile",
+    "pinned", "3 links", "summary", "likes received", "favorite soup", "recent posts", "best moss on the whole forum", "the frog talks", "post to wall"]) assert.ok(said.profile.includes(text), text);
+  assert.doesNotMatch(JSON.stringify(drawn.bigProfile), /the frog talks/, "still closed");
+  assert.match(said.bigProfile, /recent activity.*mossgoblin42/s, "beside the list");
+  assert.equal(find(drawn.profile, ({ props }) => props.name === "wall-2")[0].props.value, "@snaccoon ");
+  assert.deepEqual(["followMember", "blockMember", "reportMember", "send"].map((name) => does(drawn.guestProfile, name)), [0, 0, 0, 0], "for members");
+  assert.deepEqual(["followMember", "blockMember", "reportMember"].map((name) => does(drawn.ownProfile, name)), [0, 0, 0], "not for yourself");
+  assert.match(said.ownProfile, /next badge: standard forumer \(15 of 20\).*edit your profile.*unpin.*pin to profile/s);
+  assert.match(said.closedProfile, /hidden.*keeps their profile private/s);
+  assert.equal(does(drawn.closedProfile, "blockMember"), 0);
+  assert.match(said.blocking, /block @mossgoblin42\?/);
+  assert.match(said.reportingMember, /report this profile.*0 \/ 500/s);
+  assert.match(said.memberCard, /@mossgoblin42.*i collect moss.*31 posts.*view profile/s);
+});

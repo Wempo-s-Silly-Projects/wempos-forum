@@ -275,6 +275,64 @@ class ForumOnAForum {
     }
   }
 
+  @Test fun looksAtSomebodysProfile() {
+    val said = "nice frogs ${System.currentTimeMillis()}"
+    ActivityScenario.launch(ForumActivity::class.java).use {
+      waitFor("plants?")
+      signIn("40-list", "41-door")
+      screen.onAllNodesWithText("mossgoblin42").onFirst().performScrollTo().performClick()
+      waitFor("view profile")
+      picture("42-card")
+      tap("view profile")
+      waitFor("report profile")
+      // Whatever it was, it's the other one now, and then the first one again.
+      screen.waitUntil(PATIENCE_MS) { screen.onAllNodes(hasText("follow") or hasText("following")).fetchSemanticsNodes().isNotEmpty() }
+      val follows = screen.onAllNodesWithText("following").fetchSemanticsNodes().isNotEmpty()
+      val (now, then) = if (follows) "following" to "follow" else "follow" to "following"
+      tap(now)
+      waitFor(if (follows) "you unfollowed @mossgoblin42" else "you're following @mossgoblin42")
+      tap(then)
+      waitFor(if (follows) "you're following @mossgoblin42" else "you unfollowed @mossgoblin42")
+      picture("43-profile")
+      tap("block")
+      waitFor("block @mossgoblin42?")
+      tap("cancel")
+      waitFor("post to wall")
+      box("post to the wall").performScrollTo().performTextInput(said)
+      screen.onAllNodesWithText("post to wall").onLast().performScrollTo().performClick()
+      waitFor(said)
+      waitFor("posted to the wall!")
+      screen.onAllNodesWithText(said).onLast().performScrollTo()
+      picture("44-wall")
+      screen.onNode(hasContentDescription("back")).performClick()
+      waitFor("recent activity")
+    }
+  }
+
+  @Test fun goesThroughTheListsAndASearch() {
+    ActivityScenario.launch(ForumActivity::class.java).use {
+      waitFor("plants?")
+      screen.onAllNodesWithText("load older posts").onLast().performScrollTo().performClick()
+      waitFor("back to top")
+      picture("50-end")
+      screen.onAllNodesWithText("newest").onFirst().performScrollTo().performClick()
+      waitFor("plants?")
+      tap("general chatter")
+      waitFor("rainy weekend")
+      screen.onAllNodesWithText("ideas & suggestions").onFirst().performScrollTo().performClick()
+      waitFor("#1")
+      picture("51-ideas")
+      tap("search")
+      box("search posts and people").performTextInput("frog")
+      screen.onAllNodes(hasContentDescription("search")).onLast().performClick()
+      waitFor("past week")
+      waitFor("mossgoblin42")
+      tap("past month")
+      waitFor("devlog")
+      picture("52-search")
+    }
+  }
+
   @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
   @Test fun aTabletShowsThePostNextToTheList() {
     ActivityScenario.launch(ForumActivity::class.java).use {

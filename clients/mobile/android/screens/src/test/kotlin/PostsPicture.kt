@@ -88,6 +88,8 @@ class PostsPicture {
   @Test fun member() = phone.snapshot { Posts("member", dark = false) }
   @Test fun answering() = phone.snapshot { Posts("answering", dark = true) }
 
+  @Test fun ownProfile() = phone.snapshot { Posts("ownProfile", dark = true) }
+  @Test fun memberCard() = phone.snapshot { Posts("memberCard", dark = false) }
   @Test fun gone() = phone.snapshot { Posts("gone", dark = false) }
   @Test fun failed() = phone.snapshot { Posts("failed", dark = false) }
 
@@ -101,5 +103,11 @@ class PostsPicture {
   @Test fun thread() {
     phone.unsafeUpdateConfig(DeviceConfig.PIXEL_6.copy(screenHeight = 9000, softButtons = false))
     phone.snapshot { Posts("thread", dark = false) }
+  }
+
+  /** Everything about a member. */
+  @Test fun profile() {
+    phone.unsafeUpdateConfig(DeviceConfig.PIXEL_6.copy(screenHeight = 11000, softButtons = false))
+    phone.snapshot { Posts("profile", dark = false) }
   }
 }

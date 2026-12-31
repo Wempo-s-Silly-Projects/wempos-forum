@@ -213,7 +213,7 @@ impl App {
     }
 
     /// Puts another text in a box and the cursor back in it.
-    fn rewrite(&mut self, name: &str, text: String) -> Vec<Step> {
+    pub(super) fn rewrite(&mut self, name: &str, text: String) -> Vec<Step> {
         if self.is_sending(name) {
             return vec![];
         }
@@ -693,7 +693,7 @@ mod tests {
         assert_eq!(new_text(&app), "my toad", "yours stays");
         act(&mut app, "startOver", json!([]));
         assert_eq!(new_text(&app), "my toad", "it asks first");
-        assert_eq!(app.view(&WINDOW)["asking"]["undo"], true);
+        assert_eq!(app.view(&WINDOW)["asking"]["kind"], "undo");
         act(&mut app, "yes", json!([]));
         assert_eq!(new_text(&app), "what's up:");
         assert!(app.kept().places[1].drafts.is_empty(), "that's no draft");

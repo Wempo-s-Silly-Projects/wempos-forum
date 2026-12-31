@@ -156,6 +156,31 @@ pub enum Change {
         post: i64,
         to: PollChange,
     },
+    /// Follow somebody, by their name in the address.
+    Follow {
+        name: String,
+        on: bool,
+    },
+    Block {
+        member: i64,
+        name: String,
+    },
+    ReportMember {
+        member: i64,
+        reason: String,
+    },
+    WriteOnWall {
+        member: i64,
+        body: String,
+    },
+    /// Pin what somebody wrote on the member's own wall.
+    PinNote {
+        member: i64,
+        note: i64,
+        on: bool,
+    },
+    /// The post on top of the member's own page, or none.
+    PinPost(Option<i64>),
     /// This saved reply was used.
     UseReply(String),
     /// A picture for the gallery everybody can use, from the window with that place.
@@ -230,6 +255,34 @@ impl Change {
                     PollChange::ClosesIn(seconds) => json!({ "closesIn": seconds }),
                 };
                 (Method::PATCH, format!("/api/posts/{post}/poll"), Some(to))
+            }
+            Self::Follow { name, on } => {
+                let method = if *on { Method::POST } else { Method::DELETE };
+                (method, format!("/api/users/{name}/follow"), None)
+            }
+            Self::Block { member, .. } => {
+                (Method::POST, format!("/api/users/{member}/block"), None)
+            }
+            Self::ReportMember { member, reason } => (
+                Method::POST,
+                format!("/api/users/{member}/reports"),
+                Some(json!({ "reason": reason })),
+            ),
+            Self::WriteOnWall { member, body } => (
+                Method::POST,
+                format!("/api/users/{member}/wall"),
+                Some(json!({ "body": body })),
+            ),
+            Self::PinNote { note, on, .. } => {
+                let method = if *on { Method::POST } else { Method::DELETE };
+                (method, format!("/api/wall/{note}/pin"), None)
+            }
+            Self::PinPost(post) => {
+                let path = "/api/me/profile-pin".into();
+                match post {
+                    Some(post) => (Method::PUT, path, Some(json!({ "postId": post }))),
+                    None => (Method::DELETE, path, None),
+                }
             }
             Self::UseReply(id) => (Method::POST, format!("/api/canned-replies/{id}/use"), None),
             Self::Give { .. } => (Method::POST, "/api/gifs".into(), None),

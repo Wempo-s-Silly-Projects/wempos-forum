@@ -250,6 +250,9 @@
 .avatar-row { display: flex; }
 .avatar-square { width: 4.5px; height: 4.5px; }
 .avatar-small { width: 1.5rem; height: 1.5rem; border: 1.5px solid var(--line); border-radius: 0.75rem; }
+.avatar-big { width: 5rem; height: 5rem; border-radius: 2.5rem; }
+.avatar-drawn-big { padding: 15.5px; }
+.avatar-square-big { width: 9px; height: 9px; }
 .crown { position: absolute; top: -0.75rem; left: 0.52rem; width: 23.4px; height: 20.9px; }
 .name { font-weight: 700; }
 .name-link { border-bottom: 2px solid var(--green); line-height: 1.3; }
@@ -373,7 +376,7 @@
 
 .pile { display: flex; flex-direction: column; width: 25.5rem; border-right: 2px solid var(--line); }
 .pile-top { display: flex; flex-direction: column; gap: 0.3rem; padding: 1rem 1rem 0.6rem 1rem; }
-.pile-title { font-size: 1.3rem; font-weight: 700; letter-spacing: -0.02em; }
+.pile-title { font-size: 1.2rem; font-weight: 700; letter-spacing: -0.02em; }
 .pile-list { display: flex; flex-direction: column; flex-grow: 1; gap: 0.7rem; overflow-y: auto; padding: 0.5rem 1rem 2rem 1rem; }
 .slip { display: flex; flex-direction: column; gap: 0.2rem; padding: 0.6rem 0.75rem; background: var(--paper); border: 2px solid var(--line); border-radius: 0.45rem 0.8rem 0.5rem 0.7rem; box-shadow: 2px 3px 0 var(--shadow); }
 .slip:hover { transform: translateY(-1px) rotate(-0.3deg); }
@@ -410,3 +413,27 @@
 .notice-new { border: 1.5px solid var(--green); background: var(--soft-green); }
 .badge { padding: 0 0.45rem; border-radius: 0.6rem; background: var(--coral-dark); color: var(--white); font-size: 0.8rem; font-weight: 700; text-align: center; }
 .bar-bell { display: flex; align-items: center; gap: 0.2rem; }
+
+/* A member's page. */
+.member { display: flex; flex-direction: column; gap: 0.9rem; padding: 1.7rem 1.45rem 1.45rem 1.45rem; background: var(--paper); border: 2px solid var(--green); border-radius: 1.15rem 0.75rem 1rem 0.6rem; box-shadow: 5px 6px 0 var(--shadow); }
+.member-narrow { padding: 1.45rem 1.05rem 1.05rem 1.05rem; }
+.member-banner { min-height: 0.35rem; padding: 0.6rem 0.8rem; background: var(--green); border-radius: 0.55rem; }
+.member-banner-text { color: var(--white); font-weight: 700; }
+.member-head { display: flex; align-items: center; gap: 1.1rem; }
+.member-head-narrow { gap: 0.8rem; }
+.member-lines { display: flex; flex-direction: column; gap: 0.35rem; }
+.member-name { font-size: 2.1rem; font-weight: 700; letter-spacing: -0.035em; line-height: 1.15; }
+.member-name-narrow { font-size: 1.5rem; }
+.chip-badge { background: var(--soft-green); color: var(--green-ink); letter-spacing: 0em; }
+.crown-big { top: -1.1rem; left: 1.35rem; width: 38px; height: 34px; }
+.next-bar { width: 14rem; height: 0.65rem; background: var(--blue); border-radius: 0.4rem; overflow-y: hidden; }
+.member-row { display: flex; align-items: center; gap: 0.6rem; }
+.fold { display: flex; align-items: center; gap: 0.6rem; min-height: 2.4rem; }
+.fold:focus-visible { outline: 3px solid var(--focus); }
+.socials { display: flex; flex-wrap: wrap; gap: 0.7rem; }
+.social { display: flex; align-items: center; gap: 0.35rem; min-height: 2rem; }
+.stat { display: flex; flex-direction: column; align-items: center; padding: 0.4rem 0.9rem; border: 1.5px solid var(--quiet-line); border-radius: 0.45rem 0.65rem 0.4rem 0.55rem; }
+.stat-count { color: var(--green-title); font-size: 1.35rem; font-weight: 700; line-height: 1.2; }
+.wall-note { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.65rem 0.85rem; background: var(--field); border: 1.5px solid var(--line); border-radius: 0.45rem 0.65rem 0.4rem 0.55rem; }
+.wall-pinned { border: 2px solid var(--green); }
+.card-window { width: 22rem; }

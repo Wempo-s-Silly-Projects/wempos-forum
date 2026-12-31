@@ -44,6 +44,7 @@ pub mod live;
 pub mod member;
 pub mod models;
 pub mod picture;
+pub mod profile;
 pub mod search;
 pub mod server;
 pub mod session;
@@ -53,7 +54,7 @@ pub mod thread;
 pub mod tools;
 pub mod words;
 
-pub use app::{Answer, App, Ask, Frame, Kept, Room, Spot, Step, Window};
+pub use app::{About, Answer, App, Ask, Frame, Kept, Room, Spot, Step, Window};
 pub use error::ForumError;
 pub use jiff::Timestamp;
 

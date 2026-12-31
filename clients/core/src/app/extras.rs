@@ -24,6 +24,7 @@
 use reqwest::Url;
 use serde_json::{json, Value};
 
+use super::profiles::Card;
 use super::tools::{Part, Saved};
 use super::{Answer, App, Ask, Page, Room, Step, Window, NEW, REPLY};
 use crate::compose::{best_names, name_at_end, remember, Gallery, Gif, Mention, PollForm, OPTIONS};
@@ -51,6 +52,8 @@ pub(super) enum Over {
     /// When the poll of this post closes.
     PollTime(i64),
     Part(Box<Part>),
+    /// The small card behind a name.
+    Card(Box<Card>),
 }
 
 impl App {
@@ -83,7 +86,8 @@ impl App {
             return Some(NEW.into());
         }
         let covered = self.is_covered();
-        let page = self.pages.iter().rev().find_map(|page| match page {
+        let page = self.pages.iter().rev().find(|page| page.is_read());
+        let page = page.and_then(|page| match page {
             Page::Post(page) => Some(page),
             _ => None,
         });
