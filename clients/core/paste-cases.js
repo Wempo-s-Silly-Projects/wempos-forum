@@ -65,17 +65,18 @@ const PAGES = [
   "<ul><li>a <b>bold</b> one<br>on two lines</li></ul>",
 ];
 
+const LIBRARY = "https://cdn.jsdelivr.net/npm/turndown@7.2.5/lib/turndown.browser.es.js";
 const forum = process.argv[2] ?? "http://localhost:8787";
 if (new URL(forum).hostname !== "localhost") throw new Error("only ever a forum on this computer");
 
 /** The same file as the website's, checked with the same sum. */
 async function library() {
   const start = readFileSync(join(import.meta.dirname, "../../public/index.html"), "utf8");
-  const address = /"\/js\/vendor\/turndown\.js": "([^"]+)"/.exec(start)[1];
-  const sum = start.split(`"${address}": "sha384-`)[1].split('"')[0];
-  const answer = await globalThis.fetch(address);
+  if (!start.includes(`"/js/vendor/turndown.js": "${LIBRARY}"`)) throw new Error("the website uses another turndown now: change LIBRARY");
+  const sum = start.split(`"${LIBRARY}": "sha384-`)[1].split('"')[0];
+  const answer = await globalThis.fetch(LIBRARY);
   const code = Buffer.from(await answer.arrayBuffer());
-  if (createHash("sha384").update(code).digest("base64") !== sum) throw new Error(`${address} isn't what the website expects`);
+  if (createHash("sha384").update(code).digest("base64") !== sum) throw new Error(`${LIBRARY} isn't what the website expects`);
   return code;
 }
 
