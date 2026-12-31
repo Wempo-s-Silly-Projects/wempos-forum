@@ -1975,6 +1975,7 @@
   "modules.label.captcha": "CAPTCHA",
   "modules.label.saturdayFools": "subotnje ludorije",
   "modules.label.embeds": "Ugrađeni sadržaj",
+  "modules.label.polyWorlds": "Polytoria (.poly)",
   "modules.desc.automod": "AutoMod može da sakrije ili označi nove objave (nisam baš siguran da trenutno radi)",
   "modules.desc.analytics": "broji preglede stranica, bez kolačića i bez bezobrazluka.",
   "modules.desc.webVitals": "anonimni izveštaji o brzini stranica (bože, moram to da ubrzam)",

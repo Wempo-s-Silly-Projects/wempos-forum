@@ -31,6 +31,7 @@ import { sha256Hex } from "./core/crypto.js";
 import { db, rows } from "./core/db.js";
 import { askProvider, logNotReady, matchStatements, scannerOn, scannerReady, sendAlerts, verdictStatement } from "./core/image-scan.js";
 import { hexPieces, joinedHexRows } from "./core/media-store.js";
+import { worldSql } from "./core/poly-world.js";
 import { gifBytes } from "./gif-media.js";
 
 // Without the index hint SQLite would walk every member.
@@ -50,7 +51,7 @@ const readD1 = (stored) => (env, { ref }) => joinedHexRows(db(env), hexPieces(st
 const PLACES = Object.freeze([
   {
     source: "attachment",
-    next: "SELECT rowid AS row_no, id AS ref, hash, mime, created_by AS uploader_id, post_id FROM attachments WHERE rowid > ? AND world = 0 ORDER BY rowid LIMIT 1",
+    next: `SELECT rowid AS row_no, id AS ref, hash, mime, created_by AS uploader_id, post_id FROM attachments WHERE rowid > ? AND ${worldSql("attachments")} = 0 ORDER BY rowid LIMIT 1`,
     read: async (env, { ref }) => await attachmentBytes(env, ref, "approved") ?? attachmentBytes(env, ref, "pending"),
     kept: "SELECT 1 FROM attachment_chunks WHERE attachment_id = ? LIMIT 1",
   },

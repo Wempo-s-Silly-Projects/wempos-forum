@@ -1947,6 +1947,7 @@
   "modules.label.captcha": "CAPTCHA",
   "modules.label.saturdayFools": "週六惡作劇",
   "modules.label.embeds": "嵌入內容",
+  "modules.label.polyWorlds": "Polytoria (.poly)",
   "modules.desc.automod": "AutoMod 可以隱藏或標記新貼文（不太確定它現在有沒有在做事）",
   "modules.desc.analytics": "統計頁面瀏覽次數，不用 Cookie，也不做壞壞的事。",
   "modules.desc.webVitals": "匿名的頁面速度報告（天啊，我真的得改善速度了）",

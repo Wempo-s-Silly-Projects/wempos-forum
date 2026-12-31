@@ -1974,6 +1974,7 @@
   "modules.label.captcha": "CAPTCHA",
   "modules.label.saturdayFools": "năzbâtii de sâmbătă",
   "modules.label.embeds": "Încorporări",
+  "modules.label.polyWorlds": "Polytoria (.poly)",
   "modules.desc.automod": "AutoMod poate ascunde sau semnala postări noi (nu-s convins că merge acum)",
   "modules.desc.analytics": "numără vizualizările paginilor, fără cookie-uri, fără chestii dubioase.",
   "modules.desc.webVitals": "rapoarte anonime despre viteza paginilor (doamne, trebuie să le fac mai rapide)",

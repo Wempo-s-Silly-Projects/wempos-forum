@@ -2003,6 +2003,7 @@
   "modules.label.captcha": "CAPTCHA",
   "modules.label.saturdayFools": "sobotní vylomeniny",
   "modules.label.embeds": "Vložený obsah",
+  "modules.label.polyWorlds": "Polytoria (.poly)",
   "modules.desc.automod": "AutoMod může skrývat nebo označovat nové příspěvky (fakt nevím, jestli teď funguje)",
   "modules.desc.analytics": "počítá zobrazení stránek, žádné cookies ani podobné nekalosti.",
   "modules.desc.webVitals": "anonymní hlášení o rychlosti stránek (bože, tu rychlost musím zlepšit)",

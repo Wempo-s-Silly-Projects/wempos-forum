@@ -1947,6 +1947,7 @@
   "modules.label.captcha": "Prov den",
   "modules.label.saturdayFools": "folys Sadorn",
   "modules.label.embeds": "Taklow ynworrys",
+  "modules.label.polyWorlds": "Polytoria (.poly)",
   "modules.desc.automod": "AutoMod a yll kudha po merkya messajys nowydh (nyns ov sur usi ow oberi lemmyn)",
   "modules.desc.analytics": "ow nivera folennow gwelys, heb cookies na taklow drog.",
   "modules.desc.webVitals": "derivasow dihanow a doth folennow (res yw dhymm gwellhe an toth)",

@@ -1947,6 +1947,7 @@
   "modules.label.captcha": "CAPTCHA",
   "modules.label.saturdayFools": "bromas de sabado",
   "modules.label.embeds": "Incrustaus",
+  "modules.label.polyWorlds": "Polytoria (.poly)",
   "modules.desc.automod": "AutoMod puede amagar u sinyalar publicacions nuevas (no soi guaire seguro que funcione agora)",
   "modules.desc.analytics": "conta as vesitas de pachina, sin cookies ni cosas raras.",
   "modules.desc.webVitals": "informes anonimos de velocidat d'as pachinas (dios mío, he de millorar as velocidatz)",

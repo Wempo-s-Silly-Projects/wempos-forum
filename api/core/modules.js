@@ -96,6 +96,8 @@ export const MODULES = Object.freeze([
     client: true, paths: paths("/api/link-preview"),
   }),
   module("embeds", "onebox", "modules.label.embeds", "modules.desc.embeds", MODULE_ON, { client: true }),
+  // New .poly uploads only; worlds that are already on posts still open.
+  module("poly-worlds", "posting", "modules.label.polyWorlds", "embed.worldNote", MODULE_OFF, { client: true, optIn: true }),
   // Full-text search in its own SEARCH_DB database. The classic
   // GET /api/search (members + posts) isn't under the prefix and stays on.
   module("search", "search", "modules.label.search", "modules.desc.search", MODULE_OFF, {

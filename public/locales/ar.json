@@ -2059,6 +2059,7 @@
   "modules.label.captcha": "CAPTCHA",
   "modules.label.saturdayFools": "مقالب السبت",
   "modules.label.embeds": "المضمّنات",
+  "modules.label.polyWorlds": "Polytoria (.poly)",
   "modules.desc.automod": "يمكن لـ AutoMod إخفاء المنشورات الجديدة أو تعليمها (لستُ متأكدًا أنه يعمل حاليًا)",
   "modules.desc.analytics": "يحسب مشاهدات الصفحات، بلا ملفات تعريف ارتباط ولا أي شيء مزعج.",
   "modules.desc.webVitals": "تقارير مجهولة عن سرعة الصفحات (يا إلهي، أحتاج إلى تحسين السرعة)",

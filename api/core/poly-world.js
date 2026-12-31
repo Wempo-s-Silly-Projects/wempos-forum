@@ -34,8 +34,16 @@ const BYTE_ORDER_MARK = [0xef, 0xbb, 0xbf];
 const [OPEN_BRACE, OPEN_ANGLE] = [0x7b, 0x3c];
 const MIN_BYTES = 2;
 
-/** The type of a row in attachments (0280_poly_worlds.sql): a world keeps a flag, not a type. */
-export const mimeSql = (table) => `CASE WHEN ${table}.world = 1 THEN '${POLY_WORLD_MIME}' ELSE ${table}.mime END`;
+/**
+ * 1 when this row of attachments is a world. SQL looks a bare name up in the
+ * nearest table first and then further out, so on a database without the
+ * column (0280_poly_worlds.sql) `world` is the 0 beside it, not an error.
+ */
+export const worldSql = (table) =>
+  `(SELECT (SELECT world FROM attachments w WHERE w.id = ${table}.id) FROM (SELECT 0 AS world) no_column)`;
+
+/** The type of a row in attachments: a world keeps a flag, not a type. */
+export const mimeSql = (table) => `CASE WHEN ${worldSql(table)} = 1 THEN '${POLY_WORLD_MIME}' ELSE ${table}.mime END`;
 
 const startsWith = (bytes, start) => start.every((byte, index) => bytes[index] === byte);
 

@@ -29,11 +29,19 @@ import { addPictures } from "../public/js/core/composer-files.js";
 import { prepareImageUploads } from "../public/js/core/upload-prep.js";
 import { exportPictures } from "../public/js/members/account.js";
 import { readWorld } from "../public/js/text/poly-world.js";
+import { resolveModules } from "../api/core/modules.js";
 import { scanStoredPictures } from "../api/image-scan-job.js";
 import { TestD1 } from "./helpers/d1.js";
-import { ANN, NOW, forum } from "./helpers/forum.js";
+import { ANN, NOW, forum as smallForum } from "./helpers/forum.js";
 import { fakeBucket } from "./helpers/media.js";
 import { png } from "./helpers/png.js";
+
+// With the owner's switch on.
+async function forum() {
+  const made = await smallForum();
+  made.switchOn("poly-worlds");
+  return made;
+}
 
 const WORLD = "application/x-poly-world";
 const TWO_MB = 2 * 1024 * 1024;
@@ -76,7 +84,7 @@ test("the migration leaves what's there alone and lets nothing but a yes or no i
   run("INSERT INTO attachment_chunks (attachment_id, kind, seq, data) VALUES ('a', 'approved', 0, X'01')");
   const [before] = run("SELECT * FROM attachments");
   d1.database.exec(readFileSync(new URL("../migrations/0280_poly_worlds.sql", import.meta.url), "utf8"));
-  assert.deepEqual(run("SELECT * FROM attachments"), [{ ...before, world: 0 }]);
+  assert.deepEqual(d1.database.prepare("SELECT * FROM attachments").all().map((row) => ({ ...row })), [{ ...before, world: 0 }]);
   assert.equal(run("SELECT COUNT(*) AS n FROM attachment_chunks")[0].n, 1);
   for (const value of [2, null]) assert.throws(() => run("UPDATE attachments SET world = ?", value), /constraint failed/);
 });
@@ -104,6 +112,34 @@ test("a member's world waits for staff: only they and staff can open it", async 
   const open = await guest(`attachments/${row.id}`);
   assert.equal(open.status, 200);
   assert.deepEqual(open.body, bytes);
+});
+
+test("switched off, a .poly is refused like any other file, and old worlds still open", async () => {
+  const { run, setting, ann, owner, guest } = await forum();
+  await posted(owner, [file(world())]);
+  run("UPDATE instance_modules SET enabled = 0 WHERE id = 'poly-worlds'");
+  setting("x", "y"); // forgets the switches it had read
+  const { status, body } = await ann("posts", "POST", form([file(world('{"n":2}'))]));
+  assert.equal(status, 400);
+  assert.match(body.error, /only JPEG/);
+  assert.equal((await guest(`attachments/${stored(run)[0].id}`)).status, 200);
+});
+
+test("off until the owner says so", () => assert.equal(resolveModules({}).get("poly-worlds").enabled, false));
+
+test("without the new column pictures work like before", async () => {
+  const { run, ann, bob, admin, guest, owner } = await smallForum();
+  run("ALTER TABLE attachments DROP COLUMN world");
+  await posted(ann, [new File([png()], "dot.png")]);
+  const [{ id }] = stored(run);
+  assert.equal((await admin("admin/attachments")).body.attachments[0].mime, "image/png");
+  assert.equal((await admin(`admin/attachments/${id}/approve`, "POST")).status, 200);
+  assert.equal((await guest(`attachments/${id}`)).headers.get("Content-Type"), "image/png");
+  assert.deepEqual((await bob("posts")).body.posts[0].attachments.map(({ mime }) => mime), ["image/png"]);
+  assert.deepEqual((await ann("me/export")).body.uploads.map(({ mime }) => mime), ["image/png"]);
+  run("UPDATE posts SET board = 'showcase'");
+  assert.equal((await guest("traditions/showcase")).body.items.length, 1);
+  await posted(owner, [new File([png()], "again.png")]);
 });
 
 test("a world is a download that can't run or be drawn as a page", async () => {
@@ -205,8 +241,12 @@ test("your data says it's a world, and sending the same post twice makes one", a
 
 // ---- the browser's side --------------------------------------------------------------
 
-test("the composer takes a .poly up to 2 MB and leaves it as it is", async () => {
+test("the composer takes a .poly up to 2 MB and leaves it as it is", async (context) => {
   const ok = file(world());
+  assert.equal(addPictures([], [ok]).notices.length, 1, "not while it's off");
+  const before = globalThis.document;
+  context.after(() => { globalThis.document = before; });
+  globalThis.document = { querySelector: () => ({ content: "poly-worlds" }) };
   assert.deepEqual(addPictures([], [ok]), { files: [ok], notices: [] });
   assert.equal(addPictures([], [file(new Uint8Array(TWO_MB + 1))]).notices.length, 1);
   assert.equal(addPictures([], [file(world(), "castle.zip")]).notices.length, 1);

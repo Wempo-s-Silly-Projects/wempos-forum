@@ -1947,6 +1947,7 @@
   "modules.label.captcha": "CAPTCHA",
   "modules.label.saturdayFools": "토요일 대소동",
   "modules.label.embeds": "임베드",
+  "modules.label.polyWorlds": "Polytoria (.poly)",
   "modules.desc.automod": "AutoMod가 새 게시물을 숨기거나 검토 대상으로 표시할 수 있어요 (지금 제대로 되는지는 솔직히 모르겠어요)",
   "modules.desc.analytics": "페이지 조회수를 세요. 쿠키도 없고 나쁜 짓도 안 해요.",
   "modules.desc.webVitals": "익명 페이지 속도 보고서 (아이고, 속도 좀 개선해야 하는데)",

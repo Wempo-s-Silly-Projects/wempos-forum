@@ -23,6 +23,7 @@
 // saves a wasted upload. (upload-prep.js makes them smaller, on sending.) A
 // Polytoria world (a .poly file) counts as one of them.
 import { t, tn } from "./i18n.js";
+import { moduleOptedIn } from "./site.js";
 import { IMAGE_TYPES, isPolyWorld } from "./upload-prep.js";
 
 export const MAX_PICTURES = 3;
@@ -31,8 +32,11 @@ const MAX_PICTURE_SIZE = "10 MiB";
 const MAX_WORLD_BYTES = 2 * 1024 * 1024;
 const MAX_WORLD_SIZE = "2 MB";
 
+/** Does the owner let .poly files in right now? */
+export const takesWorlds = () => moduleOptedIn("poly-worlds");
+
 function refusal({ type, size, name }, count) {
-  if (isPolyWorld(name)) {
+  if (isPolyWorld(name) && takesWorlds()) {
     if (size > MAX_WORLD_BYTES) return t("attachments.worldTooLarge", { name, limit: MAX_WORLD_SIZE });
   } else if (!IMAGE_TYPES.includes(String(type).toLowerCase())) return t("attachments.wrongType", { name });
   else if (size > MAX_PICTURE_BYTES) return t("attachments.tooLarge", { name, limit: MAX_PICTURE_SIZE });

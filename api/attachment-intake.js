@@ -33,6 +33,7 @@ import { HttpError, fail, isMultipartRequest, readJson, readLimitedBody, without
 import { assertPictureAllowed } from "./core/image-scan.js";
 import { createAvatarVersion, imageChunks, imageDimensionsStatement, inspectImageUpload, sniffImageMime } from "./core/images.js";
 import { r2Only } from "./core/media-store.js";
+import { isModuleOn } from "./core/modules.js";
 import { MAX_POLY_WORLD_BYTES, POLY_WORLD_MIME, isPolyWorldName, sniffPolyWorld } from "./core/poly-world.js";
 import { isAdminOrOwner, jsonBytesFor } from "./core/roles.js";
 
@@ -114,6 +115,7 @@ export async function readComposed(request, env, user, earlierPostId = null) {
   }
   // No prototype: a form may name a field "__proto__".
   const fields = Object.create(null);
+  const takesWorlds = await isModuleOn(env, "poly-worlds", request);
   const files = [];
   const gifIds = [];
   for (const [name, value] of (await readForm(request)).entries()) {
@@ -121,7 +123,7 @@ export async function readComposed(request, env, user, earlierPostId = null) {
     if (name === "images" && !isText) {
       // Counted before reading it, so a pile of tiny pictures costs nothing.
       assertRoomFor(files.length + gifIds.length + 1);
-      files.push(await (isPolyWorldName(value.name) ? readWorld : readPicture)(env, value, user));
+      files.push(await (takesWorlds && isPolyWorldName(value.name) ? readWorld : readPicture)(env, value, user));
     } else if (name === "gifIds") {
       assertRoomFor(files.length + gifIds.length + 1);
       gifIds.push(String(value));
@@ -141,11 +143,12 @@ async function fileStatements(env, { postId, authorId, now }, file) {
   return [
     // Staff may have taken the picture down since it was looked up.
     database.prepare(
-      "INSERT INTO attachments (id, post_id, created_by, created_at, status, version, mime, world, hash, source_kind) " +
+      "INSERT INTO attachments (id, post_id, created_by, created_at, status, version, mime, hash, source_kind) " +
         "SELECT ?, ?, ?, ?, CASE WHEN ? = 1 AND NOT EXISTS (SELECT 1 FROM revoked_attachment_hashes WHERE hash = ?) " +
-        "THEN 'approved' ELSE 'pending' END, ?, ?, ?, ?, 'upload'",
+        "THEN 'approved' ELSE 'pending' END, ?, ?, ?, 'upload'",
     ).bind(id, postId, authorId, now, file.approved ? 1 : 0, file.hash, createAvatarVersion(),
-      isWorld ? "image/png" : file.mime, isWorld ? 1 : 0, file.hash),
+      isWorld ? "image/png" : file.mime, file.hash),
+    isWorld && database.prepare("UPDATE attachments SET world = 1 WHERE id = ?").bind(id),
     imageDimensionsStatement(database, file.hash, file),
     // Its own bytes, even when they were approved before: the other copy can go.
     // When R2 is the only home, an empty chunk still marks the row as having a picture.
