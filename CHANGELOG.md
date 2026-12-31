@@ -12,6 +12,9 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Added
 
+- People on a phone get a banner with a button to the forum's app, once there's
+  an app to get. The owner puts the link in Site settings, one for Android and
+  one for iPhone, and nobody sees the banner until then.
 - Beta can be locked behind one shared code now. Nobody sees a page, a post, a
   picture or a feed there until they type it, and changing the code locks
   everybody out again. The owner sets it at `/site-lock`
