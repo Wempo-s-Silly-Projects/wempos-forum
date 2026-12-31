@@ -23,15 +23,13 @@
 // this program it went through. No name, no folder, no address you typed, no
 // cookie. The forum only counts them. DO_NOT_TRACK=1 turns it off.
 const MOST_FRAMES = 12;
-/** Mistakes whose words are only about the code. Others can hold what you typed. */
-const PLAIN = new Set(["TypeError", "ReferenceError"]);
 
+/** Not what the mistake said, because that can hold what you typed. */
 export function crashReport(error, build) {
   const name = /^\w{1,40}$/.test(error?.name) ? error.name : "Error";
   const frames = String(error?.stack ?? "").split("\n").map((line) => /^\s*at (?:async )?(?:([\w.#<>]+) \(.*?|[^(]*?)([\w-]+\.js:\d+:\d+)\)?$/.exec(line)).filter(Boolean);
   return {
-    build, kind: "window-error", route: "home",
-    message: (PLAIN.has(name) ? `${name}: ${error.message}` : name).slice(0, 500),
+    build, kind: "window-error", route: "home", message: name,
     stack: frames.slice(0, MOST_FRAMES).map(([, where, place]) => `at ${where ?? "?"} (${place})`).join("\n"),
   };
 }

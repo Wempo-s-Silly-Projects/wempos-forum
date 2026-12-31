@@ -543,6 +543,11 @@ GET /api/webhooks
 POST /api/webhooks
 DELETE /api/webhooks/{id}
 POST /api/webhooks/{id}/test
+GET /api/app-signin
+POST /api/app-signin/approve
+POST /api/app-signin/redeem
+GET /api/me/apps
+DELETE /api/me/apps/{app}
 
 ## 3.1.0classic like 3.1.0
 - GET /api/users/{member}/wall
