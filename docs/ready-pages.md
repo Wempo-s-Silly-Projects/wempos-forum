@@ -36,9 +36,9 @@ There are no files while the forum is in maintenance, asks everybody to sign in,
 
 It's off until all of this is there:
 
-1. The files Worker is up. `pnpm run deploy` doesn't do that yet, and that has to be added before anybody switches this on. The Worker starts with no files, so putting it up changes nothing for visitors.
-2. `FILES_TOKEN`, a secret of the forum's Worker: an account API token for **the files Worker only** (scope "Specified Workers", role Editor). Never put it in a file or a chat.
-3. `FILES_ACCOUNT_ID` and `FILES_SCRIPT` (`wempos-forum-beta-files`) as vars of the forum's Worker.
+1. Migration `0300` is applied.
+2. The forum's Worker has its settings: `FILES_ACCOUNT_ID` and `FILES_SCRIPT` as vars in `wrangler.toml` (for beta `wempos-forum-beta-files`). With `FILES_SCRIPT` there, the [release train](release-train.md) puts up the files Worker after a release, when it's missing or `ready/` changed. It starts with no files, so visitors don't notice.
+3. `FILES_TOKEN`, a secret of the forum's Worker: an account API token for **the files Worker only** (scope "Specified Workers", role Editor), so it's made after step 2. Never put it in a file or a chat.
 
 ## Switching it off
 
