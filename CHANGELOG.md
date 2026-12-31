@@ -29,6 +29,12 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 - The whole forum got rebuilt in plain JavaScript. There's no TypeScript and no
   build step for our own code anymore: what's in the repo is what runs. It
   should look and act the same, so if something doesn't, tell me.
+- On a big forum the numbers on the leaderboard, the member list and the about
+  page get counted once in a while instead of every time. They can be up to a
+  day old there. A small forum still sees them within five minutes, and a ban
+  or a hidden profile shows at once everywhere. Posts in an unlisted thread
+  don't count anymore.
+- Who's online can be up to two minutes old.
 
 ### Removed
 

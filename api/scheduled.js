@@ -35,6 +35,7 @@ import { runImportTick } from "./import/tick.js";
 import { pruneKidRequests } from "./kids/index.js";
 import { runLookoutTick } from "./lookout/lookout.js";
 import { runMediaTick } from "./media-tick.js";
+import { refreshMemberCounts } from "./member-counts.js";
 import { runDueTimers } from "./post-timers.js";
 import { pruneEmailTokens } from "./recovery-email.js";
 import { clearOldTakeItDownContacts } from "./take-it-down.js";
@@ -42,6 +43,7 @@ import { clearOldTakeItDownContacts } from "./take-it-down.js";
 const EVERY_MINUTE = "* * * * *";
 const DAILY = "17 3 * * *";
 const USAGE_GUARD_MINUTES = 15;
+const MEMBER_COUNTS_MINUTES = 5;
 
 async function fileWorks(env, path, type) {
   const response = await env.ASSETS.fetch(new Request("https://health.internal" + path));
@@ -69,7 +71,7 @@ export async function forumWorks(env, answerApi) {
 // hand has no cron name and does everything.
 const daily = ({ cron }) => cron !== EVERY_MINUTE;
 const everyMinute = ({ cron }) => cron !== DAILY;
-const everyQuarterHour = ({ cron, now }) => cron === EVERY_MINUTE && now.getUTCMinutes() % USAGE_GUARD_MINUTES === 0;
+const every = (minutes, at = 0) => ({ cron, now }) => cron === EVERY_MINUTE && now.getUTCMinutes() % minutes === at;
 
 // The minutes after the daily run, until four.
 const nightly = ({ cron, now }) => cron === EVERY_MINUTE && now.getUTCHours() === 3 && now.getUTCMinutes() >= 17;
@@ -98,7 +100,9 @@ const JOBS = Object.freeze([
   { name: "lookout", when: everyMinute, run: (env) => runLookoutTick(env) },
   { name: "pictures in R2", when: everyMinute, run: (env, answerApi, cron, now) => runMediaTick(env, now) },
   { name: "community import", when: everyMinute, run: (env) => runImportTick(env) },
-  { name: "turso usage guard", when: everyQuarterHour, run: (env) => runTursoUsageGuard(env) },
+  { name: "turso usage guard", when: every(USAGE_GUARD_MINUTES), run: (env) => runTursoUsageGuard(env) },
+  // A minute later than the round ones, which have enough to do.
+  { name: "member counts", when: every(MEMBER_COUNTS_MINUTES, 1), run: (env) => refreshMemberCounts(env) },
   { name: "automod catch-up", when: nightly, run: (env) => reviewMissed(env) },
 ]);
 

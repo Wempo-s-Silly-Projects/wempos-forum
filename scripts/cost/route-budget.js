@@ -180,6 +180,8 @@ export async function runBudget({ scale, routes, also }) {
       await seedForum(file, SCALES[scale], await moduleIds());
       const forum = await startCostForum(REPO_ROOT, file, join(dir, "work"), { reuseReplies: true });
       try {
+        // Both forums are big enough for stored member counts; minute 1 is when the job makes them.
+        await forum.tick("* * * * *", Date.UTC(2026, 0, 1, 0, 1));
         const values = placeholders(forum.meta);
         const costs = await measureRoutes(forum, routes, values);
         const gaps = await findGaps(forum, routes, values);

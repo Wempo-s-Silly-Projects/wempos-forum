@@ -37,8 +37,8 @@ export const SUMMARY_TOP_LIMIT = 5;
 export const rootIdSql = (alias) =>
   `COALESCE((SELECT pr.parent_id FROM posts pr WHERE pr.id = ${alias}.parent_id), ${alias}.parent_id, ${alias}.id)`;
 
-/** "Anyone could open this post and it isn't unlisted", over a posts alias. */
-export const publicFaceSql = (alias) => publicChainSql(alias) + unlistedFilterSql(rootIdSql(alias));
+/** "Anyone could open this post and it isn't unlisted", over a posts alias. Only a root can be unlisted, and the chain ends there. */
+export const publicFaceSql = (alias) => publicChainSql(alias, (level) => unlistedFilterSql(level + ".id"));
 
 /** How many other members liked a post, over a posts alias. Like every like count, without banned members' likes. */
 export const likesOfSql = (alias) =>
@@ -50,8 +50,16 @@ const FACE = publicFaceSql("p");
 const countPostsSql = (parent) =>
   `(SELECT COUNT(*) FROM posts p WHERE p.author_id = ?1 AND p.parent_id IS ${parent} AND ${FACE})`;
 
+/**
+ * Reactions r with their posts p, read from the member's side: what somebody
+ * got from their own posts, what they gave from their own reactions. Left to
+ * itself SQLite reads every post to find what one member gave.
+ */
+export const likesFrom = (whose) =>
+  (whose === "r.user_id" ? "reactions r CROSS JOIN posts p ON p.id = r.post_id" : "posts p CROSS JOIN reactions r ON r.post_id = p.id");
+
 const countLikesSql = (whose) =>
-  `(SELECT COUNT(*) FROM reactions r JOIN posts p ON p.id = r.post_id WHERE ${whose} = ?1 ` +
+  `(SELECT COUNT(*) FROM ${likesFrom(whose)} WHERE ${whose} = ?1 ` +
     `AND r.value = 'like' AND r.user_id <> p.author_id AND NOT ${ACTIVE_BAN_SQL("r.user_id")} AND ${FACE})`;
 
 const STATS_SQL =

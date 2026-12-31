@@ -41,6 +41,7 @@ const load = async (stem) => {
 const [{ default: worker }, { hashPassword }, { sha256Hex }, { MODULES }, { requestIpHash }] = await Promise.all(
   ["worker", "api/core/passwords", "api/core/crypto", "api/core/modules", "api/core/auth"].map(load));
 // Beta seals a parent's address in another file, under another name.
+const { forgetOwnerConfig } = await load("api/core/owner-config");
 const sealEmail = await load("api/kids/sealed-email").then((module) => module.sealEmail, () => load("api/core/parent-email-box").then((module) => module.sealParentEmail));
 
 export const DAY = 86400;
@@ -362,6 +363,9 @@ export async function rowsOf(work, taken = []) {
  */
 export async function trying(prepare, { limitersRefuse = false, web = () => ({ id: "1" }), after } = {}) {
   clock += STEP_MS;
+  // Undoing a try also turns back the counter that says whether the settings
+  // changed, which no real database does.
+  forgetOwnerConfig();
   const heard = { limits: [], sent: [] };
   const webFetch = globalThis.fetch;
   globalThis.fetch = async (input) => { const url = String(input?.url ?? input); heard.sent.push(url); return Response.json(web(url)); };
