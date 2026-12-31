@@ -47,7 +47,8 @@ const alice = {
 
 async function lab(t, { on = true } = {}) {
   const l = await forum();
-  Object.assign(l.env, { SITE_ORIGIN: ORIGIN, PASSWORD_PEPPER });
+  const ASSETS = { fetch: async () => new Response("<html></html>", { headers: { "Content-Type": "text/html" } }) };
+  Object.assign(l.env, { SITE_ORIGIN: ORIGIN, PASSWORD_PEPPER, ASSETS });
   l.sent = [];
   l.asked = [];
   l.pages = {};
@@ -66,6 +67,8 @@ async function lab(t, { on = true } = {}) {
     return found ? Response.json(found) : new Response("nope", { status: 404 });
   });
   l.row = (sql, ...binds) => l.run(sql, ...binds)[0];
+  l.saidYes = (...ids) => ids.forEach((id) => l.run("INSERT INTO fedi_member_prefs (user_id, opt_out, updated_at) VALUES (?, 0, 1)", id));
+  l.saidYes(ANN, BOB, BANNED);
   if (on) l.switchOn("fediverse");
   return l;
 }
@@ -107,9 +110,23 @@ test("while the module is off nothing answers, nothing goes out and the forum's 
   assert.equal((await l.guest("posts/100/fediverse-replies")).status, 404);
   assert.equal((await l.owner("admin/fediverse/status")).status, 404);
   assert.equal((await sweepFediverse(l.env)).live, false);
-  l.env.ASSETS = { fetch: async () => new Response("<html></html>", { headers: { "Content-Type": "text/html" } }) };
   assert.match((await ap(l, "/posts/100")).headers.get("Content-Type"), /html/);
   assert.deepEqual([l.sent, l.asked], [[], []]);
+});
+
+test("while it's off its addresses answer exactly like ones that don't exist, also without its tables", async (t) => {
+  const l = await lab(t, { on: false });
+  for (const { name } of l.run("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'fedi_%'")) l.run(`DROP TRIGGER ${name}`);
+  for (const name of ["likes", "remote_posts", "followers", "blocks", "actors", "member_prefs", "keys", "sent", "deliveries", "seen"]) l.run(`DROP TABLE fedi_${name}`);
+  const look = async (path, method) => {
+    const answer = await worker.fetch(new Request(ORIGIN + path, { method }), l.env, ctx);
+    return [answer.status, answer.headers.get("Content-Type"), answer.headers.get("Cache-Control"), await answer.text()];
+  };
+  for (const method of ["GET", "POST"]) {
+    const [page, known] = [await look("/no/such-page", method), await look("/.well-known/no-such-thing", method)];
+    for (const path of ["/ap/c/general", "/ap/inbox", "/ap/actor", "/nodeinfo/2.1"]) assert.deepEqual(await look(path, method), page, path);
+    for (const path of ["/.well-known/webfinger", "/.well-known/nodeinfo"]) assert.deepEqual(await look(path, method), known, path);
+  }
 });
 
 test("only the owner can switch it on", async (t) => {
@@ -152,6 +169,7 @@ test("only public posts by members who may federate are served", async (t) => {
   }
   l.run("INSERT INTO kid_accounts (user_id, parent_email, created_at, updated_at) VALUES (?, 'p@example.com', ?, ?)", kid, NOW, NOW);
   l.run("INSERT INTO fedi_member_prefs (user_id, opt_out, updated_at) VALUES (?, 1, ?)", optedOut, NOW);
+  l.saidYes(kid, waiting);
   l.run("INSERT INTO user_approvals (user_id, status, created_at) VALUES (?, 'pending', ?)", waiting, NOW);
   l.post(100, ANN);
   l.post(101, ANN, { visibility: "hidden" });
@@ -526,4 +544,39 @@ test("accounts nobody needs any more are forgotten", async (t) => {
   l.run("INSERT INTO fedi_followers (board, actor_id, inbox, created_at) VALUES ('general', ?, ?, ?)", REMOTE + "/u/follows", INBOX, NOW);
   await pruneFediverse(l.env);
   assert.deepEqual(l.run("SELECT id FROM fedi_actors").map(({ id }) => id), [REMOTE + "/u/follows"]);
+});
+
+test("everybody starts as out, and only what they write after saying yes goes out", async (t) => {
+  const l = await lab(t);
+  l.run("DELETE FROM fedi_member_prefs");
+  l.post(100, ANN, { at: NOW - 500 });
+  assert.deepEqual((await l.ann("me/fediverse")).body, { optOut: true });
+  assert.equal((await ap(l, "/ap/u/" + ANN)).status, 404);
+  assert.equal((await l.ann("me/fediverse", "PUT", { optOut: false })).status, 200);
+  assert.equal((await ap(l, "/ap/u/" + ANN)).status, 200);
+  assert.equal((await ap(l, "/ap/p/100")).status, 404, "written before the yes");
+  l.post(101, ANN, { at: NOW + 500 });
+  assert.equal((await ap(l, "/ap/p/101")).status, 200);
+  const since = l.row("SELECT updated_at FROM fedi_member_prefs").updated_at;
+  l.run("UPDATE fedi_member_prefs SET updated_at = updated_at - 60");
+  await l.ann("me/fediverse", "PUT", { optOut: false });
+  assert.equal(l.row("SELECT updated_at FROM fedi_member_prefs").updated_at, since - 60, "saying it twice changes nothing");
+  l.run("UPDATE member_facts SET age_bracket = 'under' WHERE user_id = ?", ANN);
+  assert.equal((await ap(l, "/ap/p/101")).status, 404, "an account held for its age stays here whatever it said");
+});
+
+test("a kid account can't join in and doesn't see outside posts", async (t) => {
+  const l = await lab(t);
+  l.post(100, ANN);
+  l.setting("setting.fediverse_review_replies", "false");
+  l.setting("setting.fediverse_review_threads", "false");
+  await inbox(l, { type: "Create", object: note(100) });
+  await inbox(l, { type: "Create", object: note(100, { id: REMOTE + "/post/9", type: "Page", name: "outside", inReplyTo: undefined, audience: BOARD }) });
+  const [thread] = (await l.bob("fediverse/boards/general")).body.items;
+  assert.equal(thread.title, "outside");
+  l.run("INSERT INTO kid_accounts (user_id, parent_email, created_at, updated_at) VALUES (?, 'p@example.com', ?, ?)", BOB, NOW, NOW);
+  assert.deepEqual((await l.bob("posts/100/fediverse-replies")).body, { items: [], likes: 0 });
+  assert.deepEqual((await l.bob("fediverse/boards/general")).body, { items: [] });
+  assert.equal((await l.bob("fediverse/remote-posts/" + thread.id)).status, 404);
+  assert.equal((await l.bob("me/fediverse", "PUT", { optOut: true })).status, 403);
 });

@@ -22,8 +22,8 @@
 //
 // handleFediverse (ahead of the browser check, because other servers can't
 // pass one): WebFinger, NodeInfo, the actors, post objects, collections and
-// every inbox. All of it answers 404 while the module is off or the forum
-// needs a sign-in.
+// every inbox. While the module is off or the forum needs a sign-in, they're
+// addresses like any other that doesn't exist.
 //
 // handleFediverseApiRoutes (under /api, normal sessions and CSRF; 404 while the
 // module is off):
@@ -33,7 +33,7 @@
 //   POST     /api/admin/fediverse/remote-posts/<id>/(approve|hide|restore)
 //   GET/POST /api/admin/fediverse/blocks, DELETE /api/admin/fediverse/blocks/<id>
 //   GET      /api/admin/fediverse/followers, DELETE /api/admin/fediverse/followers/<id>
-//   GET/PUT  /api/me/fediverse                     a member's own opt-out
+//   GET/PUT  /api/me/fediverse                     a member's own choice (out until they say yes)
 //   GET      /api/posts/<id>/fediverse-replies     visible outside replies under a thread
 //   GET      /api/fediverse/boards/<board>         visible outside threads in a board
 //   GET      /api/fediverse/remote-posts/<id>      one visible outside thread
@@ -42,6 +42,7 @@ import { readSession, requireSignedInRead, requireStaff } from "../core/auth.js"
 import { BOARDS } from "../core/boards.js";
 import { db, isoTime, nowSeconds, rows } from "../core/db.js";
 import { HttpError, json, rateLimit, readJson } from "../core/http.js";
+import { assertNotKidAccount, isKidAccount } from "../core/kid-limits.js";
 import { requireViewablePost } from "../core/post-access.js";
 import { routesFrom } from "../core/routes.js";
 import { getSetting } from "../core/settings.js";
@@ -208,8 +209,7 @@ export async function handleFediverse(request, env, url) {
   const pages = ours ? PAGES : reading && wantsActivityJson(request) ? NEGOTIATED : [];
   const [match, answer] = pages.map(([shape, page]) => [shape.exec(pathname), page]).find(([found]) => found) ?? [];
   if (!ours && !match) return null;
-  // While it's off, the forum's own pages answer as they always did.
-  if (!(await federationLive(env))) return ours ? notFound() : null;
+  if (!(await federationLive(env))) return null;
   if (request.method === "POST" && INBOX.test(pathname)) return handleInbox(request, env);
   if (!match) return notFound();
   if (!reading) return plain(405, "method not allowed");
@@ -358,23 +358,33 @@ const removeFrom = (table) => async (request, env, ctx, id) => {
 async function readOwnChoice(request, env) {
   const { user } = await requireSignedInRead(request, env);
   const row = await db(env).prepare("SELECT opt_out FROM fedi_member_prefs WHERE user_id = ?").bind(user.id).first();
-  return json({ optOut: row?.opt_out === 1 });
+  return json({ optOut: row?.opt_out !== 0 });
 }
 
 async function saveOwnChoice(request, env) {
   const user = await startMemberWrite(request, env, "fediverse:");
   const { optOut } = await readJson(request);
   if (typeof optOut !== "boolean") throw new HttpError(400, "send optOut as true or false.");
+  await assertNotKidAccount(env, user.id);
+  // Saying the same again keeps the time: posts count from the first yes.
   await db(env).prepare(
-    "INSERT INTO fedi_member_prefs (user_id, opt_out, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET opt_out = excluded.opt_out, updated_at = excluded.updated_at",
+    "INSERT INTO fedi_member_prefs (user_id, opt_out, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET opt_out = excluded.opt_out, updated_at = excluded.updated_at " +
+      "WHERE fedi_member_prefs.opt_out <> excluded.opt_out",
   ).bind(user.id, optOut ? 1 : 0, nowSeconds()).run();
   return json({ optOut });
 }
 
-async function threadReplies(request, env, ctx, id) {
+// Kid accounts don't get to see what strangers on other servers write.
+async function outsideReader(request, env) {
   await rateLimit(request, env, "read");
-  const session = await readSession(request, env);
-  const post = await requireViewablePost(env, id, session?.user ?? null);
+  const user = (await readSession(request, env))?.user ?? null;
+  return { user, isKid: user !== null && await isKidAccount(db(env), user.id) };
+}
+
+async function threadReplies(request, env, ctx, id) {
+  const { user, isKid } = await outsideReader(request, env);
+  const post = await requireViewablePost(env, id, user);
+  if (isKid) return json({ items: [], likes: 0 });
   const [replies, likes] = await db(env).batch([
     // An answer to a reply that's hidden now goes with it.
     db(env).prepare(
@@ -389,8 +399,9 @@ async function threadReplies(request, env, ctx, id) {
 const IS_THREAD = "r.root_post_id IS NULL AND r.parent_remote_id IS NULL AND r.status = 'visible' ";
 
 async function boardRemoteThreads(request, env, ctx, board) {
-  await rateLimit(request, env, "read");
+  const { isKid } = await outsideReader(request, env);
   if (!isFederatedBoard(board)) throw new HttpError(404, "that board doesn't exist!");
+  if (isKid) return json({ items: [] });
   const found = await rows(db(env).prepare(
     `SELECT ${REMOTE_COLUMNS}, (SELECT COUNT(*) FROM fedi_remote_posts c WHERE c.root_remote_id = r.id AND c.status = 'visible') AS replies ` +
     `${FROM_REMOTE}WHERE r.board = ? AND ${IS_THREAD}ORDER BY r.id DESC LIMIT 50`,
@@ -399,7 +410,7 @@ async function boardRemoteThreads(request, env, ctx, board) {
 }
 
 async function oneRemoteThread(request, env, ctx, id) {
-  await rateLimit(request, env, "read");
+  if ((await outsideReader(request, env)).isKid) throw new HttpError(404, "that outside post isn't here.");
   const [thread, replies] = await db(env).batch([
     db(env).prepare(`${REMOTE_SELECT}WHERE r.id = ? AND ${IS_THREAD}`).bind(Number(id)),
     db(env).prepare(REMOTE_SELECT + "WHERE r.root_remote_id = ? AND r.status = 'visible' ORDER BY r.id LIMIT ?").bind(Number(id), LIST_SIZE),

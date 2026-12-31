@@ -23,8 +23,8 @@
 // THE federation gate is federatableSql: a post federates only if it, its
 // parent and its root are each public, not staged, not held for approval,
 // not in an unlisted thread, and written by a member who is not actively
-// banned, not a kid account, not opted out, not hiding their profile and not
-// waiting for account approval. Every object, actor and activity the forum
+// banned, not a kid account, not held for their age, not hiding their profile,
+// not waiting for account approval, and who said yes to it before writing it. Every object, actor and activity the forum
 // serves or sends is loaded through it, so nothing private can be rendered
 // for the fediverse by mistake. Whispers live in their own table and are
 // never read here.
@@ -37,11 +37,18 @@ import { AP_CONTEXT, PUBLIC_AUDIENCE, SECURITY_CONTEXT, sha256Base64, siteKey } 
 
 export const isFederatedBoard = (board) => boardNamed(board) !== null;
 
+// Everybody starts as out and has to say yes (fedi_member_prefs.opt_out = 0).
+// Don't make adults start as in: whose posts are missing out there would then
+// tell anyone who is under 18, and age groups are never shown (member-facts.js).
+const saidYesSql = (col, before = "") =>
+  "EXISTS (SELECT 1 FROM fedi_member_prefs fp WHERE fp.user_id = " + col + " AND fp.opt_out = 0" + before + ")";
+
 // Bind-free: is the member whose id is `col` allowed to federate?
 export function memberFederatesSql(col) {
   return "(NOT " + ACTIVE_BAN_SQL(col) +
     " AND NOT EXISTS (SELECT 1 FROM kid_accounts fk WHERE fk.user_id = " + col + ")" +
-    " AND NOT EXISTS (SELECT 1 FROM fedi_member_prefs fp WHERE fp.user_id = " + col + " AND fp.opt_out = 1)" +
+    " AND NOT EXISTS (SELECT 1 FROM member_facts fm WHERE fm.user_id = " + col + " AND fm.age_bracket IN ('under', '9-12'))" +
+    " AND " + saidYesSql(col) +
     " AND NOT EXISTS (SELECT 1 FROM user_approvals fa WHERE fa.user_id = " + col + " AND fa.status <> 'approved')" +
     " AND NOT " + hiddenProfileSql(col) + ")";
 }
@@ -50,6 +57,8 @@ const levelSql = (alias) =>
   "(" + alias + ".visibility = 'public' AND " + alias + ".staged_at IS NULL" +
   " AND NOT EXISTS (SELECT 1 FROM post_approvals fpa WHERE fpa.post_id = " + alias + ".id AND fpa.status <> 'approved')" +
   " AND NOT EXISTS (SELECT 1 FROM site_settings fus WHERE fus.key = 'unlisted.' || " + alias + ".id)" +
+  // Only what they wrote after saying yes.
+  " AND " + saidYesSql(alias + ".author_id", " AND fp.updated_at <= " + alias + ".created_at") +
   " AND " + memberFederatesSql(alias + ".author_id") + ")";
 
 // Bind-free predicate on a posts alias: the post and its whole chain federate.
