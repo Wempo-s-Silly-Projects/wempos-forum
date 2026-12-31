@@ -40,6 +40,17 @@ const KNOWN = {
     "fof-polls", "fof-reactions", "fof-upload", "irony-login2see", "jslirola-login2seeplus", "v17development-blog", "v17development-seo",
   ]),
   discourse: new Set(),
+  // A Vanilla backup never has a list: it stood in conf/config.php.
+  vanilla: new Set(),
+  // WordPress plugins by folder. Hooks read 2026-12-31 on https://wordpress.org/plugins/<name>/: none keeps a topic or reply from visitors.
+  bbpress: new Set([
+    "bbpress", "akismet", "hello.php", "hello-dolly", "classic-editor", "classic-widgets", "contact-form-7", "wordpress-seo", "wp-super-cache", "w3-total-cache",
+    "litespeed-cache", "wp-fastest-cache", "autoptimize", "wordfence", "limit-login-attempts-reloaded", "updraftplus", "duplicator", "duplicate-post",
+    "all-in-one-wp-migration", "backwpup", "google-sitemap-generator", "seo-by-rank-math", "google-analytics-for-wordpress", "google-captcha",
+    "si-captcha-for-wordpress", "wp-mail-smtp", "redirection", "wp-optimize", "wp-smushit", "regenerate-thumbnails", "tinymce-advanced", "antispam-bee",
+    "simple-custom-css", "loco-translate", "wp-migrate-db", "wp-pagenavi", "cookie-notice", "cookie-law-info", "bbp-signature", "bbp-toolkit",
+    "bbpress-notify-nospam", "bbpress-enable-tinymce-visual-tab", "gd-bbpress-attachments", "buddypress",
+  ]),
 };
 
 /** The owner has to say something about these first. */

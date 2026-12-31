@@ -32,6 +32,7 @@
 // reload) never doubles anything.
 import { needKnownAddons, UNLISTED_ADDONS, UnknownAddonsError } from "./addons.js";
 import { sqlTextOpener } from "./archive.js";
+import { readBbpress } from "./bbpress.js";
 import { BACKUP_FILE_PREFIX, readDiscourse } from "./discourse.js";
 import { readFlarum } from "./flarum.js";
 import { readMybb } from "./mybb.js";
@@ -41,6 +42,7 @@ import { gunzipIfNeeded, readTar } from "./tar.js";
 import {
   encodeImageFrame, gzipBytes, imageSeq, MAX_UPLOAD_PIECE_BYTES, RECORDS_PIECE_TEXT_BYTES, recordLines, STAGE_IMAGE_PREFIX,
 } from "./upload-format.js";
+import { readVanilla } from "./vanilla.js";
 import { readXenforo } from "./xenforo.js";
 
 const RETRIES = 6;
@@ -80,7 +82,7 @@ async function* fileBytes(file, onBytes) {
   }
 }
 
-const SQL_READERS = { phpbb: readPhpbb, xenforo: readXenforo, mybb: readMybb, flarum: readFlarum };
+const SQL_READERS = { phpbb: readPhpbb, xenforo: readXenforo, mybb: readMybb, flarum: readFlarum, vanilla: readVanilla, bbpress: readBbpress };
 
 function readerFor({ source, oldSiteUrl, harmlessAddons }, reopen) {
   const onAddons = (on) => needKnownAddons(source, on, harmlessAddons);
@@ -226,7 +228,7 @@ export async function runUpload(file, request, io, onProgress = () => {}) {
   }))?.jobId);
   if (!Number.isSafeInteger(jobId) || jobId <= 0) throw new Error("no job");
   const tally = { posts: 0, members: 0, images: 0, imageBytes: 0, missing: {}, missingTotal: 0, places: new Map() };
-  const passes = request.source === "discourse" ? 3 : 2;
+  const passes = ["discourse", "vanilla"].includes(request.source) ? 3 : 2;
   let pass = 0;
   let bytesRead = 0;
   let imagesSent = 0;

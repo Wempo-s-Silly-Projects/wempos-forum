@@ -77,6 +77,20 @@ const RULES = {
     { path: at(`/topic/${ID}(?:/[^/]+(?:/\\d+)?)?`), topic: 1 },
     { path: at(`/post/${ID}`), post: 1 },
   ],
+  vanilla: [
+    { path: at(`/discussion/comment/${ID}`, "(?:/|$)"), post: 1 },
+    { path: at(`/discussion/${ID}`, "(?:/|$)"), topic: 1 }, // a title and /p3 may follow
+    { path: at("/comments\\.php", "$"), topic: "DiscussionID" }, // Vanilla 1
+  ],
+  // Topics go by their title here, those addresses are kept whole (wholePaths).
+  bbpress: [
+    { path: at(`/reply/${ID}(?:/edit)?`), post: 1 },
+    // bbPress 1.x, a program of its own.
+    { path: at("/topic\\.php", "$"), topic: "id" },
+    { path: at(`/topic/${ID}(?:/page/\\d+)?`), topic: 1 },
+    // WordPress' short form, ?post_type=topic&p=12: topics and replies share their numbers.
+    { path: /^\/(?:[^/]+\/)*(?:index\.php)?$/, post: "p" },
+  ],
 };
 
 // XenForo can call "threads" anything: /brews/slug.12/. Tried last, because
@@ -115,8 +129,8 @@ function decoded(path) {
 /** Everything the address may mean, best guess first: [{ source, kind, id }]. */
 export function parseOldPath(pathname, search) {
   const plain = search.replaceAll("&amp;", "&"); // copied out of a page's source
-  // XenForo and MyBB's archive can hold the path in the query: /index.php?threads/slug.12/, "index.php" or not
-  const [whole, inQuery] = (/(^|\/)(?:index\.php)?$/.test(pathname) && /^\?([a-z][a-z0-9_-]*\/[^&=]*|thread-[\d-]+\.html)/i.exec(plain)) || [""];
+  // XenForo and MyBB's archive can hold the path in the query: /index.php?threads/slug.12/, "index.php" or not. Vanilla too: ?p=/discussion/12
+  const [whole, inQuery] = (/(^|\/)(?:index\.php)?$/.test(pathname) && /^\?(?:p=(?:\/|%2F))?([a-z][a-z0-9_-]*(?:\/|%2F)[^&=]*|thread-[\d-]+\.html)/i.exec(plain)) || [""];
   const path = decoded(inQuery ? pathname.replace(/index\.php$/, "") + inQuery : pathname);
   if (path === null) return [];
   // MyBB's plain-text copy of every topic: only what follows says which one.
@@ -127,9 +141,11 @@ export function parseOldPath(pathname, search) {
   return [...new Map(hits.map((hit) => [`${hit.source}:${hit.kind}:${hit.id}`, hit])).values()];
 }
 
+const LATER_PAGE = /\/(?:page\/\d+|feed)$/;
+
 /**
  * Some topics had other addresses that follow no rule (Discourse permalinks,
- * MyBB's Google SEO), so those are kept whole, without the slashes around them.
+ * MyBB's Google SEO, bbPress), so those are kept whole, without the slashes around them.
  */
 function wholePaths(pathname, search) {
   const path = decoded(pathname);
@@ -138,7 +154,7 @@ function wholePaths(pathname, search) {
     .flatMap((shorter) => (search ? [shorter + search, shorter] : [shorter]))
     .flatMap((shorter) => [...new Set([shorter, shorter.toLowerCase()])])
     .filter((shorter) => shorter && shorter.length <= MAX_ALIAS)
-    .flatMap((shorter) => ["discourse", "mybb"].map((source) => ({ source, kind: "topic", id: `path:${shorter}` })));
+    .flatMap((shorter) => ["discourse", "mybb", "bbpress"].map((source) => ({ source, kind: "topic", id: `path:${source === "bbpress" ? shorter.replace(LATER_PAGE, "") : shorter}` })));
 }
 
 /** Our own posts never have a slash at the end, XenForo's always do: /posts/99/ may be an old one. */
@@ -160,7 +176,9 @@ const LOOKUP = `WITH guess AS (
 
 /** Where an old address leads this viewer now: "/posts/<topic>", with "#reply-<id>" for a reply. Or null. */
 export async function oldLinkLocation(env, url, viewer) {
-  const guesses = [...parseOldPath(url.pathname, url.search), ...(isXenforoPostPath(url.pathname) ? [] : wholePaths(url.pathname, url.search))];
+  const whole = isXenforoPostPath(url.pathname) ? [] : wholePaths(url.pathname, url.search);
+  // bbPress: /forums/topic/2026/ is the topic called "2026" before it is number 2026.
+  const guesses = [...whole.filter((hit) => hit.source === "bbpress"), ...parseOldPath(url.pathname, url.search), ...whole.filter((hit) => hit.source !== "bbpress")];
   if (!guesses.length) return null;
   const viewable = viewableBySql("p", viewer);
   const post = await db(env).prepare(`${LOOKUP} ${viewable.sql} ORDER BY hit.n, hit.job DESC LIMIT 1`).bind(JSON.stringify(guesses), ...viewable.binds).first();
