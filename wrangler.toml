@@ -63,9 +63,9 @@ SATURDAY_FOOLS = "on"
 
 VERSION = "5.3XTENDED"
 
-# New pictures are saved in both D1 and R2. D1 keeps every picture and stays
-# the only place they are read from. Way back: "1".
-MEDIA_STEP = "2"
+# New pictures are saved in both D1 and R2, and shown from R2. D1 keeps every
+# picture and steps in when R2 can't answer. Way back: "2".
+MEDIA_STEP = "3"
 
 [triggers]
 crons = ["* * * * *", "17 3 * * *"]

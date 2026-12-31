@@ -1,10 +1,10 @@
 # Moving image storage from D1 to R2
 
-**Status (2026-12-31): beta is at step 4, live goes to step 2.** Beta's pictures
+**Status (2026-12-31): beta is at step 4, live goes to step 3.** Beta's pictures
 live in the bucket `wempos-forum-r2` only; D1 keeps a zero-length marker for each.
 Live gets its own bucket, `wempos-forum-media`. All 153 of its pictures
-were copied there and checked on 2026-12-31. At step 2 new pictures are saved in
-both places, and D1 keeps every one of them.
+were copied there and checked on 2026-12-31. At step 3 pictures are saved in both
+places and shown from R2, and D1 keeps every one of them.
 
 Why: the D1 database is capped at 5 GB on the free plan. It was about 165 MB
 on 2026-12-26, and about 160 MB of that was image bytes. R2 has its own free
