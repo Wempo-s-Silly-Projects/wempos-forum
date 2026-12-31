@@ -56,7 +56,7 @@ import { AP_CONTEXT, apJson, domainOf, federationLive, isRecalling, originOf, sa
 import { handleInbox, remoteActor } from "./inbox.js";
 import {
   activityId, boardActor, boardActorId, createActivity, isFederatedBoard, loadFederatable, loadFederatingMember, loadOneFederatable,
-  memberActor, postObject, postObjectId, siteActor, siteActorId, withContext, wrapForGroup,
+  memberActor, memberOldEnoughSql, postObject, postObjectId, siteActor, siteActorId, withContext, wrapForGroup,
 } from "./objects.js";
 import { boardFollowerInboxes, enqueueDelivery, recallEverything, sweepFediverse } from "./outbox.js";
 
@@ -367,8 +367,11 @@ const removeFrom = (table) => async (request, env, ctx, id) => {
 
 async function readOwnChoice(request, env) {
   const { user } = await requireSignedInRead(request, env);
-  const row = await db(env).prepare("SELECT opt_out FROM fedi_member_prefs WHERE user_id = ?").bind(user.id).first();
-  return json({ optOut: row?.opt_out !== 0 });
+  // `allowed`: is it up to them at all? Not on a kid account or one held for its age.
+  const row = await db(env).prepare(
+    "SELECT EXISTS (SELECT 1 FROM fedi_member_prefs WHERE user_id = ?1 AND opt_out = 0) AS said_yes, " + memberOldEnoughSql("?1") + " AS allowed",
+  ).bind(user.id).first();
+  return json({ optOut: !row.said_yes, allowed: Boolean(row.allowed) });
 }
 
 async function saveOwnChoice(request, env) {

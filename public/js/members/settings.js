@@ -35,7 +35,7 @@ import { newcomerCardsPanel, notificationPrefsPanel } from "./notify-settings.js
 import { ownershipPanel } from "./ownership.js";
 import { passkeyPanel } from "./passkeys.js";
 import { blocksPanel, followingPanel } from "./people.js";
-import { hideProfilePanel, invitePanel, presencePanel } from "./privacy.js";
+import { fediversePanel, hideProfilePanel, invitePanel, presencePanel } from "./privacy.js";
 import { editorPanel, picturePanel, statusPanel } from "./profile-editor.js";
 import { pushPanel } from "./push.js";
 import { apiKeysPanel, devicesPanel, passwordPanel, recoveryPanel, showDevices, webhooksPanel } from "./security.js";
@@ -70,7 +70,7 @@ function groupsFor(user) {
   }).catch(() => {});
   return {
     profile: [...profilePanels(user), aboutMePanel, () => place("tutorial")],
-    account: [() => upgradePanel(user.accountsV2), hideProfilePanel, installPanel, pushPanel, exportPanel, deletePanel],
+    account: [() => upgradePanel(user.accountsV2), hideProfilePanel, fediversePanel, installPanel, pushPanel, exportPanel, deletePanel],
     security: [passwordPanel, recoveryPanel, () => devices, apiKeysPanel, webhooksPanel, () => ownershipPanel(user)],
     twofactor: [() => twoStepPanel(user.totpEnabled), () => backups, passkeyPanel],
     appearance: [appearancePanel, () => place("auto-translate-setting"), linksPanel],
