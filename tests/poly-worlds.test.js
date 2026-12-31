@@ -29,7 +29,7 @@ import { addPictures } from "../public/js/core/composer-files.js";
 import { prepareImageUploads } from "../public/js/core/upload-prep.js";
 import { exportPictures } from "../public/js/members/account.js";
 import { readWorld } from "../public/js/text/poly-world.js";
-import { layout } from "../public/polytoria/world/layout.js";
+import { layout, parseColor } from "../public/polytoria/world/layout.js";
 import { LIMITS, parseWorld } from "../public/polytoria/world/poly-format.js";
 import { shapeName } from "../public/polytoria/world/viewer.js";
 import { resolveModules } from "../api/core/modules.js";
@@ -297,9 +297,29 @@ test("too many objects, too deep or too much to unpack says so, and a broken fil
   for (const [name, bytes] of Object.entries({
     objects: json(part({ Children: many })), deep: json(nested(LIMITS.depth + 1)),
     properties: json({ Children: [part({ Properties: Object.fromEntries(Array.from({ length: LIMITS.props + 1 }, (_, n) => [`p${n}`, 1])) })] }),
-    bomb, xmlDeep: xml("<a>".repeat(LIMITS.depth + 20)),
+    bomb, junk: new TextEncoder().encode(`{"Objects":[{"ClassName":"Part"}],"x":[${"{},".repeat(LIMITS.marks)}0]}`), xmlDeep: xml("<a>".repeat(LIMITS.depth + 20)),
   })) assert.throws(() => parseWorld(bytes), { name: "TooBigError" }, name);
   for (const bytes of [new TextEncoder().encode("{}"), new Uint8Array(), xml("<a"), new Uint8Array([0x28, 0xb5, 0x2f, 0xfd, 0xff])]) assert.throws(() => parseWorld(bytes), { name: "Error" });
+});
+
+test("what the reader wouldn't use is listed, so staff can see it", () => {
+  const read = (value) => parseWorld(new TextEncoder().encode(typeof value === "string" ? value : JSON.stringify(value)));
+  const world = { ClassName: "World", Name: "World", ID: "1", Properties: {}, Children: [] };
+  assert.deepEqual(read({ Version: "2.0.29", FileType: 0, NonInstanceObjects: [], Objects: [world] }).assets, []);
+  const { root, assets } = read({ Version: "x".repeat(101), note: "psst", NonInstanceObjects: [{ ClassName: "ImageAsset", Name: "pic" }], Objects: [{ ...world, secret: [1], LinkedModel: "other" }, { ...world, Name: "second" }] });
+  assert.deepEqual(assets.map(({ name }) => name), ["pic", "second", "Version", "note"]);
+  assert.equal(assets[3].props.note, "psst");
+  assert.deepEqual({ ...root.props }, { "? secret": [1], "? LinkedModel": "other" });
+  assert.deepEqual(read('<game><Item class="Part"><Properties><string name="secret">psst</string></Properties></Item></game>').assets.map(({ className }) => className), ["Part"]);
+  assert.throws(() => read({ Objects: [{ ...world, Properties: { ["k".repeat(101)]: 1 } }] }), /name is too long/);
+  // A zstd frame that only holds bytes to skip.
+  assert.throws(() => parseWorld(new Uint8Array([0x28, 0xb5, 0x2f, 0xfd, 0x00, 0x58, 0x11, 0, 0, 0x7b, 0x7d, 0x50, 0x2a, 0x4d, 0x18, 1, 0, 0, 0, 65])), /corrupt/);
+});
+
+test("odd colours and shapes don't stop a world from opening", () => {
+  assert.deepEqual(parseColor([{ toString: 1, valueOf: 1 }, 1, 0]), { rgb: 0x00ff00, alpha: 1 });
+  const { root } = parseWorld(new TextEncoder().encode('{"Objects":[{"ClassName":"Part","Name":"p","Properties":{"Shape":{},"Material":[{}]}}]}'));
+  assert.equal(root.className, "Part");
 });
 
 test("made-up shapes and numbers from a file stay small and harmless", () => {
