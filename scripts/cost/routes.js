@@ -35,7 +35,7 @@ const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const read = (file) => readFileSync(join(ROOT, file), "utf8");
 const TEXT_ROUTE = /"(\/api\/[A-Za-z0-9_\-/.]*[A-Za-z0-9_\-.])"/g;
 // Some handlers only look at their own corner of /api/.
-const NOWHERE = ["/api/nowhere", "/api/admin/nowhere", "/api/me/nowhere", "/api/posts/nowhere", "/api/users/nowhere/nowhere"];
+const NOWHERE = ["/api/nowhere", "/api/admin/nowhere", "/api/admin/take-it-down/nowhere", "/api/me/nowhere", "/api/posts/nowhere", "/api/users/nowhere/nowhere"];
 
 function textRoutes() {
   const files = readdirSync(join(ROOT, "api"), { recursive: true }).filter((name) => name.endsWith(".js"));

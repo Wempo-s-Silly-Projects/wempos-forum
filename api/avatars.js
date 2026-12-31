@@ -70,7 +70,9 @@ async function approvedAvatar(request, env, url, userId, row) {
 async function readAvatar(request, env, url, userId) {
   if (!Number.isSafeInteger(userId) || userId < 1) throw new HttpError(404, NOT_FOUND);
   const row = await db(env).prepare(
-    "SELECT avatar_mime, avatar_version, avatar_data IS NOT NULL AS has_avatar, " +
+    "SELECT avatar_mime, avatar_version, avatar_data IS NOT NULL AND NOT EXISTS (" +
+    // Hidden by a removal request until somebody decides (api/removal-clock.js).
+    "SELECT 1 FROM revoked_attachment_hashes r WHERE r.hash = 'avatar:' || users.id || ':' || users.avatar_version) AS has_avatar, " +
     `pending_avatar_mime, pending_avatar_version, pending_avatar_data IS NOT NULL AS has_pending, NOT ${NOT_KID_SQL("users")} AS is_kid FROM users WHERE id = ? LIMIT 1`,
   ).bind(userId).first();
   if (!row) throw new HttpError(404, NOT_FOUND);
@@ -200,7 +202,7 @@ async function resolveAvatarPending(database, userId, approve, pendingVersion) {
 // when there is a take-down list to compare it with.
 async function assertNotTakenDown(env, userId) {
   const waiting = await db(env).prepare(
-    "SELECT pending_avatar_version AS version FROM users WHERE id = ? AND avatar_status = 'pending' AND EXISTS (SELECT 1 FROM ncii_hashes)",
+    "SELECT pending_avatar_version AS version FROM users WHERE id = ? AND avatar_status = 'pending' AND (EXISTS (SELECT 1 FROM ncii_hashes) OR EXISTS (SELECT 1 FROM revoked_attachment_hashes))",
   ).bind(userId).first();
   if (!waiting) return;
   const bytes = await fetchAvatarBytes(env, userId, "pending", waiting.version);

@@ -128,6 +128,8 @@ import { handleSilenceRoutes } from "./api/silence.js";
 import { handleBlockRoutes } from "./api/blocks.js";
 import { handleKidRoutes } from "./api/kids/index.js";
 import { handleTakeItDownRoutes } from "./api/take-it-down.js";
+import { handleRemovalDeskRoutes } from "./api/removal-desk.js";
+import { handleRemovalEmail } from "./api/removal-email.js";
 import { handleLegalHoldRoutes } from "./api/legal-holds.js";
 import { handleMemberApprovalRoutes } from "./api/member-approval.js";
 import { handleRulesRoutes } from "./api/rules.js";
@@ -188,7 +190,7 @@ const API_HANDLERS = [
   handleAnalyticsRoutes, handleClientErrorRoutes, handleVitalsRoutes, handleSaturdayFoolsRoutes,
   handleRelayRoutes,
   handleImportRoutes, handleImportUploadRoutes, handleClaimRoutes,
-  handleKidRoutes, handleTakeItDownRoutes, handleLegalHoldRoutes, handleMemberApprovalRoutes, handleRulesRoutes, handleAboutRoutes, handleLegalRoutes,
+  handleKidRoutes, handleRemovalDeskRoutes, handleTakeItDownRoutes, handleLegalHoldRoutes, handleMemberApprovalRoutes, handleRulesRoutes, handleAboutRoutes, handleLegalRoutes,
 ];
 
 const answerApi = dispatch(API_HANDLERS, () => {
@@ -298,6 +300,11 @@ export default {
     pokeAfterWrite(request, response, requestEnv, ctx);
     maybeFlushCounts(requestEnv, ctx);
     return response;
+  },
+
+  // Removal requests sent by email. Nothing reaches this until an address is routed to the Worker.
+  async email(message, sharedEnv, ctx) {
+    await handleRemovalEmail(message, withRequestDb(sharedEnv), ctx);
   },
 
   async scheduled(controller, sharedEnv) {
