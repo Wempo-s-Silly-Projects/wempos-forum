@@ -23,6 +23,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { MOST_SEARCH_FILES } from "../api/ready/publisher.js";
 import { openSearch } from "../public/js/read/static-search.js";
 import { ANN, BOB, NOW, OWNER } from "./helpers/forum.js";
 import { readyForum } from "./helpers/ready.js";
@@ -166,6 +167,16 @@ test("when the index can't be made, the pages go on without search", async () =>
   assert.ok(f.place.up.has("/posts/10.html"));
   assert.deepEqual(searchPaths(f), []);
   assert.match(f.problems.join(), /search/);
+});
+
+test("an index of too many files goes, so the pages keep their room", async () => {
+  const f = await smallForum();
+  f.breakSearch(async () => new Map(Array.from({ length: MOST_SEARCH_FILES + 1 }, (_, n) => [`ready/search/many${n}.bin`, new Uint8Array([1])])));
+  write(f, 40, BOB);
+  await f.settle();
+  assert.deepEqual(searchPaths(f), []);
+  assert.ok(f.place.up.has("/posts/40.html") && f.place.up.has("/posts/10.html"));
+  assert.match(f.problems.join(), /too many files/);
 });
 
 test("the search page has a file with nobody's words in it, with the module off", async () => {

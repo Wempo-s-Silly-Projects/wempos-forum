@@ -48,6 +48,8 @@ import { SEARCH_DIR } from "../../public/js/shared/search-index.js";
 // Cloudflare's free plan takes 20,000 in one version. Some room stays for search, which can grow by a thousand at once.
 export const MOST_FILES = 18_500;
 export const MOST_THREADS = 12_000;
+// 12,000 usual threads need about 1,400. Very long ones can need ten times that, and the pages matter more.
+export const MOST_SEARCH_FILES = 5_000;
 const MOST_PICTURES = 4_000;
 const FRESH_WAIT_MS = 30_000; // new posts are published together
 // Settings and filtered words are kept in memory for up to 30 s (filterstore.js,
@@ -212,6 +214,9 @@ export class Publisher {
     try {
       const all = [...this.#threads];
       changes = await this.search(async (key) => (this.#clearSearch ? null : this.store.readSearch(key)), { put: all.map(([, thread]) => thread).filter(Boolean), remove: all.filter(([, thread]) => !thread).map(([id]) => id) });
+      const paths = new Set([...this.#files].filter(([, { page }]) => page === SEARCH).map(([path]) => path));
+      for (const [key, bytes] of changes) if (key.startsWith(SEARCH_DIR)) paths[bytes ? "add" : "delete"](`/${key}`);
+      if (paths.size > MOST_SEARCH_FILES) throw new Error(`the search needs too many files: ${paths.size}`);
     } catch (error) {
       // Better no search than one that still has what was hidden. It starts
       // again with the next complete set, after a release at the latest.

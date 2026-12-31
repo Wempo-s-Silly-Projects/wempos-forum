@@ -20,7 +20,7 @@ Taking a file away is always safe. Leaving one isn't. So whenever something does
 - A thread's text comes from its own page, so search can't know more than a guest. An unlisted thread keeps its page and isn't in search.
 - A thread is in search only while its page has a file. What takes the page away takes it out of search in the same publish.
 - Search goes up once every page was made. Until then, and when a file is missing, the browser asks the forum.
-- If the files can't be made, all of search goes until the next release, and the pages stay.
+- If the files can't be made, all of search goes until the next release, and the pages stay. That's also so above 5,000 search files, which takes thousands of very long threads.
 - Measured with 12,000 real threads: 1,407 files, 26 MB. A new thread changes 6 files. Taking an old one out took up to 1.1 s of computing. Everything from nothing wrote 43,600 rows of the 100,000 a free Durable Object may write in a day.
 
 ## What makes sure a hidden post is gone
