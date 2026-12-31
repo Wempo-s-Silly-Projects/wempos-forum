@@ -30,8 +30,8 @@ const RULES = { routes: routesIn(read("../ready/wrangler.toml")), free: freeIn(r
 
 test("which Worker an address reaches comes from the route patterns", () => {
   const expected = {
-    "/": "files", "/posts/12": "files", "/posts/12?page=2": "files", "/feed.xml": "files", "/api/avatars/3?v=1": "files",
-    "/?utm_source=x": "forum", "/Posts/12": "forum", "//posts/12": "forum", "/robots.txt": "forum", "/api/session": "forum",
+    "/": "files", "/posts/12": "files", "/posts/12?page=2": "files", "/feed.xml": "files", "/api/avatars/3?v=1": "files", "/api/emoji/i/party?v=1": "files", "/api/gifs/wave?v=1": "files",
+    "/?utm_source=x": "forum", "/Posts/12": "forum", "//posts/12": "forum", "/robots.txt": "files", "/api/session": "forum",
     "/js/app.js": "free", "/icons/icon-192.png?x=1": "free",
   };
   assert.deepEqual(Object.fromEntries(Object.keys(expected).map((address) => [address, reaches(address, RULES)])), expected);

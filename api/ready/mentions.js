@@ -24,11 +24,29 @@
 // data counts as a mention, whatever it means there, and so does every value
 // that is one word (a name, an id) and every id in an address. Words are kept
 // as 32-bit hashes, above the numbers.
+//
+// A number that could be a member's counts a second time, above the words: with
+// one range for both, a change to member 3 would take every page with a
+// "3 replies" or board 3 along, which is nearly all of them. Only what is known
+// not to be a member is left out; a new field counts until it's listed here.
 const ONE_WORD = /^[^\s/]{1,64}$/;
 const ADDRESS = /\/(posts|users|tag|avatars|attachments|gifs|i)\/([^/?#"'\s<>&]+)/g;
 const NAMES_FROM = 2 ** 32;
 /** In a file that shows members' posts without their ids: it goes with any member. */
 export const ANY_MEMBER = 2 ** 34;
+const MEMBERS_FROM = 2 ** 35;
+const COUNTS = new Set(["publicLevel", "postsCount", "repliesCount", "replyCount", "subReplyCount"]);
+
+/** Any number of a member's own: the page shows something of member `id`. */
+export const memberMention = (id) => MEMBERS_FROM + id;
+
+function addNumber(number, found, isMember = true) {
+  found.add(number);
+  if (isMember && number < MEMBERS_FROM) found.add(memberMention(number));
+}
+
+/** Is `id` in this a post's (it has a text) or a board's? A member has a username. */
+const isPostOrBoard = (holder) => !("username" in holder) && ["body", "excerpt", "snippet", "slug"].some((name) => name in holder);
 
 /** FNV-1a, moved above every id. */
 export function wordMention(word) {
@@ -38,8 +56,8 @@ export function wordMention(word) {
 }
 
 function addAddresses(text, found) {
-  for (const [, , id] of text.matchAll(ADDRESS)) {
-    if (/^\d{1,15}(?:\.html)?$/.test(id)) found.add(Number.parseInt(id, 10));
+  for (const [, kind, id] of text.matchAll(ADDRESS)) {
+    if (/^\d{1,15}(?:\.html)?$/.test(id)) addNumber(Number.parseInt(id, 10), found, kind !== "posts");
     let plain = id;
     try {
       plain = decodeURIComponent(id);
@@ -52,7 +70,7 @@ function addAddresses(text, found) {
 
 function addData(value, found) {
   if (typeof value === "number") {
-    if (Number.isSafeInteger(value) && value > 0) found.add(value);
+    if (Number.isSafeInteger(value) && value > 0) addNumber(value, found);
   } else if (typeof value === "string") {
     if (ONE_WORD.test(value)) found.add(wordMention(value));
     addAddresses(value, found);
@@ -61,8 +79,10 @@ function addData(value, found) {
   } else if (value) {
     for (const [name, entry] of Object.entries(value)) {
       // { "12": 3 }: keyed by post.
-      if (/^\d{1,15}$/.test(name)) found.add(Number(name));
-      addData(entry, found);
+      if (/^\d{1,15}$/.test(name)) addNumber(Number(name), found);
+      const isKnown = COUNTS.has(name) || (name === "id" && isPostOrBoard(value));
+      if (isKnown && Number.isSafeInteger(entry) && entry > 0) addNumber(entry, found, false);
+      else addData(entry, found);
     }
   }
 }

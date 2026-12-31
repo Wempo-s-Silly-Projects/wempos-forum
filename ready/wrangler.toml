@@ -43,6 +43,8 @@ routes = [
   { pattern = "wempos-forum.com/llms.txt*", zone_name = "wempos-forum.com" },
   { pattern = "wempos-forum.com/api/avatars/*", zone_name = "wempos-forum.com" },
   { pattern = "wempos-forum.com/api/attachments/*", zone_name = "wempos-forum.com" },
+  { pattern = "wempos-forum.com/api/emoji/i/*", zone_name = "wempos-forum.com" },
+  { pattern = "wempos-forum.com/api/gifs/*", zone_name = "wempos-forum.com" },
   { pattern = "wempos-forum.com/ready/*", zone_name = "wempos-forum.com" },
 ]
 
@@ -76,6 +78,8 @@ routes = [
   { pattern = "beta.wempos-forum.com/llms.txt*", zone_name = "wempos-forum.com" },
   { pattern = "beta.wempos-forum.com/api/avatars/*", zone_name = "wempos-forum.com" },
   { pattern = "beta.wempos-forum.com/api/attachments/*", zone_name = "wempos-forum.com" },
+  { pattern = "beta.wempos-forum.com/api/emoji/i/*", zone_name = "wempos-forum.com" },
+  { pattern = "beta.wempos-forum.com/api/gifs/*", zone_name = "wempos-forum.com" },
   { pattern = "beta.wempos-forum.com/ready/*", zone_name = "wempos-forum.com" },
 ]
 

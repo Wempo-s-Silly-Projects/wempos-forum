@@ -273,3 +273,42 @@ test("random days: no file ever says more than a guest can read", async () => {
   assert.ok(f.place.up.size > 15);
   assert.deepEqual(f.problems, []);
 });
+
+test("a member with a low number doesn't take everyone's pages along", async () => {
+  const f = await smallForum();
+  write(f, 40, BOB, { board: "help" });
+  f.run("INSERT INTO posts (id, author_id, board, body, created_at) VALUES (?, ?, 'general', 'member number, thread number', ?)", ANN, BOB, NOW);
+  await f.settle();
+  assert.ok(f.place.up.has(`/posts/${ANN}.html`));
+  let first = null;
+  f.place.afterPublish = () => { first ??= new Set(f.place.up.keys()); };
+  ban(f, ANN);
+  await f.look();
+  for (const path of ["/posts/20.html", "/posts/40.html", `/posts/${ANN}.html`, "/rules.html"]) assert.ok(first.has(path), path);
+  for (const path of ["/posts/10.html", "/posts/30.html", "/users/Ann.html"]) assert.ok(!first.has(path), path);
+});
+
+test("the sitemap is made again once an hour for new posts, and right away for a removal", async () => {
+  const f = await smallForum();
+  const made = [];
+  const { page } = f.make;
+  f.make.page = (address) => { made.push(address); return page(address); };
+  const map = () => f.place.text("/sitemap.xml");
+  write(f, 40, BOB);
+  await f.look();
+  f.clock.now += 60_000;
+  const { again } = await f.look();
+  assert.ok(made.includes("/posts/40") && !made.includes("/sitemap.xml"));
+  assert.ok(!map().includes("/posts/40<") && again > 30 * 60_000 && again <= 3_600_000, String(again));
+  f.run("UPDATE posts SET visibility = 'hidden' WHERE id = 30");
+  let first = null;
+  f.place.afterPublish = () => { first ??= f.place.up.has("/sitemap.xml") ? map() : ""; };
+  await f.look();
+  assert.ok(!first.includes("/posts/30<"));
+  f.clock.now += 60_000;
+  await f.look();
+  assert.ok(map().includes("/posts/40<") && !map().includes("/posts/30<"));
+  write(f, 50, BOB);
+  await f.settle();
+  assert.ok(map().includes("/posts/50<"));
+});

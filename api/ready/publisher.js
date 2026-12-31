@@ -41,7 +41,7 @@
 // `source`  what it asks the forum's database (source.js)
 import { filePath } from "./build.js";
 import { sha256Hex } from "../core/crypto.js";
-import { ANY_MEMBER, wordMention } from "./mentions.js";
+import { ANY_MEMBER, memberMention, mentionsOf, wordMention } from "./mentions.js";
 import { updateSearch } from "./search-files.js";
 import { SEARCH_DIR } from "../../public/js/shared/search-index.js";
 
@@ -54,6 +54,7 @@ const FRESH_WAIT_MS = 30_000; // new posts are published together
 // owner-config.js). A page made sooner could be made by the old ones, and
 // nothing would ever take it away.
 const SETTLE_MS = 35_000;
+const SITEMAP_MS = 60 * 60_000; // it lists every thread, so it costs the most to make
 const RETRY_PAGE_MS = 10 * 60_000;
 const HASH_CHARS = 32;
 const PICTURE = "picture";
@@ -68,7 +69,7 @@ const AGAIN_MS = 1_000;
 
 const encoder = new TextEncoder();
 const bytesOf = (body) => (typeof body === "string" ? encoder.encode(body) : body);
-const newState = () => ({ seen: null, gen: null, stamp: "", wanted: [], isUp: true, upAt: 0, filledAt: 0, restUntil: 0, failed: [], retryAt: 0, hasSearch: false, noSearch: false });
+const newState = () => ({ seen: null, gen: null, stamp: "", wanted: [], isUp: true, upAt: 0, filledAt: 0, restUntil: 0, failed: [], retryAt: 0, sitemapAt: 0, isSitemapOld: false, hasSearch: false, noSearch: false });
 
 function has(sorted, wanted) {
   let [low, high] = [0, sorted.length - 1];
@@ -84,7 +85,7 @@ function has(sorted, wanted) {
 /** What one row of the change log takes away: null is everything. */
 function mentionsIn({ kind, ref, root, word }) {
   if (kind === "post") return [ref, root].filter(Boolean);
-  if (kind === "user") return [ref, word && wordMention(word), ANY_MEMBER].filter(Boolean);
+  if (kind === "user") return [ref && memberMention(ref), word && wordMention(word), ANY_MEMBER].filter(Boolean);
   if (kind === "picture" || kind === "tag") return [word && wordMention(word), ref].filter(Boolean);
   if (kind === "fresh" || kind === "presence") return [];
   return null;
@@ -94,7 +95,7 @@ function mentionsIn({ kind, ref, root, word }) {
 function pagesOf({ kind, ref, root, word }) {
   if (kind !== "post" && kind !== "fresh") return [];
   const board = word && /^[a-z0-9-]+$/.test(word) ? [`/c/${word}`, `/c/${word}/feed.xml`] : [];
-  return ["/", ...board, `/posts/${root ?? ref}`, "/feed.xml", "/sitemap.xml"];
+  return ["/", ...board, `/posts/${root ?? ref}`, "/feed.xml"];
 }
 
 async function hashOf(type, bytes) {
@@ -190,6 +191,7 @@ export class Publisher {
     }
     else {
       const behind = rows.flatMap(pagesOf);
+      if (behind.length) state.isSitemapOld = true;
       if (gone.size || behind.length) this.#want([...new Set([...behind, ...again])], true);
     }
     return { gone, isOpen };
@@ -297,8 +299,7 @@ export class Publisher {
           changed.add(path);
           continue;
         }
-        const id = path.split("/").at(-1);
-        await this.#add(made, { page: PICTURE, from: address, mentions: [...(/^\d+$/.test(id) ? [Number(id)] : []), wordMention(id)] }, changed);
+        await this.#add(made, { page: PICTURE, from: address, mentions: mentionsOf(null, path) }, changed);
         count += known ? 0 : 1;
       }
       uses.push(path);
@@ -326,7 +327,7 @@ export class Publisher {
   async #fill() {
     if (this.#state.filledAt) return;
     this.#want(await this.source.addresses(MOST_THREADS));
-    this.#state.filledAt = this.now();
+    Object.assign(this.#state, { filledAt: this.now(), sitemapAt: this.now(), isSitemapOld: false });
   }
 
   // ---- one look
@@ -342,9 +343,15 @@ export class Publisher {
       this.#want(state.failed);
       state.failed = [];
     }
+    if (state.isSitemapOld && state.sitemapAt + SITEMAP_MS <= this.now()) {
+      this.#want(["/sitemap.xml"]);
+      Object.assign(state, { sitemapAt: this.now(), isSitemapOld: false });
+    }
     const result = await this.#look(state);
     if (!state.isUp) return { ...result, again: Math.min(result.again ?? AGAIN_MS, AGAIN_MS) };
-    return result.again === null && state.failed.length ? { ...result, again: Math.max(0, state.retryAt - this.now()) } : result;
+    if (result.again !== null) return result;
+    const later = [...(state.failed.length ? [state.retryAt] : []), ...(state.isSitemapOld ? [state.sitemapAt + SITEMAP_MS] : [])];
+    return later.length ? { ...result, again: Math.max(0, Math.min(...later) - this.now()) } : result;
   }
 
   async #look(state) {

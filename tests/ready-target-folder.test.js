@@ -65,6 +65,7 @@ test("addresses give their file with the forum's headers, and nothing else does"
   assert.equal(picture.headers.get("Content-Disposition"), 'inline; filename="image"');
   assert.equal(await textOf(ready, "/"), "home");
   assert.equal(await textOf(ready, "/feed.xml"), "two");
+  for (const path of ["/?settings", "/?q=words", "/?p=12"]) assert.equal(await textOf(ready, path), null, path);
   assert.equal(await textOf(ready, "/users/index"), "one");
 
   const head = await ask(ready, "/posts/1", { method: "HEAD" });

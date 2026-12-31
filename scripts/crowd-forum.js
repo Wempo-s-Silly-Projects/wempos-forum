@@ -28,11 +28,12 @@ import { dirname, extname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { RATE_LIMIT_BINDINGS } from "../api/core/config.js";
-import { buildPicture, buildReady } from "../api/ready/build.js";
+import { buildFurther, buildPicture, buildReady, buildWhole } from "../api/ready/build.js";
 import { headersFile } from "../api/ready/cloudflare-target.js";
 import { objectStore } from "../api/ready/hub.js";
 import { MOST_THREADS, Publisher } from "../api/ready/publisher.js";
 import { forumSource } from "../api/ready/source.js";
+import { fromNode, toNode } from "../deploy/host/ready-object.js";
 import { SqliteD1 } from "../deploy/host/sqlite-d1.js";
 import { seedForum } from "./cost/seed-forum.js";
 import { countingDb, newCounter, startLocalD1 } from "./cost/workerd-d1.js";
@@ -155,11 +156,11 @@ function countingStorage() {
       exec(text, ...values) {
         const statement = database.prepare(text);
         if (/^\s*SELECT/i.test(text)) {
-          const found = statement.all(...values);
+          const found = statement.all(...values.map(toNode)).map(fromNode);
           rows.read += found.length;
           return found;
         }
-        rows.written += Number(statement.run(...values).changes);
+        rows.written += Number(statement.run(...values.map(toNode)).changes);
         return [];
       },
     },
@@ -234,19 +235,26 @@ export async function makeFiles(file, folder) {
   const problems = [];
   let ahead = 0; // the publisher's pauses don't have to be sat out
   let files = new Map();
+  // Every run of a maker has the free plan's 50 questions to itself.
+  async function inOneRun(address, work) {
+    counter.queries = 0;
+    try {
+      return await work();
+    } finally {
+      if (counter.queries > MOST_QUERIES) tooLong.push(address);
+      counter.queries = 0;
+    }
+  }
   const publisher = new Publisher({
     source, target, pagesPerLook: PAGES_A_LOOK,
-    store: { load: store.load, save: (state, all, changed) => { files = all; return store.save(state, all, changed); } },
+    store: { ...store, save: (state, all, ...rest) => { files = all; return store.save(state, all, ...rest); } },
     build: {
-      page: async (address) => {
+      page: (address) => {
         asked.pages += 1;
-        counter.queries = 0;
-        try {
-          return await buildReady(address, forum.env, forum.answer);
-        } finally {
-          if (counter.queries > MOST_QUERIES) tooLong.push(address);
-          counter.queries = 0;
-        }
+        return buildWhole(address, {
+          page: () => inOneRun(address, () => buildReady(address, forum.env, forum.answer)),
+          further: (some) => inOneRun(address, () => buildFurther(some, forum.env, forum.answer)),
+        });
       },
       picture: (address) => { asked.pictures += 1; counter.queries = 0; return buildPicture(address, forum.env, forum.answer); },
     },

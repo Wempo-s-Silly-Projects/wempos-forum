@@ -42,7 +42,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { parseArgs } from "node:util";
-import { wordMention } from "../api/ready/mentions.js";
+import { memberMention, wordMention } from "../api/ready/mentions.js";
 import { MOST_THREADS } from "../api/ready/publisher.js";
 import { installCaches } from "../deploy/host/cache.js";
 import { SqliteD1 } from "../deploy/host/sqlite-d1.js";
@@ -544,8 +544,8 @@ function fullSet({ list, counts, costs }, threads) {
   return { threads, pages, rowsReadByKind: rows, rowsRead, shareOfTheDaysRows: `${round(rowsRead / FREE.rowsReadADay * 100)}%` };
 }
 
-/** After one new reply: the pages pagesOf() in api/ready/publisher.js makes again. */
-const afterAReply = ({ costs }) => Math.round(["home", "board", "thread", "sitemap"].reduce((sum, kind) => sum + costs[kind].rowsRead, 0) + 2 * costs.feed.rowsRead);
+/** After one new reply: the pages pagesOf() in api/ready/publisher.js makes again (the sitemap waits for its hour). */
+const afterAReply = ({ costs }) => Math.round(["home", "board", "thread"].reduce((sum, kind) => sum + costs[kind].rowsRead, 0) + 2 * costs.feed.rowsRead);
 
 /** How many pages go when something of one member or thread changes. */
 function dropsOf(files, { members, threads }) {
@@ -558,7 +558,7 @@ function dropsOf(files, { members, threads }) {
   };
   return {
     pages: all,
-    whenAMemberChanges: sizes(members.map(({ id, name }) => [id, wordMention(name)])),
+    whenAMemberChanges: sizes(members.map(({ id, name }) => [memberMention(id), wordMention(name)])),
     byNameAlone: sizes(members.map(({ name }) => [wordMention(name)])),
     whenAThreadChanges: sizes(threads.map((id) => [id])),
   };
