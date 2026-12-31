@@ -240,7 +240,7 @@ function pictures(post, words) {
     el("button", {
       class: "picture-button", on: { click: () => act.openPicture(src) },
       "aria-label": all.length > 1 ? words["render.viewFullImageOf"].split("{index}").join(index + 1).split("{total}").join(all.length) : words["render.viewFullImage"],
-    }, el("img", { class: "picture", src, alt: "" })),
+    }, el("img", { class: "picture", src, alt: "", "data-gif": words["chat.gifAlt"] })),
     awaiting && note(ICONS.image, words["render.imageAwaitingReview"], ""),
   ]));
 }
@@ -444,8 +444,8 @@ const door = ({ words, me }) => !me && el("section", { class: "panel" },
   el("button", { class: "button primary panel-button", on: { click: () => act.openLink(SIGN_IN) } }, countIcon(ICONS.signIn), words["common.signIn"]));
 
 const view = (letter, label, picked, id, wide) => el("button", { class: `view ${picked ? "picked" : ""} ${wide ? "" : "view-narrow"}`, on: { click: () => act.openView(id) } }, countIcon(letter), label);
-const views = ({ words, newest, wide, can }) => can.sort && el("nav", { class: "views", "aria-label": words["feed.viewLabel"] },
-  view(ICONS.activity, words["feed.viewActive"], !newest, "latest", wide), view(ICONS.clock, words["feed.viewNewest"], newest, "new", wide));
+const views = ({ words, chips, wide, can }) => can.sort && el("nav", { class: "views", "aria-label": words["feed.viewLabel"] },
+  chips.map((chip) => view(ICONS[chip.icon], chip.label, chip.picked, chip.id, wide)));
 
 /** Without a line: the posts this member opened before. */
 const savedCopies = ({ words, copies }) => copies && el("section", { class: "panel panel-wide" },
@@ -1401,7 +1401,7 @@ const warning = ({ words, leaving }) => el("div", { class: "cover" }, el("sectio
     el("button", { class: "button danger", on: { click: () => act.goOn() } }, countIcon(ICONS.warning), words["safety.linkWarningContinue"]))));
 
 const lightbox = ({ words, picture }) => el("div", { class: "cover" },
-  el("img", { class: "cover-picture", src: picture, alt: words["shell.lightbox"], "data-fit": "whole" }),
+  el("img", { class: "cover-picture", src: picture, alt: words["shell.lightbox"], "data-fit": "whole", "data-gif": words["chat.gifAlt"] }),
   el("button", { class: "button secondary", on: { click: () => act.goBack() } }, countIcon(ICONS.cross), words["common.close"]));
 
 // What a desktop has on top of the website's.
@@ -1458,6 +1458,23 @@ const signingIn = ({ words, door: { code, typed, busy, trouble }, wide }) => el(
   !code && el("div", { class: "buttons" },
     el("button", { class: "button quiet small-button", on: { click: () => act.openOutside(SIGN_IN) } }, countIcon(ICONS.newPerson), words["auth.signUpTitle"]),
     el("button", { class: "button quiet small-button", on: { click: () => act.openOutside(SIGN_IN) } }, countIcon(ICONS.key), words["auth.forgotLink"])));
+
+/** Instead of the sign-in: why this account is banned, until when, and the appeal. */
+const bannedWindow = ({ words, door: { ban, typed, busy, trouble }, wide }) => el("div", { class: wide ? "forums forums-wide" : "forums" },
+  el("p", { text: ban.reason }),
+  ban.case && el("p", { class: "muted small", text: ban.case }),
+  note(ICONS.hourglass, ban.until, ""),
+  ban.sent ? note(ICONS.check, words["appeals.received"], "") : ban.can && el("div", { class: "forums" },
+    field("username", words["banned.username"], "text", typed.username),
+    field("password", words["banned.password"], "password", typed.password),
+    ban.wantsCode && field("code", words["twofa.codeOrBackup"], "text", typed.code),
+    el("div", { class: "filter" }, el("span", { class: "bold", text: words["banned.appealBody"] }),
+      el("textarea", { class: "box write-box", name: "appeal", "aria-label": words["banned.appealBody"], value: ban.text, on: { input: () => act.typed("appeal") } }),
+      el("p", { class: "muted small", text: ban.count }))),
+  trouble && note(ICONS.warning, trouble, "note-red"),
+  el("div", { class: "buttons" },
+    ban.can && !ban.sent && el("button", { class: "button primary", disabled: busy, on: { click: () => act.sendAppeal() } }, countIcon(busy ? ICONS.loader : ICONS.send), words[busy ? "common.loading" : "banned.appealButton"]),
+    closeButton(words["common.close"])));
 
 const writingPost = (state) => {
   const { words, writing, wide, asked } = state;
@@ -1668,7 +1685,8 @@ export function posts(state) {
     state.form && onTop(FORM_ICONS[state.form.kind], formTitle(state), moreWindow(state), state),
     state.tour && onTop(ICONS.compass, state.words["newcomer.tourStart"], tourWindow(state), state),
     state.asking && question(state),
-    state.door && onTop(ICONS.signIn, state.words[state.door.code ? "auth.totpTitle" : "common.signIn"], signingIn(state), state),
+    state.door && state.door.ban && onTop(ICONS.gavel, state.words["banned.heading"], bannedWindow(state), state),
+    state.door && !state.door.ban && onTop(ICONS.signIn, state.words[state.door.code ? "auth.totpTitle" : "common.signIn"], signingIn(state), state),
     state.help && shortcuts(state),
     state.picture && lightbox(state),
     state.fun.toy && onTop(ICONS.sparkles, state.words["fun.toyTitle"], toyWindow(state), state),

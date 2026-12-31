@@ -56,6 +56,7 @@ use crate::site::Site;
 use crate::thread::{id_of, Thread, ENOUGH_TO_LIST, FEW};
 use crate::words::Words;
 
+mod banned;
 mod board;
 mod drafts;
 mod extras;
@@ -63,6 +64,7 @@ mod fun;
 mod home;
 mod lists;
 mod live;
+mod menu;
 mod more;
 mod outbox;
 mod panels;
@@ -73,6 +75,8 @@ mod settings;
 mod tools;
 mod translate;
 
+pub use banned::Appeal;
+use banned::Ban;
 use drafts::Drafts;
 pub use drafts::{Copy as DraftCopy, Draft, Written};
 use extras::Over;
@@ -191,6 +195,8 @@ pub enum Ask {
         challenge: Secret,
         code: Secret,
     },
+    /// A banned member wants to come back.
+    Appeal(Box<Appeal>),
     SignOut,
     Change(Change),
     /// The member's notifications.
@@ -264,6 +270,8 @@ pub enum Answer {
     Folders(Vec<Value>),
     /// To `Ask::Watching` and `Ask::Showcase`.
     Board(Value),
+    /// To `Ask::Appeal`. None: it's sent. Some: it wants a code too, and why.
+    Appeal(Option<String>),
     Server(Server),
     /// The member who is signed in.
     Member(Option<Value>),
@@ -594,6 +602,8 @@ struct Door {
     challenge: Option<Secret>,
     busy: bool,
     trouble: Option<String>,
+    /// The account behind that name is banned.
+    ban: Option<Ban>,
 }
 
 /// A text on its way to the forum.
@@ -912,6 +922,7 @@ impl App {
         steps.extend(self.extras_again());
         if self.about_site != AboutSite::Here {
             self.about_site = AboutSite::Here;
+            steps.extend(self.start_at_home());
             steps.extend(self.open_drafts());
         }
         steps
@@ -987,7 +998,7 @@ impl App {
     /// The forum already knows something of the open sign-in.
     fn is_knocking(&self) -> bool {
         let door = self.door.as_ref();
-        door.is_some_and(|door| door.busy || door.challenge.is_some())
+        door.is_some_and(|door| door.ban.is_none() && (door.busy || door.challenge.is_some()))
     }
 
     /// Closes the sign-in. One that's halfway must not finish behind your back.
@@ -1139,8 +1150,9 @@ impl App {
                 self.menu = (menu.as_deref() != Some(wanted)).then(|| wanted.to_owned());
                 vec![]
             }
-            ("openBoard", board, _) => self.open(board.map(str::to_owned), false),
-            ("openView", Some(view), _) => self.open(self.feed.board.clone(), view == "new"),
+            ("openBoard", Some(board), _) => self.open(Some(board.to_owned()), false),
+            ("openBoard", ..) => self.open_home(),
+            ("openView", Some(view), _) => self.open_view(view),
             ("openLink", Some(href), _) => self.follow(href),
             // A page of this forum the app has no screen for.
             ("openOutside", Some(path), _) => {
@@ -1195,6 +1207,7 @@ impl App {
             ("addForum", ..) => self.add_forum(),
             ("removeForum", Some(origin), _) => self.remove_forum(origin),
             ("signIn", ..) => self.sign_in(),
+            ("sendAppeal", ..) => self.send_appeal(),
             ("signOut", ..) => vec![Step::Ask(Ask::SignOut)],
             ("react", _, Some(id)) => self.react(id, with.get(1).and_then(Value::as_str)),
             ("vote", _, Some(id)) => {
@@ -1533,7 +1546,7 @@ impl App {
     /// Ctrl+1 is everything, Ctrl+2 to Ctrl+8 are the boards.
     fn numbered(&mut self, number: &str) -> Vec<Step> {
         match number.parse::<usize>() {
-            Ok(1) => self.open(None, false),
+            Ok(1) => self.open_home(),
             Ok(number) => {
                 let board = number.checked_sub(2).and_then(|at| self.boards().nth(at));
                 let id = board.map(|(id, ..)| (*id).to_owned());
@@ -1630,12 +1643,13 @@ impl App {
         let text = text.unwrap_or_default().to_owned();
         match (name, self.pages.last_mut()) {
             (Some("search"), _) => self.wanted = text,
-            (Some("username" | "password" | "code"), _) => {
+            (Some("username" | "password" | "code" | "appeal"), _) => {
                 if let Some(door) = &mut self.door {
                     match name {
                         Some("username") => door.username = text,
                         Some("password") => door.password = text,
-                        _ => door.code = text,
+                        Some("code") => door.code = text,
+                        _ => door.write_appeal(text),
                     }
                 }
             }
@@ -1979,6 +1993,7 @@ impl App {
                 return self.receive_check(origin, server);
             }
             (Ask::SignIn { .. } | Ask::Code { .. }, answer) => return self.receive_door(answer),
+            (Ask::Appeal(_), answer) => return self.receive_appeal(answer),
             // Asked before somebody signed in, and answered after.
             (Ask::Who, Ok(Answer::Member(None))) if self.me.is_some() => {}
             (Ask::Who, Ok(Answer::Member(member))) => {
@@ -2089,7 +2104,8 @@ impl App {
 
     /// Sends the password, or the code of the second step.
     fn sign_in(&mut self) -> Vec<Step> {
-        let Some(door) = self.door.as_mut().filter(|door| !door.busy) else {
+        let may = |door: &&mut Door| !door.busy && door.ban.is_none();
+        let Some(door) = self.door.as_mut().filter(may) else {
             return vec![];
         };
         let username = door.username.trim().to_owned();
@@ -2153,6 +2169,11 @@ impl App {
                     ..Door::default()
                 };
                 vec![Step::Focus("code".into())]
+            }
+            (Err(ForumError::Banned(answer)), Some(door)) => {
+                (door.busy, door.trouble) = (false, None);
+                door.ban = Some(Ban::read(&answer));
+                vec![]
             }
             (Err(error), Some(door)) => {
                 door.busy = false;
@@ -2929,7 +2950,8 @@ impl App {
                 self.look_for(&words, true, "", &asked("sort"))
             }
             "/" if !asked("settings").is_empty() => self.open_settings(&asked("settings")),
-            "/" if url.query().is_none() || newest => self.open(None, newest),
+            "/" if url.query().is_none() => self.open_home(),
+            "/" if newest || asked("view") == "latest" => self.open(None, newest),
             "/suggestions" => self.open(Some(IDEAS.into()), false),
             path => match path.strip_prefix("/c/") {
                 Some(slug) if BOARDS.iter().any(|(id, ..)| *id == slug) => {
@@ -3348,6 +3370,7 @@ impl App {
             "boards": boards,
             "board": board,
             "newest": self.feed.newest,
+            "chips": self.chips(),
             "status": status,
             "message": message,
             "trouble": self.trouble,
@@ -3375,7 +3398,7 @@ impl App {
             "forums": self.forums.as_ref().map(|forums| self.list_forums(forums)),
         });
         for (name, part) in self
-            .membership()
+            .membership(window.now)
             .into_iter()
             .chain(self.show_over())
             .chain([("quoteCard", self.show_quote_card(window))])
@@ -3395,13 +3418,14 @@ impl App {
     }
 
     /// Who's signed in, and what only they can do.
-    fn membership(&self) -> [(&'static str, Value); 9] {
+    fn membership(&self, now: Timestamp) -> [(&'static str, Value); 9] {
         let door = self.door.as_ref().map(|door| {
             json!({
                 "code": door.challenge.is_some(),
                 "typed": { "username": door.username, "password": door.password, "code": door.code },
                 "busy": door.busy,
                 "trouble": door.trouble,
+                "ban": door.ban.as_ref().map(|ban| self.show_own_ban(ban, now)),
             })
         });
         let writing = self.writing.as_deref().map(|board| self.new_post(board));

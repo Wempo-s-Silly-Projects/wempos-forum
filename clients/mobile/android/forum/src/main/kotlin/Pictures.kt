@@ -39,6 +39,15 @@ class Pictures(private val assets: AssetManager, private val ask: (String) -> Un
       return by
     }
 
+    /** Files of moving pictures together; the oldest go first, and stand still from then on. */
+    const val MOST_MOVING = 48 * 1024 * 1024
+
+    /** A GIF, or a WebP that says it's animated. */
+    fun moves(bytes: ByteArray): Boolean {
+      val says = { at: Int, word: String -> bytes.size >= at + word.length && word.indices.all { bytes[at + it] == word[it].code.toByte() } }
+      return says(0, "GIF8") || (says(8, "WEBPVP8X") && bytes.size > 20 && bytes[20].toInt() and 2 != 0)
+    }
+
     fun read(bytes: ByteArray): ImageBitmap? {
       val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
       BitmapFactory.decodeByteArray(bytes, 0, bytes.size, size)
@@ -50,6 +59,8 @@ class Pictures(private val assets: AssetManager, private val ask: (String) -> Un
 
   private val crown by lazy { assets.open("crown.png").use(BitmapFactory::decodeStream).asImageBitmap() }
   private val here = mutableStateMapOf<String, ImageBitmap>()
+  private val moving = mutableStateMapOf<String, ByteArray>()
+  private val movingSince = mutableListOf<String>()
   private val asked = mutableSetOf<String>()
 
   /** Null until it's here; the screen draws itself again then. */
@@ -60,17 +71,30 @@ class Pictures(private val assets: AssetManager, private val ask: (String) -> Un
     return known
   }
 
-  fun put(address: String, picture: ImageBitmap) { here[address] = picture }
+  fun moving(address: String): ByteArray? = moving[address]
+
+  fun put(address: String, picture: ImageBitmap, moves: ByteArray? = null) {
+    here[address] = picture
+    if (moves == null || moves.size > MOST_MOVING) return
+    movingSince.remove(address)
+    movingSince.add(address)
+    moving[address] = moves
+    while (moving.values.sumOf { it.size } > MOST_MOVING) moving.remove(movingSince.removeAt(0))
+  }
 
   /** The reader's own pictures, and codes to scan, go when no screen has them any more. */
   fun keepOwn(screen: String) {
     val gone = asked.filter { it.startsWith("own:") && it !in screen }
     here.keys.removeAll(gone.toSet())
+    moving.keys.removeAll(gone.toSet())
+    movingSince.removeAll(gone.toSet())
     asked.removeAll(gone.toSet())
   }
 
   fun clear() {
     here.clear()
+    moving.clear()
+    movingSince.clear()
     asked.clear()
   }
 }

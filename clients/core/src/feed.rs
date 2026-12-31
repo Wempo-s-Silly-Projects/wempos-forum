@@ -74,6 +74,11 @@ impl FeedRequest {
         self.before.is_none()
     }
 
+    #[cfg(test)]
+    pub(crate) fn is_newest(&self) -> bool {
+        self.newest
+    }
+
     /// Adds where the list is and what to ask for to the forum's address.
     pub(crate) fn url(&self, origin: &Url) -> Result<Url, ForumError> {
         let folder = self

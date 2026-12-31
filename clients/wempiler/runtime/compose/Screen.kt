@@ -99,6 +99,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
@@ -178,6 +179,8 @@ class Screen(
   private val dark: Boolean,
   private val fonts: Map<String, FontFamily>,
   private val picture: (String) -> ImageBitmap?,
+  /** The file behind an address whose picture moves. */
+  private val moving: (String) -> ByteArray? = { null },
   /** For a picture of the screen: nothing moves, everything is where it ends up. */
   private val still: Boolean = false,
   private val places: Places = Places(),
@@ -188,6 +191,8 @@ class Screen(
     const val WAVE_LETTER_MS = 30L
     const val WAVE_MS = 600L
     const val RISE_MS = 280
+    /** Dots of a picture that moves; more would fill the memory. */
+    const val MOVING_MOST = 1024
   }
 
   /** What a piece takes over from the ones around it: how text looks, and the part it scrolls in. */
@@ -431,14 +436,30 @@ class Screen(
     )
   }
 
-  /** A picture fills its box; what sticks out is cut off, or with `data-fit: "whole"` it stays whole. */
+  /**
+   * A picture fills its box; what sticks out is cut off, or with `data-fit: "whole"` it stays whole. Where nothing may move,
+   * one with a name for it in `data-gif` has a button that plays it.
+   */
   @Composable
   private fun Picture(piece: Value, look: Modifier, style: Style) {
     val props = piece.field("props")
     val image = props.field("src").asText()?.let(picture) ?: return Box(look) {}
     val sized = style.width != null && style.height != null
     val fit = if (props.field("data-fit").asText() == "whole" || !sized) ContentScale.Fit else ContentScale.Crop
-    Image(image, props.field("alt").asText()?.ifEmpty { null }, look, contentScale = fit)
+    val alt = props.field("alt").asText()?.ifEmpty { null }
+    val movie = props.field("src").asText()?.takeIf { !still }?.let(moving) ?: return Image(image, alt, look, contentScale = fit)
+    val moves = mayMove()
+    var plays by remember(movie, moves) { mutableStateOf(moves) }
+    val painter = if (plays) movingPainter(movie, MOVING_MOST) else null
+    val button = props.field("data-gif").asText()?.takeIf { !moves }
+    if (button == null) {
+      return if (painter == null) Image(image, alt, look, contentScale = fit) else Image(painter, alt, look, contentScale = fit)
+    }
+    Box(look, contentAlignment = Alignment.BottomStart) {
+      if (painter == null) Image(image, alt, Modifier.matchParentSize(), contentScale = fit) else Image(painter, alt, Modifier.matchParentSize(), contentScale = fit)
+      val badge = Modifier.padding(8.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xE624364A)).clickable { plays = !plays }
+      BasicText("GIF", badge.semantics { contentDescription = button; selected = plays }.padding(horizontal = 14.dp, vertical = 14.dp), style = TextStyle(color = Color.White, fontWeight = FontWeight.Bold))
+    }
   }
 
   @OptIn(ExperimentalLayoutApi::class)

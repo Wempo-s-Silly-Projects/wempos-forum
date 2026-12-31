@@ -43,12 +43,12 @@ import wempiler.Value
 
 /** A translated screen with the forum's fonts, clear of the camera, the phone's own bars and the keyboard. `around` is behind those; `plain` is the phone's own font. */
 @Composable
-fun ForumScreen(tree: Value, styles: List<Rule>, dark: Boolean, around: Color, picture: (String) -> ImageBitmap? = { null }, places: Places = remember { Places() }, plain: Boolean = false, onAct: (String, List<Value>) -> Unit) {
+fun ForumScreen(tree: Value, styles: List<Rule>, dark: Boolean, around: Color, picture: (String) -> ImageBitmap? = { null }, places: Places = remember { Places() }, plain: Boolean = false, moving: (String) -> ByteArray? = { null }, onAct: (String, List<Value>) -> Unit) {
   val assets = LocalContext.current.assets
   val (text, icons) = remember {
     FontFamily(Font("wempos-forum-text-regular.ttf", assets, FontWeight.Normal), Font("wempos-forum-text-bold.ttf", assets, FontWeight.Bold)) to
       FontFamily(Font("wempos-forum-icons.ttf", assets))
   }
-  val screen = remember(styles, dark, picture, places, onAct) { Screen(styles, dark, mapOf("Wempos Forum Icons" to icons), picture, places = places, onAct = onAct) }
+  val screen = remember(styles, dark, picture, moving, places, onAct) { Screen(styles, dark, mapOf("Wempos Forum Icons" to icons), picture, moving, places = places, onAct = onAct) }
   Box(Modifier.fillMaxSize().background(around).windowInsetsPadding(WindowInsets.safeDrawing)) { screen.Draw(tree, TextStyle(fontFamily = if (plain) FontFamily.Default else text)) }
 }

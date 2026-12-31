@@ -223,6 +223,9 @@ impl ForumClient {
             body["altcha"] = self.human_answer().await?.into();
             (status, answer) = self.call(&Method::POST, PATH, Some(&body)).await?;
         }
+        if status == 403 && answer["banned"] == true {
+            return Err(ForumError::Banned(Box::new(answer)));
+        }
         let answer = good(status, answer)?;
         match answer["challenge"].as_str() {
             Some(challenge) if answer["totpRequired"] == true => {
@@ -239,6 +242,16 @@ impl ForumClient {
             .call(&Method::POST, "/api/auth/totp", Some(&body))
             .await?;
         self.signed_in(&good(status, answer)?).await
+    }
+
+    /// A banned member asks to come back. They have no session, so the name and
+    /// the password go along. Some(why): it wants the code of the second step too.
+    pub async fn appeal(&self, body: &Value) -> Result<Option<String>, ForumError> {
+        let (status, answer) = self.call(&Method::POST, "/api/appeals", Some(body)).await?;
+        if status == 401 && answer["totpRequired"] == true && body.get("code").is_none() {
+            return Ok(Some(super::session_message(&answer)));
+        }
+        good(status, answer).map(|_| None)
     }
 
     /// Ends the session on the forum too, not only here.
@@ -421,6 +434,35 @@ mod tests {
             asked[4].contains("x-csrf-token: own") && asked[4].contains("cookie: __Host-s=abc")
         );
         assert!(asked[4].contains("origin: http://localhost:"));
+    }
+
+    #[tokio::test]
+    async fn a_banned_member_hears_why_and_can_appeal() {
+        let (client, asked) = forum(&[
+            (200, "", r#"{"user":null,"csrfToken":"guest"}"#),
+            (
+                403,
+                "",
+                r#"{"error":"banned right now","banned":true,"reason":"too loud","expiresAt":null}"#,
+            ),
+            (401, "", r#"{"error":"the code too","totpRequired":true}"#),
+            (200, "", r#"{"user":null,"csrfToken":"guest"}"#),
+            (401, "", r#"{"error":"wrong code","totpRequired":true}"#),
+            (200, "", r#"{"user":null,"csrfToken":"guest"}"#),
+            (201, "", r#"{"appeal":{"id":1}}"#),
+        ]);
+        let Err(error @ ForumError::Banned(_)) = client.sign_in_as("moss", "pw").await else {
+            panic!("they can't come in");
+        };
+        assert_eq!(error.message(), "banned right now");
+        let mut body = json!({ "username": "moss", "password": "pw", "body": "sorry" });
+        let wants = client.appeal(&body).await.expect("answers");
+        assert_eq!(wants.as_deref(), Some("the code too"));
+        body["code"] = "123456".into();
+        assert!(client.appeal(&body).await.is_err(), "that one was wrong");
+        assert_eq!(client.appeal(&body).await.expect("answers"), None);
+        let asked = asked.lock().expect("done").clone();
+        assert!(asked[2].starts_with("POST /api/appeals") && asked[2].contains("origin: "));
     }
 
     #[tokio::test]
