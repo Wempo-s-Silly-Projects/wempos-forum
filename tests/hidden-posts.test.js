@@ -224,7 +224,10 @@ test("a waiting post that somebody holds can't be approved, whether it waits or 
   const { admin, run, hold, one, switchOn } = await world();
   switchOn("approve-post-count");
   const statusOf = () => run("SELECT status FROM post_approvals WHERE post_id = 20")[0].status;
-  const approve = () => admin("admin/post-approvals/20/approve", "POST");
+  const approve = async () => {
+    const { pending, rejected } = (await admin("admin/post-approvals")).body;
+    return admin("admin/post-approvals/20/approve", "POST", { version: [...pending, ...rejected].find(({ id }) => id === 20)?.version });
+  };
   for (const status of ["pending", "rejected"]) {
     run("INSERT OR REPLACE INTO post_approvals (post_id, status, created_at) VALUES (20, ?, ?)", status, NOW);
     const holdId = hold(20, "case", 1);
