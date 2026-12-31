@@ -29,7 +29,7 @@ import { escapeAttribute } from "../core/escape.js";
 import { AP_CONTENT_TYPE, federationLive } from "../fediverse/core.js";
 import { boardActorId, memberActorId, postObjectId } from "../fediverse/objects.js";
 import { markReady } from "./mark.js";
-import { mentionsOf } from "./mentions.js";
+import { ANY_MEMBER, mentionsOf } from "./mentions.js";
 
 // A browser, so the page brings its answers along (boot-island.js).
 const HEADERS = Object.freeze({ "User-Agent": "Mozilla/5.0 (compatible) Firefox/140.0", Accept: "text/html,application/xhtml+xml", "Accept-Language": "en" });
@@ -165,7 +165,7 @@ async function feed(address, env, answer) {
     return null;
   }
   const body = await reply.text();
-  return { files: [{ path: address, type: reply.headers.get("Content-Type"), body }], mentions: mentionsOf(null, body), pictures: [] };
+  return { files: [{ path: address, type: reply.headers.get("Content-Type"), body }], mentions: [...mentionsOf(null, body), ANY_MEMBER], pictures: [] };
 }
 
 /**

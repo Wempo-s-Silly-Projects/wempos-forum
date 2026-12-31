@@ -35,7 +35,7 @@
 // `source`  what it asks the forum's database (source.js)
 import { filePath } from "./build.js";
 import { sha256Hex } from "../core/crypto.js";
-import { wordMention } from "./mentions.js";
+import { ANY_MEMBER, wordMention } from "./mentions.js";
 
 export const MOST_FILES = 19_000; // Cloudflare's free plan takes 20,000 in one version
 export const MOST_THREADS = 12_000;
@@ -67,7 +67,7 @@ function has(sorted, wanted) {
 /** What one row of the change log takes away: null is everything. */
 function mentionsIn({ kind, ref, root, word }) {
   if (kind === "post") return [ref, root].filter(Boolean);
-  if (kind === "user") return [ref, word && wordMention(word)].filter(Boolean);
+  if (kind === "user") return [ref, word && wordMention(word), ANY_MEMBER].filter(Boolean);
   if (kind === "picture" || kind === "tag") return [word && wordMention(word), ref].filter(Boolean);
   if (kind === "fresh" || kind === "presence") return [];
   return null;
@@ -232,7 +232,9 @@ export class Publisher {
     }
     if (!made || this.#files.size + made.files.length > MOST_FILES) return;
     const uses = await this.#makePictures(made.pictures, changed);
-    for (const file of made.files) await this.#add(file, { page: address, mentions: made.mentions, uses }, changed);
+    // In order, because has() looks them up that way.
+    const mentions = [...made.mentions].sort((one, other) => one - other);
+    for (const file of made.files) await this.#add(file, { page: address, mentions, uses }, changed);
   }
 
   /** Every address there should be a file for, once after a fresh start. */

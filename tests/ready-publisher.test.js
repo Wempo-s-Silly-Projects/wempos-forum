@@ -131,6 +131,36 @@ test("a place that's down, a crash, and a lost file never leave something up", a
   for (const id of [10, 20, 70]) assert.ok(isUp(f, id), String(id));
 });
 
+test("a feed goes with whoever is banned, however their name is written", async () => {
+  const f = await smallForum();
+  for (const [index, name] of ["a&b", "<Ann>", "o'neil \"x\"", "ΑΣ", "two words"].entries()) {
+    const id = 70 + index;
+    f.run("INSERT INTO users (id, username, username_key, password_salt, password_hash, created_at) VALUES (?, ?, ?, 's', 'h', ?)", id, name, name.toLowerCase(), NOW);
+    write(f, 700 + index, id);
+    await f.settle();
+    assert.ok(f.place.text("/feed.xml").includes(canary(700 + index)), name);
+    ban(f, id);
+    await f.look();
+    assert.ok(!isUp(f, 700 + index), name);
+  }
+});
+
+test("every member in a very long thread can take its files away", async () => {
+  const f = await smallForum();
+  const members = Array.from({ length: 40 }, (_, index) => 70 + index);
+  for (const id of members) f.run("INSERT INTO users (id, username, username_key, password_salt, password_hash, created_at) VALUES (?, ?, ?, 's', 'h', ?)", id, `m${id}`, `m${id}`, NOW);
+  for (let id = 1000; id < 1160; id += 1) write(f, id, members[(id - 1000) >> 2], { parent: 30 });
+  await f.settle();
+  for (const member of members) {
+    const id = 1000 + (member - 70) * 4;
+    assert.ok(isUp(f, id), String(id));
+    ban(f, member);
+    await f.look();
+    assert.ok(!isUp(f, id), String(id));
+    await f.settle();
+  }
+});
+
 test("a page that couldn't be made is tried again later", async () => {
   const f = await smallForum();
   const { page } = f.make;

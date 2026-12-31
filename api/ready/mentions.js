@@ -27,6 +27,8 @@
 const ONE_WORD = /^[^\s/]{1,64}$/;
 const ADDRESS = /\/(posts|users|tag|avatars|attachments|gifs|i)\/([^/?#"'\s<>&]+)/g;
 const NAMES_FROM = 2 ** 32;
+/** In a file that shows members' posts without their ids: it goes with any member. */
+export const ANY_MEMBER = 2 ** 34;
 
 /** FNV-1a, moved above every id. */
 export function wordMention(word) {
@@ -70,6 +72,5 @@ export function mentionsOf(data, text = "") {
   const found = new Set();
   addData(data, found);
   addAddresses(text, found);
-  for (const [, name] of text.matchAll(/<dc:creator>([^<]*)</g)) found.add(wordMention(name));
   return [...found].sort((one, other) => one - other);
 }
