@@ -109,7 +109,8 @@ function logTime(entry) {
 
 async function main(argv) {
   const started = performance.now();
-  const full = argv.includes("--full");
+  // On GitHub always everything: a cache of records there must never turn it into the quick check.
+  const full = argv.includes("--full") || Boolean(process.env.CI);
   const tree = workTree();
   const skip = tree && !full ? alreadyChecked(tree) : null;
   if (skip) {
