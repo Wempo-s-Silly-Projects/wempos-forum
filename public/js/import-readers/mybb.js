@@ -32,7 +32,16 @@
 //   posts and are skipped. visible 0 (unapproved) / -1 (soft deleted) on a
 //   thread or post -> missing, "hidden on old forum".
 //   uid 0 (guest or deleted member) -> a guest member by post username.
-//   usergroup 7 (banned) members still come: their posts are history.
+//   usergroup 7 (banned) members still come: their posts are history. Their
+//   passwordHash doesn't: MyBB signed them in, but to a group that opens
+//   nothing. Kept out are members with a row in `banned` (lifted 0 or still to
+//   come), those in a group with isbannedgroup 1, and coppauser 1 (a parent has
+//   yet to agree). A ban that ran out puts them back in `oldgroup`, so that one
+//   counts. "Awaiting activation" (group 5) could sign in and read, only not
+//   post, so they keep their password. Read 2026-12-31:
+//   https://github.com/mybb/mybb/blob/feature/inc/class_session.php (load_user)
+//   https://github.com/mybb/mybb/blob/feature/member.php (do_login)
+//   https://github.com/mybb/mybb/blob/feature/install/resources/usergroups.xml
 //   posts.replyto, or the first [quote pid=N] in the same thread -> replyToId.
 //   attachments -> images from <oldSiteUrl>/attachment.php?aid=N.
 //   polls -> one MissingItem 'poll' per poll.
@@ -41,7 +50,7 @@
 import { mybbPlugins } from "./addons.js";
 import { AddonMarks, hideMarked, saysHidden } from "./addon-marks.js";
 import { parseBbcode } from "./bbcode.js";
-import { attachmentParts, Batcher, DEFAULT_BATCH_SIZE, guestId, HIDDEN_DETAIL, markupMissing, MemberBook, num, pickPrefix, siteBase, splitTable, str, TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer } from "./common.js";
+import { attachmentParts, Batcher, clockOf, DEFAULT_BATCH_SIZE, guestId, HIDDEN_DETAIL, isStillOn, markupMissing, MemberBook, num, pickPrefix, shutOut, siteBase, splitTable, str, TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer } from "./common.js";
 import { CustomCodes, withoutHidden } from "./hidden-text.js";
 import { htmlToMarkup, visibleHtml } from "./html-text.js";
 import { renderTree } from "./markup.js";
@@ -52,7 +61,7 @@ import {
 import { rows } from "./sql-dump.js";
 
 export const MYBB_DEFAULT_PREFIX = "mybb_";
-const PASS1 = [...MYBB_PERMISSION_TABLES, "privatemessages", "attachments", "mycode", "forums", "threads", "polls", "users", "google_seo", "mgw_hide_tags", "settings", "datacache"];
+const PASS1 = [...MYBB_PERMISSION_TABLES, "privatemessages", "attachments", "mycode", "forums", "threads", "polls", "users", "banned", "google_seo", "mgw_hide_tags", "settings", "datacache"];
 const CORE = ["posts", "threads", "users"];
 const ADDONS = { topic: ["tid", "thread_id"], post: ["pid", "post_id"], known: new Set([...PASS1, ...CORE]) };
 /** Columns of the forum's own that the reader judges itself. */
@@ -151,7 +160,7 @@ export function convertMybbText(text, options = {}) {
 function emptyCollected() {
   const forums = new Map();
   return {
-    users: new Map(), forums, threads: new Map(), attachments: new Map(), hiddenAttachments: new Map(), polls: [], seoNames: new Map(), codes: new CustomCodes(),
+    users: new Map(), groupsOf: new Map(), bans: new Map(), bannedGroups: new Set(), waiting: new Set(), forums, threads: new Map(), attachments: new Map(), hiddenAttachments: new Map(), polls: [], seoNames: new Map(), codes: new CustomCodes(),
     guest: new MybbGuest((id) => forums.get(id)?.parentId), plugins: undefined, privateMessages: 0, markedPosts: new Set(), mgwHideOff: false, seoScheme: SEO_SCHEME, seoLowercase: false,
   };
 }
@@ -165,6 +174,17 @@ function collectUser(c, row) {
     sourceId: id, displayName: name, sourceUsername: name,
     ...(joinedAt > 0 ? { joinedAt } : {}), ...(passwordHash ? { passwordHash } : {}),
   });
+  c.groupsOf.set(id, groupList(row.usergroup, row.additionalgroups));
+  if (num(row.coppauser) === 1) c.waiting.add(id);
+}
+
+const groupList = (first, others) => `${str(first)},${str(others)}`.split(",").map((group) => group.trim()).filter(Boolean);
+
+/** Whom MyBB wouldn't let sign in, or only to a page that says "banned". */
+function isKeptOut({ groupsOf, bans, bannedGroups, waiting }, id, now) {
+  const ban = bans.get(id);
+  if (waiting.has(id) || (ban && isStillOn(ban.until, now))) return true;
+  return (ban?.groups ?? groupsOf.get(id)).some((group) => bannedGroups.has(group));
 }
 
 function collectAttachment(c, row, base) {
@@ -221,7 +241,10 @@ function collect(c, suffix, row, base) {
     if (str(row.name) === "google_seo_url_threads" && str(row.value).includes("{url}")) c.seoScheme = str(row.value);
   } else if (suffix === "privatemessages") {
     c.privateMessages += 1;
+  } else if (suffix === "banned") {
+    c.bans.set(str(row.uid), { until: num(row.lifted), groups: groupList(row.oldgroup, row.oldadditionalgroups) });
   } else {
+    if (suffix === "usergroups" && num(row.isbannedgroup) === 1) c.bannedGroups.add(str(row.gid));
     c.guest.add(suffix, row);
   }
 }
@@ -349,7 +372,8 @@ export async function* readMybb(reopen, options = {}) {
   const out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
   out.perPage(data.perPage);
   const members = new MemberBook();
-  for (const m of data.users.values()) members.add(m);
+  const now = clockOf(options);
+  for (const [id, m] of data.users) members.add(isKeptOut(data, id, now) ? shutOut(m) : m);
   const places = new Places(data.forums, data.guest);
   places.all(out);
   listPrivateMessages(data.privateMessages, out);

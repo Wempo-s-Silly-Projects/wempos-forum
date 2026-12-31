@@ -38,7 +38,11 @@
 //   how many.
 //   User 0 -> a guest; Deleted=1 -> a former member, without a name.
 //   Media + pictures inside the text -> images from <oldSiteUrl>/uploads/.
-//   Password + HashMethod -> passwordHash (old-passwords.js).
+//   Password + HashMethod -> passwordHash (old-passwords.js), but not for a
+//   member who is Banned (anything but 0) or whose roles all lack the right
+//   Garden.SignIn.Allow, as banned members' and applicants' did in 2.0 (admins
+//   need none). Since 2.1 applicants, and people who never confirmed their
+//   address, could sign in, only not post: they keep it.
 //
 // Which plugins ran, and if the whole forum was private, stood in
 // conf/config.php. A database never says, so the owner is always asked.
@@ -47,9 +51,11 @@
 // class.discussionmodel.php, class.commentmodel.php), applications/dashboard/
 // models (class.permissionmodel.php, class.rolemodel.php) and settings/
 // structure.php, https://github.com/prosembler/vanilla (a copy; the maker's own
-// repository is closed now) and Vanilla 2.0 and 2.1, read 2026-12-31.
+// repository is closed now) and Vanilla 2.0 and 2.1, read 2026-12-31. Signing in:
+// https://github.com/prosembler/vanilla/blob/master/applications/dashboard/controllers/class.entrycontroller.php
+// and models/class.usermodel.php (getSession) beside it, same day.
 import { AddonMarks, hideMarked, saysHidden } from "./addon-marks.js";
-import { attachmentParts, Batcher, DEFAULT_BATCH_SIZE, guestId, HIDDEN_DETAIL, markupMissing, MemberBook, num, pickPrefix, siteBase, splitTable, str, TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer } from "./common.js";
+import { attachmentParts, Batcher, DEFAULT_BATCH_SIZE, guestId, HIDDEN_DETAIL, markupMissing, MemberBook, num, pickPrefix, shutOut, siteBase, splitTable, str, TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer } from "./common.js";
 import { Encoding } from "./double-encoding.js";
 import { flarumTime as utcTime } from "./flarum-markup.js";
 import { CustomCodes } from "./hidden-text.js";
@@ -119,6 +125,8 @@ function keptBack(row) {
 }
 
 const VIEW = "Vanilla.Discussions.View";
+/** 2.1 spells it both ways in its own setup. */
+const mayEnter = (row) => num(row["Garden.SignIn.Allow"] ?? row["Garden.Signin.Allow"]) === 1;
 const isSet = (value) => value !== null && value !== undefined && str(value) !== "" && str(value) !== "0";
 
 /** What a signed-out visitor may read. Each category names the category whose
@@ -165,7 +173,7 @@ export class VanillaGuest {
 
 function emptyCollected() {
   return {
-    users: new Map(), categories: new Map(), discussions: new Map(), files: new Map(), polls: [], guest: new VanillaGuest(), codes: new CustomCodes(),
+    users: new Map(), banned: new Set(), rolesOf: new Map(), signInRoles: new Set(), categories: new Map(), discussions: new Map(), files: new Map(), polls: [], guest: new VanillaGuest(), codes: new CustomCodes(),
     encoding: new Encoding(), privateMessages: 0, logged: 0, markedPosts: new Set(),
   };
 }
@@ -175,9 +183,10 @@ function collectUser(c, row) {
   const name = str(row.Name);
   c.encoding.see(name);
   if (num(row.Deleted) === 1) return;
+  if (isSet(row.Banned)) c.banned.add(id);
   const joinedAt = utcTime(str(row.DateFirstVisit)) ?? utcTime(str(row.DateInserted));
   const passwordHash = vanillaPasswordHash(row);
-  c.users.set(id, { id, name, isBot: num(row.Admin) === 2, ...(joinedAt > 0 ? { joinedAt } : {}), ...(passwordHash ? { passwordHash } : {}) });
+  c.users.set(id, { id, name, isAdmin: num(row.Admin) > 0, isBot: num(row.Admin) === 2, ...(joinedAt > 0 ? { joinedAt } : {}), ...(passwordHash ? { passwordHash } : {}) });
 }
 
 function collectFile(c, row) {
@@ -211,7 +220,17 @@ function collect(c, suffix, row) {
   else if (suffix === "conversationmessage") c.privateMessages += 1;
   else if (suffix === "log") {
     if (LOGGED.has(str(row.Operation).toLowerCase()) && /^(?:discussion|comment)$/i.test(str(row.RecordType))) c.logged += 1;
-  } else c.guest.add(suffix, row);
+  } else {
+    if (suffix === "userrole") c.rolesOf.set(str(row.UserID), [...(c.rolesOf.get(str(row.UserID)) ?? []), str(row.RoleID)]);
+    if (suffix === "permission" && mayEnter(row)) c.signInRoles.add(str(row.RoleID));
+    c.guest.add(suffix, row);
+  }
+}
+
+/** Whom Vanilla wouldn't sign in. A right that nobody has says nothing. */
+function isKeptOut({ banned, rolesOf, signInRoles }, id, isAdmin) {
+  if (banned.has(id)) return true;
+  return !isAdmin && signInRoles.size > 0 && rolesOf.has(id) && !rolesOf.get(id).some((role) => signInRoles.has(role));
 }
 
 async function firstPass(reopen, options) {
@@ -319,7 +338,8 @@ export async function* readVanilla(reopen, options = {}) {
   const onColumns = (t, columns, nulls) => needed(t.toLowerCase(), columns, nulls);
   const out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
   const members = new MemberBook();
-  for (const { id, name, ...more } of data.users.values()) {
+  for (const { id, name, isAdmin, ...known } of data.users.values()) {
+    const more = isKeptOut(data, id, isAdmin) ? shutOut(known) : known;
     const displayName = data.encoding.mend(name);
     members.add({ sourceId: id, displayName, sourceUsername: displayName, ...more, isBot: more.isBot || undefined });
   }

@@ -26,6 +26,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { canSignIn, EARLIER, insertRows, LATER, NOW } from "./helpers/old-forum.js";
 import { bcrypt, signsIn } from "./helpers/old-hashes.js";
 import { readFlarum } from "../public/js/import-readers/flarum.js";
 import { convertFlarumText, flarumTime } from "../public/js/import-readers/flarum-markup.js";
@@ -250,4 +251,18 @@ test("Flarum: posts keep their number and members their address", async () => {
   const r = await run(V1);
   assert.deepEqual(["1", "2"].map((id) => byId(r, id).position), [1, 2]);
   assert.equal(r.members.find((m) => m.sourceId === "1").handle, r.members.find((m) => m.sourceId === "1").sourceUsername);
+});
+
+test("Flarum: suspended members and unconfirmed ones don't sign in with their old password", async () => {
+  const time = (seconds) => new Date(seconds * 1000).toISOString().slice(0, 19).replace("T", " ");
+  const people = [["ann"], ["suspended", LATER], ["suspension ran out", EARLIER], ["waiting", null, 0]].map(([username, until = null, is_email_confirmed = 1], i) => ({
+    id: 50 + i, username, email: "x@example.invalid", is_email_confirmed, password: bcrypt("pony"), joined_at: "2023-01-01 00:00:00", suspended_until: until && time(until),
+  }));
+  const posts = people.map(({ id }) => ({ id, discussion_id: 1, number: id, created_at: "2024-01-09 10:00:00", user_id: id, type: "comment", content: "<t>hi</t>", hidden_at: null, is_private: 0, is_approved: 1 }));
+  const mine = (r) => canSignIn(r).filter((name) => people.some((p) => p.username === name));
+  const r = await run(V1 + insertRows("posts", posts) + insertRows("users", people), { now: NOW * 1000 });
+  assert.deepEqual(mine(r), ["ann", "suspension ran out"]);
+  assert.ok(people.every(({ id, username }) => byId(r, String(id)) && r.members.some((m) => m.displayName === username)));
+  const bare = people.map(({ id, username, password }) => ({ id, username, password }));
+  assert.equal(mine(await run(V1 + insertRows("posts", posts) + insertRows("users", bare))).length, people.length, "no such columns, nobody shut out");
 });

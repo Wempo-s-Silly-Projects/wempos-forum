@@ -43,9 +43,22 @@
 //   author_id 0 (guest, deleted or anonymous) -> a guest member by post name.
 //   polls and private messages -> listed as left out.
 // Who could read what: invision-guest.js.
+//
+// No passwordHash for a member Invision kept out: member_banned 1; temp_ban -1
+// or a time still to come (up to 3.x it reads "start:end:..."); a member group
+// that may not see the forum (g_view_board 0), as the one for banned members;
+// and a new account in "validating" (new_reg 1), which waits for its e-mail or
+// an admin. Others there only change an address or lost a password. If a waiting
+// member could sign in isn't written down anywhere public, so they count as kept
+// out. Read 2026-12-31:
+//   https://github.com/EnhancedAthlete/bbPress-Invision-v4-Converter/blob/master/InvisionV4.php (temp_ban)
+//   https://community.centminmod.com/threads/502-bad-gateway.14023/page-2 (temp_ban of 3.x)
+//   https://github.com/WoltLab/com.woltlab.wcf.exporter IPB3xExporter, IPB4xExporter
+//   https://gist.github.com/dotted/2370836 (validating)
+//   https://invisioncommunity.com/news/invision-community/8746-40-tables/
 import { AddonMarks, hideMarked, saysHidden } from "./addon-marks.js";
 import {
-  attachmentParts, Batcher, DEFAULT_BATCH_SIZE, guestId, HIDDEN_DETAIL, markupMissing, MemberBook, num, pickPrefix, siteBase, splitTable, str, TOPIC_GONE_DETAIL,
+  attachmentParts, Batcher, clockOf, DEFAULT_BATCH_SIZE, guestId, HIDDEN_DETAIL, isStillOn, markupMissing, MemberBook, num, pickPrefix, siteBase, splitTable, str, TOPIC_GONE_DETAIL,
   TOPIC_HIDDEN_DETAIL, TopicOrderer,
 } from "./common.js";
 import { INVISION_PERMISSION_TABLES, invisionColumns, InvisionGuest } from "./invision-guest.js";
@@ -67,9 +80,9 @@ const ARCHIVE = "forums_archive_posts";
 // Longest first: "core_message_topics" ends in "topics" as well.
 const PASS1 = [
   "core_sys_conf_settings", "core_permission_index", "core_attachments_map", "core_sys_lang_words", "core_message_topics", "core_message_posts", "core_applications",
-  "members_converge", "permission_index", "core_attachments", "message_topics", "message_posts", "core_sys_lang", "conf_settings", "custom_bbcode", "forums_forums",
+  "core_validating", "members_converge", "permission_index", "core_attachments", "message_topics", "message_posts", "core_sys_lang", "conf_settings", "custom_bbcode", "forums_forums",
   "forums_topics", "message_text", "core_modules", "core_plugins", "core_members", "core_groups", "attachments", "core_hooks", "core_polls", "members", "groups",
-  "forums", "topics", "polls",
+  "forums", "topics", "polls", "validating",
 ];
 const OLD_CORE = [OLD.posts, OLD.topics, OLD.forums, OLD.members];
 const NEW_CORE = [NEW.posts, NEW.topics, NEW.forums, NEW.members];
@@ -105,7 +118,7 @@ function emptyCollected() {
   const settings = new Map();
   const forums = new Map();
   return {
-    settings, forums, names: new Map(), topics: new Map(), members: new Map(), converge: new Map(), files: new Map(), fileMap: [], attachments: new Map(),
+    settings, forums, names: new Map(), topics: new Map(), members: new Map(), waiting: new Set(), converge: new Map(), files: new Map(), fileMap: [], attachments: new Map(),
     polls: new Map(), codes: invisionCodes(), codeRows: [], apps: [], plugins: [], hooks: [], aliases: new Map(), defaultLanguage: undefined,
     guest: new InvisionGuest(settings, forums), privateMessages: 0, markedPosts: new Set(),
   };
@@ -162,7 +175,12 @@ const COLLECT = {
   members(c, row) {
     c.members.set(str(row.member_id ?? row.id), {
       name: str(row.name), shown: str(row.members_display_name), joinedAt: num(row.joined), hash: str(row.members_pass_hash), salt: str(row.members_pass_salt),
+      isBanned: num(row.member_banned) === 1, tempBan: str(row.temp_ban), group: str(row.member_group_id ?? row.mgroup),
     });
+  },
+  validating(c, row) {
+    const isNew = row.new_reg === undefined ? num(row.lost_pass) !== 1 && num(row.email_chg) !== 1 : num(row.new_reg) === 1;
+    if (isNew) c.waiting.add(str(row.member_id));
   },
   members_converge: (c, row) => c.converge.set(str(row.converge_id), { hash: str(row.converge_pass_hash), salt: str(row.converge_pass_salt) }),
   conf_settings(c, row) {
@@ -185,7 +203,7 @@ const COLLECT = {
 };
 const SAME = {
   core_sys_conf_settings: "conf_settings", core_permission_index: "permission_index", core_attachments: "attachments", core_members: "members", core_groups: "groups",
-  core_polls: "polls", forums_forums: "forums", forums_topics: "topics", core_message_posts: "message_posts", message_text: "message_posts",
+  core_polls: "polls", core_validating: "validating", forums_forums: "forums", forums_topics: "topics", core_message_posts: "message_posts", message_text: "message_posts",
 };
 
 function collect(c, suffix, row) {
@@ -338,15 +356,25 @@ function emitPolls(ctx) {
   }
 }
 
+/** 0 is no ban, -1 one for good, else when it ends. */
+function isSuspended(tempBan, now) {
+  const until = tempBan.includes(":") ? num(tempBan.split(":")[1]) : num(tempBan);
+  return tempBan.includes(":") || until !== 0 ? isStillOn(until, now) : false;
+}
+
+/** Whom Invision let see no more than a visitor. */
+const isKeptOut = ({ waiting, guest }, id, { isBanned, tempBan, group }, now) =>
+  isBanned || isSuspended(tempBan, now) || waiting.has(id) || guest.groups.get(group)?.mayLook === false;
+
 /** The members, taken out of `data` one by one: a million twice is a lot. */
-function memberBook(ctx) {
+function memberBook(ctx, now) {
   const { data } = ctx;
   const book = new MemberBook();
   for (const [sourceId, m] of data.members) {
     data.members.delete(sourceId);
     const name = ctx.line(m.name);
     const { hash, salt } = m.hash === "" ? data.converge.get(sourceId) ?? m : m;
-    const passwordHash = invisionPasswordHash(hash, salt);
+    const passwordHash = isKeptOut(data, sourceId, m, now) ? undefined : invisionPasswordHash(hash, salt);
     const shown = ctx.line(m.shown) || name;
     book.add({ sourceId, displayName: shown, sourceUsername: shown, ...(m.joinedAt > 0 ? { joinedAt: m.joinedAt } : {}), ...(passwordHash ? { passwordHash } : {}) });
   }
@@ -364,7 +392,7 @@ export async function* readInvision(reopen, options = {}) {
   const line = (s) => (isNew ? text.fix(s) : decodeEntities(text.fix(s))).replace(/\s+/g, " ").trim();
   const ctx = { data, text, out, line, isNew, orderer: new TopicOrderer(), base: siteBase(options.oldSiteUrl), archived: new Set() };
   ctx.places = new Places(ctx);
-  ctx.members = memberBook(ctx);
+  ctx.members = memberBook(ctx, clockOf(options));
   ctx.places.all(out);
   listPrivateMessages(data.privateMessages, out);
   emitPolls(ctx);

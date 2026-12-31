@@ -33,10 +33,20 @@
 //   xf_user_authenticate -> passwordHash, as MyBB's merge system reads it
 //   (boards/xenforo2/users.php and loginconvert.php, read 2026-12-31:
 //   https://github.com/mybb/merge-system/tree/feature).
+//   No passwordHash for a member XenForo kept out: is_banned 1 or a row in
+//   user_ban (end_date 0 or still to come; one that ran out lets them in), and
+//   a user_state of email_confirm, moderated, rejected or disabled: they had a
+//   visitor's rights. After email_confirm_edit and email_bounce they were
+//   members already, so those keep it. XenForo isn't public source; from
+//   https://github.com/discourse/discourse/blob/main/script/import_scripts/xenforo.rb
+//   https://github.com/WoltLab/com.woltlab.wcf.exporter XF2xExporter (is_banned)
+//   https://xenforo.com/community/threads/user_state-other-than-valid-ignores-node-permissions.108145/
+//   https://xenforo.com/community/threads/resolved-permanently-banned-shows-an-invalid-end-date.196229/
+//   (all read 2026-12-31).
 //   Attachments -> images from <oldSiteUrl>/attachments/<attachment_id>/.
 import { AddonMarks, hideMarked, saysHidden } from "./addon-marks.js";
 import { parseBbcode } from "./bbcode.js";
-import { attachmentParts, Batcher, DEFAULT_BATCH_SIZE, guestId, HIDDEN_DETAIL, markupMissing, MemberBook, num, pickPrefix, siteBase, splitTable, str, TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer } from "./common.js";
+import { attachmentParts, Batcher, clockOf, DEFAULT_BATCH_SIZE, guestId, HIDDEN_DETAIL, isStillOn, markupMissing, MemberBook, num, pickPrefix, siteBase, splitTable, str, TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer } from "./common.js";
 import { CustomCodes, withoutHidden } from "./hidden-text.js";
 import { renderTree } from "./markup.js";
 import { withPasswordHash } from "./password-schemes.js";
@@ -46,7 +56,7 @@ import {
 import { rows } from "./sql-dump.js";
 
 export const XENFORO_DEFAULT_PREFIX = "xf_";
-const PASS1 = [...XENFORO_PERMISSION_TABLES, "conversation_message", "bb_code", "thread_redirect", "attachment_data", "attachment", "addon", "thread", "node", "user_authenticate", "user", "option"];
+const PASS1 = [...XENFORO_PERMISSION_TABLES, "conversation_message", "bb_code", "thread_redirect", "attachment_data", "attachment", "addon", "thread", "node", "user_authenticate", "user_ban", "user", "option"];
 const CORE = ["post", "thread", "user"];
 const ADDONS = { topic: ["thread_id"], post: ["post_id"], known: new Set([...PASS1, ...CORE]), types: { topic: "thread", post: "post" } };
 /** Columns of the forum's own that the reader judges itself. */
@@ -62,6 +72,8 @@ const COLUMNS = {
 };
 const POST_COLUMNS = { have: { post: ["message_state"] } };
 const VISIBLE = "visible";
+/** user_state of somebody who is, or was, a full member. */
+const LET_IN = new Set(["valid", "email_confirm_edit", "email_bounce"]);
 const NEWS_NAME = /announce|news|updates/i;
 const SLUG_MAX = 80;
 /** XenForo's own hashes. A member brought in from another forum has that
@@ -118,14 +130,18 @@ export function xfSlug(title) {
 function emptyCollected() {
   const nodes = new Map();
   return {
-    users: new Map(), logins: new Map(), nodes, threads: new Map(), attachments: [], data: new Map(), stubs: new Map(), codes: new CustomCodes(),
+    users: new Map(), logins: new Map(), bans: new Map(), nodes, threads: new Map(), attachments: [], data: new Map(), stubs: new Map(), codes: new CustomCodes(),
     guest: new XenforoGuest((id) => nodes.get(id)?.parentId), addons: [], privateMessages: 0, markedPosts: new Set(),
   };
 }
 
 function collect(c, suffix, row) {
   if (suffix === "user") {
-    c.users.set(str(row.user_id), { name: str(row.username), joinedAt: num(row.register_date) });
+    c.users.set(str(row.user_id), {
+      name: str(row.username), joinedAt: num(row.register_date), isBanned: num(row.is_banned) === 1, waits: row.user_state !== undefined && !LET_IN.has(str(row.user_state)),
+    });
+  } else if (suffix === "user_ban") {
+    c.bans.set(str(row.user_id), num(row.end_date));
   } else if (suffix === "user_authenticate") {
     c.logins.set(str(row.user_id), xenforoPassword(row));
   } else if (suffix === "node") {
@@ -224,14 +240,20 @@ function threadStartExtras(t, stubs) {
   };
 }
 
+/** Whom XenForo gave no more than a visitor's rights. */
+const isKeptOut = ({ bans }, id, { isBanned, waits }, now) => waits || (bans.has(id) ? isStillOn(bans.get(id), now) : isBanned);
+
 /** Stream a XenForo 2 export as bundle batches. */
 export async function* readXenforo(reopen, options = {}) {
   const { prefix, data, attachments } = await firstPass(reopen, options);
   const out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
   out.perPage(data.perPage);
   const members = new MemberBook();
+  const now = clockOf(options);
   for (const [id, u] of data.users) {
-    members.add({ sourceId: id, displayName: u.name, sourceUsername: u.name, ...(u.joinedAt > 0 ? { joinedAt: u.joinedAt } : {}), ...data.logins.get(id) });
+    members.add({
+      sourceId: id, displayName: u.name, sourceUsername: u.name, ...(u.joinedAt > 0 ? { joinedAt: u.joinedAt } : {}), ...(isKeptOut(data, id, u, now) ? {} : data.logins.get(id)),
+    });
   }
   const sentPlaces = new Map();
   const usePlace = (id) => {

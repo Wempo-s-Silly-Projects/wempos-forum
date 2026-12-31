@@ -35,12 +35,18 @@
 //   topic_type 1-3 (sticky, announce, global) -> pinned topic start.
 //   topic_status 1, or its forum's forum_status 1 (locked) -> closed topic.
 //   post_username on an ANONYMOUS (user_id 1) post -> a guest member.
-//   user_password -> passwordHash (password-schemes.js).
+//   user_password -> passwordHash (password-schemes.js), but not for a member
+//   phpBB kept out: one in banlist (ban_end 0 or still to come, unless a
+//   ban_exclude row lets them in; founders can't be banned), and user_type 1
+//   (never activated, or switched off) or 2 (bots). A ban on an e-mail address
+//   or an IP alone doesn't stop the sign-in of a member. Read 2026-12-31:
+//   https://github.com/phpbb/phpbb/blob/3.3.x/phpBB/phpbb/session.php (check_ban)
+//   https://github.com/phpbb/phpbb/blob/3.3.x/phpBB/phpbb/auth/provider/db.php
 //   Unapproved / soft-deleted posts and topics -> missing, "hidden on old forum".
 //   Attachments -> images fetched from <oldSiteUrl>/download/file.php?id=N.
 import { isS9e, parseBbcode, parseS9e } from "./bbcode.js";
 import { AddonMarks, hideMarked, saysHidden } from "./addon-marks.js";
-import { attachmentParts, Batcher, DEFAULT_BATCH_SIZE, guestId, HIDDEN_DETAIL, markupMissing, MemberBook, num, pickPrefix, siteBase, splitTable, str, TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer } from "./common.js";
+import { attachmentParts, Batcher, clockOf, DEFAULT_BATCH_SIZE, guestId, HIDDEN_DETAIL, isStillOn, markupMissing, MemberBook, num, pickPrefix, siteBase, splitTable, str, TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer } from "./common.js";
 import { CustomCodes, withoutHidden } from "./hidden-text.js";
 import { decodeEntities, renderTree } from "./markup.js";
 import { withPasswordHash } from "./password-schemes.js";
@@ -51,11 +57,13 @@ import { rows } from "./sql-dump.js";
 
 export const PHPBB_DEFAULT_PREFIX = "phpbb_";
 const ANONYMOUS = "1";
+const USER_INACTIVE = 1;
 const USER_IGNORE = 2;
+const USER_FOUNDER = 3;
 const FORUM_POSTS = 1;
 const LOCKED = 1;
 const GLOBAL_PLACE = "0";
-const PASS1 = [...PHPBB_PERMISSION_TABLES, "groups", "attachments", "privmsgs", "bbcode_permissions", "bbcodes", "ext", "forums", "topics", "users"];
+const PASS1 = [...PHPBB_PERMISSION_TABLES, "groups", "attachments", "privmsgs", "bbcode_permissions", "bbcodes", "banlist", "ext", "forums", "topics", "users"];
 const CORE = ["posts", "topics", "users"];
 const ADDONS = { topic: ["topic_id"], post: ["post_id"], known: new Set([...PASS1, ...CORE]) };
 /** Columns of the forum's own that the reader judges itself. */
@@ -96,12 +104,14 @@ function hidden(row, kind) {
 }
 
 function emptyCollected() {
-  return { users: new Map(), forums: new Map(), topics: new Map(), attachments: new Map(), codes: new CustomCodes(), guest: new PhpbbGuest(), addons: [], privateMessages: 0, markedPosts: new Set() };
+  return { users: new Map(), bans: [], forums: new Map(), topics: new Map(), attachments: new Map(), codes: new CustomCodes(), guest: new PhpbbGuest(), addons: [], privateMessages: 0, markedPosts: new Set() };
 }
 
 function collect(c, suffix, row, base) {
   if (suffix === "users") {
     c.users.set(str(row.user_id), { name: decodeEntities(str(row.username)), joinedAt: num(row.user_regdate), type: num(row.user_type), ...phpbbPassword(row) });
+  } else if (suffix === "banlist") {
+    if (num(row.ban_userid) > 0) c.bans.push({ id: str(row.ban_userid), until: num(row.ban_end), lets: num(row.ban_exclude) === 1 });
   } else if (suffix === "forums") {
     c.forums.set(str(row.forum_id), {
       id: str(row.forum_id), name: decodeEntities(str(row.forum_name)), parentId: str(row.parent_id), type: num(row.forum_type),
@@ -169,6 +179,14 @@ async function firstPass(reopen, options) {
   return { prefix, data };
 }
 
+/** Whom phpBB wouldn't sign in. */
+function keptOut({ users, bans }, now) {
+  const active = bans.filter((ban) => isStillOn(ban.until, now));
+  const excused = new Set(active.filter((ban) => ban.lets).map((ban) => ban.id));
+  const banned = new Set(active.filter((ban) => !excused.has(ban.id) && users.get(ban.id)?.type !== USER_FOUNDER).map((ban) => ban.id));
+  return (id) => banned.has(id) || [USER_INACTIVE, USER_IGNORE].includes(users.get(id)?.type);
+}
+
 class Places {
   sent = new Set();
   forums;
@@ -232,12 +250,13 @@ export async function* readPhpbb(reopen, options = {}) {
   const { prefix, data } = await firstPass(reopen, options);
   const out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
   const members = new MemberBook();
+  const isOut = keptOut(data, clockOf(options));
   for (const [id, u] of data.users) {
     if (id === ANONYMOUS) continue;
     members.add({
       sourceId: id, displayName: u.name, sourceUsername: u.name,
       ...(u.joinedAt > 0 ? { joinedAt: u.joinedAt } : {}), ...(u.type === USER_IGNORE ? { isBot: true } : {}),
-      ...(u.passwordHash ? { passwordHash: u.passwordHash } : {}),
+      ...(u.passwordHash && !isOut(id) ? { passwordHash: u.passwordHash } : {}),
     });
   }
   const places = new Places(data.forums, data.guest);

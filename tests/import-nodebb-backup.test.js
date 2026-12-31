@@ -33,6 +33,7 @@ import { runUpload } from "../public/js/import-readers/upload-run.js";
 import { chunked, tarArchive } from "./fixtures/import-discourse/helpers.js";
 import { bson, lzfRepeat, mongoArchive, mongoDocuments, mongoFolder, pgDump, redisDump } from "./fixtures/import-nodebb-backup/helpers.js";
 import { fileOf } from "./helpers/import.js";
+import { canSignIn, EARLIER, LATER, NOW } from "./helpers/old-forum.js";
 import { bcrypt, hex, signsIn } from "./helpers/old-hashes.js";
 
 const T0 = Date.UTC(2024, 2, 1, 9);
@@ -287,4 +288,18 @@ test("members keep their address, pages their length, and the empty post its pla
   assert.deepEqual([byId(r.members, "1").handle, byId(r.members, "2").handle], ["zoë-pony", undefined]);
   assert.equal(r.batches.find((b) => b.perPage)?.perPage, 25);
   assert.deepEqual(r.batches.flatMap((b) => b.holes ?? []), [{ topic: "10", sourceId: "106", createdAt: at(60) / 1000 }]);
+});
+
+test("NodeBB: banned members don't sign in with their old password", async () => {
+  const people = [["ann"], ["banned", { banned: 1, "banned:expire": 0 }], ["banned for now", { banned: 1, "banned:expire": LATER * 1000 }], ["ban ran out", { banned: 1, "banned:expire": EARLIER * 1000 }], ["listed only"]];
+  const hash = Object.assign({}, ...people.map(([username, more], i) => ({
+    [`user:${50 + i}`]: { uid: 50 + i, username, joindate: at(-900), password: bcrypt("pony", "2a"), ...more }, ...post(500 + i, 10, 50 + i, 80 + i, "hi"),
+  })));
+  const mine = (r) => canSignIn(r).filter((name) => people.some(([known]) => known === name));
+  const r = await readForum(changed({ hash, zset: { "users:banned": ["51", "52", "53", "54"] } }), { now: NOW * 1000 });
+  assert.deepEqual(mine(r), ["ann", "ban ran out"]);
+  assert.ok(people.every(([name], i) => byId(r.posts, String(500 + i)) && r.members.some((m) => m.displayName === name)));
+  assert.deepEqual(mine(await readForum(changed({ hash }), { now: NOW * 1000 })), ["ann", "ban ran out", "listed only"]);
+  const allowed = { "group:cid:0:privileges:groups:local:login:members": ["registered-users", "banned-users"] };
+  assert.equal(mine(await readForum(changed({ hash, zset: allowed }), { now: NOW * 1000 })).length, people.length, "this forum let banned members in");
 });

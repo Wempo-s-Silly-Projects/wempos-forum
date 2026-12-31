@@ -28,6 +28,7 @@ import { vanillaPasswordHash } from "../public/js/import-readers/old-passwords.j
 import { runUpload } from "../public/js/import-readers/upload-run.js";
 import { readVanilla } from "../public/js/import-readers/vanilla.js";
 import { assertSound, collect, dump, missingPosts, post, streamed, without } from "./helpers/import-dumps.js";
+import { canSignIn } from "./helpers/old-forum.js";
 
 const VIEW = "Vanilla.Discussions.View";
 const BASE = "https://old.example";
@@ -248,4 +249,23 @@ test("Vanilla: a category keeps the word in its address, and the empty comment i
   const r = await read({ ...tables, GDN_Category: tables.GDN_Category.map((row) => ({ ...row, UrlCode: `code-${row.CategoryID}` })) });
   assert.deepEqual(r.places.find((p) => p.sourceId === "2").slugs, ["code-2"]);
   assert.deepEqual(r.batches.flatMap((b) => b.holes ?? []).map((h) => [h.topic, h.sourceId]), [["12", "15"]]);
+});
+
+test("Vanilla: banned members don't sign in with their old password, unconfirmed ones do as they did", async () => {
+  const SIGN_IN = "Garden.SignIn.Allow";
+  const people = [["ann", 0, 8], ["banned", 1, 8], ["banned by a rule", 2, 8], ["not confirmed", 0, 8, 0, 0], ["applicant", 0, 4], ["admin", 0, 4, 1], ["no role", 0]]
+    .map(([Name, Banned, role, Confirmed = 1, Admin = 0], i) => ({ UserID: 50 + i, Name, Password: MD5, HashMethod: "Vanilla", Admin: Name === "admin" ? 1 : Admin, Deleted: 0, DateInserted: when(1), Banned, Confirmed, role }));
+  const tables = (allowed) => forum({
+    GDN_Comment: [...forum().GDN_Comment, ...people.map((p) => comment(p.UserID, 12, { InsertUserID: p.UserID }))],
+    GDN_Permission: [...forum().GDN_Permission.map((row) => ({ JunctionColumn: null, ...row, [SIGN_IN]: 0 })), ...[4, 8].map((RoleID) => ({ RoleID, JunctionTable: null, JunctionColumn: null, JunctionID: null, [VIEW]: 1, [SIGN_IN]: allowed.includes(RoleID) ? 1 : 0 }))],
+    GDN_User: people.map(({ role, ...p }) => ({ ...p, About: String(role) })),
+    GDN_UserRole: people.filter((p) => p.role).map((p) => ({ UserID: p.UserID, RoleID: p.role })),
+  });
+  const r = await read(tables([8]));
+  assert.deepEqual(canSignIn(r), ["admin", "ann", "no role", "not confirmed"], "2.0 let applicants do nothing");
+  assert.ok(people.every((p) => post(r, String(p.UserID)) && r.members.some((m) => m.displayName === p.Name)));
+  assert.deepEqual(canSignIn(await read(tables([4, 8]))), ["admin", "ann", "applicant", "no role", "not confirmed"]);
+  assert.deepEqual(canSignIn(await read(tables([]))), ["admin", "ann", "applicant", "no role", "not confirmed"], "a right nobody has says nothing");
+  const bare = { ...tables([8]), GDN_User: people.map(({ UserID, Name }) => ({ UserID, Name, Password: MD5, HashMethod: "Vanilla", DateInserted: when(1) })) };
+  assert.ok(canSignIn(await read(bare)).includes("banned"), "no such column, nobody banned");
 });

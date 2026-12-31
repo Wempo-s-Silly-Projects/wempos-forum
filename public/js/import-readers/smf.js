@@ -42,9 +42,19 @@
 //   id_member 0 (guest or deleted member) -> a guest member by poster name.
 //   [quote ... link=topic=1.msg2#msg2] / link=msg=2 -> replyToId.
 //   polls and private messages -> listed as left out.
+//   passwd -> passwordHash, but not for a member SMF kept out: is_activated
+//   other than 1 (0 never activated, 3 waits for approval, 4 asked to be
+//   deleted, 5 waits for a parent), or a ban that is on (ban_groups.expire_time
+//   empty or still to come) and forbids access or signing in, by member or by
+//   e-mail address. 10 on top of is_activated only repeats "banned", so it
+//   counts when the ban tables are missing. A ban on posting alone let members
+//   in, and nobody can ban an admin. Read 2026-12-31:
+//   https://github.com/SimpleMachines/SMF/blob/v2.1.4/Sources/LogInOut.php (checkActivation)
+//   https://github.com/SimpleMachines/SMF/blob/v2.1.4/Sources/Security.php (is_not_banned)
+//   https://github.com/SimpleMachines/SMF/blob/v2.1.4/Sources/ManageBans.php (updateBanMembers)
 import { AddonMarks, hideMarked, saysHidden } from "./addon-marks.js";
 import {
-  attachmentParts, Batcher, DEFAULT_BATCH_SIZE, guestId, HIDDEN_DETAIL, markupMissing, MemberBook, num, pickPrefix, siteBase, splitTable, str, TOPIC_GONE_DETAIL,
+  attachmentParts, Batcher, clockOf, DEFAULT_BATCH_SIZE, guestId, HIDDEN_DETAIL, isStillOn, markupMissing, MemberBook, num, pickPrefix, siteBase, splitTable, str, TOPIC_GONE_DETAIL,
   TOPIC_HIDDEN_DETAIL, TopicOrderer,
 } from "./common.js";
 import { guessCharset, LegacyText } from "./legacy-text.js";
@@ -57,7 +67,7 @@ export const SMF_DEFAULT_PREFIX = "smf_";
 export const RECYCLED_DETAIL = "the old forum's recycle bin";
 export const MOVED_DETAIL = "link to a moved topic";
 const PERMISSION_TABLES = ["settings", "boards", "board_permissions"];
-const PASS1 = ["board_permissions_view", "board_permissions", "personal_messages", "pretty_topic_urls", "log_packages", "attachments", "categories", "settings", "members", "boards", "topics", "polls"];
+const PASS1 = ["board_permissions_view", "board_permissions", "personal_messages", "pretty_topic_urls", "log_packages", "attachments", "categories", "ban_groups", "ban_items", "settings", "members", "boards", "topics", "polls"];
 const CORE = ["messages", "topics", "members"];
 const ADDONS = { topic: ["id_topic", "ID_TOPIC"], post: ["id_msg", "ID_MSG"], known: new Set([...PASS1, ...CORE, "user_drafts", "approval_queue", "log_reported"]) };
 const OWN_COLUMNS = new Set(["approved"]);
@@ -80,6 +90,10 @@ const NEWS_NAME = /announce|news|updates/i;
 /** attachment_type: 0 a file, 1 an avatar, 3 the small copy of a picture. */
 const REAL_FILE = 0;
 const NAME_SAMPLES = 2000;
+/** members.is_activated: 1 is a member like any other, 11 a banned one. */
+const ACTIVE = 1;
+const BANNED_TOO = 10;
+const ADMINS = "1";
 
 /** A column by its 2.x or its 1.1 name. */
 const pick = (row, now, before) => row[now] ?? row[before];
@@ -162,7 +176,7 @@ function emptyCollected() {
   const boards = new Map();
   return {
     settings, boards, categories: new Map(), topics: new Map(), members: new Map(), attachments: new Map(), polls: new Map(), prettyUrls: new Map(),
-    languages: [], guest: new SmfGuest(settings, boards), packages: [], privateMessages: 0, markedPosts: new Set(), aliases: new Map(),
+    banGroups: new Map(), banItems: [], languages: [], guest: new SmfGuest(settings, boards), packages: [], privateMessages: 0, markedPosts: new Set(), aliases: new Map(),
   };
 }
 
@@ -214,8 +228,14 @@ function collect(c, suffix, row) {
     c.members.set(id(row, "id_member", "ID_MEMBER"), {
       name: id(row, "member_name", "memberName"), shown: id(row, "real_name", "realName"), joinedAt: num(pick(row, "date_registered", "dateRegistered")),
       passwd: row.passwd, passwordSalt: pick(row, "password_salt", "passwordSalt"),
+      state: row.is_activated === undefined ? ACTIVE : num(row.is_activated), email: id(row, "email_address", "emailAddress").toLowerCase(),
+      isAdmin: `${id(row, "id_group", "ID_GROUP")},${id(row, "additional_groups", "additionalGroups")}`.split(",").includes(ADMINS),
     });
     if (str(row.lngfile) !== "") c.languages.push(str(row.lngfile));
+  } else if (suffix === "ban_groups") {
+    c.banGroups.set(id(row, "id_ban_group", "ID_BAN_GROUP"), { until: num(row.expire_time), shuts: num(row.cannot_access) === 1 || num(row.cannot_login) === 1 });
+  } else if (suffix === "ban_items") {
+    c.banItems.push({ group: id(row, "id_ban_group", "ID_BAN_GROUP"), member: id(row, "id_member", "ID_MEMBER"), email: str(row.email_address).toLowerCase() });
   } else if (suffix === "categories") {
     c.categories.set(id(row, "id_cat", "ID_CAT"), str(row.name));
   } else if (suffix === "attachments") {
@@ -231,6 +251,33 @@ function collect(c, suffix, row) {
   } else {
     c.guest.add(suffix, row);
   }
+}
+
+/** Does SQL's LIKE find `text`? "%" stands for anything; SMF writes "_" as "\_". */
+function isLike(text, pattern) {
+  const parts = pattern.replaceAll("\\_", "_").split("%");
+  const last = parts.pop();
+  if (parts.length === 0) return text === last;
+  if (!text.startsWith(parts[0])) return false;
+  let at = parts[0].length;
+  for (const part of parts.slice(1)) {
+    const found = text.indexOf(part, at);
+    if (found < 0) return false;
+    at = found + part.length;
+  }
+  return text.length - last.length >= at && text.endsWith(last);
+}
+
+/** Whom SMF wouldn't sign in. */
+function keptOut({ banGroups, banItems, hasBans }, now) {
+  const items = banItems.filter(({ group }) => banGroups.get(group)?.shuts && isStillOn(banGroups.get(group).until, now));
+  const members = new Set(items.map((item) => item.member));
+  const emails = items.map((item) => item.email).filter(Boolean);
+  return (memberId, { state, email, isAdmin }) => {
+    if ((state >= BANNED_TOO ? state - BANNED_TOO : state) !== ACTIVE) return true;
+    if (isAdmin) return false;
+    return hasBans ? members.has(memberId) || (email !== "" && emails.some((pattern) => isLike(email, pattern))) : state >= BANNED_TOO;
+  };
 }
 
 /** SMF's own updates and languages come as packages too. */
@@ -287,6 +334,7 @@ async function firstPass(reopen, options) {
   const is2 = seen.has(`${prefix}boards`, "id_board") || seen.has(`${prefix}topics`, "id_topic");
   if (is2) needColumns(seen, prefix, SINCE_20, "SMF");
   if (is2 && !/^2\.0\b/.test(data.settings.get("smfVersion") ?? "")) needColumns(seen, prefix, SINCE_21, "SMF");
+  data.hasBans = ["ban_groups", "ban_items"].every((name) => tables.has(prefix + name));
   options.onAddons?.(smfMods(data, tables.has(`${prefix}log_packages`)));
   hideMarked(data.topics, marks.marked("topic", prefix));
   data.markedPosts = marks.marked("post", prefix);
@@ -376,13 +424,14 @@ function emitPolls(ctx) {
 }
 
 /** The members, taken out of `data` one by one: a million twice is a lot. */
-function memberBook(data, text) {
+function memberBook(data, text, now) {
   const book = new MemberBook();
+  const isOut = keptOut(data, now);
   for (const [sourceId, m] of data.members) {
     data.members.delete(sourceId);
     const name = decodeEntities(text.fix(m.name));
     // Hashed with the name as it is stored, so "&amp;" stays "&amp;" here.
-    const passwordHash = smfPasswordHash({ passwd: m.passwd, password_salt: m.passwordSalt }, text.fix(m.name));
+    const passwordHash = isOut(sourceId, m) ? undefined : smfPasswordHash({ passwd: m.passwd, password_salt: m.passwordSalt }, text.fix(m.name));
     book.add({
       sourceId, displayName: line(text.fix(m.shown)) || name, sourceUsername: name,
       ...(m.joinedAt > 0 ? { joinedAt: m.joinedAt } : {}), ...(passwordHash ? { passwordHash } : {}),
@@ -400,7 +449,7 @@ export async function* readSmf(reopen, options = {}) {
   places.all(out);
   listPrivateMessages(data.privateMessages, out);
   const orderer = new TopicOrderer();
-  const ctx = { data, text, members: memberBook(data, text), places, orderer, out, titles: new Map(), base: siteBase(options.oldSiteUrl) };
+  const ctx = { data, text, members: memberBook(data, text, clockOf(options)), places, orderer, out, titles: new Map(), base: siteBase(options.oldSiteUrl) };
   emitPolls(ctx);
   const emit = (posts) => posts.forEach((p) => out.post(p));
 

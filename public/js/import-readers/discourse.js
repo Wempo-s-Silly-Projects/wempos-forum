@@ -46,10 +46,17 @@
 //     one that has expired opened nothing there either, so it stays behind.
 //     https://github.com/discourse/discourse/blob/main/app/models/user_password.rb
 //     (read 2026-12-31)
+//     Nor does one come for a member Discourse didn't sign in: suspended_till
+//     still to come, active false (address never confirmed), or approved false
+//     while must_approve_users was on (admins need no approval). A silenced
+//     member could sign in, only not post, and keeps it.
+//     https://github.com/discourse/discourse/blob/main/app/controllers/session_controller.rb
+//     https://github.com/discourse/discourse/blob/main/app/models/user.rb
+//     (read 2026-12-31)
 //   upload://<base62> images -> ImportImage with url `backup-file:<path in
 //     the tar>`; the browser importer reads those bytes from the same file
 //     on a later pass. Images that aren't in the tar -> image_fetch_failed.
-import { Batcher, DEFAULT_BATCH_SIZE, HIDDEN_DETAIL, hiddenPartItems, imageType, MemberBook, TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer } from "./common.js";
+import { Batcher, clockOf, DEFAULT_BATCH_SIZE, HIDDEN_DETAIL, hiddenPartItems, imageType, isStillOn, MemberBook, shutOut, TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer } from "./common.js";
 import { AddonMarks, hideMarked } from "./addon-marks.js";
 import { asPageShowed, convertDiscourseRaw } from "./discourse-markup.js";
 import { withPasswordHash } from "./password-schemes.js";
@@ -85,7 +92,7 @@ const WAITING_DETAIL = "waiting for approval on old forum";
 const MAX_CATEGORY_DEPTH = 5;
 
 const PASS1 = new Map([
-  ["users", new Set(["id", "username", "name", "created_at", "password_hash", "salt", "password_algorithm"])],
+  ["users", new Set(["id", "username", "name", "created_at", "password_hash", "salt", "password_algorithm", "suspended_till", "active", "approved", "admin"])],
   ["user_passwords", new Set(["user_id", "password_hash", "password_salt", "password_algorithm", "password_expired_at"])],
   ["categories", new Set(["id", "name", "slug", "parent_category_id", "read_restricted"])],
   ["topics", new Set(["id", "title", "slug", "category_id", "archetype", "visible", "deleted_at", "pinned_at", "closed", "archived", "external_id"])],
@@ -120,7 +127,7 @@ const PASS2 = new Map([
 
 function emptyCollected() {
   return {
-    users: new Map(), passwords: new Map(), categories: new Map(), topics: new Map(), uploadsBySha1: new Map(), uploadsByPath: new Map(),
+    users: new Map(), passwords: new Map(), suspended: new Map(), inactive: new Set(), unapproved: new Set(), mustApprove: false, categories: new Map(), topics: new Map(), uploadsBySha1: new Map(), uploadsByPath: new Map(),
     postIds: new Map(), files: null, filesBySha1: new Map(), permalinks: [], waiting: [], loginRequired: false, hideBoxes: new Map(), hidesBoxes: false, footnotes: true, markedPosts: new Set(),
   };
 }
@@ -208,6 +215,10 @@ function collect(c, table, row) {
       ...(joinedAt > 0 ? { joinedAt } : {}), ...(n(id) <= 0 ? { isBot: true } : {}),
       ...discoursePassword(row, row.salt),
     });
+    const suspended = pgTime(row.suspended_till);
+    if (suspended > 0) c.suspended.set(id, suspended);
+    if (isFalse(row.active)) c.inactive.add(id);
+    if (isFalse(row.approved) && !bool(row.admin)) c.unapproved.add(id);
   } else if (table === "user_passwords") {
     if (s(row.password_expired_at) === "") c.passwords.set(s(row.user_id), discoursePassword(row, row.password_salt));
   } else if (table === "categories") {
@@ -247,6 +258,7 @@ function collect(c, table, row) {
     if (s(row.state) === QUEUE_NEW) c.waiting.push(`queued:${s(row.id)}`);
   } else if (table === "site_settings") {
     if (row.name === "login_required") c.loginRequired = !isFalse(row.value);
+    if (row.name === "must_approve_users") c.mustApprove = bool(row.value);
     if (row.name === "discourse_hide_enabled") c.hidesBoxes = bool(row.value) || c.hidesBoxes;
     if (row.name === "enable_markdown_footnotes") c.footnotes = bool(row.value);
   } else if (table === "post_custom_fields") {
@@ -522,13 +534,20 @@ function convertPost(row, topic, ctx) {
   return ctx.orderer.add(topic.id, firstId, post, topic.title, extras);
 }
 
+/** Whom Discourse wouldn't sign in. */
+const isKeptOut = (data, id, now) => data.inactive.has(id) || (data.mustApprove && data.unapproved.has(id)) || (data.suspended.has(id) && isStillOn(data.suspended.get(id), now));
+
 /** Stream a Discourse backup as bundle batches. */
 export async function* readDiscourse(reopen, options = {}) {
   const data = await firstPass(reopen);
   options.onAddons?.(null);
   const out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
   const members = new MemberBook();
-  for (const m of data.users.values()) members.add({ ...m, ...data.passwords.get(m.sourceId) });
+  const now = clockOf(options);
+  for (const [id, m] of data.users) {
+    const member = { ...m, ...data.passwords.get(id) };
+    members.add(isKeptOut(data, id, now) ? shutOut(member) : member);
+  }
   const places = new Places(data.categories, data.loginRequired);
   places.all(out);
   for (const id of data.waiting) out.missing({ kind: "other", reason: "unsupported", sourceId: id, detail: WAITING_DETAIL });

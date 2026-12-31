@@ -43,7 +43,11 @@
 //   post:queue -> one missing item each. message:N (chats) -> one line.
 //   Pictures in /assets/uploads -> images from <oldSiteUrl>, unless the forum
 //   kept uploads for members ("privateUploads").
-//   password + password:shaWrapped -> passwordHash.
+//   password + password:shaWrapped -> passwordHash, but not for a member who
+//   is banned ("banned" 1 or in users:banned, until "banned:expire", in
+//   milliseconds; 0 is for good), unless the group "banned-users" was given the
+//   right to sign in ("local:login"). Who waited for approval wasn't a member
+//   yet and never comes.
 //
 // Rules from NodeBB's own code, read 2026-12-31 (GPL-3.0, nothing copied):
 //   https://github.com/NodeBB/NodeBB/blob/master/src/privileges/helpers.js
@@ -51,9 +55,11 @@
 //   https://github.com/NodeBB/NodeBB/blob/master/src/topics/scheduled.js
 //   https://github.com/NodeBB/NodeBB/blob/master/src/middleware/uploads.js
 //   https://github.com/NodeBB/NodeBB/blob/master/src/password.js
+//   https://github.com/NodeBB/NodeBB/blob/master/src/user/bans.js
+//   https://github.com/NodeBB/NodeBB/blob/master/src/controllers/authentication.js
 import { saysHidden } from "./addon-marks.js";
 import {
-  attachmentParts, Batcher, DEFAULT_BATCH_SIZE, guestId, HIDDEN_DETAIL, markupMissing, MemberBook, num, siteBase, str, TOPIC_GONE_DETAIL,
+  attachmentParts, Batcher, clockOf, DEFAULT_BATCH_SIZE, guestId, HIDDEN_DETAIL, isStillOn, markupMissing, MemberBook, num, shutOut, siteBase, str, TOPIC_GONE_DETAIL,
   TOPIC_HIDDEN_DETAIL, TopicOrderer,
 } from "./common.js";
 import { nodebbRecords } from "./nodebb-dump.js";
@@ -70,7 +76,10 @@ const MASK_KEY = /^cid:(\d+):privilegeMask$/;
 const OBJECT_KEY = /^(user|category|topic|message):(\d+)$/;
 const THUMBS_KEY = /^topic:(\d+):thumbs$/;
 const POST_KEY = /^post:(\d+|https?:\/\/.+)$/;
-const SINGLE_KEYS = new Set(["config", "plugins:active", "topics:scheduled", "post:queue"]);
+const BANNED = "users:banned";
+const MAY_SIGN_IN = "group:cid:0:privileges:groups:local:login:members";
+const BANNED_GROUP = "banned-users";
+const SINGLE_KEYS = new Set(["config", "plugins:active", "topics:scheduled", "post:queue", BANNED, MAY_SIGN_IN]);
 const isPass1 = (key) => SINGLE_KEYS.has(key) || [OBJECT_KEY, RIGHT_KEY, MASK_KEY, THUMBS_KEY].some((pattern) => pattern.test(key));
 const isPost = (key) => POST_KEY.test(key);
 
@@ -97,7 +106,7 @@ const seconds = (ms) => Math.max(0, Math.floor(num(ms) / 1000));
 
 function emptyCollected() {
   return {
-    users: new Map(), categories: new Map(), topics: new Map(), rights: new Set(), masked: new Set(), hasRights: false, scheduled: new Set(),
+    users: new Map(), banned: new Set(), banEnds: new Map(), bannedMayIn: false, categories: new Map(), topics: new Map(), rights: new Set(), masked: new Set(), hasRights: false, scheduled: new Set(),
     queue: [], plugins: null, config: {}, thumbs: new Map(), privateMessages: 0,
   };
 }
@@ -121,6 +130,8 @@ function collectObject(c, kind, id, fields) {
     const joinedAt = seconds(fields.joindate);
     const isWrapped = isOn(fields["password:shaWrapped"]);
     if (name === "") return;
+    if (isOn(fields.banned)) c.banned.add(id);
+    c.banEnds.set(id, seconds(fields["banned:expire"]));
     c.users.set(id, {
       sourceId: id, displayName: name, sourceUsername: name, ...(slug ? { handle: slug } : {}), ...(joinedAt > 0 ? { joinedAt } : {}),
       ...withPasswordHash(str(fields.password), "nodebb", isWrapped ? {} : { scheme: "bcrypt" }),
@@ -158,6 +169,8 @@ function collect(c, { key, fields, member }) {
   else if (key === "plugins:active") (c.plugins ??= []).push({ id: member, name: member });
   else if (key === "topics:scheduled") c.scheduled.add(member);
   else if (key === "post:queue") c.queue.push(member);
+  else if (key === BANNED) c.banned.add(member);
+  else if (key === MAY_SIGN_IN && member === BANNED_GROUP) c.bannedMayIn = true;
 }
 
 /** A server can hold several databases; exactly one of them may be a NodeBB. */
@@ -306,7 +319,9 @@ export async function* readNodebb(reopen, options = {}) {
   const out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
   out.perPage(data.config.postsPerPage);
   const members = new MemberBook();
-  for (const member of data.users.values()) members.add(member);
+  const now = clockOf(options);
+  const isOut = (id) => !data.bannedMayIn && data.banned.has(id) && isStillOn(data.banEnds.get(id), now);
+  for (const [id, member] of data.users) members.add(isOut(id) ? shutOut(member) : member);
   const places = new Places(data);
   places.all(out);
   listPrivateMessages(data.privateMessages, out);

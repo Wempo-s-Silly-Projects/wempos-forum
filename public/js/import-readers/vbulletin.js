@@ -44,11 +44,23 @@
 //   them. Only staff saw what those wrote, so it stays behind. (Name:
 //   https://vb5support.com/administration/AdminCP/settings/Options/user-banning-options,
 //   form: https://www.vbulletin.com/docs/html/main/vboptions_group_banning)
+// Passwords of members the old forum kept out stay behind: a row in userban
+//   (liftdate 0 or still to come), a usergroup that is marked as banned, and
+//   groups 3 and 4 (e-mail not confirmed; waiting for a moderator or a parent).
+//   A ban that ran out puts them back in userban.usergroupid, so that one
+//   counts. "Is not banned" is bit 32 of usergroup.genericoptions; up to 3.5 the
+//   bit said the opposite, so a group is compared with group 2, the ordinary
+//   members. What groups 3 and 4 could still do after signing in isn't written
+//   down anywhere public, so they count as kept out. Read 2026-12-31:
+//   https://gist.github.com/iovino/6299293 (is_banned_group)
+//   https://github.com/WoltLab/com.woltlab.wcf.exporter VB3or4xExporter, VB5xExporter (userban.liftdate)
+//   https://github.com/mybb/merge-system boards/vbulletin3 (which group is which)
+//   https://www.vbulletin.com/docs/html/main/usergroup_management
 import { ClosedBoards, columnsNeeded, isKept, isShown, listPrivateMessages, needColumns, needPermissionTables, SeenColumns } from "./privacy.js";
 import { AddonMarks, hideMarked, saysHidden } from "./addon-marks.js";
 import { UNLISTED_ADDONS } from "./addons.js";
 import { parseBbcode } from "./bbcode.js";
-import { Batcher, DEFAULT_BATCH_SIZE, guestId, MemberBook, num, pickPrefix, siteBase, splitTable, str, TopicOrderer } from "./common.js";
+import { Batcher, clockOf, DEFAULT_BATCH_SIZE, guestId, isStillOn, MemberBook, num, pickPrefix, shutOut, siteBase, splitTable, str, TopicOrderer } from "./common.js";
 import { CustomCodes, withoutHidden } from "./hidden-text.js";
 import { htmlToMarkup, visibleHtml } from "./html-text.js";
 import { decodeEntities, renderTree, textOf } from "./markup.js";
@@ -58,7 +70,7 @@ import { rows } from "./sql-dump.js";
 export const VBULLETIN_DEFAULT_PREFIX = "";
 /** Longest first where one name ends in another. */
 const PASS1 = ["forumpermission", "postedithistory", "deletionlog", "contenttype", "attachment", "usergroup", "language", "redirect", "videoitem", "permission",
-  "channel", "product", "setting", "editlog", "bbcode", "plugin", "pmtext", "thread", "attach", "forum", "photo", "poll", "hook", "link", "node", "user"];
+  "channel", "product", "setting", "editlog", "userban", "bbcode", "plugin", "pmtext", "thread", "attach", "forum", "photo", "poll", "hook", "link", "node", "user"];
 const CORE = ["post", "thread", "user", "forum"];
 const CORE5 = ["channel", "node", "text", "user"];
 const OWN_TABLES = new Set([...PASS1, ...CORE, ...CORE5, "moderation", "threadread", "threadrate", "subscribethread", "subscribediscussion", "sentto", "privatemessage", "report",
@@ -93,6 +105,10 @@ const BOARD_TAKES_POSTS = 2;
 const BOARD_HOLDS_TOPICS = 4;
 const BOARD_ALLOWS_HTML = 256;
 const GUESTS = "1";
+const MEMBERS = "2";
+/** "Users Awaiting Email Confirmation" and "(COPPA) Users Awaiting Moderation". */
+const WAITING_GROUPS = ["3", "4"];
+const NOT_BANNED_GROUP = 32;
 
 /** The guid all forums hang under (WoltLab's VB5xExporter goes by it too). */
 const FORUM_ROOT = "vbulletin-4ecbdf567f2c35.70389590";
@@ -343,7 +359,7 @@ function nodeFlags(row) {
 
 function emptyCollected() {
   return {
-    users: new Map(), polls: new Map(), codes: newCodes(), charset: new OldCharset(), languages: new Map(), defaultLanguage: "",
+    users: new Map(), groupOf: new Map(), bans: new Map(), polls: new Map(), codes: newCodes(), charset: new OldCharset(), languages: new Map(), defaultLanguage: "",
     groups: [], boardRights: [], ignored: undefined, attachments: [], types: new Map(), edits: new Map(), products: [], plugins: [], stubs: [],
     // 3 and 4
     forums: new Map(), threads: new Map(), deleted: { thread: new Set(), post: new Set() }, privateMessages: 0,
@@ -414,7 +430,9 @@ const COLLECT = {
     const passwordHash = vbulletinPasswordHash(row);
     c.charset.hear(str(row.username));
     c.users.set(id, { sourceId: id, name: str(row.username), ...(joinedAt > 0 ? { joinedAt } : {}), ...(passwordHash ? { passwordHash } : {}) });
+    c.groupOf.set(id, str(row.usergroupid));
   },
+  userban: (c, row) => c.bans.set(str(row.userid), { until: num(row.liftdate), group: str(row.usergroupid) }),
   forum(c, row) {
     const id = str(row.forumid);
     c.charset.hear(str(row.title));
@@ -516,11 +534,23 @@ const isIgnored = ({ ignored }, author) => ignored.size > 0 && (author === null 
 /** Names and titles are kept ready for a page: &amp; and all. */
 const nameOf = (data, s) => decodeEntities(data.charset.fix(s));
 
-function membersOf(data) {
+/** Whom vBulletin kept out. */
+function keptOut({ groups, groupOf, bans }, now) {
+  const options = new Map(groups.filter((row) => row.genericoptions !== undefined).map((row) => [str(row.usergroupid), num(row.genericoptions) & NOT_BANNED_GROUP]));
+  const usual = options.get(MEMBERS);
+  const shut = new Set([...WAITING_GROUPS, ...(usual === undefined ? [] : [...options].filter(([, bit]) => bit !== usual).map(([group]) => group))]);
+  return (id) => {
+    const ban = bans.get(id);
+    return ban !== undefined && isStillOn(ban.until, now) ? true : shut.has(ban?.group ?? groupOf.get(id));
+  };
+}
+
+function membersOf(data, now) {
   const members = new MemberBook();
+  const isOut = keptOut(data, now);
   for (const { name, sourceId, ...rest } of data.users.values()) {
     const displayName = nameOf(data, name);
-    members.add({ sourceId, displayName, sourceUsername: displayName, ...rest });
+    members.add({ sourceId, displayName, sourceUsername: displayName, ...(isOut(sourceId) ? shutOut(rest) : rest) });
   }
   data.users.clear();
   return members;
@@ -545,7 +575,7 @@ function newContext(options, data, places) {
   const out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
   out.perPage(data.perPage);
   places.all(out);
-  return { out, places, members: membersOf(data), orderer: new TopicOrderer() };
+  return { out, places, members: membersOf(data, clockOf(options)), orderer: new TopicOrderer() };
 }
 
 const filesOf = (list, urlOf) => ({

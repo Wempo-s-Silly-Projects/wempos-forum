@@ -37,7 +37,11 @@
 //   sticky posts: _bbp_super_sticky_topics, and _bbp_sticky_topics per forum
 //   files of "GD bbPress Attachments" by that plugin's own visitor rule;
 //     no other plugin's files showed under a post -> listed
-//   user_pass -> passwordHash (old-passwords.js)
+//   user_pass -> passwordHash (old-passwords.js), but not for a member with the
+//     role bbp_blocked on this site (WordPress let them in, bbPress not), with
+//     spam 1 or deleted 1 (a network), or with user_status 1 (spammer) or 2 (not
+//     activated) where BuddyPress or BuddyBoss ran, or nobody knows what ran.
+//     WordPress itself never looks at user_status, so there they keep it.
 //   post_name -> the old address, forums/topic/<slug>
 // A multisite network has a set of tables per site (wp_2_posts): the site
 // with the biggest forum is read, the others are listed.
@@ -46,11 +50,15 @@
 // Source: https://github.com/bbpress/bbPress (2.7 alpha, a2628ad) src/includes/
 // forums/functions.php, topics/functions.php, replies/functions.php, core/
 // options.php; https://github.com/WordPress/WordPress; GD bbPress Attachments
-// 4 code/class.php and front.php from wordpress.org. All read 2026-12-31.
+// 4 code/class.php and front.php from wordpress.org. All read 2026-12-31. Who may
+// sign in, same day:
+//   https://github.com/bbpress/bbPress/blob/master/src/includes/core/capabilities.php
+//   https://github.com/WordPress/WordPress/blob/master/wp-includes/user.php (wp_authenticate_spam_check)
+//   https://github.com/buddypress/buddypress/blob/master/src/bp-members/bp-members-functions.php
 import { AddonMarks, fieldHides } from "./addon-marks.js";
 import { convertBbpressText } from "./bbpress-markup.js";
-import { isBbpress1, readBbpress1 } from "./bbpress1.js";
-import { attachmentParts, Batcher, DEFAULT_BATCH_SIZE, guestId, HIDDEN_DETAIL, markupMissing, MemberBook, num, siteBase, splitTable, str, TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer } from "./common.js";
+import { hasRole, isBbpress1, readBbpress1 } from "./bbpress1.js";
+import { attachmentParts, Batcher, DEFAULT_BATCH_SIZE, guestId, HIDDEN_DETAIL, markupMissing, MemberBook, num, shutOut, siteBase, splitTable, str, TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer } from "./common.js";
 import { Encoding } from "./double-encoding.js";
 import { flarumTime as utcTime } from "./flarum-markup.js";
 import { CustomCodes } from "./hidden-text.js";
@@ -79,6 +87,9 @@ const TOPIC_SHOWS = new Set(["publish", "closed"]);
 const NO_FORUM = "0";
 const NEWS_NAME = /announce|news|updates/i;
 const FILES_PLUGIN = "gd-bbpress-attachments";
+/** These sign nobody in whose user_status isn't 0. */
+const STATUS_PLUGINS = new Set(["buddypress", "buddyboss-platform"]);
+const BLOCKED_ROLE = "bbp_blocked";
 const BBCODE_PLUGINS = new Set(["bbpress-bbcode", "bbpress2-bbcode"]);
 const OPTIONS = new Set(["active_plugins", "blog_public", "home", "siteurl", "permalink_structure", "gd-bbpress-attachments", "_bbp_super_sticky_topics", "_bbp_root_slug", "_bbp_include_root", "_bbp_topic_slug", "_bbp_forum_slug", "_bbp_replies_per_page"]);
 
@@ -89,7 +100,7 @@ function emptySite() {
   };
 }
 
-const people = () => ({ users: new Map(), converted: new Set(), networkPlugins: null, isNetwork: false, shutSites: new Set(), messages: 0 });
+const people = () => ({ users: new Map(), converted: new Set(), blocked: new Set(), spammers: new Set(), marked: new Set(), networkPlugins: null, isNetwork: false, shutSites: new Set(), messages: 0 });
 
 function listIds(value) {
   const list = unserialize(str(value));
@@ -141,6 +152,7 @@ function collectUser(book, suffix, row) {
     // Brought over from yet another forum, and never signed in since: what
     // stands in user_pass is nobody's password.
     if (str(row.meta_key) === "_bbp_password" && str(row.meta_value) !== "") book.converted.add(str(row.user_id));
+    if (str(row.meta_key).endsWith("capabilities") && hasRole(row.meta_value, BLOCKED_ROLE)) book.blocked.add(`${str(row.meta_key)}:${str(row.user_id)}`);
     return;
   }
   if (row.user_login === undefined) return;
@@ -150,6 +162,8 @@ function collectUser(book, suffix, row) {
   const [name, username] = [str(row.display_name) || login, login].map((n) => (n.includes("@") && n.includes(".") ? nice || "member" : n));
   const joinedAt = utcTime(str(row.user_registered));
   const passwordHash = wordpressPasswordHash(row.user_pass);
+  if (num(row.spam) === 1 || num(row.deleted) === 1) book.spammers.add(str(row.ID));
+  if ([1, 2].includes(num(row.user_status))) book.marked.add(str(row.ID));
   book.users.set(str(row.ID), { sourceId: str(row.ID), displayName: name, sourceUsername: username, ...(nice ? { handle: nice } : {}), ...(joinedAt > 0 ? { joinedAt } : {}), ...(passwordHash ? { passwordHash } : {}) });
 }
 
@@ -345,10 +359,11 @@ export async function* readBbpress(reopen, options = {}) {
   const members = new MemberBook();
   const { encoding } = site;
   for (const m of book.users.values()) encoding.see(m.displayName);
+  const statusCounts = plugins === null || plugins.some(({ id }) => STATUS_PLUGINS.has(id));
+  const isOut = (id) => book.converted.has(id) || book.blocked.has(`${prefix}capabilities:${id}`) || book.spammers.has(id) || (statusCounts && book.marked.has(id));
   for (const m of book.users.values()) {
     const known = { ...m, displayName: htmlText(encoding.mend(m.displayName)), sourceUsername: encoding.mend(m.sourceUsername) };
-    if (book.converted.has(m.sourceId)) delete known.passwordHash;
-    members.add(known);
+    members.add(isOut(m.sourceId) ? shutOut(known) : known);
   }
   const marked = new Set([...(found.nets.get(subsite(`${prefix}posts`))?.marked("post", prefix) ?? []), ...site.unclear]);
   // Below 0 a network's site was for its members or staff only.

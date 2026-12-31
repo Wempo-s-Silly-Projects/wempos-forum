@@ -42,6 +42,11 @@
 //   stay a link and are listed. fof/polls -> one MissingItem 'poll' each.
 //   users.password (bcrypt) -> passwordHash 'bcrypt'; nickname
 //   (flarum/nicknames) wins over username as the display name.
+//   Suspended members (suspended_until still to come) and those who never
+//   confirmed their address (is_email_confirmed 0) could sign in, but with no
+//   more than a guest's rights: no passwordHash. Read 2026-12-31:
+//   https://github.com/flarum/framework/blob/2.x/extensions/suspend/src/RevokeAccessFromSuspendedUsers.php
+//   https://github.com/flarum/framework/blob/2.x/framework/core/src/User/User.php
 //
 // 1.x vs 2.x: the tables this reader uses kept their columns. Checked
 // against flarum/framework 2.x core migrations (2026-12-26):
@@ -55,7 +60,7 @@
 // fof/polls moved polls from discussion_id to post_id in its 2.x line; both
 // are read. A missing nickname reads as "not set".
 import { AddonMarks, hideMarked, saysHidden } from "./addon-marks.js";
-import { attachmentParts, Batcher, DEFAULT_BATCH_SIZE, HIDDEN_DETAIL, markupMissing, MemberBook, num, pickPrefix, siteBase, splitTable, str, TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer } from "./common.js";
+import { attachmentParts, Batcher, clockOf, DEFAULT_BATCH_SIZE, HIDDEN_DETAIL, isStillOn, markupMissing, MemberBook, num, pickPrefix, siteBase, splitTable, str, TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer } from "./common.js";
 import { convertFlarumText, enabledExtensions, flarumHiding, flarumTime } from "./flarum-markup.js";
 import { withPasswordHash } from "./password-schemes.js";
 import {
@@ -100,7 +105,10 @@ function collect(c, suffix, row) {
     const username = str(row.username);
     const nick = str(row.nickname).trim();
     const joinedAt = flarumTime(str(row.joined_at));
-    c.users.set(str(row.id), { name: nick || username, username, password: str(row.password), ...(joinedAt ? { joinedAt } : {}) });
+    c.users.set(str(row.id), {
+      name: nick || username, username, password: str(row.password), ...(joinedAt ? { joinedAt } : {}),
+      suspended: flarumTime(str(row.suspended_until)) ?? 0, waits: row.is_email_confirmed !== undefined && num(row.is_email_confirmed) !== 1,
+    });
   } else if (suffix === "tags") {
     c.tags.set(str(row.id), {
       id: str(row.id), name: str(row.name), slug: str(row.slug), parentId: str(row.parent_id), primary: isSet(row.position), restricted: flagOn(row.is_restricted),
@@ -267,12 +275,12 @@ function emitPolls(ctx) {
   }
 }
 
-function addMembers(data, members) {
+function addMembers(data, members, now) {
   for (const [id, u] of data.users) {
     members.add({
       sourceId: id, displayName: u.name, sourceUsername: u.username, handle: u.username,
       ...(u.joinedAt ? { joinedAt: u.joinedAt } : {}),
-      ...withPasswordHash(u.password, "flarum"),
+      ...(u.waits || (u.suspended > 0 && isStillOn(u.suspended, now)) ? {} : withPasswordHash(u.password, "flarum")),
     });
   }
 }
@@ -282,7 +290,7 @@ export async function* readFlarum(reopen, options = {}) {
   const { prefix, data, postColumns } = await firstPass(reopen, options);
   const out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
   const members = new MemberBook();
-  addMembers(data, members);
+  addMembers(data, members, clockOf(options));
   const places = new Places(data.tags, data.guest);
   places.all(out);
   listPrivateMessages(data.privateMessages, out);

@@ -29,6 +29,7 @@ import { needKnownAddons } from "../public/js/import-readers/addons.js";
 import { bytesToText } from "../public/js/import-readers/sql-dump.js";
 import { convertVbulletinText, NodeTable, readVbulletin, vbulletinPasswordHash } from "../public/js/import-readers/vbulletin.js";
 import { assertWhole, byId, collect, growthOf, leftOut, table } from "./helpers/old-dump.js";
+import { canSignIn, EARLIER, LATER, NOW } from "./helpers/old-forum.js";
 
 setFlagsFromString("--expose-gc");
 globalThis.gc = runInNewContext("gc");
@@ -523,4 +524,28 @@ test("vBulletin: the empty post keeps its place, and pages their length", async 
   const r = await read3({ change: { setting: (cols, list) => [cols, [...list, { varname: "maxposts", value: "40" }]] } });
   assert.deepEqual(r.batches.flatMap((b) => b.holes ?? []), [{ topic: "10", sourceId: "106", createdAt: 1100000006 }]);
   assert.equal(r.batches.find((b) => b.perPage)?.perPage, 40);
+});
+
+test("vBulletin: banned and waiting members don't sign in with their old password", async () => {
+  const people = [
+    ["ann", 2], ["mail not confirmed", 3], ["waiting", 4], ["banned", 8], ["banned for now", 8], ["ban ran out", 8], ["ran out, but waiting before", 8], ["banned group", 8], ["row only", 2],
+  ].map(([username, usergroupid], i) => ({ userid: 50 + i, username, joindate: 1, password: HASH, salt: "xyz", usergroupid }));
+  const ban = (name, liftdate, usergroupid = 2) => ({ userid: people.find((p) => p.username === name).userid, usergroupid, bandate: 1, liftdate });
+  const bans = table("vb_userban", "userid usergroupid bandate liftdate", [
+    ban("banned", 0), ban("banned for now", LATER), ban("ban ran out", EARLIER), ban("ran out, but waiting before", EARLIER, 3), ban("row only", 0),
+  ]);
+  const NOT_BANNED = 32;
+  const groups = (normal, banned) => (cols) => [`${cols} genericoptions`, [[1, 0], [2, normal], [3, normal], [4, normal], [8, banned]].map(([usergroupid, genericoptions]) => ({ usergroupid, forumpermissions: READ, genericoptions }))];
+  const forum = (usergroup) => vb3({
+    change: {
+      user: (cols) => [cols, people], ...(usergroup ? { usergroup } : {}),
+      post: (cols, rows) => [cols, [...rows, ...people.map(({ userid, username }) => ({ postid: userid, threadid: 10, parentid: 100, username, userid, dateline: 1100000050, pagetext: "hi", visible: 1 }))]],
+    },
+  });
+  const of = async (text) => canSignIn(await collect(readVbulletin, text, { ...SITE, now: NOW * 1000 }));
+  const r = await collect(readVbulletin, forum(groups(NOT_BANNED, 0)) + bans, { ...SITE, now: NOW * 1000 });
+  assert.deepEqual(canSignIn(r), ["ann", "ban ran out"]);
+  assert.ok(people.every(({ userid, username }) => byId(r, String(userid)) && r.members.some((m) => m.displayName === username)));
+  assert.deepEqual(await of(forum(groups(0, NOT_BANNED)) + bans), ["ann", "ban ran out"], "up to 3.5 the option said the opposite");
+  assert.deepEqual(await of(forum()), people.map((p) => p.username).filter((name) => !/^(?:mail not|waiting)/.test(name)).sort(), "nothing about bans, nobody banned");
 });

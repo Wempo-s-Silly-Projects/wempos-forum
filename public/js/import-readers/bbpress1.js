@@ -30,13 +30,20 @@
 // plugin stops the import, as elsewhere. Members can stand in wp_users when
 // the forum shared them with a WordPress site.
 //
+// No password comes for a member with the role "blocked" (bb_usermeta), who
+// couldn't do or read anything, or with "---" in the hash: that is how bbPress
+// broke the password of somebody it blocked. "Inactive" members and those with user_status 1 (never
+// signed in yet) could sign in, so they keep it:
+//   https://github.com/bbpress/bbPress/blob/1.2/bb-includes/functions.bb-capabilities.php
+//   https://github.com/bbpress/bbPress/blob/1.2/bb-includes/functions.bb-pluggable.php
+//
 // Source: https://github.com/bbpress/bbPress, tag 1.2: bb-includes/
 // functions.bb-topics.php, functions.bb-posts.php, functions.bb-template.php,
 // defaults.bb-filters.php and bb-admin/includes/defaults.bb-schema.php, read
 // 2026-12-31.
 import { AddonMarks, hideMarked } from "./addon-marks.js";
 import { convertBbpressText } from "./bbpress-markup.js";
-import { Batcher, DEFAULT_BATCH_SIZE, attachmentParts, guestId, HIDDEN_DETAIL, markupMissing, MemberBook, num, pickPrefix, siteBase, splitTable, str, TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer } from "./common.js";
+import { Batcher, DEFAULT_BATCH_SIZE, attachmentParts, guestId, HIDDEN_DETAIL, markupMissing, MemberBook, num, pickPrefix, shutOut, siteBase, splitTable, str, TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer } from "./common.js";
 import { Encoding } from "./double-encoding.js";
 import { flarumTime as utcTime } from "./flarum-markup.js";
 import { CustomCodes } from "./hidden-text.js";
@@ -52,7 +59,16 @@ const ADDONS = { topic: ["topic_id"], post: ["post_id"], known: new Set([...PASS
 /** Who may read what stands in these (bb-admin/includes/defaults.bb-schema.php). */
 const COLUMNS = { filled: { topics: ["topic_id", "forum_id", "topic_status"], meta: ["object_type"] } };
 const POST_COLUMNS = { filled: { posts: ["post_id", "topic_id", "post_status"] } };
+/** What blocking somebody put behind their password's hash. */
+const BROKEN = "---";
 const NEWS_NAME = /announce|news|updates/i;
+
+/** a:1:{s:11:"bbp_blocked";b:1;} */
+export function hasRole(capabilities, role) {
+  if (!str(capabilities).includes(role)) return false;
+  const roles = unserialize(str(capabilities));
+  return roles instanceof Map && Boolean(roles.get(role));
+}
 
 export const isBbpress1 = (tables) => [...tables].some(([name, columns]) => name.endsWith("topics") && ["topic_id", "topic_open", "topic_status", "topic_poster"].every((column) => columns.includes(column)));
 
@@ -77,6 +93,8 @@ async function firstPass(reopen, options) {
   const tables = new Set();
   const buckets = new Map();
   const users = new Map();
+  // "bb_capabilities:12": who was blocked, on which forum.
+  const blocked = new Set();
   const seen = new SeenColumns();
   const marks = new AddonMarks(ADDONS);
   const want = (t) => splitTable(t, PASS1) !== null || t.endsWith("posts") || marks.wants(t);
@@ -94,6 +112,8 @@ async function firstPass(reopen, options) {
     const where = splitTable(table, PASS1);
     if (where?.suffix === "users") {
       if (row.user_login !== undefined) users.set(where.prefix, [...(users.get(where.prefix) ?? []), row]);
+    } else if (where?.suffix === "usermeta") {
+      if (hasRole(row.meta_value, "blocked")) blocked.add(`${str(row.meta_key)}:${str(row.user_id)}`);
     } else if (where) collect(at(where.prefix), where.suffix, row);
     else if (table.endsWith("posts") && row.post_position !== undefined && num(row.post_position) === 1) {
       at(table.slice(0, -"posts".length)).starts.set(str(row.topic_id), str(row.post_id));
@@ -105,7 +125,7 @@ async function firstPass(reopen, options) {
   const data = at(prefix);
   for (const topic of data.topics.values()) topic.firstPostId = data.starts.get(topic.id) ?? "";
   hideMarked(data.topics, marks.marked("topic", prefix));
-  return { ...data, prefix, users: users.get(prefix) ?? users.get("wp_") ?? [...users.values()][0] ?? [], marked: marks.marked("post", prefix) };
+  return { ...data, prefix, blocked, users: users.get(prefix) ?? users.get("wp_") ?? [...users.values()][0] ?? [], marked: marks.marked("post", prefix) };
 }
 
 /** Names look like "core#hello.php" or "user#my-plugin/my-plugin.php". */
@@ -136,7 +156,11 @@ export async function* readBbpress1(reopen, options = {}) {
   // 30 unless it says otherwise, 2026-12-31: https://github.com/bbpress/bbPress/blob/1.1/bb-includes/functions.bb-meta.php
   out.perPage(data.options.get("page_topics") ?? 30);
   const members = new MemberBook();
-  for (const row of data.users) members.add(memberOf(row, data.encoding));
+  for (const row of data.users) {
+    const member = memberOf(row, data.encoding);
+    const isOut = data.blocked.has(`${data.prefix}capabilities:${member.sourceId}`) || str(row.user_pass).includes(BROKEN);
+    members.add(isOut ? shutOut(member) : member);
+  }
   const base = siteBase(options.oldSiteUrl) ?? siteBase(data.options.get("uri"));
   const ctx = { data, members, out, places: new Map(), orderer: new TopicOrderer(), slugs: data.options.get("mod_rewrite") === "slugs", text: { base, codes: new CustomCodes() } };
   for (const id of data.forums.keys()) placeOf(id, ctx);

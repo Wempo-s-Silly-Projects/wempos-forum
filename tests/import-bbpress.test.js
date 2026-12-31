@@ -33,6 +33,7 @@ import { wordpressPasswordHash } from "../public/js/import-readers/old-passwords
 import { convertVanillaText } from "../public/js/import-readers/vanilla-markup.js";
 import { assertSound, collect, dump, missingPosts, post, streamed, without } from "./helpers/import-dumps.js";
 import { call, makeEnv, seedPost, seedUser } from "./helpers/import.js";
+import { canSignIn } from "./helpers/old-forum.js";
 
 const BASE = "https://old.example";
 const read = (tables, options = {}) => collect(readBbpress, dump(tables), options);
@@ -331,4 +332,37 @@ test("bbPress: what old addresses need: board paths, member addresses, page leng
   assert.equal(plain.places[0].slugs, undefined);
   const old = await read({ ...V1, bb_meta: [...V1.bb_meta, { object_type: "bb_option", object_id: 0, meta_key: "page_topics", meta_value: "12" }] });
   assert.deepEqual([old.members.find((m) => m.sourceId === "1").handle, old.batches.find((b) => b.perPage)?.perPage, old.places[0].slugs], ["ada", 12, ["forum/kitchen"]]);
+});
+
+const HASH = "$P$Bfaketest.fake.test.fake.test.f";
+const roles = (user_id, key, ...names) => ({ user_id, meta_key: key, meta_value: `a:${names.length}:{${names.map((name) => `s:${name.length}:"${name}";b:1;`).join("")}}` });
+
+test("bbPress: blocked members and spammers don't sign in with their old password", async () => {
+  const people = [["ann"], ["blocked"], ["blocked elsewhere"], ["spammer", { spam: 1 }], ["deleted", { deleted: 1 }], ["status spam", { user_status: 1 }], ["waiting", { user_status: 2 }]]
+    .map(([name, more], i) => user(50 + i, name, { user_pass: HASH, user_status: 0, spam: 0, deleted: 0, ...more }));
+  const usermeta = [roles(50, "wp_capabilities", "subscriber", "bbp_participant"), roles(51, "wp_capabilities", "subscriber", "bbp_blocked"), roles(52, "wp_2_capabilities", "bbp_blocked")];
+  const tables = (plugins, more = {}) => forum({
+    wp_options: OPTIONS.map((o) => (o.option_name === "active_plugins" ? option("active_plugins", php(plugins)) : o)),
+    wp_posts: [...POSTS, ...people.map((p) => wp(p.ID + 100, "reply", 20, { post_author: p.ID }))], wp_users: people, wp_usermeta: usermeta, ...more,
+  });
+  const r = await read(tables(PLUGINS));
+  assert.deepEqual(canSignIn(r), ["ann", "blocked elsewhere", "status spam", "waiting"], "WordPress alone never looks at user_status");
+  assert.ok(people.every((p) => post(r, String(p.ID + 100)) && r.members.some((m) => m.displayName === p.display_name)));
+  for (const plugin of ["buddypress/bp-loader.php", "buddyboss-platform/bp-loader.php"]) assert.deepEqual(canSignIn(await read(tables([...PLUGINS, plugin]))), ["ann", "blocked elsewhere"]);
+  const bare = await read(tables(PLUGINS, { wp_usermeta: [], wp_users: people.map(({ ID, user_login, user_pass, user_nicename, display_name }) => ({ ID, user_login, user_pass, user_nicename, display_name })) }));
+  assert.equal(canSignIn(bare).length, people.length, "nothing about bans, nobody banned");
+});
+
+test("bbPress 1.x: blocked members don't sign in with their old password", async () => {
+  const people = ["ann", "blocked", "inactive", "broken password"].map((name, i) => user(50 + i, name, { user_pass: i === 3 ? `${HASH}---` : HASH, user_status: 1 }));
+  const [reply] = V1.bb_posts.filter((p) => p.post_position !== 1);
+  const tables = {
+    ...V1, bb_posts: [...V1.bb_posts, ...people.map((p) => ({ ...reply, post_id: 500 + p.ID, poster_id: p.ID, post_status: 0, post_text: "hi", topic_id: 7 }))], bb_users: people,
+    bb_usermeta: [roles(50, "bb_capabilities", "member"), roles(51, "bb_capabilities", "blocked"), roles(52, "bb_capabilities", "inactive")],
+  };
+  const r = await read(tables);
+  assert.deepEqual(canSignIn(r), ["ann", "inactive"]);
+  assert.ok(people.every((p) => post(r, String(500 + p.ID)) && r.members.some((m) => m.displayName === p.display_name)));
+  const { bb_usermeta, ...rest } = tables;
+  assert.deepEqual([canSignIn(await read(rest)), bb_usermeta.length], [["ann", "blocked", "inactive"], 3], "no such table, nobody blocked");
 });
