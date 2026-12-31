@@ -99,12 +99,15 @@ function waitingRoom({ path, name, words, about }) {
     const decide = (entry, decision) => async ({ currentTarget }) => {
       status.textContent = "";
       try {
-        await whileBusy(currentTarget, () => api(`${path}/${entry.id}/${decision}`, { method: "POST" }));
+        await whileBusy(currentTarget, () => api(`${path}/${entry.id}/${decision}`, {
+          method: "POST", ...(decision === "approve" && entry.version ? { body: { version: entry.version } } : {}) }));
         paint(await api(path));
         status.textContent = t(`${words}.${decision === "approve" ? "approved" : "rejected"}`, { username: entry.username });
         pending.focus({ preventScroll: true });
       } catch (error) {
         status.textContent = errorText(error, `${words}.failed`);
+        // The text changed after it was read: show what's there now.
+        if (error?.status === 409) await api(path).then(paint, () => undefined);
       }
     };
     const row = (entry, isRejected) => el("li", { class: `${name}-row` }, el("strong", { text: entry.username }), about(entry, isRejected),

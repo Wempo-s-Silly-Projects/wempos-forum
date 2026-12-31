@@ -627,11 +627,12 @@ RECIPES["POST /api/auth/owner-recovery | with things left open"].forAll = true;
 // ---- longer ones, hoisted so the table above can use them ------------------------
 
 function heldPost() {
-  return plain(REASON, () => {
+  return plain(({ version }) => ({ ...REASON, version }), async () => {
     run("UPDATE instance_modules SET enabled = 1 WHERE id = 'approve-post-count'");
     const id = post(OTHER, { visibility: "hidden" });
     add("post_approvals", { post_id: id, status: "pending", created_at: now() });
-    return { id };
+    const { body } = get("SELECT body FROM posts WHERE id = ?", id);
+    return { id, version: (await sha256Hex(body)).slice(0, 32) };
   });
 }
 
