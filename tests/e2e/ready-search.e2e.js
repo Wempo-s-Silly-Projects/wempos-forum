@@ -36,7 +36,9 @@ import { BASE_URL, PASSWORD, closeBrowser, openBrowser, signUp, visitor } from "
 const PEOPLE = { userAgent: BROWSER_NAME, locale: "en-US" };
 const SETUP_SECRET = "made-up-for-this-check-only-0123456789";
 const PEBBLES = 45; // three pages of results
-const PATIENCE_MS = 60_000;
+// The publisher rests 35 s after setup switches modules off, and then the last
+// pages wait 30 s for company (api/ready/publisher.js). So a minute isn't enough.
+const PATIENCE_MS = 120_000;
 // The browser asks for these by itself.
 const NOT_THE_PAGES = /^GET \/(?:manifest\.webmanifest|sw\.js|cdn-copy\/)/;
 const BUSY = "search isn't working right now";
@@ -60,7 +62,7 @@ async function until(what, isTrue) {
     if (await isTrue()) return;
     await new Promise((done) => { setTimeout(done, 100); });
   }
-  assert.fail(`waited a minute for ${what}`);
+  assert.fail(`waited two minutes for ${what}`);
 }
 
 /** Search files that say something else than now, once the publisher has nothing left to do. */

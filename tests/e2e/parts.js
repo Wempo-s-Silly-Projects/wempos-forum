@@ -39,7 +39,7 @@ const SECONDS = {
   "admin-cases.e2e.js": 88,
   "extras-admin-post-tools.e2e.js": 87,
   "ready-pages.e2e.js": 85,
-  "ready-search.e2e.js": 75,
+  "ready-search.e2e.js": 110,
   "deep-page1-thread.e2e.js": 73,
   "owner-settings.e2e.js": 70,
   "read.e2e.js": 69,
