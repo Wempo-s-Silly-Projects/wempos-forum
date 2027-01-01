@@ -35,12 +35,16 @@
   // Only a deploy has a commit in its name; a local copy runs without a worker.
   const build = document.querySelector('meta[name="app-build"]')?.content ?? "";
   const isDeploy = build.includes("@");
+  // A guest on a ready page asks the Worker nothing (js/core/ready.js), and
+  // both sw.js and the question which build is live go there.
+  const ready = document.documentElement?.dataset.ready;
+  const isGuest = ready === "guest";
 
   const holdsBuild = (worker) => new Promise((done) => {
     const { port1: mine, port2: theirs } = new MessageChannel();
     mine.onmessage = ({ data }) => done(data === true);
     setTimeout(() => done(false), ANSWER_MS);
-    worker.postMessage({ type: "build-ready", build }, [theirs]);
+    worker.postMessage({ type: "build-ready", build, isReady: Boolean(ready) }, [theirs]);
   });
 
   const isActive = (worker) => new Promise((done) => {
@@ -53,6 +57,7 @@
   });
 
   async function prepare({ serviceWorker }) {
+    if (isGuest && !serviceWorker.controller) return false;
     if (serviceWorker.controller && await holdsBuild(serviceWorker.controller)) return true;
     const address = `/sw.js?build=${encodeURIComponent(build)}`;
     const { installing, waiting, active } = await serviceWorker.register(address, { scope: "/" });
@@ -125,7 +130,7 @@
   if (isDeploy && navigator.serviceWorker && globalThis.MessageChannel) {
     setTimeout(start, PREPARE_MS);
     prepare(navigator).catch(() => false).then(async (isHeld) => {
-      if (isHeld || isStarted || !await restartIfOld()) start();
+      if (isHeld || isStarted || isGuest || !await restartIfOld()) start();
     });
   } else start();
 }

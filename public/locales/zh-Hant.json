@@ -1769,6 +1769,7 @@
   "postApprovals.noneRejected": "沒有被拒絕的。",
   "postApprovals.notification": "管理員核准了你的貼文，現在已經發出來囉！",
   "flagHide.notification": "有幾位成員檢舉了你的貼文，所以在管理員看一眼之前它先隱藏起來了。",
+  "wemposclaudeHide.notification": "機器人 WemposClaude 把你的貼文先隱藏了，等管理員看一眼。它也可能弄錯。",
   "userSummary.title": "摘要",
   "userSummary.posts": "貼文",
   "userSummary.replies": "回覆",
@@ -1976,7 +1977,9 @@
   "modules.label.clefSorter": "clef-flash 初步分類",
   "modules.desc.clefSorter": "讓 clef-flash 悄悄分類新貼文和訊息，找出可能的垃圾訊息或濫用行為，再把把握大的結果送進 AutoMod 佇列。它絕不會自行採取行動 :3",
   "modules.label.lookout": "Lookout（全天候貼文巡讀員）",
-  "modules.desc.lookout": "不分日夜，都會在一兩分鐘內讀完每則新的公開貼文和回覆，把可能的垃圾訊息、辱罵、威脅或外洩的個人資訊送進 AutoMod 佇列。它從不隱藏或封鎖任何東西：永遠由管理員決定。",
+  "modules.desc.lookout": "reads every new public post and reply within a minute or two, day and night, and sends possible spam, abuse, threats or leaked personal info to the automod queue. on its own it never hides or bans anything: admins always decide :3",
+  "modules.label.wemposclaudeAutomod": "WemposClaude as the automod",
+  "modules.desc.wemposclaudeAutomod": "lookout reads as WemposClaude, and what it's very sure about (spam, abuse, threats, leaked personal info) gets hidden until an admin decides. it never bans or deletes, and sometimes it's wrong, so somebody has to look. needs lookout on :3",
   "modules.label.translate": "自動翻譯貼文",
   "modules.desc.translate": "其他語言的貼文會以你的語言顯示，並附上查看原文的按鈕。文字會傳送到 Cloudflare Workers AI。",
   "modules.desc.checklist": "貼文裡的 [ ] / [x] 會變成核取方塊。",
@@ -2780,5 +2783,7 @@
   "appSignIn.withDesk": "管理員工具",
   "modules.label.appSignIn": "登入應用程式",
   "modules.desc.appSignIn": "論壇自己的應用程式（命令列、桌面、手機、管理）透過網站登入，所以永遠看不到密碼。關掉後，所有應用程式都會登出，直到重新開啟。",
-  "appSignIn.addressCareful": "如果下一個頁面打不開，不要把它的網址傳給任何人。那個網址可能會讓對方進入你的帳號。"
+  "appSignIn.addressCareful": "如果下一個頁面打不開，不要把它的網址傳給任何人。那個網址可能會讓對方進入你的帳號。",
+  "search.busy": "搜尋現在不能用。過幾分鐘再試試吧 :3",
+  "ready.busy": "論壇現在特別忙，所以登入先休息一下。這是本頁的公開版本，你的帳號沒事 :3"
 }

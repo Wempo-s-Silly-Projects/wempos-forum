@@ -37,7 +37,9 @@ export const WEMPOSCLAUDE = Object.freeze({
   /** The bot's module and its rate limit. */
   key: "wemposclaude",
   username: "WemposClaude",
-  answersPerDay: 300,
+  // An answer costs about 6 neurons, 20 at the very most, so all of them
+  // together stay near half of the day's budget (quota.js).
+  answersPerDay: 150,
   answersPerMember: 10,
 });
 

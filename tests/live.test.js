@@ -380,5 +380,5 @@ test("beta has the live connection; the live site polls and needs no new Durable
   };
   // "" is the live site. Only a class its Worker already has can be tested before everybody gets it.
   assert.deepEqual(settings(""), [["ANUBIS"], ["v1"]]);
-  assert.deepEqual(settings("beta"), [["ANUBIS", "LIVE_HUB"], ["v1", "v2"]]);
+  assert.deepEqual(settings("beta"), [["ANUBIS", "LIVE_HUB", "READY"], ["v1", "v2", "v3"]]);
 });

@@ -1769,6 +1769,7 @@
   "postApprovals.noneRejected": "intet er blevet afvist.",
   "postApprovals.notification": "en admin godkendte dit opslag. det er oppe nu!",
   "flagHide.notification": "et par medlemmer har anmeldt dit opslag, så det er skjult, indtil en admin kigger på det.",
+  "wemposclaudeHide.notification": "WemposClaude, en bot, har skjult dit opslag, indtil en admin kigger på det. den kan tage fejl.",
   "userSummary.title": "oversigt",
   "userSummary.posts": "opslag",
   "userSummary.replies": "svar",
@@ -1976,7 +1977,9 @@
   "modules.label.clefSorter": "clef-flash-forsortering",
   "modules.desc.clefSorter": "Clef-flash sorterer stille nye opslag og beskeder for mulig spam eller misbrug og sender de sikre fund til AutoMod-køen. Den gør aldrig noget selv.",
   "modules.label.lookout": "Lookout (læser opslag døgnet rundt)",
-  "modules.desc.lookout": "Læser hvert nyt offentligt opslag og svar inden for et minut eller to, dag og nat, og sender mulig spam, misbrug, trusler eller lækkede personoplysninger til AutoMod-køen. Den skjuler eller udelukker aldrig noget: det er altid admins, der bestemmer.",
+  "modules.desc.lookout": "reads every new public post and reply within a minute or two, day and night, and sends possible spam, abuse, threats or leaked personal info to the automod queue. on its own it never hides or bans anything: admins always decide :3",
+  "modules.label.wemposclaudeAutomod": "WemposClaude as the automod",
+  "modules.desc.wemposclaudeAutomod": "lookout reads as WemposClaude, and what it's very sure about (spam, abuse, threats, leaked personal info) gets hidden until an admin decides. it never bans or deletes, and sometimes it's wrong, so somebody has to look. needs lookout on :3",
   "modules.label.translate": "Oversæt opslag automatisk",
   "modules.desc.translate": "Opslag på et andet sprog vises på dit, med en knap til originalen. Opslagets tekst sendes til Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] i et opslag bliver til afkrydsningsfelter.",
@@ -2780,5 +2783,7 @@
   "appSignIn.withDesk": "Adminværktøjer",
   "modules.label.appSignIn": "Login i appsene",
   "modules.desc.appSignIn": "Forummets egne apps (kommandolinje, computer, telefon, admin) logger ind via hjemmesiden, så de aldrig ser en adgangskode. Slår du det fra, er alle apps logget ud, indtil det er slået til igen.",
-  "appSignIn.addressCareful": "Hvis siden efter denne ikke vil åbne, så send ikke dens adresse til nogen. Den kan lukke dem ind på din konto."
+  "appSignIn.addressCareful": "Hvis siden efter denne ikke vil åbne, så send ikke dens adresse til nogen. Den kan lukke dem ind på din konto.",
+  "search.busy": "søgningen virker ikke lige nu. prøv igen om et par minutter :3",
+  "ready.busy": "der er vildt travlt på forummet lige nu, så login holder en pause. her er den offentlige version af siden imens, og din konto har det fint :3"
 }

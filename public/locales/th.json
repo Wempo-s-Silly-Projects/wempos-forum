@@ -1769,6 +1769,7 @@
   "postApprovals.noneRejected": "ยังไม่มีอะไรถูกปฏิเสธ",
   "postApprovals.notification": "แอดมินอนุมัติโพสต์ของคุณแล้ว ขึ้นแล้วนะ!",
   "flagHide.notification": "มีสมาชิกบางคนรายงานโพสต์ของคุณ เลยถูกซ่อนไว้จนกว่าแอดมินจะมาดู",
+  "wemposclaudeHide.notification": "WemposClaude ซึ่งเป็นบอต ซ่อนโพสต์ของคุณไว้จนกว่าแอดมินจะมาดู มันอาจผิดก็ได้",
   "userSummary.title": "สรุป",
   "userSummary.posts": "โพสต์",
   "userSummary.replies": "คำตอบ",
@@ -1976,7 +1977,9 @@
   "modules.label.clefSorter": "คัดกรองเบื้องต้นด้วย Clef-flash",
   "modules.desc.clefSorter": "ให้ Clef-flash คัดกรองโพสต์และข้อความใหม่แบบเงียบ ๆ เพื่อหาสิ่งที่อาจเป็นสแปมหรือการคุกคาม แล้วส่งรายการที่มั่นใจมากไปที่คิวของ AutoMod มันไม่ลงมือทำอะไรเองเลย :3",
   "modules.label.lookout": "Lookout (อ่านโพสต์ตลอดวันตลอดคืน)",
-  "modules.desc.lookout": "อ่านโพสต์และคำตอบสาธารณะใหม่ทุกรายการภายในหนึ่งถึงสองนาที ทั้งกลางวันและกลางคืน แล้วส่งสิ่งที่อาจเป็นสแปม การกลั่นแกล้ง การข่มขู่ หรือข้อมูลส่วนตัวที่หลุดออกมาไปที่คิวของ AutoMod มันไม่ซ่อนหรือแบนอะไรเลย แอดมินเป็นคนตัดสินใจเสมอ",
+  "modules.desc.lookout": "reads every new public post and reply within a minute or two, day and night, and sends possible spam, abuse, threats or leaked personal info to the automod queue. on its own it never hides or bans anything: admins always decide :3",
+  "modules.label.wemposclaudeAutomod": "WemposClaude as the automod",
+  "modules.desc.wemposclaudeAutomod": "lookout reads as WemposClaude, and what it's very sure about (spam, abuse, threats, leaked personal info) gets hidden until an admin decides. it never bans or deletes, and sometimes it's wrong, so somebody has to look. needs lookout on :3",
   "modules.label.translate": "แปลโพสต์อัตโนมัติ",
   "modules.desc.translate": "โพสต์ที่เป็นภาษาอื่นจะแสดงเป็นภาษาของคุณ พร้อมปุ่มดูต้นฉบับ ข้อความจะถูกส่งไปที่ Cloudflare Workers AI",
   "modules.desc.checklist": "[ ] / [x] ในโพสต์จะกลายเป็นช่องติ๊ก",
@@ -2780,5 +2783,7 @@
   "appSignIn.withDesk": "เครื่องมือแอดมิน",
   "modules.label.appSignIn": "การลงชื่อเข้าใช้แอป",
   "modules.desc.appSignIn": "แอปของฟอรัมเอง (บรรทัดคำสั่ง เดสก์ท็อป โทรศัพท์ แอดมิน) ลงชื่อเข้าใช้ผ่านเว็บไซต์ จึงไม่เคยเห็นรหัสผ่าน ถ้าปิด ทุกแอปจะออกจากระบบจนกว่าจะเปิดอีกครั้ง",
-  "appSignIn.addressCareful": "ถ้าหน้าถัดจากนี้เปิดไม่ได้ อย่าส่งที่อยู่ของหน้านั้นให้ใคร เพราะอาจทำให้เขาเข้าบัญชีของคุณได้"
+  "appSignIn.addressCareful": "ถ้าหน้าถัดจากนี้เปิดไม่ได้ อย่าส่งที่อยู่ของหน้านั้นให้ใคร เพราะอาจทำให้เขาเข้าบัญชีของคุณได้",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "the forum is super busy right now, so signing in is taking a break. here's the public version of this page meanwhile, and your account is fine :3"
 }

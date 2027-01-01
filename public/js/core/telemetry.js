@@ -22,6 +22,7 @@
 // Neither carries an address, a name or a cookie, and nothing is sent when
 // the browser asks not to be tracked. The server only keeps daily totals.
 import { pageAt } from "../shared/routes.js";
+import { isQuiet } from "./ready.js";
 import { moduleOn, servedBuild } from "./site.js";
 import { state } from "./state.js";
 import { vendorScript } from "./vendor.js";
@@ -34,6 +35,7 @@ const CUT = 50;
 const mayReport = () => navigator.globalPrivacyControl !== true && navigator.doNotTrack !== "1";
 
 function send(path, body, beaconBody = body) {
+  if (isQuiet()) return;
   try {
     if (navigator.sendBeacon?.(path, beaconBody)) return;
   } catch {

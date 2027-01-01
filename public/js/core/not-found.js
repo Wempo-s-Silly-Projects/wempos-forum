@@ -20,6 +20,7 @@
 
 import { el, heading } from "./dom.js";
 import { t } from "./i18n.js";
+import { pageModuleOn } from "./site.js";
 
 // Say nothing about what somebody was looking for.
 const NOISE = ["c", "posts", "users", "admin", "index", "html", "htm", "php"];
@@ -46,6 +47,6 @@ export function renderNotFoundPage({ main }) {
     el("p", { class: "muted", text: t("app.notFoundBody") }),
     el("p", { class: "not-found-links" },
       el("a", { icon: "home", href: "/", text: t("app.notFoundHome") }),
-      query && el("a", { icon: "magnifier", href: `/?q=${encodeURIComponent(query)}`, text: t("app.notFoundSearch", { query }) })),
+      query && el("a", { icon: "magnifier", href: `${pageModuleOn("search") ? "/search" : "/"}?q=${encodeURIComponent(query)}`, text: t("app.notFoundSearch", { query }) })),
   );
 }

@@ -33,6 +33,7 @@ import { followLive } from "./live.js";
 import { SIGN_IN_PATH, drawNav, setUnread } from "./nav.js";
 import { renderNotFoundPage } from "./not-found.js";
 import { createProgressBar, polish } from "./polish.js";
+import { fallBack, hasReady, isOutdated, isStandIn, noteWho, openReady, setAside, standsInForMember } from "./ready.js";
 import { guestMustSignIn, isServerPath, otherHostUrl, pageModuleOn } from "./site.js";
 import { markSessionKnown, state } from "./state.js";
 import { paintTitle } from "./tabs.js";
@@ -85,9 +86,26 @@ async function setupStatus() {
   return status;
 }
 
+async function readSession(signal) {
+  const isReal = !hasReady("/api/session");
+  let session;
+  try {
+    session = await api("/api/session");
+  } catch (error) {
+    if (signal.aborted || !await fallBack(signal)) throw error;
+    return api("/api/session");
+  }
+  if (!isReal) return session;
+  noteWho(Boolean(session?.user));
+  // Now that it's a guest for sure, a ready page will do.
+  if (!session?.user) await openReady(signal);
+  return session;
+}
+
 /** Who's looking and whether this page is still the newest build, or null when it isn't worth going on. */
 async function whoIsThere(signal) {
-  const [session, setup, old] = await Promise.all([api("/api/session"), setupStatus(), reloadIfOld()]);
+  if (!await openReady(signal)) return null;
+  const [session, setup, old] = await Promise.all([readSession(signal), setupStatus(), reloadIfOld()]);
   if (signal.aborted || old) return null;
   setCsrfToken(session?.csrfToken);
   const invitedBy = session?.user ? await claimInvite() : null;
@@ -95,6 +113,8 @@ async function whoIsThere(signal) {
   state.user = session?.user ? { ...session.user, ...(invitedBy ? { invitedBy } : {}) } : null;
   markSessionKnown();
   drawNav();
+  // Nobody signed out: what this browser keeps for its member stays.
+  if (isStandIn()) return { session, setup };
   setUnread(state.user ? Number(session.unreadNotifications) : 0);
   registry.tell("onSession", state.user);
   return { session, setup };
@@ -119,11 +139,17 @@ async function draw(route, signal) {
   try {
     await render(page);
   } catch (error) {
+    if (error?.code === "not_ready" && !signal.aborted) {
+      setAside();
+      await draw(route, signal);
+      return;
+    }
     if (signal.aborted || error?.status !== 404 || !CAN_BE_GONE.includes(route.name)) throw error;
     root.replaceChildren();
     renderNotFoundPage(page);
   }
   if (signal.aborted) return;
+  if (standsInForMember()) root.prepend(el("p", { class: "global-notice", role: "status", text: t("ready.busy") }));
   polish(root);
   registry.tell("afterPage", root);
 }
@@ -260,5 +286,6 @@ export function startHandlers(areas, ownActions) {
 export function startPages() {
   started = true;
   addEventListener("popstate", onPopState);
+  addEventListener("pageshow", async ({ persisted }) => { if (persisted && await isOutdated()) await showAddress(); });
   return showAddress();
 }

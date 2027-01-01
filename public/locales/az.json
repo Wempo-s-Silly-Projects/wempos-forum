@@ -1769,6 +1769,7 @@
   "postApprovals.noneRejected": "heç nə rədd edilməyib.",
   "postApprovals.notification": "bir admin paylaşımını təsdiqlədi. indi dərc olunub!",
   "flagHide.notification": "bir neçə üzv paylaşımından şikayət etdi, ona görə bir admin baxana qədər gizlidir.",
+  "wemposclaudeHide.notification": "WemposClaude, a bot, hid your post until an admin takes a look. it can be wrong.",
   "userSummary.title": "xülasə",
   "userSummary.posts": "paylaşımlar",
   "userSummary.replies": "cavablar",
@@ -1976,7 +1977,9 @@
   "modules.label.clefSorter": "Clef-flash ilkin çeşidləmə",
   "modules.desc.clefSorter": "Clef-flash yeni paylaşımları və mesajları spam və ya təhqir ehtimalına görə səssizcə çeşidləyir, sonra çox əmin olduğu nəticələri AutoMod növbəsinə göndərir. Heç vaxt özbaşına tədbir görmür :3",
   "modules.label.lookout": "Lookout (gecə-gündüz yazı oxuyan)",
-  "modules.desc.lookout": "Hər yeni açıq yazını və cavabı gecə-gündüz bir-iki dəqiqə ərzində oxuyur, ehtimal olunan spam, təhqir, hədə və ya sızdırılmış şəxsi məlumatları AutoMod növbəsinə göndərir. Heç vaxt heç nəyi gizlətmir və heç kimi bloklamır: qərarı həmişə adminlər verir.",
+  "modules.desc.lookout": "reads every new public post and reply within a minute or two, day and night, and sends possible spam, abuse, threats or leaked personal info to the automod queue. on its own it never hides or bans anything: admins always decide :3",
+  "modules.label.wemposclaudeAutomod": "WemposClaude as the automod",
+  "modules.desc.wemposclaudeAutomod": "lookout reads as WemposClaude, and what it's very sure about (spam, abuse, threats, leaked personal info) gets hidden until an admin decides. it never bans or deletes, and sometimes it's wrong, so somebody has to look. needs lookout on :3",
   "modules.label.translate": "Paylaşımları avtomatik tərcümə et",
   "modules.desc.translate": "Başqa dildə olan paylaşımlar sənin dilində görünür, orijinal üçün düymə var. Paylaşımın mətni Cloudflare Workers AI-yə göndərilir.",
   "modules.desc.checklist": "[ ] / [x] paylaşımda qeyd qutularına çevrilir.",
@@ -2780,5 +2783,7 @@
   "appSignIn.withDesk": "Admin alətləri",
   "modules.label.appSignIn": "Tətbiqlərə giriş",
   "modules.desc.appSignIn": "Forumun öz tətbiqləri (əmr sətri, masaüstü, telefon, admin) sayt vasitəsilə daxil olur, ona görə parolu heç vaxt görmür. Bunu söndürsən, yenidən açılana qədər bütün tətbiqlər çıxmış olur.",
-  "appSignIn.addressCareful": "Bundan sonrakı səhifə açılmasa, ünvanını heç kimə göndərmə. O, başqasını hesabına buraxa bilər."
+  "appSignIn.addressCareful": "Bundan sonrakı səhifə açılmasa, ünvanını heç kimə göndərmə. O, başqasını hesabına buraxa bilər.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "the forum is super busy right now, so signing in is taking a break. here's the public version of this page meanwhile, and your account is fine :3"
 }

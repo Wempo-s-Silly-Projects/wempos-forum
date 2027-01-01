@@ -30,6 +30,18 @@ The roster figure is with 500 different members online all day. It's read about 
 
 Measured on 2026-12-27 with `scripts/live-soak.js` (local Workers engine, real D1 meter): 500 members connected in 3 s and none dropped. With 249 of them reading one post, each reply had reached every one of them by the time its author heard it was saved. A heartbeat read 4 rows and a new reply 12. In a real browser, on the TypeScript version, the reply was on the other screen 98 to 209 ms after it was saved. Those are local times; the internet adds its own.
 
+## Ready-made pages
+
+With [ready-made pages](ready-pages.md) on, a guest's page asks the Worker nothing, so the guest rows on this page are 0. What it costs instead, per day:
+
+| What | Free limit | Cost |
+|---|---|---|
+| Durable Object requests | 100,000 | 1,440 for the look every minute, 1 per write, 1 per page or picture made (a new reply is about 10 pages) |
+| Durable Object rows written | 100,000 | about 20 per publish, at most one publish every 30 s for new posts. Everything from nothing with 12,000 threads: 43,600 |
+| D1 rows read | 5,000,000 | what the forum reads for one guest, once per page made instead of once per visit |
+
+Everything is made again after a release. With 12,000 threads that's about 14,500 pages, so don't release a big forum many times a day.
+
 ## Every repeating request
 
 | Timer | Where | Interval | Who | Paused when hidden? | Visible tab, req/h | Hidden tab, req/h |

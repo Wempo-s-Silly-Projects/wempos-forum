@@ -1797,6 +1797,7 @@
   "postApprovals.noneRejected": "nič nebolo zamietnuté.",
   "postApprovals.notification": "admin schválil tvoj príspevok. už je vonku!",
   "flagHide.notification": "pár členov nahlásilo tvoj príspevok, takže je skrytý, kým sa naň nepozrie admin.",
+  "wemposclaudeHide.notification": "WemposClaude, bot, skryl tvoj príspevok, kým sa naň nepozrie admin. môže sa mýliť.",
   "userSummary.title": "súhrn",
   "userSummary.posts": "príspevky",
   "userSummary.replies": "odpovede",
@@ -2004,7 +2005,9 @@
   "modules.label.clefSorter": "Predtriedenie cez Clef-flash",
   "modules.desc.clefSorter": "Clef-flash potichu triedi nové príspevky a správy kvôli možnému spamu alebo urážkam a isté prípady posiela do frontu AutoModu. Sám nikdy nič neurobí.",
   "modules.label.lookout": "Lookout (nepretržitý čitateľ príspevkov)",
-  "modules.desc.lookout": "Prečíta každý nový verejný príspevok a odpoveď do minúty či dvoch, vo dne aj v noci, a možný spam, urážky, vyhrážky alebo uniknuté osobné údaje posiela do frontu AutoModu. Nikdy nič neskrýva ani nikoho nebanuje: rozhodujú vždy admini.",
+  "modules.desc.lookout": "reads every new public post and reply within a minute or two, day and night, and sends possible spam, abuse, threats or leaked personal info to the automod queue. on its own it never hides or bans anything: admins always decide :3",
+  "modules.label.wemposclaudeAutomod": "WemposClaude as the automod",
+  "modules.desc.wemposclaudeAutomod": "lookout reads as WemposClaude, and what it's very sure about (spam, abuse, threats, leaked personal info) gets hidden until an admin decides. it never bans or deletes, and sometimes it's wrong, so somebody has to look. needs lookout on :3",
   "modules.label.translate": "Automaticky prekladať príspevky",
   "modules.desc.translate": "Príspevky v inom jazyku sa zobrazia v tvojom, s tlačidlom na originál. Text ide do Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] sa v príspevku zmenia na zaškrtávacie políčka.",
@@ -2808,5 +2811,7 @@
   "appSignIn.withDesk": "Admin nástroje",
   "modules.label.appSignIn": "Prihlásenie do aplikácií",
   "modules.desc.appSignIn": "Vlastné aplikácie fóra (príkazový riadok, počítač, telefón, admin) sa prihlasujú cez web, takže nikdy neuvidia heslo. Keď to vypneš, všetky aplikácie budú odhlásené, kým sa to znova nezapne.",
-  "appSignIn.addressCareful": "Ak sa ďalšia stránka neotvorí, nikomu neposielaj jej adresu. Mohla by ho pustiť do tvojho účtu."
+  "appSignIn.addressCareful": "Ak sa ďalšia stránka neotvorí, nikomu neposielaj jej adresu. Mohla by ho pustiť do tvojho účtu.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "na fóre je teraz strašne plno, takže prihlasovanie si dáva pauzu. tu je zatiaľ verejná verzia tejto stránky a tvoj účet je v poriadku :3"
 }

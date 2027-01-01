@@ -1769,6 +1769,7 @@
   "postApprovals.noneRejected": "janiw kunas jan iyaw satäkiti.",
   "postApprovals.notification": "mä adminax qillqatamar iyaw sataynawa. jichhax uñstxiwa!",
   "flagHide.notification": "a few members reported your post, so it's hidden until an admin takes a look.",
+  "wemposclaudeHide.notification": "WemposClaude, a bot, hid your post until an admin takes a look. it can be wrong.",
   "userSummary.title": "qhanañchäwi",
   "userSummary.posts": "postanaka",
   "userSummary.replies": "jaysäwinaka",
@@ -1976,7 +1977,9 @@
   "modules.label.clefSorter": "Clef-flash nayrïr t'aqanuqa",
   "modules.desc.clefSorter": "Clef-flash ukax machaq qillqatanaka, yatiyawinaka amukiw uñakipi spam jan ukax jan wali arunakatakisa, chiqpach jikxatatanakx AutoMod sariru apayi. Jupa pachpax janiw kunsa luriti.",
   "modules.label.lookout": "Lookout (uru aruma qillqata ullart'iri)",
-  "modules.desc.lookout": "Sapa machaq taqinitak qillqata ukat jaysawinak uru aruma, mä jan ukax pä minutot ullart'i, ukat spam, jan wali aruskipawi, axsarayañanaka jan ukax mistuyat sapa yatiyawinak utjaspa ukhax AutoMod sariru apayi. Janipuniw kunsa imantkiti ni jark'aqkiti: apnaqirinakaw sapa kuti amtapxi.",
+  "modules.desc.lookout": "reads every new public post and reply within a minute or two, day and night, and sends possible spam, abuse, threats or leaked personal info to the automod queue. on its own it never hides or bans anything: admins always decide :3",
+  "modules.label.wemposclaudeAutomod": "WemposClaude as the automod",
+  "modules.desc.wemposclaudeAutomod": "lookout reads as WemposClaude, and what it's very sure about (spam, abuse, threats, leaked personal info) gets hidden until an admin decides. it never bans or deletes, and sometimes it's wrong, so somebody has to look. needs lookout on :3",
   "modules.label.translate": "Qillqatanak jupa pachpa jaqukipaña",
   "modules.desc.translate": "Yaqha arut qillqatanakax jumana arumaw uñstani, nayra qillqata uñjañatakix mä botón utji. Qillqatax Cloudflare Workers AI ukar saraski.",
   "modules.desc.checklist": "[ ] / [x] qillqatan chimpuñ caja tukuyi.",
@@ -2780,5 +2783,7 @@
   "appSignIn.withDesk": "admin tools",
   "modules.label.appSignIn": "sign in to the apps",
   "modules.desc.appSignIn": "the forum's own apps (command line, desktop, phone, admin) sign in through the website, so they never see a password. switch it off and every app is signed out until it's back on.",
-  "appSignIn.addressCareful": "if the page after this one won't open, don't send its address to anybody. it can let them into your account."
+  "appSignIn.addressCareful": "if the page after this one won't open, don't send its address to anybody. it can let them into your account.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "the forum is super busy right now, so signing in is taking a break. here's the public version of this page meanwhile, and your account is fine :3"
 }

@@ -1796,6 +1796,7 @@
   "postApprovals.noneRejected": "nu s-a respins nimic.",
   "postApprovals.notification": "un admin ți-a aprobat postarea. e publicată acum!",
   "flagHide.notification": "câțiva membri ți-au raportat postarea, așa că e ascunsă până se uită un admin la ea.",
+  "wemposclaudeHide.notification": "WemposClaude, un bot, ți-a ascuns postarea până se uită un admin la ea. se poate înșela.",
   "userSummary.title": "rezumat",
   "userSummary.posts": "postări",
   "userSummary.replies": "răspunsuri",
@@ -2003,7 +2004,9 @@
   "modules.label.clefSorter": "Sortare inițială cu Clef-flash",
   "modules.desc.clefSorter": "Clef-flash sortează discret postările și mesajele noi pentru spam sau abuz posibil și trimite cazurile sigure în coada AutoMod. nu acționează niciodată singur :3",
   "modules.label.lookout": "Lookout (citește postările non-stop)",
-  "modules.desc.lookout": "Citește fiecare postare și răspuns public nou în unul-două minute, zi și noapte, și trimite posibilul spam, abuz, amenințările sau datele personale scăpate în coada AutoMod. Nu ascunde și nu banează niciodată nimic: decizia o iau mereu administratorii.",
+  "modules.desc.lookout": "reads every new public post and reply within a minute or two, day and night, and sends possible spam, abuse, threats or leaked personal info to the automod queue. on its own it never hides or bans anything: admins always decide :3",
+  "modules.label.wemposclaudeAutomod": "WemposClaude as the automod",
+  "modules.desc.wemposclaudeAutomod": "lookout reads as WemposClaude, and what it's very sure about (spam, abuse, threats, leaked personal info) gets hidden until an admin decides. it never bans or deletes, and sometimes it's wrong, so somebody has to look. needs lookout on :3",
   "modules.label.translate": "Tradu postările automat",
   "modules.desc.translate": "Postările în altă limbă apar în limba ta, cu un buton pentru original. Textul ajunge la Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] într-o postare devin casete de bifat.",
@@ -2807,5 +2810,7 @@
   "appSignIn.withDesk": "Unelte de admin",
   "modules.label.appSignIn": "Conectarea la aplicații",
   "modules.desc.appSignIn": "Aplicațiile proprii ale forumului (linie de comandă, calculator, telefon, admin) se conectează prin site, așa că nu văd niciodată o parolă. Dacă o oprești, toate aplicațiile rămân deconectate până e pornită din nou.",
-  "appSignIn.addressCareful": "Dacă pagina de după asta nu se deschide, nu trimite nimănui adresa ei. L-ar putea lăsa să intre în contul tău."
+  "appSignIn.addressCareful": "Dacă pagina de după asta nu se deschide, nu trimite nimănui adresa ei. L-ar putea lăsa să intre în contul tău.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "forumul e foarte aglomerat acum, așa că autentificarea ia o pauză. între timp, iată versiunea publică a acestei pagini, iar contul tău e în regulă :3"
 }

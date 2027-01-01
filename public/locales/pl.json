@@ -1825,6 +1825,7 @@
   "postApprovals.noneRejected": "nic nie zostało odrzucone.",
   "postApprovals.notification": "admin zatwierdził twój post. już jest widoczny!",
   "flagHide.notification": "kilku członków zgłosiło twój post, więc jest ukryty, dopóki admin na niego nie zerknie.",
+  "wemposclaudeHide.notification": "WemposClaude, bot, ukrył twój post, dopóki admin na niego nie zerknie. może się mylić.",
   "userSummary.title": "podsumowanie",
   "userSummary.posts": "posty",
   "userSummary.replies": "odpowiedzi",
@@ -2032,7 +2033,9 @@
   "modules.label.clefSorter": "Wstępne sortowanie przez Clef-flash",
   "modules.desc.clefSorter": "Clef-flash po cichu sortuje nowe posty i wiadomości pod kątem możliwego spamu lub nadużyć, a wyniki o wysokiej pewności wysyła do kolejki AutoModa. Nigdy nie działa sam :3",
   "modules.label.lookout": "Lookout (całodobowy czytacz postów)",
-  "modules.desc.lookout": "Czyta każdy nowy publiczny post i odpowiedź w ciągu minuty czy dwóch, w dzień i w nocy, i wysyła możliwy spam, nadużycia, groźby lub ujawnione dane osobowe do kolejki AutoModa. Nigdy niczego nie ukrywa ani nie banuje: decyzję zawsze podejmują administratorzy.",
+  "modules.desc.lookout": "reads every new public post and reply within a minute or two, day and night, and sends possible spam, abuse, threats or leaked personal info to the automod queue. on its own it never hides or bans anything: admins always decide :3",
+  "modules.label.wemposclaudeAutomod": "WemposClaude as the automod",
+  "modules.desc.wemposclaudeAutomod": "lookout reads as WemposClaude, and what it's very sure about (spam, abuse, threats, leaked personal info) gets hidden until an admin decides. it never bans or deletes, and sometimes it's wrong, so somebody has to look. needs lookout on :3",
   "modules.label.translate": "Automatycznie tłumacz posty",
   "modules.desc.translate": "Posty w innym języku pokazują się w twoim, z przyciskiem do oryginału. Tekst trafia do Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] w poście zamieniają się w pola wyboru.",
@@ -2836,5 +2839,7 @@
   "appSignIn.withDesk": "Narzędzia admina",
   "modules.label.appSignIn": "Logowanie do aplikacji",
   "modules.desc.appSignIn": "Własne aplikacje forum (wiersz poleceń, komputer, telefon, admin) logują się przez stronę, więc nigdy nie widzą hasła. Po wyłączeniu wszystkie aplikacje są wylogowane, dopóki tego znowu nie włączysz.",
-  "appSignIn.addressCareful": "Jeśli następna strona się nie otworzy, nie wysyłaj nikomu jej adresu. Może wpuścić kogoś na twoje konto."
+  "appSignIn.addressCareful": "Jeśli następna strona się nie otworzy, nie wysyłaj nikomu jej adresu. Może wpuścić kogoś na twoje konto.",
+  "search.busy": "wyszukiwanie teraz nie działa. spróbuj ponownie za kilka minut :3",
+  "ready.busy": "na forum jest teraz straszny tłok, więc logowanie robi sobie przerwę. tymczasem oto publiczna wersja tej strony, a z twoim kontem wszystko w porządku :3"
 }

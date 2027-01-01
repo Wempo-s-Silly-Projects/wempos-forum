@@ -1769,6 +1769,7 @@
   "postApprovals.noneRejected": "거절된 게 없어요.",
   "postApprovals.notification": "관리자가 글을 승인했어요. 이제 올라갔어요!",
   "flagHide.notification": "몇몇 멤버가 글을 신고해서, 관리자가 볼 때까지 숨겨져 있어요.",
+  "wemposclaudeHide.notification": "봇인 WemposClaude가 관리자가 볼 때까지 글을 숨겼어요. 봇이 틀릴 수도 있어요.",
   "userSummary.title": "요약",
   "userSummary.posts": "글",
   "userSummary.replies": "답글",
@@ -1976,7 +1977,9 @@
   "modules.label.clefSorter": "clef-flash 1차 분류",
   "modules.desc.clefSorter": "clef-flash가 새 글과 메시지를 조용히 분류해서 스팸이나 괴롭힘일 가능성이 높은 것만 AutoMod 대기열로 보내요. 스스로 조치하는 일은 절대 없어요 :3",
   "modules.label.lookout": "Lookout (24시간 글 지킴이)",
-  "modules.desc.lookout": "새로 올라온 공개 글과 답글을 밤낮없이 1~2분 안에 모두 읽고, 스팸이나 괴롭힘, 협박, 유출된 개인정보로 보이는 것을 AutoMod 대기열로 보내요. 무언가를 숨기거나 차단하는 일은 절대 없어요. 결정은 항상 관리자가 해요.",
+  "modules.desc.lookout": "reads every new public post and reply within a minute or two, day and night, and sends possible spam, abuse, threats or leaked personal info to the automod queue. on its own it never hides or bans anything: admins always decide :3",
+  "modules.label.wemposclaudeAutomod": "WemposClaude as the automod",
+  "modules.desc.wemposclaudeAutomod": "lookout reads as WemposClaude, and what it's very sure about (spam, abuse, threats, leaked personal info) gets hidden until an admin decides. it never bans or deletes, and sometimes it's wrong, so somebody has to look. needs lookout on :3",
   "modules.label.translate": "게시물 자동 번역",
   "modules.desc.translate": "다른 언어로 된 게시물이 내 언어로 표시되고, 원문을 보는 버튼이 함께 나와요. 텍스트는 Cloudflare Workers AI로 전송돼요.",
   "modules.desc.checklist": "게시물의 [ ] / [x]가 체크박스로 바뀌어요.",
@@ -2780,5 +2783,7 @@
   "appSignIn.withDesk": "관리자 도구",
   "modules.label.appSignIn": "앱에 로그인하기",
   "modules.desc.appSignIn": "포럼의 자체 앱(명령줄, 데스크톱, 휴대폰, 관리자)은 웹사이트를 통해 로그인해서 비밀번호를 절대 보지 않아요. 끄면 다시 켤 때까지 모든 앱이 로그아웃돼요.",
-  "appSignIn.addressCareful": "다음 페이지가 열리지 않아도 그 주소를 아무에게도 보내지 마세요. 그 주소로 다른 사람이 내 계정에 들어올 수 있어요."
+  "appSignIn.addressCareful": "다음 페이지가 열리지 않아도 그 주소를 아무에게도 보내지 마세요. 그 주소로 다른 사람이 내 계정에 들어올 수 있어요.",
+  "search.busy": "지금은 검색이 안 돼요. 몇 분 뒤에 다시 해 보세요 :3",
+  "ready.busy": "지금 포럼에 사람이 너무 많아서 로그인은 잠깐 쉬고 있어요. 그동안 이 페이지의 공개 버전을 보여 드릴게요. 계정은 멀쩡해요 :3"
 }

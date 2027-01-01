@@ -1769,6 +1769,7 @@
   "postApprovals.noneRejected": "nenio estis malakceptita.",
   "postApprovals.notification": "admino aprobis vian afiŝon. ĝi nun estas publika!",
   "flagHide.notification": "kelkaj membroj raportis vian afiŝon, do ĝi estas kaŝita ĝis administranto rigardos ĝin.",
+  "wemposclaudeHide.notification": "WemposClaude, roboto, kaŝis vian afiŝon ĝis administranto rigardos ĝin. ĝi povas erari.",
   "userSummary.title": "resumo",
   "userSummary.posts": "afiŝoj",
   "userSummary.replies": "respondoj",
@@ -1976,7 +1977,9 @@
   "modules.label.clefSorter": "Unua ordigo per Clef-flash",
   "modules.desc.clefSorter": "lasu clef-flash kviete ordigi novajn afiŝojn kaj mesaĝojn laŭ ebla spamo aŭ misuzo kaj poste sendi la tre certajn trovojn al la vico de AutoMod. ĝi neniam agas mem :3",
   "modules.label.lookout": "Lookout (ĉiuhora leganto de afiŝoj)",
-  "modules.desc.lookout": "Legas ĉiun novan publikan afiŝon kaj respondon ene de unu-du minutoj, tage kaj nokte, kaj sendas eblan spamon, misuzon, minacojn aŭ likitajn personajn informojn al la vico de AutoMod. Ĝi neniam kaŝas aŭ forbaras ion: ĉiam decidas la administrantoj.",
+  "modules.desc.lookout": "reads every new public post and reply within a minute or two, day and night, and sends possible spam, abuse, threats or leaked personal info to the automod queue. on its own it never hides or bans anything: admins always decide :3",
+  "modules.label.wemposclaudeAutomod": "WemposClaude as the automod",
+  "modules.desc.wemposclaudeAutomod": "lookout reads as WemposClaude, and what it's very sure about (spam, abuse, threats, leaked personal info) gets hidden until an admin decides. it never bans or deletes, and sometimes it's wrong, so somebody has to look. needs lookout on :3",
   "modules.label.translate": "Aŭtomate traduki afiŝojn",
   "modules.desc.translate": "Afiŝoj en alia lingvo aperas en via, kun butono por la originalo. La teksto iras al Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] en afiŝo fariĝas markobutonoj.",
@@ -2780,5 +2783,7 @@
   "appSignIn.withDesk": "Administraj iloj",
   "modules.label.appSignIn": "Ensaluto en la aplikaĵojn",
   "modules.desc.appSignIn": "La propraj aplikaĵoj de la forumo (komandlinio, komputilo, telefono, administrado) ensalutas per la retejo, do ili neniam vidas pasvorton. Malŝaltu ĝin, kaj ĉiu aplikaĵo estas elsalutigita, ĝis ĝi estos reŝaltita.",
-  "appSignIn.addressCareful": "Se la paĝo post ĉi tiu ne malfermiĝas, ne sendu ĝian adreson al iu ajn. Ĝi povas enlasi ilin en vian konton."
+  "appSignIn.addressCareful": "Se la paĝo post ĉi tiu ne malfermiĝas, ne sendu ĝian adreson al iu ajn. Ĝi povas enlasi ilin en vian konton.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "the forum is super busy right now, so signing in is taking a break. here's the public version of this page meanwhile, and your account is fine :3"
 }

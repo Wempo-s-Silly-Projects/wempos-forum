@@ -1769,6 +1769,7 @@
   "postApprovals.noneRejected": "walang tinanggihan.",
   "postApprovals.notification": "inaprubahan ng admin ang post mo. live na ito!",
   "flagHide.notification": "ilang miyembro ang nag-report ng post mo, kaya nakatago ito hanggang silipin ng admin.",
+  "wemposclaudeHide.notification": "itinago ng bot na si WemposClaude ang post mo hanggang silipin ng admin. puwede siyang magkamali.",
   "userSummary.title": "buod",
   "userSummary.posts": "mga post",
   "userSummary.replies": "mga sagot",
@@ -1976,7 +1977,9 @@
   "modules.label.clefSorter": "Unang pag-uuri gamit ang Clef-flash",
   "modules.desc.clefSorter": "hayaang tahimik na uriin ng clef-flash ang mga bagong post at mensahe para sa posibleng spam o pang-aabuso, tapos ipadala sa pila ng AutoMod ang mga resultang mataas ang kumpiyansa nito. hindi ito kailanman kumikilos nang mag-isa :3",
   "modules.label.lookout": "Lookout (tagabasa ng mga post buong araw at gabi)",
-  "modules.desc.lookout": "Binabasa ang bawat bagong pampublikong post at sagot sa loob ng isa o dalawang minuto, araw at gabi, at ipinapadala sa pila ng AutoMod ang posibleng spam, pang-aabuso, pagbabanta o kumalat na personal na impormasyon. Hindi ito kailanman nagtatago o nagba-ban: ang mga admin ang laging nagpapasya.",
+  "modules.desc.lookout": "reads every new public post and reply within a minute or two, day and night, and sends possible spam, abuse, threats or leaked personal info to the automod queue. on its own it never hides or bans anything: admins always decide :3",
+  "modules.label.wemposclaudeAutomod": "WemposClaude as the automod",
+  "modules.desc.wemposclaudeAutomod": "lookout reads as WemposClaude, and what it's very sure about (spam, abuse, threats, leaked personal info) gets hidden until an admin decides. it never bans or deletes, and sometimes it's wrong, so somebody has to look. needs lookout on :3",
   "modules.label.translate": "Awtomatikong isalin ang mga post",
   "modules.desc.translate": "Ang mga post sa ibang wika ay lalabas sa wika mo, may button para sa orihinal. Ipinapadala ang teksto sa Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] sa post ay nagiging checkbox.",
@@ -2780,5 +2783,7 @@
   "appSignIn.withDesk": "Mga admin tool",
   "modules.label.appSignIn": "Pag-sign in sa mga app",
   "modules.desc.appSignIn": "Ang sariling mga app ng forum (command line, desktop, telepono, admin) ay nagsa-sign in sa pamamagitan ng website, kaya hindi sila kailanman nakakakita ng password. I-off ito at naka-sign out ang lahat ng app hanggang i-on ulit.",
-  "appSignIn.addressCareful": "Kung ayaw bumukas ng susunod na pahina, huwag ipadala ang address nito kahit kanino. Puwede silang mapapasok nito sa account mo."
+  "appSignIn.addressCareful": "Kung ayaw bumukas ng susunod na pahina, huwag ipadala ang address nito kahit kanino. Puwede silang mapapasok nito sa account mo.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "the forum is super busy right now, so signing in is taking a break. here's the public version of this page meanwhile, and your account is fine :3"
 }

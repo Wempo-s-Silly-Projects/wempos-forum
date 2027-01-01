@@ -1769,6 +1769,7 @@
   "postApprovals.noneRejected": "foyi ma ban.",
   "postApprovals.notification": "admin sɔnna i ka sɛbɛn ma. a bɔra sisan!",
   "flagHide.notification": "tɔnden dɔw ye i ka sɛbɛn jalaki, o de kosɔn a dogolen don fo admin ka a filɛ.",
+  "wemposclaudeHide.notification": "WemposClaude, a bot, hid your post until an admin takes a look. it can be wrong.",
   "userSummary.title": "kuma surun",
   "userSummary.posts": "postiw",
   "userSummary.replies": "jaabiw",
@@ -1976,7 +1977,9 @@
   "modules.label.clefSorter": "clef-flash first-pass sorting",
   "modules.desc.clefSorter": "let clef-flash quietly sort new posts and messages for possible spam or abuse, then send high-confidence results to the automod queue. it never takes action on its own :3",
   "modules.label.lookout": "Lookout (sɛbɛn kalanna su ni tile)",
-  "modules.desc.lookout": "A bɛ jama sɛbɛn kura bɛɛ ni jaabiw kalan miniti kelen walima fila kɔnɔ, su ni tile, ka spam, nimisaya, bagabaga walima yɛrɛ kunnafoni bɔlenw ci AutoMod ka sira la. A tɛ foyi dogo abada, a tɛ mɔgɔ si bali: ɲɛmaaw de bɛ latigɛ tuma bɛɛ.",
+  "modules.desc.lookout": "reads every new public post and reply within a minute or two, day and night, and sends possible spam, abuse, threats or leaked personal info to the automod queue. on its own it never hides or bans anything: admins always decide :3",
+  "modules.label.wemposclaudeAutomod": "WemposClaude as the automod",
+  "modules.desc.wemposclaudeAutomod": "lookout reads as WemposClaude, and what it's very sure about (spam, abuse, threats, leaked personal info) gets hidden until an admin decides. it never bans or deletes, and sometimes it's wrong, so somebody has to look. needs lookout on :3",
   "modules.label.translate": "Sɛbɛnw bayɛlɛmani ka kɛ a yɛrɛ ma",
   "modules.desc.translate": "Sɛbɛn minnu bɛ kan wɛrɛ la, olu bɛ jira i ka kan na, butɔn bɛ yen ka fɔlɔ ta jira. Sɛbɛn bɛ taa Cloudflare Workers AI fɛ.",
   "modules.desc.checklist": "[ ] / [x] bɛ kɛ taamasiyɛn kɛsuw ye.",
@@ -2780,5 +2783,7 @@
   "appSignIn.withDesk": "admin tools",
   "modules.label.appSignIn": "sign in to the apps",
   "modules.desc.appSignIn": "the forum's own apps (command line, desktop, phone, admin) sign in through the website, so they never see a password. switch it off and every app is signed out until it's back on.",
-  "appSignIn.addressCareful": "if the page after this one won't open, don't send its address to anybody. it can let them into your account."
+  "appSignIn.addressCareful": "if the page after this one won't open, don't send its address to anybody. it can let them into your account.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "the forum is super busy right now, so signing in is taking a break. here's the public version of this page meanwhile, and your account is fine :3"
 }

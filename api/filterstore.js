@@ -94,8 +94,15 @@ function builtinEntry(word, spaceless) {
 // so miss "fuuuck" and "f u c k". As plain words they get the hardening.
 export const BUILTIN_EXTRA_WORDS = ["fuck", "bitch"];
 
+// The English list has a slur only as its stem, so the plural got through. The
+// full forms are made from the stem, so the word isn't written here. Not done
+// for every word: a plain "add an s" would mask "chores" and "shores".
+const fullForms = (list) => list.words.filter((word) => /^[a-z+]+gg\+$/.test(word))
+  .map((stem) => `/(?<!${WORD_CHAR})${stem}a+[hsz]*(?!${WORD_CHAR})/u`);
+
 export const BUILTIN_FILTER_WORDS = [...new Set([...BUILTIN_LISTS.flatMap((list) =>
-  (Array.isArray(list?.words) ? list.words : []).map((word) => builtinEntry(word, SPACELESS_LISTS.has(list.id)))).filter(Boolean), ...BUILTIN_EXTRA_WORDS])].join("\n");
+  (Array.isArray(list?.words) ? list.words : []).map((word) => builtinEntry(word, SPACELESS_LISTS.has(list.id)))).filter(Boolean),
+...fullForms(badWordsEn), ...BUILTIN_EXTRA_WORDS])].join("\n");
 useBuiltinEntries(BUILTIN_FILTER_WORDS);
 
 /** The owner's own list: the saved one, else the secret. */

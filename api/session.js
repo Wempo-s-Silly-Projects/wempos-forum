@@ -57,6 +57,7 @@ import { assertOldEnough, KID_CONSENT_MESSAGE, kidConsentEligible } from "./core
 import { kidAccountsActive } from "./core/kid-switch.js";
 import { hasToAnswer } from "./fediverse/objects.js";
 import { readFactsStatus, readSignupFacts, storeMemberFacts } from "./core/member-facts.js";
+import { isMarkedReady } from "./ready/mark.js";
 
 const SETUP_DONE = "First-time setup has already been completed.";
 const BANNED = "this account is banned right now.";
@@ -190,6 +191,8 @@ async function readSessionRoute(request, env) {
     });
   }
   if (existing && !(await isUsedGuest(request, env, existing))) return json({ user: null, csrfToken: existing.csrfToken });
+  // A ready-made file is for everybody, so it can't hold somebody's session.
+  if (isMarkedReady(request)) return json({ user: null, csrfToken: null });
   await rateLimit(request, env, "guest-session");
   const created = await createSession(request, env);
   if (!created) throw new Error("could not start a guest session");
