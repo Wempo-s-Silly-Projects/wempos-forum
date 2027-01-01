@@ -65,9 +65,14 @@ test("a key stops reading posts when the owner switches that off, and says why",
 test("the leaderboard without points leaves out somebody you blocked, and only for you", async () => {
   const [owner, me, busy, other] = [await openOwner(), await newMember("moreboard"), await newMember("morebusy"), await newMember("moreelse")];
   await withPeople("more-board", [owner, me.person, busy.person, other.person], () => withModules(owner, { "discourse-gamification": false }, async () => {
-    await changeRows(["INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)", me.id, busy.id, now()]);
     const posts = await putPosts(Array.from({ length: 150 }, (_, at) => ({ by: busy.id, body: `busy ${at}` })));
-    const isThere = async ({ person }) => (await asks(person, "GET", "/api/leaderboard")).allTime.leaderboard.some(({ userId }) => userId === busy.id);
+    const boardOf = async ({ person }) => (await asks(person, "GET", "/api/leaderboard")).allTime.leaderboard.map(({ userId }) => userId);
+    // The numbers are shared for five minutes, so whoever leads may be from another test. Who you blocked is asked every time.
+    const leader = (await boardOf(other)).find((id) => id !== me.id);
+    assert.ok(leader, "somebody is on the board");
+    const isThere = async (who) => (await boardOf(who)).includes(leader);
+    assert.equal(await isThere(me), true, "on your board too, until you block them");
+    await changeRows(["INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)", me.id, leader, now()]);
     try {
       assert.deepEqual([await isThere(other), await isThere(me)], [true, false]);
     } finally {
