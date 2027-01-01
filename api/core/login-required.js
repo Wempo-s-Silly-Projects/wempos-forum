@@ -43,7 +43,7 @@ const GUEST_API_PATHS = new Set([
   "/api/session", "/api/setup", "/api/setup/status", "/api/version", "/api/version/schema", "/api/branding", "/api/vitals",
   "/api/client-errors", "/api/take-it-down", "/api/app-signin", "/api/app-signin/redeem",
 ]);
-const GUEST_API_PREFIXES = ["/api/auth/", "/api/relay/", "/api/automod/", "/api/key/", "/api/legal/", "/api/admin/import/upload/"];
+const GUEST_API_PREFIXES = ["/api/auth/", "/api/relay/", "/api/automod/", "/api/key/", "/api/legal/", "/api/admin/import/upload/", "/api/admin/import/packed/"];
 
 export const guestApiAllowed = (path) => GUEST_API_PATHS.has(path) || GUEST_API_PREFIXES.some((prefix) => path.startsWith(prefix));
 

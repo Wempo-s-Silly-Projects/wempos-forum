@@ -57,6 +57,7 @@ path = [
   "config/**",
   "migrations/**",
   "migrations-search/**",
+  "migrations-packs/**",
   "docs/**",
   "handover/**/*.md",
   "handover/*.txt",

@@ -31,12 +31,14 @@ import { actAsStaff, assertCanPublish, requireStaff, requireUser } from "./core/
 import { db, isoTime, nowSeconds, rows, scalar, wroteRow } from "./core/db.js";
 import { HttpError, json, rateLimit, readJson } from "./core/http.js";
 import { isPostId, isReply, requireViewablePost } from "./core/post-access.js";
-import { replyCounts } from "./core/post-cards.js";
+import { hiddenAuthors, replyCounts } from "./core/post-cards.js";
 import { viewerOrGuest } from "./core/profile-gate.js";
 import { isStaffViewer } from "./core/roles.js";
 import { maskedExcerpt } from "./core/spoilers.js";
 import { containsFilteredWord } from "./filter.js";
 import { filterWords } from "./filterstore.js";
+import { packedRoots, packedTagIds } from "./packed/lists.js";
+import { hasPackedForums } from "./packed/store.js";
 import { FEED_PAGE_SIZE, listedPosts } from "./posts-feed.js";
 
 const MOST_TAGS = 50;
@@ -102,7 +104,9 @@ const answerTagsOf = async (env, postId) => json({
 
 async function readPostTags(request, env, idText) {
   const post = await requireViewablePost(env, idText, await viewerOrGuest(request, env));
-  return answerTagsOf(env, post.id);
+  const packed = await packedTagIds(env, Number(post.id));
+  if (!packed.length) return answerTagsOf(env, post.id);
+  return json({ tags: (await rows(db(env).prepare(`${TAG_SQL}WHERE t.id IN (SELECT value FROM json_each(?)) ${BY_LABEL}`).bind(JSON.stringify(packed)))).map(publicTag) });
 }
 
 async function readTagIds(request, env) {
@@ -134,6 +138,15 @@ async function savePostTags(request, env, idText) {
 
 // ---- the posts with a tag -------------------------------------------------------
 
+/** Threads of an old forum that are still packed, in with the ordinary ones. */
+async function withPacked(env, viewer, found, { tagId, before, limit }) {
+  if (!(await hasPackedForums(env))) return found;
+  const packed = await packedRoots(env, {
+    scope: `new:tag:${tagId}`, after: before === null ? null : [0, Number(before)], limit, hidden: (await hiddenAuthors(env, viewer)).all,
+  });
+  return [...found, ...packed.map((row) => ({ ...row, username: row.author_username }))].sort((a, b) => Number(b.id) - Number(a.id)).slice(0, limit);
+}
+
 async function listPostsWith(request, env, slug, url) {
   const tag = SLUG.test(slug) && await db(env).prepare(`${TAG_SQL}WHERE t.slug = ?`).bind(slug).first();
   if (!tag) throw tagMissing();
@@ -141,13 +154,14 @@ async function listPostsWith(request, env, slug, url) {
   if (before !== null && !/^[0-9]{1,15}$/.test(before)) throw new HttpError(400, "that page link is broken. go back and try again.");
   const viewer = await viewerOrGuest(request, env);
   const listed = listedPosts(viewer);
-  const found = await rows(db(env).prepare(
+  const live = await rows(db(env).prepare(
     "SELECT p.id, p.body, p.board, p.created_at, p.last_activity_at, p.author_id, u.username FROM thread_tags tt " +
       `JOIN posts p ON p.id = tt.post_id JOIN users u ON u.id = p.author_id WHERE tt.tag_id = ? AND ${listed.sql}` +
       `${before === null ? "" : " AND p.id < ?"} ORDER BY p.id DESC LIMIT ${FEED_PAGE_SIZE + 1}`,
   ).bind(tag.id, ...listed.binds, ...(before === null ? [] : [Number(before)])));
+  const found = await withPacked(env, viewer, live, { tagId: Number(tag.id), before, limit: FEED_PAGE_SIZE + 1 });
   const shown = found.slice(0, FEED_PAGE_SIZE);
-  const counts = await replyCounts(env, viewer, shown.map((row) => ({ id: Number(row.id), author: { id: Number(row.author_id) } })));
+  const counts = await replyCounts(env, viewer, shown.filter((row) => row.replyCount === undefined).map((row) => ({ id: Number(row.id), author: { id: Number(row.author_id) } })));
   return json({
     tag: publicTag(tag),
     threads: shown.map((row) => ({
@@ -155,7 +169,7 @@ async function listPostsWith(request, env, slug, url) {
       excerpt: maskedExcerpt(row.body, EXCERPT_CHARS).replace(/\s+/g, " ").trim(),
       board: row.board || "general",
       authorName: row.username,
-      replyCount: counts.get(Number(row.id)),
+      replyCount: row.replyCount ?? counts.get(Number(row.id)),
       createdAt: isoTime(row.created_at),
       lastActivityAt: isoTime(row.last_activity_at ?? row.created_at),
     })),

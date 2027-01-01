@@ -27,6 +27,8 @@ import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { copyBlock, tarArchive } from "./fixtures/import-discourse/helpers.js";
 import { runUpload } from "../public/js/import-readers/upload-run.js";
+import { missingAsCsv } from "../public/js/shared/csv.js";
+import { readPackedText } from "../public/js/shared/packed-rows.js";
 import { encodeImageFrame, decodeImageFrame, stageImageNumber } from "../public/js/import-readers/upload-format.js";
 import { linesToBatch, oldSiteHost, oldForumPictures } from "../api/import/staged.js";
 import { runImportTick } from "../api/import/tick.js";
@@ -214,7 +216,7 @@ test("upload routes: owner only, consent, real address, gzip, piece numbers", as
 });
 
 test("pictures are only fetched from the old forum's own address", async () => {
-  for (const bad of ["ftp://old.example.com", "http://localhost", "http://10.0.0.1", "https://localhost", "https://10.0.0.1", "https://a.internal", "https://old.example.com:8443", "https://u:p@old.example.com", "https://[::1]"]) {
+  for (const bad of ["ftp://old.example.com", "http://localhost", "http://10.0.0.1", "https://localhost", "https://10.0.0.1", "https://a.internal", "https://printer.local.", "http://localhost./", "https://old.example.com:8443", "https://u:p@old.example.com", "https://[::1]"]) {
     assert.equal(oldSiteHost(bad), null, bad);
   }
   const env = makeEnv();
@@ -253,105 +255,6 @@ test("picture frames round-trip and broken ones read as null", () => {
   assert.equal(stageImageNumber("https://x/7"), null);
 });
 
-// ------------------------------------------------ pnpm import:run
-
-const phpbb = () => fixture("import-forums/phpbb33-backup.sql");
-
-async function command(w) {
-  const made = await w.io.json("/api/admin/import/upload/start", {
-    source: "phpbb", communityName: "Old Place", oldSiteUrl: "https://old.example.com/", consent: CONSENT, command: true,
-  });
-  const paths = [];
-  const said = [];
-  const fetchImpl = (url, init) => {
-    paths.push(new URL(url).pathname);
-    return send(w.env, new Request(url, init));
-  };
-  const run = (over = {}) => runImport({
-    file: fileOf(phpbb()), forum: ORIGIN, key: made.key, fetchImpl, say: (line) => { said.push(line); }, confirm: async () => true, hidNothing: async () => true, looksTheSame: async () => true, ...over,
-  });
-  return { key: made.key, paths, said, run };
-}
-
-const refusedWith = (status) => (e) => e.status === status;
-
-test("one command brings a backup in with its one-time key, no sign-in", async () => {
-  const w = await world();
-  const { key, said, run } = await command(w);
-  assert.ok(!JSON.stringify(row(w.env, "SELECT * FROM import_jobs")).includes(key), "only the key's hash is kept");
-  assert.equal(await run(), true);
-  assert.ok(!said.join("\n").includes(key));
-  await tickUntilDone(w.env);
-  assert.ok(count(w.env, "SELECT COUNT(*) AS n FROM import_posts") > 0);
-  await assert.rejects(run(), refusedWith(401), "the key is spent once the import starts");
-});
-
-test("the command stops when an add-on may have hidden things", async () => {
-  const w = await world();
-  const { said, paths, run } = await command(w);
-  assert.equal(await run({ hidNothing: async () => false }), false);
-  assert.equal(await run({ looksTheSame: async () => false }), false, "not sure: it stays put");
-  assert.deepEqual(paths.filter((path) => path.endsWith("/chunk")), [], "nothing was sent");
-  assert.equal(jobStatus(w.env), "scanning");
-  assert.match(said.join("\n"), /can't come over/);
-});
-
-test("the command waits when the person says no, and carries on later", async () => {
-  const w = await world();
-  const { paths, run } = await command(w);
-  assert.equal(await run({ confirm: async () => false }), false);
-  assert.equal(jobStatus(w.env), "scanned");
-  const sent = paths.filter((path) => path.endsWith("/chunk")).length;
-  assert.equal(await run(), true);
-  assert.equal(paths.filter((path) => path.endsWith("/chunk")).length, sent, "nothing is sent twice");
-  assert.equal(jobStatus(w.env), "importing");
-});
-
-test("the command refuses another file than the one it started with", async () => {
-  const w = await world();
-  const { run } = await command(w);
-  await run({ confirm: async () => false });
-  await assert.rejects(run({ file: fileOf(discourseBackup()) }), refusedWith(409));
-});
-
-test("the key opens nothing else, and stops working when it should", async () => {
-  const w = await world();
-  const { key, run } = await command(w);
-  const withKey = (path, value = key) => call(w.env, path, { method: "POST", headers: { "X-Import-Key": value }, body: {} });
-  for (const path of ["go", "cancel", "pause", "upload/start", "discord/check"]) {
-    assert.ok([401, 403].includes((await withKey("/api/admin/import/" + path)).status), path);
-  }
-  assert.equal((await withKey("/api/admin/import/upload/attach", "A".repeat(43))).status, 401);
-  assert.equal((await withKey("/api/admin/import/upload/go")).status, 409, "not before the backup is here");
-  assert.equal((await call(w.env, "/api/admin/import/status", { headers: { "X-Import-Key": key } })).status, 401);
-  const status = await (await call(w.env, "/api/admin/import/status", { as: w.owner })).text();
-  assert.ok(!status.includes("keyHash"), "the page never gets the hash");
-  const setUser = (role) => w.env.FORUM_DB.database.prepare("UPDATE users SET role = ? WHERE username = 'owner'").run(role);
-  setUser("moderator");
-  await assert.rejects(run(), refusedWith(401), "the maker isn't the owner anymore");
-  setUser("admin");
-  w.env.FORUM_DB.database.prepare("UPDATE import_jobs SET settings_json = json_set(settings_json, '$.keyUntil', 1)").run();
-  await assert.rejects(run(), refusedWith(401), "a day later");
-});
-
-test("signing out everywhere kills the key", async () => {
-  const w = await world();
-  const { run } = await command(w);
-  w.env.FORUM_DB.database.prepare("DELETE FROM sessions").run();
-  await assert.rejects(run(), refusedWith(401));
-});
-
-test("a planted piece stops the upload instead of getting imported", async () => {
-  const w = await world();
-  const { key, run } = await command(w);
-  const planted = await send(w.env, new Request(ORIGIN + "/api/admin/import/upload/chunk?seq=1&kind=records", {
-    method: "PUT", headers: { "X-Import-Key": key }, body: gzipSync("something else entirely\n"),
-  }));
-  assert.equal(planted.status, 201);
-  await assert.rejects(run(), refusedWith(409));
-  assert.equal(jobStatus(w.env), "scanning");
-});
-
 test("a piece squeezed differently is still the same piece", async () => {
   const { io } = await world();
   await io.json("/api/admin/import/upload/start", { source: "phpbb", communityName: "x", consent: CONSENT });
@@ -376,15 +279,6 @@ test("a slow piece can't land once the job stopped taking them", async () => {
   assert.equal(count(w.env, "SELECT COUNT(*) AS n FROM import_stage"), 0);
 });
 
-test("members-only mode lets the command in, and only with its key", async () => {
-  const w = await world();
-  const { run } = await command(w);
-  w.env.FORUM_DB.database.prepare("INSERT OR REPLACE INTO site_settings (key, value, updated_at) VALUES ('setting.login_required', 'true', 1)").run();
-  forgetOwnerConfig();
-  assert.ok([401, 403].includes((await call(w.env, "/api/admin/import/upload/done", { method: "POST", body: {} })).status));
-  assert.equal(await run(), true);
-});
-
 test("a page upload has no key, so no key opens it", async () => {
   const w = await world();
   await w.io.json("/api/admin/import/upload/start", { source: "phpbb", communityName: "x", consent: CONSENT });
@@ -392,8 +286,141 @@ test("a page upload has no key, so no key opens it", async () => {
   assert.equal(res.status, 401);
 });
 
+// ------------------------------------------------ pnpm import:run
+
+const phpbb = () => fixture("import-forums/phpbb33-backup.sql");
+
+async function command(w) {
+  const made = await w.io.json("/api/admin/import/packed/start", {
+    source: "phpbb", communityName: "Old Place", oldSiteUrl: "https://old.example.com/", consent: CONSENT, command: true,
+  });
+  const paths = [];
+  const said = [];
+  const fetchImpl = (url, init) => {
+    paths.push(new URL(url).pathname);
+    return send(w.env, new Request(url, init));
+  };
+  const run = (over = {}) => runImport({
+    file: fileOf(phpbb()), forum: ORIGIN, key: made.key, fetchImpl, say: (line) => { said.push(line); }, confirm: async () => true, hidNothing: async () => true, looksTheSame: async () => true, ...over,
+  });
+  return { key: made.key, paths, said, run };
+}
+
+const packedStatus = (env) => row(env, "SELECT status FROM packed_forums").status;
+const refusedWith = (status) => (e) => e.status === status;
+
+test("one command brings a backup in with its one-time key, no sign-in", async () => {
+  const w = await world();
+  const { key, said, run } = await command(w);
+  assert.ok(!JSON.stringify(row(w.env, "SELECT * FROM packed_forums")).includes(key), "only the key's hash is kept");
+  assert.equal(await run(), true);
+  assert.ok(!said.join("\n").includes(key));
+  assert.deepEqual({ ...row(w.env, "SELECT status, key_json FROM packed_forums") }, { status: "open", key_json: "{}" });
+  assert.ok(count(w.env, "SELECT COUNT(*) AS n FROM packed_threads") > 0);
+  await assert.rejects(run(), refusedWith(401), "the key is spent once it's open");
+});
+
+test("the command stops when an add-on may have hidden things", async () => {
+  const w = await world();
+  const { said, paths, run } = await command(w);
+  assert.equal(await run({ hidNothing: async () => false }), false);
+  assert.equal(await run({ looksTheSame: async () => false }), false, "not sure: it stays put");
+  assert.deepEqual(paths.filter((path) => path.endsWith("/rows")), [], "nothing was sent");
+  assert.equal(packedStatus(w.env), "filling");
+  assert.match(said.join("\n"), /can't come over/);
+});
+
+test("the command waits when the person says no, and carries on later", async () => {
+  const w = await world();
+  const { paths, run } = await command(w);
+  assert.equal(await run({ confirm: async () => false }), false);
+  assert.equal(packedStatus(w.env), "filling");
+  assert.ok(!paths.some((path) => path.endsWith("/open")));
+  const rowsNow = () => ["threads", "cards", "lists", "links", "members", "names"].map((table) => count(w.env, `SELECT COUNT(*) AS n FROM packed_${table}`));
+  const before = rowsNow();
+  assert.equal(await run(), true);
+  assert.deepEqual(rowsNow(), before, "nothing is doubled");
+  assert.equal(packedStatus(w.env), "open");
+});
+
+test("the command refuses another file than the one it started with", async () => {
+  const w = await world();
+  const { run } = await command(w);
+  await run({ confirm: async () => false });
+  await assert.rejects(run({ file: fileOf(discourseBackup()) }), refusedWith(409));
+});
+
+test("the key opens nothing else, and stops working when it should", async () => {
+  const w = await world();
+  const { key, run } = await command(w);
+  const withKey = (path, value = key) => call(w.env, path, { method: "POST", headers: { "X-Import-Key": value }, body: {} });
+  for (const path of ["go", "cancel", "pause", "upload/start", "packed/start", "packed/remove", "discord/check"]) {
+    assert.ok([401, 403].includes((await withKey("/api/admin/import/" + path)).status), path);
+  }
+  assert.equal((await withKey("/api/admin/import/packed/attach", "A".repeat(43))).status, 401);
+  assert.equal((await withKey("/api/admin/import/packed/names", "A".repeat(43))).status, 401);
+  for (const path of ["status", "packed/status", "packed/missing?id=1"]) {
+    assert.equal((await call(w.env, "/api/admin/import/" + path, { headers: { "X-Import-Key": key } })).status, 401, path);
+  }
+  const status = await (await call(w.env, "/api/admin/import/packed/status", { as: w.owner })).text();
+  assert.ok(!status.includes("keyHash"), "the page never gets the hash");
+  const setUser = (role) => w.env.FORUM_DB.database.prepare("UPDATE users SET role = ? WHERE username = 'owner'").run(role);
+  setUser("moderator");
+  await assert.rejects(run(), refusedWith(401), "the maker isn't the owner anymore");
+  setUser("admin");
+  w.env.FORUM_DB.database.prepare("UPDATE packed_forums SET key_json = json_set(key_json, '$.keyUntil', 1)").run();
+  await assert.rejects(run(), refusedWith(401), "a day later");
+});
+
+test("signing out everywhere kills the key", async () => {
+  const w = await world();
+  const { run } = await command(w);
+  w.env.FORUM_DB.database.prepare("DELETE FROM sessions").run();
+  await assert.rejects(run(), refusedWith(401));
+});
+
+test("members-only mode lets the command in, and only with its key", async () => {
+  const w = await world();
+  const { run } = await command(w);
+  w.env.FORUM_DB.database.prepare("INSERT OR REPLACE INTO site_settings (key, value, updated_at) VALUES ('setting.login_required', 'true', 1)").run();
+  forgetOwnerConfig();
+  assert.ok([401, 403].includes((await call(w.env, "/api/admin/import/packed/open", { method: "POST", body: {} })).status));
+  assert.equal(await run(), true);
+});
+
 test("the command only talks to https, or this computer", () => {
   assert.equal(forumOrigin("https://admin.example.com/admin?x"), "https://admin.example.com");
   assert.equal(forumOrigin("http://localhost:8787"), "http://localhost:8787");
   assert.throws(() => forumOrigin("http://example.com"));
+});
+
+test("a packed import started on the page has no key, so no key opens it", async () => {
+  const w = await world();
+  await w.io.json("/api/admin/import/packed/start", { source: "phpbb", communityName: "x", consent: CONSENT, fileBytes: 5 });
+  for (const key of ["", "A".repeat(43)]) {
+    const res = await call(w.env, "/api/admin/import/packed/attach", { method: "POST", headers: { "X-Import-Key": key }, body: { fileBytes: 5 } });
+    assert.equal(res.status, 401);
+  }
+});
+
+test("the owner gets the list of what couldn't come", async () => {
+  const w = await world();
+  const { run } = await command(w);
+  await run();
+  const get = async (path) => (await call(w.env, "/api/admin/import/packed/" + path, { as: w.owner })).json();
+  const { forums: [{ id, summary }] } = await get("status");
+  const { pieces, next } = await get(`missing?id=${id}`);
+  assert.equal(next, null);
+  const items = (await readPackedText(pieces[0])).split("\n").map((line) => JSON.parse(line));
+  assert.equal(items.length, Object.values(summary.missing).reduce((sum, n) => sum + n, 0));
+  assert.match(missingAsCsv([{ kind: "post", reason: "unsupported", sourceId: "=1", place: "a,b", detail: "" }]), /\npost,unsupported,'=1,"a,b",\n$/);
+});
+
+test("a forum rebuilt from saved pages says what it ran on, so its old addresses work", async () => {
+  const w = await world();
+  const start = (engine) => w.io.json("/api/admin/import/packed/start", { source: "pages", engine, communityName: "Saved Place", consent: CONSENT, fileBytes: 5 });
+  await assert.rejects(start("myspace"), (error) => /which forum software/.test(error.message));
+  await assert.rejects(start(undefined), (error) => /which forum software/.test(error.message));
+  await start("smf");
+  assert.deepEqual({ ...row(w.env, "SELECT source, engine FROM packed_forums") }, { source: "pages", engine: "smf" });
 });

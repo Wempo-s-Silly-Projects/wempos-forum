@@ -20,7 +20,8 @@
 
 // Scores the old-forum import against backups somebody else built, each
 // with an answer key (<backup>.key.json). It runs the whole road: the
-// owner's upload, the cron job, the database, then every old link.
+// owner's upload, the packs in the database, then every old link, and members
+// signing in with their old password.
 //
 //   node scripts/import-score.js <folder with backups and keys> [name filter] [--vouch]
 //
@@ -31,62 +32,104 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { UnknownAddonsError } from "../public/js/import-readers/addons.js";
-import { runUpload } from "../public/js/import-readers/upload-run.js";
-import { all, call, fileOf, importWorld, tick } from "../tests/helpers/import.js";
+import { runPackedUpload } from "../public/js/import-readers/upload-run.js";
+import { readPackedText } from "../public/js/shared/packed-rows.js";
+import { openPack } from "../public/js/shared/thread-pack.js";
+import { all, answer, call, fileOf, importWorld, session } from "../tests/helpers/import.js";
 
-const DAY_MS = 86_400_000;
-const START = Date.UTC(2026, 11, 26, 12, 0, 0);
-const MAX_TICKS = 5000;
 const SHOWN = 8;
+const MEMBERS_TRIED = 60;
 const PASS_SHARE = 0.999;
 
 async function importBackup(key, bytes, harmlessAddons) {
-  const { env, io, job } = await importWorld();
-  await runUpload(fileOf(bytes), {
+  const { env, io } = await importWorld();
+  const started = performance.now();
+  await runPackedUpload(fileOf(bytes), {
     source: key.source, communityName: "Held out", oldSiteUrl: key.oldSite, consent: { ownerOfForum: true, membersTold: true }, harmlessAddons, sampleMatches: harmlessAddons.length > 0,
   }, io);
-  await io.json("/api/admin/import/go", {});
-  // A tick a minute on the real site; here each one is a tenth of a day, so
-  // the daily write budget is met and refilled like it would be.
-  for (let ticks = 0; ticks < MAX_TICKS; ticks += 1) {
-    await tick(env, undefined, { nowMs: START + ticks * (DAY_MS / 10) });
-    const { status, last_error: error } = job();
-    if (status === "done") return env;
-    if (status === "failed") throw new Error(`the import failed: ${error}`);
-  }
-  throw new Error("the import never finished");
+  return { env, seconds: (performance.now() - started) / 1000 };
 }
+
+const packed = (env, table) => all(env, `SELECT hex(data) AS data FROM ${table}`);
+
+/** Every post as it is kept now: in a pack, or an ordinary row once it woke up. */
+async function postsOf(env) {
+  const posts = new Map();
+  for (const { data } of packed(env, "packed_threads")) {
+    const pack = await openPack(Buffer.from(data, "hex"));
+    for (const [first] of pack.parts) {
+      const part = pack.part(first);
+      for (const { id, body, authorId, createdAt } of part.posts) posts.set(id, { id, root: part.root, body, username: part.names[authorId], createdAt });
+    }
+  }
+  const awake = all(env, "SELECT p.id, p.body, u.username, p.created_at AS createdAt FROM posts p JOIN users u ON u.id = p.author_id");
+  for (const row of awake) posts.set(row.id, { ...posts.get(row.id), ...row });
+  return [...posts.values()];
+}
+
+async function missingOf(env) {
+  const texts = await Promise.all(packed(env, "packed_missing").map(({ data }) => readPackedText(data)));
+  return texts.flatMap((text) => text.split("\n").map((line) => JSON.parse(line)));
+}
+
+async function signsIn(env, { name, password }) {
+  const as = await session(env);
+  let body = { username: name, password };
+  for (;;) {
+    const res = await call(env, "/api/auth/login", { method: "POST", as, body });
+    const { keepGoing } = res.ok ? await answer(res) : {};
+    if (!keepGoing) return res.ok;
+    body = { ...body, keepGoing };
+  }
+}
+
+/** { tried, wrong }: some of the members, spread over the whole list, on their first try. */
+async function tryMembers(env, members = []) {
+  const able = members.filter(({ password }) => password).map((member) => ({ ...member, name: member.login ?? member.name }));
+  const step = Math.max(1, able.length / MEMBERS_TRIED);
+  const tried = Array.from({ length: Math.min(able.length, MEMBERS_TRIED) }, (_, index) => able[Math.floor(index * step)]);
+  const wrong = [];
+  for (const member of tried) if (await signsIn(env, member) !== (member.canSignIn !== false)) wrong.push(`${member.id} ${member.scheme ?? ""}`);
+  return { tried: tried.length, wrong };
+}
+
+/** Letters and digits only: how something looks (bold, a link, an escaped star) isn't what it says. */
+const letters = (text) => text.normalize("NFC").replaceAll(/[^\p{L}\p{N}]/gu, "").toLowerCase();
+const says = (body, words) => letters(body).includes(letters(words)) || body.replaceAll("\\", "").includes(words);
 
 const show = (label, bad) =>
   bad.length === 0 ? "" : `    ${label}: ${bad.length} (${bad.slice(0, SHOWN).join("; ")}${bad.length > SHOWN ? "; ..." : ""})\n`;
 
 async function score(folder, keyFile) {
   const key = JSON.parse(readFileSync(join(folder, keyFile), "utf8"));
+  // Some keys say it in milliseconds. The forum keeps seconds.
+  key.posts = key.posts.map((post) => (post.createdAt > 1e11 ? { ...post, createdAt: Math.floor(post.createdAt / 1000) } : post));
   const bytes = readFileSync(join(folder, basename(key.file)));
   let asked = "";
-  const env = await importBackup(key, bytes, []).catch((error) => {
+  const { env, seconds } = await importBackup(key, bytes, []).catch((error) => {
     if (!(error instanceof UnknownAddonsError)) throw error;
     asked = error.addons.map(({ name }) => name || "(no list in the backup)").join(", ");
-    return vouch ? importBackup(key, bytes, error.addons.map(({ id }) => id)) : null;
+    return vouch ? importBackup(key, bytes, error.addons.map(({ id }) => id)) : {};
   });
   if (!env) {
     process.stdout.write(`ASKS ${key.source} ${key.file}: nothing came over, the owner has to answer about: ${asked}\n`);
     return true;
   }
-  const rows = all(env, "SELECT p.id, COALESCE(ip.root_post_id, p.id) AS root, p.body, u.username, p.created_at AS createdAt " +
-      "FROM posts p JOIN users u ON u.id = p.author_id LEFT JOIN import_posts ip ON ip.post_id = p.id");
+  const rows = await postsOf(env);
   const byMarker = new Map();
   for (const row of rows) {
     for (const word of new Set(row.body.match(/mk[a-z0-9]+/g) ?? [])) byMarker.set(word, [...(byMarker.get(word) ?? []), row]);
   }
-  const missingRows = all(env, "SELECT source_id, detail FROM import_missing");
-  const listedIds = new Set(missingRows.map((row) => row.source_id));
-  // Private messages are one line with their number, not a line each.
+  const missingRows = await missingOf(env);
+  // A discussion's own text has no number among Vanilla's comments: "d-12" here, "discussion:12" in the key.
+  const listedIds = new Set(missingRows.map(({ sourceId }) => sourceId.replace(/^d-/, "discussion:")));
+  // Private messages are one line with their number, not a line each. The old
+  // program sends some itself (Discourse's welcome), which no key knows.
   const messages = key.posts.filter((post) => post.id.startsWith("pm:"));
-  if (missingRows.some((row) => row.source_id === "pm:*" && row.detail === `private messages: ${messages.length}`)) {
+  if (missingRows.some((row) => row.sourceId === "pm:*" && Number(/^private messages: (\d+)$/.exec(row.detail)?.[1]) >= messages.length)) {
     for (const post of messages) listedIds.add(post.id);
   }
-  const lost = [], listed = [], twice = [], leaked = [], unlisted = [], wrongTime = [], wrongTopic = [];
+  const garbled = [], lost = [], listed = [], twice = [], leaked = [], unlisted = [], wrongTime = [], wrongTopic = [];
   const rootOf = new Map();
   const known = new Map();
   for (const post of key.posts) {
@@ -101,6 +144,7 @@ async function score(folder, keyFile) {
     if (!own) { (listedIds.has(post.id) ? listed : lost).push(post.id); continue; }
     if (hits.filter((row) => row.createdAt === post.createdAt).length > 1) twice.push(post.id);
     if (own.createdAt !== post.createdAt) wrongTime.push(post.id);
+    if (!(post.mustContain ?? []).every((words) => says(own.body, words))) garbled.push(post.id);
     known.set(post.id, own);
     if (post.firstInTopic) rootOf.set(post.topicId, own.id);
   }
@@ -113,28 +157,35 @@ async function score(folder, keyFile) {
     if (own && root !== undefined && own.root !== root) wrongTopic.push(post.id);
   }
   const badLinks = [], topicOnly = [];
-  let links = 0;
+  const opened = [];
+  let links = 0, skipped = 0;
   for (const link of key.oldLinks) {
     const root = rootOf.get(link.topicId);
-    if (root === undefined) continue;
-    links += 1;
+    const mustNotOpen = /must not open/.test(link.note ?? "");
+    if (root === undefined && !mustNotOpen) { skipped += 1; continue; }
     const res = await call(env, link.path);
+    if (mustNotOpen) {
+      if (/^\/posts\/\d/.test(res.headers.get("Location") ?? "")) opened.push(`${link.path} -> ${res.headers.get("Location")}`);
+      continue;
+    }
+    links += 1;
     const to = /^\/posts\/(\d+)(?:#reply-(\d+))?$/.exec(res.headers.get("Location") ?? "");
     // What's after # stays in the browser, so then the topic is as near as
     // anyone can get, unless the address names the post before it too.
     const [sent = "", fragment] = link.path.split("#");
-    const named = link.postId !== undefined && (fragment === undefined || new RegExp("(^|\\D)" + link.postId + "(\\D|$)").test(sent.replaceAll(/\.\d+|%[0-9a-f]{2}/gi, "")));
+    const named = link.postId !== undefined && (fragment === undefined || new RegExp("(^|\\D)" + link.postId + "(\\D|$)").test(sent.replace(/\/topic\/\d+/, "").replaceAll(/\.\d+|%[0-9a-f]{2}/gi, "")));
     const reply = named && link.postId ? known.get(link.postId)?.id : undefined;
     // An address the old forum kept in its own list only names the topic here.
     if (Number(to?.[1]) === root && !to?.[2] && reply !== undefined && reply !== root && /permalinks table/.test(link.note ?? "")) topicOnly.push(link.path);
     else if (Number(to?.[1]) !== root || (reply !== undefined && Number(to?.[2] ?? to?.[1]) !== reply)) badLinks.push(`${link.path} -> ${res.headers.get("Location") ?? res.status}`);
   }
+  const members = await tryMembers(env, key.members);
   const kept = publicPosts.length - lost.length - listed.length;
-  const ok = kept >= publicPosts.length * PASS_SHARE && lost.length + leaked.length + shown.length + unlisted.length + twice.length + wrongTopic.length + wrongTime.length + badLinks.length === 0;
+  const ok = kept >= publicPosts.length * PASS_SHARE && lost.length + leaked.length + shown.length + unlisted.length + twice.length + wrongTopic.length + wrongTime.length + badLinks.length + opened.length + garbled.length + members.wrong.length === 0;
   if (asked) process.stdout.write(`(vouched for: ${asked})\n`);
-  process.stdout.write(`${ok ? "PASS" : "FAIL"} ${key.source} ${key.file}: ${kept} of ${publicPosts.length} public posts kept, ${links - badLinks.length} of ${links} old links right, ${key.posts.length - publicPosts.length} private\n` +
+  process.stdout.write(`${ok ? "PASS" : "FAIL"} ${key.source} ${key.file}: ${kept} of ${publicPosts.length} public posts kept, ${links - badLinks.length} of ${links} old links right, ${members.tried - members.wrong.length} of ${members.tried} members signed in as they should, open in ${seconds.toFixed(1)} s, ${key.posts.length - publicPosts.length} private${key.madeByRealSoftware === false ? ", written by a script" : ""}\n` +
     show("LOST, not listed", lost) + show("listed as missing", listed) + show("LEAKED private", leaked) + show("HIDDEN TEXT shown", shown) + show("private, not listed", unlisted) +
-    show("twice", twice) + show("wrong topic", wrongTopic) + show("wrong time", wrongTime) + show("wrong old link", badLinks) + show("opens the topic, not the exact reply", topicOnly));
+    show("twice", twice) + show("wrong topic", wrongTopic) + show("wrong time", wrongTime) + show("words missing or changed", garbled) + show("a private topic's link opens", opened) + (skipped ? `    links to a topic that isn't here: ${skipped}\n` : "") + show("wrong old link", badLinks) + show("wrong at signing in", members.wrong) + show("opens the topic, not the exact reply", topicOnly));
   return ok;
 }
 

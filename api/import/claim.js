@@ -30,6 +30,9 @@
 // which covers the end date too, and a new link replaces the last one. Bots, the
 // shared "former member" and anyone made staff since can't be claimed. Claiming
 // signs nobody in: the sign-in after it checks bans and 2FA, as always.
+//
+// Members of a packed forum (api/packed) have no import job. Their job is 0 and
+// their old id is the one kept for them here.
 import { assertNetworkNotBanned, requireAdmin, requireCsrf } from "../core/auth.js";
 import { base64Url, fromBase64Url, randomToken, sha256Hex } from "../core/crypto.js";
 import { db, nowSeconds, rows, wroteRow } from "../core/db.js";
@@ -38,11 +41,13 @@ import { assertPasswordPolicy } from "../core/password-policy.js";
 import { hashPassword, isValidPassword } from "../core/passwords.js";
 import { routesFrom } from "../core/routes.js";
 import { siteOrigin } from "../core/site.js";
+import { claimPacked, findUnclaimed, packedClaimant, savePackedLink } from "../packed/members.js";
 import { startOwnerWrite } from "./owner.js";
 import { FORMER_MEMBER, NO_PASSWORD } from "./writer.js";
 
 const LINK_SECONDS = 14 * 86_400;
 const MAX_FOUND = 20;
+const PACKED_JOB = 0;
 const TOKEN = /^(\d{1,12})\.([A-Za-z0-9_-]{1,300})\.(\d{10,11})\.[A-Za-z0-9_-]{20,64}$/;
 
 // Someone who was anonymised has a row of their own, but it leads to the shared
@@ -70,23 +75,36 @@ async function unclaimed(request, env) {
     "SELECT m.job_id, m.source_id, u.username FROM import_members m JOIN users u ON u.id = m.user_id " +
       `WHERE ${CLAIMABLE} AND instr(u.username_key, ?) > 0 ORDER BY u.username_key LIMIT ${MAX_FOUND}`,
   ).bind(wanted)) : [];
-  return json({ members: found.map((row) => ({ jobId: Number(row.job_id), sourceId: String(row.source_id), username: String(row.username) })) });
+  const packed = await findUnclaimed(env, wanted);
+  return json({ members: [
+    ...found.map((row) => ({ jobId: Number(row.job_id), sourceId: String(row.source_id), username: String(row.username) })),
+    ...packed.map(({ id, username }) => ({ jobId: PACKED_JOB, sourceId: String(id), username })),
+  ] });
+}
+
+async function saveLink(env, { jobId, sourceId, codeHash, expiresAt }) {
+  if (jobId === PACKED_JOB) return savePackedLink(env, { sourceId, codeHash, expiresAt });
+  return wroteRow(await db(env).prepare(
+    "UPDATE import_members AS m SET claim_code_hash = ? WHERE m.job_id = ? AND m.source_id = ? AND " +
+      `EXISTS (SELECT 1 FROM users u WHERE u.id = m.user_id AND ${CLAIMABLE})`,
+  ).bind(codeHash, jobId, sourceId).run());
 }
 
 async function makeLink(request, env) {
   await startOwnerWrite(request, env, "import-claim");
   const { jobId: typedJob, sourceId } = await readJson(request);
-  const jobId = Number(typedJob);
-  if (!Number.isSafeInteger(jobId) || jobId < 1 || typeof sourceId !== "string" || !sourceId || sourceId.length > 200) fail(404, "not_found");
+  const jobId = Number(typedJob ?? NaN);
+  if (!Number.isSafeInteger(jobId) || jobId < PACKED_JOB || typeof sourceId !== "string" || !sourceId || sourceId.length > 200) fail(404, "not_found");
   const expiresAt = nowSeconds() + LINK_SECONDS;
   const token = [jobId, base64Url(new TextEncoder().encode(sourceId)), expiresAt, randomToken()].join(".");
-  const saved = await db(env).prepare(
-    "UPDATE import_members AS m SET claim_code_hash = ? WHERE m.job_id = ? AND m.source_id = ? AND " +
-      `EXISTS (SELECT 1 FROM users u WHERE u.id = m.user_id AND ${CLAIMABLE})`,
-  ).bind(await sha256Hex(token), jobId, sourceId).run();
-  if (!wroteRow(saved)) fail(404, "not_found");
+  if (!(await saveLink(env, { jobId, sourceId, codeHash: await sha256Hex(token), expiresAt }))) fail(404, "not_found");
   // This is asked on the admin panel's own address. The link needs the forum's.
   return json({ link: `${siteOrigin(env, request)}/signin#claim=${token}`, expiresAt }, 201);
+}
+
+async function assertGoodPassword(env, request, typed) {
+  if (!isValidPassword(typed)) fail(400, "password_length");
+  await assertPasswordPolicy(env, request, typed);
 }
 
 async function claim(request, env) {
@@ -96,15 +114,21 @@ async function claim(request, env) {
   const { token, password: typed } = await readJson(request);
   const { jobId, sourceId, expiresAt } = parseClaimToken(token) ?? badLink();
   if (expiresAt <= nowSeconds()) badLink();
+  const codeHash = await sha256Hex(token);
+  if (jobId === PACKED_JOB) {
+    const id = await packedClaimant(env, { sourceId, codeHash }) ?? badLink();
+    await assertGoodPassword(env, request, typed);
+    const user = await claimPacked(env, id, typed) ?? badLink();
+    return json({ username: String(user.username) });
+  }
   const database = db(env);
-  const link = [jobId, sourceId, await sha256Hex(token)];
+  const link = [jobId, sourceId, codeHash];
   const account = await database.prepare(
     "SELECT u.id, u.username FROM import_members m JOIN users u ON u.id = m.user_id " +
       `WHERE m.job_id = ? AND m.source_id = ? AND m.claim_code_hash = ? AND ${CLAIMABLE} LIMIT 1`,
   ).bind(...link).first() ?? badLink();
   // The link is still good after a password that isn't.
-  if (!isValidPassword(typed)) fail(400, "password_length");
-  await assertPasswordPolicy(env, request, typed);
+  await assertGoodPassword(env, request, typed);
   const { salt, hash, version } = await hashPassword(typed, env.PASSWORD_PEPPER);
   // Two tabs at once: the second finds a password there, and changes nothing.
   const [saved] = await database.batch([

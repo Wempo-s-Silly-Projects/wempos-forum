@@ -40,8 +40,13 @@
 //   POSTMENTION in the same discussion -> replyToId (flarum-markup.js).
 //   fof/upload files -> images by their stored url; other inline pictures
 //   stay a link and are listed. fof/polls -> one MissingItem 'poll' each.
-//   users.password (bcrypt) -> passwordHash 'flarum-bcrypt'; nickname
+//   users.password (bcrypt) -> passwordHash 'bcrypt'; nickname
 //   (flarum/nicknames) wins over username as the display name.
+//   Suspended members (suspended_until still to come) and those who never
+//   confirmed their address (is_email_confirmed 0) could sign in, but with no
+//   more than a guest's rights: no passwordHash. Read 2026-12-31:
+//   https://github.com/flarum/framework/blob/2.x/extensions/suspend/src/RevokeAccessFromSuspendedUsers.php
+//   https://github.com/flarum/framework/blob/2.x/framework/core/src/User/User.php
 //
 // 1.x vs 2.x: the tables this reader uses kept their columns. Checked
 // against flarum/framework 2.x core migrations (2026-12-26):
@@ -53,12 +58,14 @@
 //   2026_11_12_000000_add_source_columns_to_posts.php
 //     (posts.created_via / created_via_name, 2.x only: ignored)
 // fof/polls moved polls from discussion_id to post_id in its 2.x line; both
-// are read. Missing optional columns (nickname, is_approved, is_private)
-// read as "not set".
+// are read. A missing nickname reads as "not set".
 import { AddonMarks, hideMarked, saysHidden } from "./addon-marks.js";
-import { attachmentParts, Batcher, DEFAULT_BATCH_SIZE, HIDDEN_DETAIL, markupMissing, MemberBook, num, pickPrefix, siteBase, splitTable, str, TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer } from "./common.js";
+import { attachmentParts, Batcher, clockOf, DEFAULT_BATCH_SIZE, HIDDEN_DETAIL, isStillOn, markupMissing, MemberBook, num, pickPrefix, siteBase, splitTable, str, TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer } from "./common.js";
 import { convertFlarumText, enabledExtensions, flarumHiding, flarumTime } from "./flarum-markup.js";
-import { ClosedBoards, FLARUM_PERMISSION_TABLES, FlarumGuest, listPrivateMessages, needPermissionTables } from "./privacy.js";
+import { withPasswordHash } from "./password-schemes.js";
+import {
+  ClosedBoards, columnsNeeded, FLARUM_PERMISSION_TABLES, FlarumGuest, isKept, isShown, listPrivateMessages, needColumns, needPermissionTables, SeenColumns,
+} from "./privacy.js";
 import { rows } from "./sql-dump.js";
 
 export const FLARUM_DEFAULT_PREFIX = "";
@@ -67,6 +74,19 @@ const CORE = ["posts", "discussions", "users"];
 const ADDONS = { topic: ["discussion_id"], post: ["post_id"], known: new Set([...PASS1, ...CORE]) };
 /** Columns of the forum's own that the reader judges itself. */
 const OWN_COLUMNS = new Set(["hidden_at", "is_private", "is_approved"]);
+/** Who may read what stands in these. is_private came in 2017 and the name
+ *  group_permission in 2018, so every backup read here has it (framework/core/
+ *  migrations/2017_04_07_114138_add_is_private_to_discussions.php and
+ *  2018_01_18_130400_rename_permissions_to_group_permission.php,
+ *  https://github.com/flarum/framework, read 2026-12-31). */
+const HIDING = ["hidden_at", "is_private"];
+const COLUMNS = {
+  have: { discussions: HIDING, tags: ["parent_id"] },
+  filled: { group_permission: ["group_id", "permission"], settings: ["key"], discussions: ["id"], tags: ["id", "is_restricted"], discussion_tag: ["discussion_id", "tag_id"] },
+};
+/** These two come with extensions (extensions/tags, extensions/approval). */
+const TAG_TABLES = ["tags", "discussion_tag"];
+const APPROVAL = "is_approved";
 const NEWS_NAME = /announce|news|updates/i;
 const UNTAGGED = "untagged";
 const DELETED_USER = "deleted";
@@ -75,7 +95,6 @@ export const RESTRICTED_TAG_DETAIL = "restricted tag";
 
 const isSet = (v) => v !== undefined && v !== null && str(v) !== "";
 const flagOn = (v) => v !== undefined && v !== null && num(v) === 1;
-const flagOff = (v) => v !== undefined && v !== null && num(v) === 0;
 
 function emptyCollected() {
   return { users: new Map(), tags: new Map(), discussionTags: new Map(), discussions: new Map(), files: new Map(), filePosts: [], polls: [], guest: new FlarumGuest(), settings: new Map(), unapprovedArticles: new Set(), privateMessages: 0, markedPosts: new Set() };
@@ -86,10 +105,13 @@ function collect(c, suffix, row) {
     const username = str(row.username);
     const nick = str(row.nickname).trim();
     const joinedAt = flarumTime(str(row.joined_at));
-    c.users.set(str(row.id), { name: nick || username, username, password: str(row.password), ...(joinedAt ? { joinedAt } : {}) });
+    c.users.set(str(row.id), {
+      name: nick || username, username, password: str(row.password), ...(joinedAt ? { joinedAt } : {}),
+      suspended: flarumTime(str(row.suspended_until)) ?? 0, waits: row.is_email_confirmed !== undefined && num(row.is_email_confirmed) !== 1,
+    });
   } else if (suffix === "tags") {
     c.tags.set(str(row.id), {
-      id: str(row.id), name: str(row.name), parentId: str(row.parent_id), primary: isSet(row.position), restricted: flagOn(row.is_restricted),
+      id: str(row.id), name: str(row.name), slug: str(row.slug), parentId: str(row.parent_id), primary: isSet(row.position), restricted: flagOn(row.is_restricted),
     });
   } else if (suffix === "discussion_tag") {
     const d = str(row.discussion_id);
@@ -97,7 +119,7 @@ function collect(c, suffix, row) {
   } else if (suffix === "discussions") {
     c.discussions.set(str(row.id), {
       id: str(row.id), title: str(row.title), slug: str(row.slug), firstPostId: str(row.first_post_id),
-      pinned: flagOn(row.is_sticky), locked: flagOn(row.is_locked), hidden: isSet(row.hidden_at) || flagOff(row.is_approved) || saysHidden(row, OWN_COLUMNS), isPrivate: flagOn(row.is_private),
+      pinned: flagOn(row.is_sticky), locked: flagOn(row.is_locked), hidden: isSet(row.hidden_at) || !isShown(row.is_approved) || saysHidden(row, OWN_COLUMNS), isPrivate: isKept(row.is_private),
     });
   } else if (suffix === "fof_upload_files") {
     c.files.set(str(row.id), {
@@ -133,13 +155,14 @@ function hideUnapproved(c) {
 async function firstPass(reopen, options) {
   const tables = new Set();
   const buckets = new Map();
+  const seen = new SeenColumns();
   const marks = new AddonMarks(ADDONS);
   const want = (t) => splitTable(t, PASS1, options.prefix) !== null || marks.wants(t);
   const onCreateTable = (t, columns) => {
     tables.add(t);
     marks.create(t, columns);
   };
-  for await (const { table, row } of rows(reopen(), want, { onCreateTable })) {
+  for await (const { table, row } of rows(reopen(), want, { onCreateTable, onColumns: seen.hear })) {
     tables.add(table);
     marks.add(table, row);
     const where = splitTable(table, PASS1, options.prefix);
@@ -154,11 +177,17 @@ async function firstPass(reopen, options) {
   const prefix = pickPrefix(tables, CORE, FLARUM_DEFAULT_PREFIX, "Flarum", options.prefix);
   needPermissionTables(tables, prefix, FLARUM_PERMISSION_TABLES, "Flarum");
   const data = buckets.get(prefix) ?? emptyCollected();
-  options.onAddons?.(enabledExtensions(data.settings)?.map((id) => ({ id, name: id })) ?? null);
+  const extensions = enabledExtensions(data.settings);
+  const isOn = (name) => extensions?.includes(name) === true;
+  if (isOn("flarum-tags") || TAG_TABLES.some((t) => tables.has(prefix + t))) needPermissionTables(tables, prefix, TAG_TABLES, "Flarum");
+  needColumns(seen, prefix, COLUMNS, "Flarum");
+  const hasApproval = isOn("flarum-approval") || seen.has(`${prefix}discussions`, APPROVAL);
+  if (hasApproval) needColumns(seen, prefix, { have: { discussions: [APPROVAL] } }, "Flarum");
+  options.onAddons?.(extensions?.map((id) => ({ id, name: id })) ?? null);
   hideMarked(data.discussions, marks.marked("topic", prefix));
   data.markedPosts = marks.marked("post", prefix);
   hideUnapproved(data);
-  return { prefix, data };
+  return { prefix, data, postColumns: hasApproval ? [...HIDING, APPROVAL] : HIDING };
 }
 
 /** Upload files per post, as attachments (relative urls need the site). */
@@ -212,6 +241,7 @@ class Places {
     const p = {
       sourceId: id === UNTAGGED ? UNTAGGED : `tag:${id}`, name, kind: NEWS_NAME.test(name) ? "announcements" : "forum",
       ...(parent ? { category: parent.name } : {}),
+      ...(t?.slug ? { slugs: [t.slug] } : {}),
     };
     this.sent.set(id, p);
     out.place(p);
@@ -245,22 +275,22 @@ function emitPolls(ctx) {
   }
 }
 
-function addMembers(data, members) {
+function addMembers(data, members, now) {
   for (const [id, u] of data.users) {
     members.add({
-      sourceId: id, displayName: u.name, sourceUsername: u.username,
+      sourceId: id, displayName: u.name, sourceUsername: u.username, handle: u.username,
       ...(u.joinedAt ? { joinedAt: u.joinedAt } : {}),
-      ...(u.password !== "" ? { passwordHash: { scheme: "flarum-bcrypt", hash: u.password } } : {}),
+      ...(u.waits || (u.suspended > 0 && isStillOn(u.suspended, now)) ? {} : withPasswordHash(u.password, "flarum")),
     });
   }
 }
 
 /** Stream a Flarum export as bundle batches. */
 export async function* readFlarum(reopen, options = {}) {
-  const { prefix, data } = await firstPass(reopen, options);
+  const { prefix, data, postColumns } = await firstPass(reopen, options);
   const out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
   const members = new MemberBook();
-  addMembers(data, members);
+  addMembers(data, members, clockOf(options));
   const places = new Places(data.tags, data.guest);
   places.all(out);
   listPrivateMessages(data.privateMessages, out);
@@ -270,7 +300,7 @@ export async function* readFlarum(reopen, options = {}) {
   emitPolls(ctx);
   const emit = (posts) => posts.forEach((p) => out.post(p));
 
-  for await (const { row } of rows(reopen(), new Set([`${prefix}posts`]))) {
+  for await (const { row } of rows(reopen(), new Set([`${prefix}posts`]), { onColumns: columnsNeeded(prefix, { have: { posts: postColumns } }, "Flarum") })) {
     const id = str(row.id);
     const d = data.discussions.get(str(row.discussion_id));
     if (!d) out.missing({ kind: "post", reason: "unsupported", sourceId: id, detail: TOPIC_GONE_DETAIL });
@@ -282,6 +312,7 @@ export async function* readFlarum(reopen, options = {}) {
     const d = data.discussions.get(discussionId);
     return { title: d?.title ?? "", extras: d ? startExtras(d) : {} };
   }));
+  members.rest(out, options);
   const last = out.take(true);
   if (last) yield last;
 }
@@ -291,8 +322,8 @@ function skipReason(row, d, place, marked) {
   if (d.isPrivate) return { reason: "private_place", detail: PRIVATE_DISCUSSION_DETAIL };
   if (place === null) return { reason: "private_place", detail: RESTRICTED_TAG_DETAIL };
   if (d.hidden) return { reason: "unsupported", detail: TOPIC_HIDDEN_DETAIL };
-  if (isSet(row.hidden_at) || flagOff(row.is_approved) || marked.has(str(row.id)) || saysHidden(row, OWN_COLUMNS)) return { reason: "unsupported", detail: HIDDEN_DETAIL };
-  if (flagOn(row.is_private)) return { reason: "private_place", detail: PRIVATE_DISCUSSION_DETAIL };
+  if (isSet(row.hidden_at) || !isShown(row.is_approved) || marked.has(str(row.id)) || saysHidden(row, OWN_COLUMNS)) return { reason: "unsupported", detail: HIDDEN_DETAIL };
+  if (isKept(row.is_private)) return { reason: "private_place", detail: PRIVATE_DISCUSSION_DETAIL };
   const type = str(row.type) || "comment";
   if (type !== "comment") return { reason: "system_message", detail: type.slice(0, 60) };
   return null;
@@ -337,7 +368,7 @@ function convertPost(row, d, ctx) {
     body: rendered.text,
     topicId: null,
     images,
-    ...(number !== "" ? { oldPaths: [`/d/${d.id}/${number}`] } : {}),
+    ...(number !== "" ? { position: num(number), oldPaths: [`/d/${d.id}/${number}`] } : {}),
     ...(editedAt ? { editedAt } : {}),
     ...(replyToId !== undefined ? { replyToId } : {}),
   };

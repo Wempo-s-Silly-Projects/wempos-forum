@@ -125,6 +125,19 @@ function attachments(post) {
   return box;
 }
 
+// Why a picture of an old forum isn't here. "waiting" ones still come.
+/** One line for each reason, with how many pictures it's about. */
+function missingPictureLines(missing) {
+  const counts = new Map();
+  for (const { reason } of missing) {
+    const line = reason === "waiting" ? t("render.oldPictureWaiting") : t("render.oldPictureMissing", { why: t(reason === "removed" ? "render.oldPictureRemoved" : "render.oldPictureOther") });
+    counts.set(line, (counts.get(line) ?? 0) + 1);
+  }
+  return [...counts].map(([line, count]) => (count > 1 ? `${line} (\u00d7${count})` : line));
+}
+export const missingPictures = (post) => post.missingPictures?.length > 0 &&
+  missingPictureLines(post.missingPictures).map((text) => el("p", { class: "muted missing-picture", text }));
+
 // ---- The buttons
 
 // The server leaves a count out where it may not be shown (Australia): the
@@ -274,7 +287,7 @@ export function postCard(post, { viewer = null, menu = true, threadId = null } =
   const card = el("article", { class: `post-card${post.visibility === "hidden" ? " post-hidden" : ""}`, data: { postId: post.id } },
     header(post, viewer), notice(post), text,
     post.parent && el("a", { class: "parent-context", href: `/posts/${post.parent.id}`, text: t("render.inReplyTo", { body: plainWords(post.parent.body) }) }),
-    attachments(post), previews(post), post.poll && pollBlock(post.poll, viewer), buttons(post, viewer, threadId));
+    attachments(post), missingPictures(post), previews(post), post.poll && pollBlock(post.poll, viewer), buttons(post, viewer, threadId));
   if (threadId) card.id = `reply-${post.id}`;
   // What was typed, for the editor: the text on the page can't be turned back into it.
   card.postBody = String(post.body ?? "");

@@ -37,6 +37,8 @@ import { NOT_KID_SQL } from "./core/kid-limits.js";
 import { hiddenProfileSql } from "./core/post-flags.js";
 import { isStaffViewer } from "./core/roles.js";
 import { ACTIVE_BAN_SQL } from "./core/visibility.js";
+import { packedTotals } from "./packed/lists.js";
+import { hasPackedForums } from "./packed/store.js";
 import { publicFaceSql } from "./user-summary.js";
 
 const DAY = 86_400;
@@ -226,6 +228,13 @@ export async function membersShownTo(env, viewer, ids) {
 
 /** What the whole forum has: { topics, topicsWeek, replies, repliesWeek, members }. The same for everyone. */
 export async function readForumTotals(request, env) {
+  const totals = await countedTotals(request, env);
+  if (!(await hasPackedForums(env))) return totals;
+  const packed = await edgeCachedJson(request, env, "/packed/totals", () => packedTotals(env), EDGE_TEXT_TTL_SECONDS);
+  return { ...totals, topics: totals.topics + packed.topics, replies: totals.replies + packed.replies };
+}
+
+async function countedTotals(request, env) {
   const totals = (await storedStamp(env))?.totals;
   if (totals) return totals;
   return edgeCachedJson(request, env, "/member-counts/totals", async () => {

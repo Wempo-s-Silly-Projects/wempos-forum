@@ -17,13 +17,16 @@
 CREATE TABLE `oldbb_acl_users` (
   `user_id` mediumint(8) unsigned NOT NULL DEFAULT '0',
   `forum_id` mediumint(8) unsigned NOT NULL DEFAULT '0',
+  `auth_option_id` mediumint(8) unsigned NOT NULL DEFAULT '0',
+  `auth_role_id` mediumint(8) unsigned NOT NULL DEFAULT '0',
+  `auth_setting` tinyint(2) NOT NULL DEFAULT '0',
   KEY `user_id` (`user_id`)
 ) ENGINE=MyISAM DEFAULT CHARSET=utf8 COLLATE=utf8_bin;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 LOCK TABLES `oldbb_acl_users` WRITE;
 /*!40000 ALTER TABLE `oldbb_acl_users` DISABLE KEYS */;
-INSERT INTO `oldbb_acl_users` VALUES (2,0),(2,1);
+INSERT INTO `oldbb_acl_users` VALUES (2,0,0,5,0),(2,1,20,0,1);
 /*!40000 ALTER TABLE `oldbb_acl_users` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -36,11 +39,12 @@ CREATE TABLE `oldbb_forums` (
   `parent_id` mediumint(8) unsigned NOT NULL DEFAULT '0',
   `forum_name` varchar(255) COLLATE utf8_bin NOT NULL DEFAULT '',
   `forum_type` tinyint(4) NOT NULL DEFAULT '0',
+  `forum_password` varchar(40) COLLATE utf8_bin NOT NULL DEFAULT '',
   PRIMARY KEY (`forum_id`)
 ) ENGINE=MyISAM AUTO_INCREMENT=3 DEFAULT CHARSET=utf8 COLLATE=utf8_bin;
 
 LOCK TABLES `oldbb_forums` WRITE;
-INSERT INTO `oldbb_forums` VALUES (1,0,'Café corner',1),(2,0,'Old \"news\"',1);
+INSERT INTO `oldbb_forums` VALUES (1,0,'Café corner',1,''),(2,0,'Old \"news\"',1,'');
 UNLOCK TABLES;
 
 --
@@ -127,16 +131,10 @@ CREATE TABLE `oldbb_acl_roles_data` (
   `auth_setting` tinyint(2) NOT NULL
 );
 INSERT INTO `oldbb_acl_roles_data` VALUES (17, 13, 1), (17, 20, 1);
-CREATE TABLE `oldbb_acl_users` (
-  `user_id` mediumint(8) UNSIGNED NOT NULL,
-  `forum_id` mediumint(8) UNSIGNED NOT NULL,
-  `auth_option_id` mediumint(8) UNSIGNED NOT NULL,
-  `auth_role_id` mediumint(8) UNSIGNED NOT NULL,
-  `auth_setting` tinyint(2) NOT NULL
-);
 CREATE TABLE `oldbb_user_group` (
   `group_id` mediumint(8) UNSIGNED NOT NULL,
   `user_id` mediumint(8) UNSIGNED NOT NULL,
+  `group_leader` tinyint(1) UNSIGNED NOT NULL,
   `user_pending` tinyint(1) UNSIGNED NOT NULL
 );
-INSERT INTO `oldbb_user_group` VALUES (1, 1, 0);
+INSERT INTO `oldbb_user_group` VALUES (1, 1, 0, 0);

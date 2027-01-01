@@ -29,6 +29,7 @@ import { CustomCodes } from "../public/js/import-readers/hidden-text.js";
 import { htmlToMarkup, visibleHtml } from "../public/js/import-readers/html-text.js";
 import { convertMybbText } from "../public/js/import-readers/mybb.js";
 import { convertPhpbbText } from "../public/js/import-readers/phpbb.js";
+import { convertVanillaText } from "../public/js/import-readers/vanilla-markup.js";
 import { convertXenforoText } from "../public/js/import-readers/xenforo.js";
 
 function phpbbCodes(...rows) {
@@ -41,6 +42,26 @@ function mycodes(...rows) {
   for (const [regex, replacement, active = 1] of rows) codes.addMybb({ regex, replacement, active, title: "x" });
   return codes;
 }
+
+test("a phpBB code whose own words say it's for members keeps its text back", () => {
+  const code = (bbcode_tag, bbcode_helpline) => {
+    const codes = new CustomCodes();
+    codes.addPhpbb({ bbcode_tag, bbcode_match: `[${bbcode_tag}]{TEXT}[/${bbcode_tag}]`, bbcode_tpl: "<div>{TEXT}</div>", bbcode_helpline });
+    return codes.hides(bbcode_tag.toUpperCase());
+  };
+  for (const words of ["Only members can read this", "Visible to registered users", "Not for guests", "log in to see it", "Nur für Mitglieder", "Только для участников",
+    "Vous devez être connecté pour voir ce texte", "Only staff can read this", "Moderators only", "VIPs only", "Only shown after you reply", "Only logged on users see this", "Not visible to visitors", "Private text", "Nur für Benutzer sichtbar", "Solo usuarios identificados", "Somente para usuários logados", "Tylko dla zalogowanych"]) assert.equal(code("box", words), true, words);
+  for (const words of ["Moderator note", "Strike the text through", "remember this", "Mention a member: [user]Ann[/user]", "Registered trademark sign", "ГОСТ number", "Quote text in your reply", "", undefined]) assert.equal(code("box", words), false, words);
+});
+
+test("a MyBB code whose own words say it's for members keeps its text back", () => {
+  const code = (title, description) => {
+    const codes = new CustomCodes();
+    codes.addMybb({ regex: "\\[box\\](.*?)\\[/box\\]", replacement: "<div>$1</div>", active: 1, title, description });
+    return codes.hides("BOX");
+  };
+  assert.deepEqual([code("Box", "Only for registered members"), code("Members only", undefined), code("Box", "Puts text in a box")], [true, true, false]);
+});
 
 test("what a browser shows of a piece of HTML", () => {
   const cases = [
@@ -94,6 +115,28 @@ test("hostile codes are read in linear time, however deep", () => {
     convertMybbText(text, { html: true });
     assert.ok(performance.now() - began < 3000, text.slice(0, 20));
   }
+});
+
+test("240 KB of codes that never end takes no time in Discourse and Vanilla posts", () => {
+  const size = 240_000;
+  for (const part of ["[quote=a", "[quote a", "[quote=a]", '[details="a', "[spoiler]", "[b]", "[i]", "[url=", "[url]", "[url=a]", "[img]", "<img ", "\n"]) {
+    const text = part.repeat(Math.ceil(size / part.length));
+    const began = performance.now();
+    const out = convertDiscourseRaw(text);
+    convertDiscourseRaw(`[quote]${text}x[/quote]`);
+    asPageShowed(out, "<p>a page</p>");
+    convertVanillaText(text, "Markdown", { base: "https://old.example", codes: new CustomCodes() });
+    assert.ok(performance.now() - began < 3000, part);
+  }
+});
+
+test("Discourse codes are paired as before: the innermost block, the first end", () => {
+  const cases = [
+    ["[quote=a]x[quote=b]y[/quote]z[/quote]", "> @a: x\n>\n> > @b: y\n>\n> z"], ["[quote=a[quote=b]x[/quote]", "> @a[quote=b: x"],
+    ["[quote=a\nb]x[/QUOTE]", "> @a: x"], ["[quote a\nb]x[/quote]", "[quote a\nb]x[/quote]"], ["[b]x[b]y[/B]z[/b]", "**x[b]y**z[/b]"],
+    ["[url=][url=https://a.example]x[/url]", "[url=][x](https://a.example)"], ["[url]https://a.example[/url]", "https://a.example"],
+  ];
+  for (const [raw, text] of cases) assert.equal(convertDiscourseRaw(raw).text, text, raw);
 });
 
 test("tags left open in a huge post come out as typed, in order", () => {
