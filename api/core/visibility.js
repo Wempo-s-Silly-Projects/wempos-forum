@@ -38,6 +38,12 @@ export const ACTIVE_BAN_SQL = (column) =>
   `EXISTS (SELECT 1 FROM bans b WHERE b.user_id = ${column} AND b.revoked_at IS NULL ` +
   `AND (b.expires_at IS NULL OR b.expires_at > ${NOW_SQL}))`;
 
+/** Whether one member has an active ban right now. For single-member reads. */
+export async function userActivelyBanned(env, userId) {
+  const row = await db(env).prepare(`SELECT ${ACTIVE_BAN_SQL("?")} AS banned`).bind(Number(userId)).first();
+  return Number(row?.banned) === 1;
+}
+
 // The post's own ban and block, its parent and its grandparent, in one row.
 // ?1 the author, ?2 the parent's id or null, ?3 the viewer's id, or null when
 // no block can count.

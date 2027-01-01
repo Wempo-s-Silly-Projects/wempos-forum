@@ -78,13 +78,17 @@ async function authorFor(env, viewer, name) {
 // bio stays blank for everyone but staff and that member.
 async function findMembers(env, viewer, term) {
   const hidden = hiddenProfileSql("u.id");
+  const banned = ACTIVE_BAN_SQL("u.id");
   const found = await rows(db(env).prepare(
-    `SELECT u.id, u.username, u.role, u.bio, u.avatar_mime, u.avatar_updated_at, u.avatar_version, ${hidden} AS profile_hidden FROM users u ` +
-      `WHERE (instr(u.username_key, ?) > 0 OR (instr(lower(u.bio), ?) > 0 AND NOT ${hidden})) ` +
+    `SELECT u.id, u.username, u.role, u.bio, u.avatar_mime, u.avatar_updated_at, u.avatar_version, ${hidden} AS profile_hidden, ${banned} AS actively_banned FROM users u ` +
+      `WHERE (instr(u.username_key, ?) > 0 OR (instr(lower(u.bio), ?) > 0 AND NOT ${hidden} AND NOT ${banned})) ` +
       `AND ${NOT_KID_SQL("u")}${viewerBlockFilterSql(viewer, "u.id")} ORDER BY u.username_key LIMIT 20`,
   ).bind(term, term, ...blockBinds(viewer)));
-  const mayRead = (row) => Number(row.profile_hidden) !== 1 || isStaffViewer(viewer) || Number(viewer?.id) === Number(row.id);
-  return found.map((row) => ({ ...publicUser(row), ...(mayRead(row) ? {} : { bio: "" }) }));
+  // A banned member lists by name but never by their bio, and their bio blanks
+  // for everyone but staff and the member (owner decision 2026-12-31).
+  const sees = (row) => isStaffViewer(viewer) || Number(viewer?.id) === Number(row.id);
+  const hideBio = (row) => (Number(row.profile_hidden) === 1 || Number(row.actively_banned) === 1) && !sees(row);
+  return found.map((row) => ({ ...publicUser(row), ...(hideBio(row) ? { bio: "" } : {}) }));
 }
 
 const countOf = (value) =>

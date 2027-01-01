@@ -126,7 +126,9 @@ async function fullProfile(env, user, viewer) {
     customCss: scopeProfileCss(user.approved_css || ""),
     // The member's own editor gets their raw sheet back, waiting or approved.
     ...(own ? { customCssRaw: String(user.pending_css ?? user.approved_css ?? "") } : {}),
-    bio: user.bio || "",
+    // A banned member's bio hides from everyone but staff and the member while
+    // the ban lasts (owner decision 2026-12-31); an unban brings it back.
+    bio: (ban && !staff && !own) ? "" : (user.bio || ""),
     pronouns: masked(pronouns),
     pinnedThread,
     status,

@@ -30,7 +30,7 @@ import { assertKidText, isKidAccount } from "./core/kid-limits.js";
 import { profileHiddenFrom } from "./core/post-flags.js";
 import { isStaffViewer, publicRole } from "./core/roles.js";
 import { AUTHOR_IS_NEW_SQL } from "./core/shapers.js";
-import { banFilterSql } from "./core/visibility.js";
+import { banFilterSql, userActivelyBanned } from "./core/visibility.js";
 import { applyWordFilter } from "./filter.js";
 import { filterWords } from "./filterstore.js";
 
@@ -71,6 +71,9 @@ async function readWall(request, env, ownerId) {
   const filtered = Boolean(viewer) && !isStaffViewer(viewer);
   if (filtered && Number(viewer.id) !== ownerId && (await blockPairExists(env, viewer.id, ownerId))) throw unavailable();
   if (await profileHiddenFrom(env, viewer, ownerId)) throw unavailable();
+  // The whole wall hides while its owner is banned (owner decision 2026-12-31);
+  // staff and the owner still read it, and an unban brings it back.
+  if (!isStaffViewer(viewer) && Number(viewer?.id) !== ownerId && (await userActivelyBanned(env, ownerId))) throw unavailable();
   // An open wall can still hold notes by someone in a block pair with the viewer.
   const readable = readableNotes(viewer);
   const notes = await rows(db(env).prepare(
