@@ -55,6 +55,7 @@ test("a packed file is the public file: the same code on the same lines", () => 
   for (const [path, packed] of Object.entries({ ...start.files, ...rest.files })) {
     const source = read(`public${path}`);
     if (path.endsWith(".js")) assert.deepEqual(tokens(packed), tokens(source), path);
+    else if (path.endsWith(".json")) assert.equal(packed, JSON.stringify(JSON.parse(source)), path);
     else assert.equal(packed, source, path);
   }
 });

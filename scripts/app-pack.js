@@ -75,6 +75,13 @@ export function blankComments(source) {
   return text + source.slice(from);
 }
 
+/** What goes in for a file: a script without comments, texts without the spaces between them, the rest as it is. */
+function packed(path) {
+  const source = read(path);
+  if (path.endsWith(".js")) return blankComments(source);
+  return path.endsWith(".json") ? JSON.stringify(JSON.parse(source)) : source;
+}
+
 /**
  * Both archives for this commit. A library that comes from jsDelivr isn't in
  * them: the worker keeps the ones a page starts with apart, by their hash.
@@ -89,9 +96,9 @@ export function buildPacks(commit) {
   const startScripts = new Set(moduleGraph([...entries, ...preloads.filter(isOurs), ...EARLY]).filter(isOurs));
   const styles = readdirSync(PUBLIC).map((name) => `/${name}`).filter((path) => STYLES.test(path));
   const locales = filesIn("/locales/").filter((path) => path.endsWith(".json"));
+  // Sorted, because files that look alike compress better next to each other.
   const pack = (paths, more) => ({
-    commit, notice: NOTICE, ...more,
-    files: Object.fromEntries(paths.map((path) => [path, path.endsWith(".js") ? blankComments(read(path)) : read(path)])),
+    commit, notice: NOTICE, ...more, files: Object.fromEntries(paths.toSorted().map((path) => [path, packed(path)])),
   });
   return {
     start: pack([...startScripts, ENGLISH]),
