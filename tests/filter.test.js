@@ -46,6 +46,7 @@ test("pattern entries see words spelled out in pieces", () => {
   assert.equal(applyWordFilter("you b a d g e r", pattern), "you ###########");
   assert.equal(applyWordFilter("you ba dg er s ok bye", pattern), "you ######## s ok bye");
   assert.equal(applyWordFilter("b a d g e is fine", pattern), "b a d g e is fine");
+  assert.equal(applyWordFilter("b a d g e r u n", "/badger/,/gerun/"), "###############");
   assert.equal(applyWordFilter("it is so, as so it is", "/asso/,/isso/"), "it is so, as so it is");
 });
 

@@ -46,7 +46,7 @@
 //      all everyday short words ("as so").
 //   5. Lookalike g: "q" and "@" beside each other or beside a "g" ("bi@@er")
 //      are read as "g" as well, and passes 2 to 4 run once more. Email
-//      addresses and @names are left alone.
+//      addresses and the @ in front of a name are left alone.
 //
 // These passes also hit real words by accident ("shirt", "count", "horse"),
 // so the built-in list yields to FILTER_SAFE_WORDS. The owner's own entries
@@ -326,7 +326,6 @@ function maskPatternsOnRuns(masked, spans, runs, patterns) {
         if (tries > STITCH_MAX_TRIES) return;
         if (!regexes.some((pattern) => matchesWhole(pattern, letters))) continue;
         maskSkeleton(masked, spans, run[first].start, run[last].end - 1);
-        first = last;
         break;
       }
     }
