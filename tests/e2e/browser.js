@@ -140,6 +140,7 @@ const PICTURES = [
       UNION ALL SELECT p.id, p.parent_id, p.visibility FROM posts p JOIN above ON p.id = above.parent_id)
     SELECT 1 WHERE EXISTS (SELECT 1 FROM above) AND NOT EXISTS (SELECT 1 FROM above WHERE visibility <> 'public')`],
   [/^\/api\/avatars\/(\d+)$/, "SELECT 1 FROM users WHERE id = ? AND avatar_mime IS NOT NULL"],
+  [/^\/api\/emoji\/i\/(\d+)$/, "SELECT 1 FROM community_emoji WHERE id = ? AND status IN ('approved', 'pending')"],
 ];
 async function shouldBeUp(path) {
   const [pattern, sql] = PICTURES.find(([wanted]) => wanted.test(path));

@@ -26,11 +26,11 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { after, test } from "node:test";
 import { say } from "./account-kit.js";
-import { closeBrowser, PASSWORD, Person } from "./browser.js";
+import { BASE_URL, closeBrowser, PASSWORD, Person } from "./browser.js";
 import { textOf } from "./deep-read-kit.js";
 import { DAY, HOUR, asks, bells, inOrder, isTold, look, newMember, now, openAdmin, openOwner, unique, withPeople } from "./deep-staff-kit.js";
 import { outside } from "./deep-server2-kit.js";
-import { postAs, replyAs } from "./kit.js";
+import { eventually, postAs, replyAs } from "./kit.js";
 import { cleanUp, deskPage, ownerAtDesk, switchPanel } from "./owner-kit.js";
 import { callAs, turnOnTwoSteps } from "./people.js";
 import { changeRows } from "./rows.js";
@@ -313,12 +313,13 @@ test("maintenance: the owner still finds the sign-in form, and everybody can rea
   const [owner, me, guest] = [await openOwner(), await newMember("closedreader"), await Person.open("closed-guest")];
   try {
     await asks(owner, "PUT", PATH, { enabled: true });
-    await guest.goto("/signin");
+    await guest.page.goto(`${BASE_URL}/signin`, { waitUntil: "domcontentloaded" });
     await guest.page.locator('form[data-form="signin"] #signin-password').waitFor();
     for (const person of [guest, me.person]) {
       for (const page of ["terms", "privacy", "copyright", "take-it-down"]) {
-        await person.goto(`/${page}`);
-        assert.ok((await person.page.locator("main").innerText()).length > 500, `${page} for ${person.name}`);
+        // Not goto(): a closed forum's refusals keep the network "busy", so that would wait its full ten seconds every time.
+        await person.page.goto(`${BASE_URL}/${page}`, { waitUntil: "domcontentloaded" });
+        await eventually(`${page} for ${person.name}`, async () => (await person.page.locator("main").innerText()).length > 500);
       }
       const form = person.page.locator('form[data-form="take-it-down"]');
       await form.locator('[name="locations"]').fill("a picture on the front page");

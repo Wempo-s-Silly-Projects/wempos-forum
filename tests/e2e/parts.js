@@ -69,7 +69,7 @@ const SECONDS = {
   "deep-read-posting.e2e.js": 50,
   "extras-deep-server1-posts.e2e.js": 50,
   "staff-desk.e2e.js": 50,
-  "solo-deep-owner-forum.e2e.js": 49,
+  "solo-deep-owner-forum.e2e.js": 65,
   "deep-mixed-writing.e2e.js": 48,
   "member-account-block.e2e.js": 48,
   "deep-past-account.e2e.js": 47,
