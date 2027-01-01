@@ -22,6 +22,8 @@
 //   GET /feed.xml              RSS: the latest public posts
 //   GET /c/<board>/feed.xml    RSS: the same for one board
 //   GET /sitemap.xml           every public post and board
+//   GET /sitemap.xml?old=all   the files with the threads of old forums that are still packed
+//   GET /sitemap.xml?old=2-1   one of them: import 2, file 1
 //   GET /llms.txt              what the forum is and where to read it, for AI tools
 //
 // They are what a guest sees, whoever asks: cookies are never looked at.
@@ -32,7 +34,10 @@ import { boundDb, db, rows } from "./core/db.js";
 import { LIVE_CACHE, PLAIN_TEXT, documentReply, noDatabase } from "./core/documents.js";
 import { edgeCachedGuestText } from "./core/edge-cache.js";
 import { siteOrigin, sourceUrl } from "./core/site.js";
+import { hiddenAuthors } from "./core/post-cards.js";
 import { maskSpoilers, maskedExcerpt, postTitle } from "./core/spoilers.js";
+import { packedSitemapFiles, packedSitemapIds } from "./packed/lists.js";
+import { hasPackedForums } from "./packed/store.js";
 import { listedPosts } from "./posts-feed.js";
 import { latestRoots } from "./public-posts.js";
 
@@ -123,11 +128,35 @@ async function sitemap(env, origin) {
     ...BOARD_NAMES.map((board) => entry(`/c/${board}`, changes.get(board))),
     ...posts.map(({ id, changed }) => entry(`/posts/${id}`, changed)),
   ];
-  return `${XML_START}<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.join("\n")}\n</urlset>\n`;
+  return `${XML_START}<urlset ${SITEMAP_NS}>\n${entries.join("\n")}\n</urlset>\n`;
+}
+
+const SITEMAP_NS = 'xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"';
+
+/** Old threads have files of their own (robots.txt points there), so /sitemap.xml stays as it is. Null: no such file. */
+async function oldSitemap(env, origin, name) {
+  if (name === "all") {
+    const files = await packedSitemapFiles(env);
+    const entries = files.map(({ forumId, page }) => `<sitemap>${element("loc", `${origin}/sitemap.xml?old=${forumId}-${page}`)}</sitemap>`);
+    return files.length ? `${XML_START}<sitemapindex ${SITEMAP_NS}>\n${entries.join("\n")}\n</sitemapindex>\n` : null;
+  }
+  const [forumId, page] = name.split("-").map(Number);
+  const ids = await packedSitemapIds(env, { forumId, page }, (await hiddenAuthors(env, null)).all);
+  return ids && `${XML_START}<urlset ${SITEMAP_NS}>\n${ids.map((id) => `<url>${element("loc", `${origin}/posts/${id}`)}</url>`).join("\n")}\n</urlset>\n`;
+}
+
+async function answerOldSitemap(request, env, path, name) {
+  const isName = name === "all" || /^[1-9]\d{0,8}-[1-9]\d{0,8}$/.test(name);
+  const text = isName && await hasPackedForums(env)
+    ? await edgeCachedGuestText(request, env, `${path}?old=${name}`, () => oldSitemap(env, siteOrigin(env, request), name)) : null;
+  if (text === null) return documentReply(request, "couldn't find that.\n", PLAIN_TEXT, { status: 404, cache: "public, max-age=60" });
+  return documentReply(request, text, "application/xml; charset=utf-8", { cache: LIVE_CACHE });
 }
 
 async function answerSitemap(request, env, path) {
   if (!boundDb(env)) return noDatabase(request);
+  const old = new URL(request.url).searchParams.get("old");
+  if (old !== null) return answerOldSitemap(request, env, path, old);
   const text = await edgeCachedGuestText(request, env, path, () => sitemap(env, siteOrigin(env, request)));
   return documentReply(request, text, "application/xml; charset=utf-8", { cache: LIVE_CACHE });
 }
@@ -157,6 +186,7 @@ ${agentSearchOn(env) ? search : ""}- Markdown rendering: send \`Accept: text/mar
 - A2A agent (read-only, JSON-RPC): ${origin}/a2a (card: ${origin}/.well-known/agent-card.json)
 - How auth works: ${origin}/auth.md
 - Sitemap: ${origin}/sitemap.xml
+- Threads of old forums that moved here: ${origin}/sitemap.xml?old=all (404 when there are none)
 - RSS feed of the latest public topics: ${origin}/feed.xml
 - API catalog: ${origin}/.well-known/api-catalog
 - Crawler policy: ${origin}/robots.txt (search and citation yes, model training no)

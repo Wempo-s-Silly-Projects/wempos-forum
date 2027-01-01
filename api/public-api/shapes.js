@@ -80,8 +80,9 @@ const POST = {
 const COUNTS = { "viewCount?": whole, "likeCount?": whole, "dislikeCount?": whole };
 const LEVEL = { publicLevel: note("0 for a post, 1 for a reply, 2 for a reply to a reply", { type: "integer", enum: [0, 1, 2] }) };
 const PICTURES = { attachments: list(ref("Attachment")) };
+const LOST_PICTURES = { "missingPictures?": note("pictures of a post from an old forum that aren't here, and why. 'waiting' ones are still on their way", list(shape({ reason: text }))) };
 const FEED = { ...POST, ...COUNTS, ...LEVEL, ...PICTURES, replyCount: whole, latestReplies: list(ref("LatestReply")), "viewerBookmarked?": yesNo, "subscribed?": yesNo };
-const REPLY = { ...POST, ...COUNTS, ...LEVEL, ...PICTURES, "subReplyCount?": whole, "notice?": ref("PostNotice") };
+const REPLY = { ...POST, ...COUNTS, ...LEVEL, ...PICTURES, ...LOST_PICTURES, "subReplyCount?": whole, "notice?": ref("PostNotice") };
 
 const USER = {
   id: whole,
@@ -142,7 +143,7 @@ export const SCHEMAS = Object.freeze({
     viewerOption: note("the option you voted for", maybe(whole)), closed: yesNo, closesAt: maybe(date), canManage: yesNo,
   }),
   PostDetail: shape({
-    ...POST, ...COUNTS, ...LEVEL, ...PICTURES, replies: list(ref("Reply")), repliesNextBefore: maybe(whole), subscribed: yesNo,
+    ...POST, ...COUNTS, ...LEVEL, ...PICTURES, ...LOST_PICTURES, replies: list(ref("Reply")), repliesNextBefore: maybe(whole), subscribed: yesNo,
     "poll?": ref("Poll"), "viewerBookmarked?": yesNo, "viewerMuted?": yesNo, "notice?": ref("PostNotice"),
   }),
   PostRow: shape({ id: whole, board, author: text, excerpt: text, createdAt: date, replies: whole, "likes?": whole }),

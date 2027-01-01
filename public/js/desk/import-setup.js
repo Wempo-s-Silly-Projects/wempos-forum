@@ -23,7 +23,8 @@
 import { api } from "../core/api.js";
 import { el } from "../core/dom.js";
 import { t } from "../core/i18n.js";
-import { BACKUPS, FORUMS, nodebbSetup, uploadSetup } from "./import-upload.js";
+import { BACKUPS } from "../import-readers/sources.js";
+import { nodebbSetup, uploadSetup } from "./import-upload.js";
 import { button, copyText, errorText, labelled, muted, picker, statusLine, tick, whileBusy } from "./parts.js";
 
 const PORTAL = "https://discord.com/developers/applications";
@@ -47,8 +48,15 @@ export const tokenField = () => el("input", { type: "password", autocomplete: "o
 
 const step = (title, ...body) => el("section", { class: "import-step" }, el("h3", { text: t(title) }), ...body);
 
+/** Ways in that aren't a backup file: { source: { name(), setup(finished, begun) } }, setup being like uploadSetup. */
+const OTHER_WAYS = Object.freeze({});
+
+/** The steps for one source. `begun` is an import that was cut off. */
+export const setupFor = (source, finished, begun) =>
+  (Object.hasOwn(OTHER_WAYS, source) ? OTHER_WAYS[source].setup(finished, begun) : uploadSetup(source, finished, begun));
+
 function sourceStep(choose) {
-  const buttons = Object.entries({ discord: t("import.source.discord"), ...FORUMS }).map(([source, name]) => {
+  const buttons = Object.entries({ discord: t("import.source.discord"), ...BACKUPS, ...Object.fromEntries(Object.entries(OTHER_WAYS).map(([source, { name }]) => [source, name()])) }).map(([source, name]) => {
     const one = button(name, "database", () => {
       for (const other of buttons) other.setAttribute("aria-pressed", String(other === one));
       choose(source);
@@ -129,8 +137,8 @@ function connectStep(started) {
 }
 
 function stepsFor(source, started) {
-  if (source === "nodebb") return [nodebbSetup(started)];
-  return source in BACKUPS ? [uploadSetup(source, started)] : [botStep(), connectStep(started)];
+  if (source === "discord") return [botStep(), connectStep(started)];
+  return [setupFor(source, started), ...(source === "nodebb" ? [nodebbSetup(started)] : [])];
 }
 
 export function importSetup(started) {

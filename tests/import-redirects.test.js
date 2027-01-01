@@ -24,7 +24,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { parseOldPath } from "../api/import/old-links.js";
+import { parseOldPath } from "../public/js/shared/old-paths.js";
 import { call, makeEnv, seedPost, seedUser, session } from "./helpers/import.js";
 
 const SHELL = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
@@ -103,6 +103,14 @@ test("every source's old path shapes parse to a topic or post id", () => {
     ["mybb", "/topic/board/some_title/?pid=99", "post:99"],
     ["xenforo", "/brews/12/", "topic:12"],
     ["xenforo", "/brews/my-slug.12/post-99", "post:99"],
+    ["xenforo", "/community/threads/my-slug.12/preview", "topic:12"],
+    ["discourse", "/posts/by_number/12/3", "topic:12"],
+    ["burningboard", "/board/print.php?threadid=12&page=1", "topic:12"],
+    ["smf", "/smf/index.php/topic,12.0/all.html", "topic:12"],
+    ["smf", "/smf/index.php/topic,12.msg99/topicseen.html", "post:99"],
+    ["smf", "/smf/index.php/topic,12.15/prev_next,next.html", "topic:12"],
+    ["smf", "/smf/index.php/action,printpage/topic,12.0.html", "topic:12"],
+    ["bbpress", "/?reply=99", "post:99"],
   ];
   for (const [source, path, want] of cases) assert.deepEqual(parsed(path, source).slice(0, 1), [want], source + " " + path);
 });
@@ -249,6 +257,13 @@ test("a renamed XenForo route without a slash or in the query, and Discourse's p
   assert.deepEqual(ids("/index.php", "?members/someone.12/"), [], "a profile is no topic");
   assert.equal(ids("/raw/104/5")[0], "discourse:topic:104");
   assert.equal(ids("/raw/31378")[0], "discourse:topic:31378");
+});
+
+test("an address longer than any old forum wrote isn't read", () => {
+  for (const [path, search] of [["/t/1", ""], ["/", "?t/1"]]) {
+    assert.equal(parseOldPath(path, search)[0]?.id, "1", path + search);
+    assert.deepEqual(parseOldPath(path + (search ? "" : "-".repeat(15_000)), search && search + "-".repeat(15_000)), [], path + search);
+  }
 });
 
 test("an old link to a post nobody may see takes no more work than one that leads nowhere", async (t) => {

@@ -211,6 +211,25 @@ test("the reader's language, or the owner's", async () => {
   assert.deepEqual(acceptedLanguages(null), []);
 });
 
+test("nobody waits while all the texts get copied, unless the owner changed some", async () => {
+  const { env, open, setting, switchOn } = await pages();
+  switchOn("site-texts");
+  let copies = 0;
+  const counted = (texts) => new Proxy(texts, { ownKeys: (target) => { copies += 1; return Reflect.ownKeys(target); } });
+  const { fetch: shipped } = env.ASSETS;
+  // A language no other test here reads: the texts are kept after the first page.
+  env.ASSETS = { fetch: async (request) => {
+    const reply = await shipped(request);
+    return new URL(request.url).pathname === "/locales/nl.json" ? { json: async () => counted(await reply.json()) } : reply;
+  } };
+  const reader = { "Accept-Language": "nl" };
+  assert.match(await open("/", null, reader), /lang="nl"/);
+  assert.equal(copies, 0);
+  setting("site_text.nl.feed.recentActivity", "net gezegd");
+  assert.match(await open("/", null, reader), /net gezegd/);
+  assert.equal(copies, 1);
+});
+
 test("days and times are the ones where the reader lives", async () => {
   const site = await lived();
   // Still the 28th in Los Angeles, already the 29th in Tokyo.

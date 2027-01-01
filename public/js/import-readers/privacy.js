@@ -93,6 +93,68 @@ export function needPermissionTables(tables, prefix, suffixes, label) {
   throw new Error(`This backup leaves out the ${label} permission tables (${gone.join(", ")}), so private boards can't be told from public ones. Export the whole database, structure and data, and try again.`);
 }
 
+/** What the rows of each table really hold: the columns every INSERT (or COPY)
+ *  has, and the ones that were NULL somewhere. `hear` fits rows()' onColumns. */
+export class SeenColumns {
+  tables = new Map();
+
+  hear = (table, columns, nulls = new Set()) => {
+    const known = this.tables.get(table);
+    if (!known) {
+      this.tables.set(table, { columns: new Set(columns), nulls: new Set(nulls) });
+      return;
+    }
+    for (const name of known.columns) if (!columns.includes(name)) known.columns.delete(name);
+    for (const name of nulls) known.nulls.add(name);
+  };
+
+  has(table, column) {
+    return this.tables.get(table)?.columns.has(column) === true;
+  }
+}
+
+/**
+ * The columns that say who may read what. A reader names the ones it goes by,
+ * for the version it is reading:
+ *   have    { table: ["column", ["either", "or"]] }   must be in the backup
+ *   filled  { table: ["column"] }                     and never be NULL
+ * (table without the prefix). One that is gone would read as "open", so there
+ * is no import then. A table without rows has nothing to tell and passes.
+ */
+export function needColumns(seen, prefix, { have = {}, filled = {} }, label) {
+  const lost = [];
+  const check = (wanted, isLost) => {
+    for (const [suffix, columns] of Object.entries(wanted)) {
+      const table = seen.tables.get(prefix + suffix);
+      if (!table) continue;
+      for (const column of columns) {
+        const names = [column].flat();
+        if (names.every((name) => isLost(table, name))) lost.push(`${prefix}${suffix}.${names.join(" or ")}`);
+      }
+    }
+  };
+  check(have, (table, name) => !table.columns.has(name));
+  check(filled, (table, name) => !table.columns.has(name) || table.nulls.has(name));
+  if (lost.length === 0) return;
+  throw new Error(`This backup leaves out or empties ${label} columns that say who may read what (${lost.join(", ")}), so private posts can't be told from public ones. Export the whole database, structure and data, and try again.`);
+}
+
+/** The same for the table read last, one INSERT at a time: an onColumns. */
+export function columnsNeeded(prefix, wanted, label) {
+  return (table, columns, nulls) => {
+    const seen = new SeenColumns();
+    seen.hear(table, columns, nulls);
+    needColumns(seen, prefix, wanted, label);
+  };
+}
+
+/** A column where 1 means "everyone sees it". NULL says nothing, so it hides.
+ *  undefined comes here only when this version never had the column; anything
+ *  else needColumns has refused. */
+export const isShown = (v) => v === undefined || (v !== null && num(v) === 1);
+/** A column where anything but 0 means "kept from visitors". The same goes. */
+export const isKept = (v) => v === null || (v !== undefined && num(v) !== 0);
+
 const on = (v) => num(v) === 1;
 
 // ------------------------------------------------------------------ phpBB

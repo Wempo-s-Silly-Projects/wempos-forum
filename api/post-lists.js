@@ -33,11 +33,15 @@ import { db, isoTime, nowSeconds, rows } from "./core/db.js";
 import { EDGE_TEXT_TTL_SECONDS, edgeCachedJson } from "./core/edge-cache.js";
 import { HttpError, json, rateLimit } from "./core/http.js";
 import { isModuleOn } from "./core/modules.js";
-import { blockBinds, openReplySql, replyCounts } from "./core/post-cards.js";
+import { blockBinds, hiddenAuthors, openReplySql, replyCounts } from "./core/post-cards.js";
 import { hiddenProfileSql } from "./core/post-flags.js";
 import { viewerOrGuest } from "./core/profile-gate.js";
 import { isStaffViewer } from "./core/roles.js";
 import { maskedExcerpt } from "./core/spoilers.js";
+import { packedCardsOf, packedEntries, packedPosts, tallySum, withErased } from "./packed/lists.js";
+import { asleepByName, packedThreadsBy } from "./packed/members.js";
+import { hasPackedForums } from "./packed/store.js";
+import { byActivity } from "./posts-feed.js";
 import { solvedSql } from "./solved.js";
 import { likesOfSql, publicFaceSql } from "./user-summary.js";
 
@@ -46,22 +50,20 @@ const DAY_SECONDS = 86400;
 const COLUMNS = "p.id, p.board, p.author_id, u.username, p.body, p.created_at";
 const FROM = "FROM posts p JOIN users u ON u.id = p.author_id WHERE p.parent_id IS NULL AND ";
 
-async function finishPage(env, viewer, found, size) {
-  const shown = found.slice(0, size);
+async function rowsOf(env, viewer, shown) {
   const counts = await replyCounts(env, viewer, shown.map((row) => ({ id: Number(row.id), author: { id: Number(row.author_id) } })));
-  return {
-    rows: shown.map((row) => ({
-      id: Number(row.id),
-      board: row.board || "general",
-      author: row.username,
-      excerpt: maskedExcerpt(row.body, EXCERPT_CHARS),
-      createdAt: isoTime(row.created_at),
-      replies: counts.get(Number(row.id)),
-      ...(row.likes === undefined ? {} : { likes: Number(row.likes) }),
-    })),
-    hasMore: found.length > size,
-  };
+  return shown.map((row) => ({
+    id: Number(row.id),
+    board: row.board || "general",
+    author: row.username,
+    excerpt: maskedExcerpt(row.body, EXCERPT_CHARS),
+    createdAt: isoTime(row.created_at),
+    replies: counts.get(Number(row.id)),
+    ...(row.likes === undefined ? {} : { likes: Number(row.likes) }),
+  }));
 }
+
+const finishPage = async (env, viewer, found, size) => ({ rows: await rowsOf(env, viewer, found.slice(0, size)), hasMore: found.length > size });
 
 function pageFrom(url, last) {
   const raw = url.searchParams.get("page") || "0";
@@ -139,23 +141,87 @@ function parseQuery(query) {
   return { filter, ignored };
 }
 
+/** The member with this name. A hidden profile is like a name nobody has, as in search. */
+const memberSql = (viewer, key) => ({
+  sql: `u.username_key = ?${isStaffViewer(viewer) ? "" : ` AND (u.id = ? OR NOT ${hiddenProfileSql("u.id")})`}`,
+  binds: [key, ...(isStaffViewer(viewer) ? [] : [viewer?.id ?? -1])],
+});
+
 /** Each filter as { sql, binds }. "solved" does nothing while that module is off. */
-async function conditions(env, request, viewer, filter) {
+function conditions(viewer, filter, solvedWorks) {
   const hasReplies = `EXISTS (SELECT 1 FROM posts r WHERE r.parent_id = p.id AND ${openReplySql("r", viewer)})`;
   const all = {
     board: { sql: "COALESCE(p.board, 'general') = ?", binds: [filter.board] },
-    // A hidden profile is like a name nobody has, as in search.
-    by: {
-      sql: `u.username_key = ?${isStaffViewer(viewer) ? "" : ` AND (u.id = ? OR NOT ${hiddenProfileSql("u.id")})`}`,
-      binds: [filter.by, ...(isStaffViewer(viewer) ? [] : [viewer?.id ?? -1])],
-    },
+    by: memberSql(viewer, filter.by),
     after: { sql: "p.created_at >= ?", binds: [filter.after] },
     before: { sql: "p.created_at < ?", binds: [filter.before] },
     replies: { sql: `${filter.replies === "none" ? "NOT " : ""}${hasReplies}`, binds: blockBinds(viewer) },
     solved: { sql: `${filter.solved ? "" : "NOT "}${solvedSql("p")}`, binds: [] },
   };
-  const solvedWorks = Object.hasOwn(filter, "solved") && await isModuleOn(env, "discourse-solved", request);
   return Object.keys(all).filter((name) => Object.hasOwn(filter, name) && (name !== "solved" || solvedWorks)).map((name) => all[name]);
+}
+
+// ---- the filter, with the threads of an old forum that are still packed
+//
+// Pages here are numbered, so both halves are put in one order first, as ids
+// only, and just this page's cards are opened. One that turns out not to show
+// (removed, by somebody unseen, or not what was asked for) leaves the
+// page shorter; it never moves the next one.
+
+/** How many of a member's packed threads are known (pack-forum.js keeps the newest). */
+const THREADS_BY_MEMBER = 10;
+
+/** The packed threads that may fit, newest first, as [{ id, at }]. None for a filter no list can answer. */
+async function packedCandidates(env, viewer, { filter, solvedWorks, most, hidden }) {
+  // Nothing in a pack was ever solved here.
+  if (solvedWorks && filter.solved) return [];
+  if (Object.hasOwn(filter, "by")) {
+    const id = (await asleepByName(env, filter.by))?.id ?? (await visibleMember(env, viewer, filter.by));
+    return id ? (await packedThreadsBy(env, id, THREADS_BY_MEMBER, hidden)).map((card) => ({ id: card.id, at: card.active })) : [];
+  }
+  // When a thread was started is only on its card, and there may be a million of those.
+  if (Object.hasOwn(filter, "after") || Object.hasOwn(filter, "before")) return [];
+  return packedEntries(env, `${filter.order === "active" ? "" : "new:"}${filter.board ? `board:${filter.board}` : "all"}`, most);
+}
+
+/** The id of a member with an account here, unless their profile is hidden from this viewer. */
+async function visibleMember(env, viewer, key) {
+  const { sql, binds } = memberSql(viewer, key);
+  return Number((await db(env).prepare(`SELECT u.id FROM users u WHERE ${sql}`).bind(...binds).first())?.id) || null;
+}
+
+const fits = (card, { board, after, before, replies }, unseen) => (board === undefined || card.board === board) && (after === undefined || card.at >= after) &&
+  (before === undefined || card.at < before) && (replies === undefined || (tallySum(card.tally, unseen) > 0) === (replies === "some"));
+
+/** One page of both: `pick(columns, tail)` asks for the ordinary posts that fit. */
+async function mixedPage(env, viewer, { filter, solvedWorks, page, pick }) {
+  const first = page * FILTER_PAGE_SIZE;
+  const most = first + FILTER_PAGE_SIZE + 1;
+  const { all: hidden } = await hiddenAuthors(env, viewer);
+  const [live, packed] = await Promise.all([
+    pick("p.id, p.last_activity_at", `LIMIT ${most}`),
+    packedCandidates(env, viewer, { filter, solvedWorks, most, hidden }),
+  ]);
+  const order = filter.order === "active" ? byActivity : (a, b) => Number(b.id) - Number(a.id);
+  // What woke up is an ordinary post now, and no further down than its old place.
+  const awake = new Set(live.map(({ id }) => Number(id)));
+  const both = [...live, ...packed.filter(({ id }) => !awake.has(id)).map(({ id, at }) => ({ id, last_activity_at: at, isPacked: true }))].sort(order).slice(first, most);
+  const shown = both.slice(0, FILTER_PAGE_SIZE);
+  const idsOf = (wanted) => shown.filter(({ isPacked = false }) => isPacked === wanted).map(({ id }) => Number(id));
+  const unseen = await withErased(env, hidden);
+  const cards = [...(await packedCardsOf(env, idsOf(true))).values()].filter((card) => !unseen.has(card.author) && fits(card, filter, unseen));
+  const [old, found] = await Promise.all([
+    packedPosts(env, cards, hidden),
+    rows(db(env).prepare(`SELECT ${COLUMNS} ${FROM}p.id IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(idsOf(false)))),
+  ]);
+  const byId = new Map((await rowsOf(env, viewer, found)).map((row) => [row.id, row]));
+  for (const card of cards) {
+    byId.set(card.id, {
+      id: card.id, board: card.board, author: old.get(card.id).author.username, excerpt: maskedExcerpt(card.body, EXCERPT_CHARS),
+      createdAt: isoTime(card.at), replies: old.get(card.id).replyCount,
+    });
+  }
+  return { rows: shown.flatMap(({ id }) => byId.get(Number(id)) ?? []), hasMore: both.length > FILTER_PAGE_SIZE };
 }
 
 function readFilteredList(url, request) {
@@ -165,11 +231,14 @@ function readFilteredList(url, request) {
   return {
     cacheKey: `/list-filter/${page}/${encodeURIComponent(JSON.stringify([sorted, ignored]))}`,
     async build(env, viewer) {
-      const where = await conditions(env, request, viewer, filter);
-      const found = await rows(db(env).prepare(
-        `SELECT ${COLUMNS} ${FROM}${publicFaceSql("p")}${where.map(({ sql }) => ` AND ${sql}`).join("")}${viewerBlockFilterSql(viewer, "p.author_id")} ` +
-          `ORDER BY ${filter.order === "active" ? "p.last_activity_at DESC, " : ""}p.id DESC LIMIT ${FILTER_PAGE_SIZE + 1} OFFSET ${page * FILTER_PAGE_SIZE}`,
+      const solvedWorks = Object.hasOwn(filter, "solved") && await isModuleOn(env, "discourse-solved", request);
+      const where = conditions(viewer, filter, solvedWorks);
+      const pick = (columns, tail) => rows(db(env).prepare(
+        `SELECT ${columns} ${FROM}${publicFaceSql("p")}${where.map(({ sql }) => ` AND ${sql}`).join("")}${viewerBlockFilterSql(viewer, "p.author_id")} ` +
+          `ORDER BY ${filter.order === "active" ? "p.last_activity_at DESC, " : ""}p.id DESC ${tail}`,
       ).bind(...where.flatMap(({ binds }) => binds), ...blockBinds(viewer)));
+      if (await hasPackedForums(env)) return { ...await mixedPage(env, viewer, { filter, solvedWorks, page, pick }), ignored, page };
+      const found = await pick(COLUMNS, `LIMIT ${FILTER_PAGE_SIZE + 1} OFFSET ${page * FILTER_PAGE_SIZE}`);
       return { ...await finishPage(env, viewer, found, FILTER_PAGE_SIZE), ignored, page };
     },
   };

@@ -170,7 +170,7 @@ async function tickUntil(sight) {
   assert.ok(await sight.count() > 0, `not done: ${await panel().innerText()}`);
 }
 
-test("Discourse: the wait is guessed from the number of pictures, and a post that was only a picture says so", async () => {
+test("Discourse: a post that was only a picture says so, and its picture comes out of the backup", async () => {
   const { page } = owner;
   const chooser = panel().getByRole("button", { name: "Discourse", exact: true });
   const another = panel().getByRole("button", { name: "bring in another one", exact: true });
@@ -189,13 +189,10 @@ test("Discourse: the wait is guessed from the number of pictures, and a post tha
   const sample = panel().locator(".import-sample");
   await sample.getByLabel("yes. signed out").check();
   await press(START);
-  await panel().locator("h3", { hasText: "Tomato Club" }).waitFor();
-  await panel().getByRole("button", { name: "bring it in" }).waitFor();
-  assert.match(await panel().innerText(), /about a day/, "one picture of 3 MB is one picture");
-
   await press("bring it in");
-  await panel().getByText("copying…").waitFor();
-  await tickUntil(another);
+  const club = panel().locator(".import-packed", { hasText: "Tomato Club" });
+  await club.getByText("old pictures: 0 of 1").waitFor();
+  await tickUntil(panel().locator(".import-packed:has-text('Tomato Club'):not(:has-text('old pictures'))"));
   await page.goto(`${BASE_URL}/t/the-tomato-photo/100`);
   assert.match(page.url(), /\/posts\/\d+/, "the old link finds its topic");
   const reply = page.locator(".replies-list article.post-card", { hasText: "(picture)" });

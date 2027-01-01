@@ -73,6 +73,7 @@ export function forumSource(env, stamp) {
       const pictures = await rows(database.prepare(
         "SELECT id AS word, post_id AS ref FROM attachments WHERE hash IN (SELECT value FROM json_each(?1)) " +
           "UNION ALL SELECT a.id, a.post_id FROM attachments a JOIN gifs g ON g.id = a.source_gif_id WHERE g.hash IN (SELECT value FROM json_each(?1)) " +
+          "UNION ALL SELECT id, post_id FROM packed_pictures WHERE id IS NOT NULL AND hash IN (SELECT value FROM json_each(?1)) " +
           "UNION ALL SELECT id, NULL FROM gifs WHERE hash IN (SELECT value FROM json_each(?1)) " +
           "UNION ALL SELECT id, NULL FROM community_emoji WHERE hash IN (SELECT value FROM json_each(?1)) ",
       ).bind(list));

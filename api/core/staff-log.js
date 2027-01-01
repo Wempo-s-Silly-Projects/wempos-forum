@@ -38,6 +38,9 @@ export function noteStaffAction(request, userId) {
   acting.set(request, Number(userId));
 }
 
+/** This request is a small part of something that has its own line already. */
+export const forgetStaffAction = (request) => { acting.delete(request); };
+
 // The route, plus the post's number where a route takes it as ?post=. Nothing
 // else from the query is kept: it can hold what somebody typed.
 function whatWasTouched(address) {

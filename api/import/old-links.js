@@ -20,7 +20,7 @@
 
 // Links to the old forum that still work. An address that is no page here may
 // be one of the old forum's, and then it leads to the topic or reply it became.
-// The rules below read the old id out of the address, and one query looks it up
+// The rules in shared/old-paths.js read the old id out of the address, and one query looks it up
 // in what the import kept anyway. (A row for every old address would cost a big
 // forum weeks of the free plan's writes.)
 //
@@ -30,119 +30,10 @@
 // too. Links to discord.com can't be caught, only the ones in imported posts.
 //
 // Somebody who can't see the post gets the plain 404.
+import { oldPathGuesses } from "../../public/js/shared/old-paths.js";
 import { db } from "../core/db.js";
 import { viewableBySql } from "../core/visibility.js";
-
-const MAX_FOLDERS = 3;
-const MAX_ALIAS = 190;
-const ID = "(\\d{1,15})";
-const PAGE = "/?$";
-const at = (path, end = PAGE) => new RegExp(`^${path}${end}`);
-
-// How a rule finds the id: `topic` and `post` name a group of `path` (a number)
-// or a key of the query (a text). A post wins. The first path that fits decides.
-const XENFORO_TAIL = `(?:/page-\\d+|/post-${ID}|/latest|/unread)?`;
-const XENFORO_WORDS = "account|albums|attachments|categories|conversations|direct-messages|find-new|forums|goto|help|link-forums|login|logout|" +
-  "lost-password|media|members|misc|online|pages|posts|profile-posts|register|resources|search|search-forums|tags|watched|whats-new";
-
-const RULES = {
-  phpbb: [
-    { path: at("/viewtopic\\.php", "$"), topic: "t", post: "p" },
-    // The "SEO URL" add-on: /some-title-t12.html, and -15 or -s15 for later pages.
-    { path: at(`/(?:topic|[^/]*-t)${ID}(?:-s?\\d+)?\\.html`, "$"), topic: 1 },
-    { path: at(`/post${ID}\\.html`, "$"), post: 1 },
-  ],
-  xenforo: [
-    { path: at("/goto/post"), post: "id" },
-    { path: at(`/threads/(?:[^/]*\\.)?${ID}${XENFORO_TAIL}`), topic: 1, post: 2 },
-    { path: at(`/posts/${ID}(?:/permalink)?`), post: 1 },
-  ],
-  mybb: [
-    { path: at("/printthread\\.php", "$"), topic: "tid" },
-    { path: at("/showthread\\.php", "$"), topic: "tid", post: "pid" },
-    { path: at(`/thread-${ID}(?:-page-\\d+|-post-${ID}|-lastpost|-newpost|-\\d+)?\\.html`, "$"), topic: 1, post: 2 },
-    { path: at(`/post-${ID}\\.html`, "$"), post: 1 },
-    // The "Google SEO" add-on: a topic at any address, and ?pid= for a post in it.
-    { path: /^(?![^]*\.php$)/, post: "pid" },
-  ],
-  // The number after the title counts posts, and only ids are kept: the topic.
-  flarum: [{ path: at(`/(?:d|blog)/${ID}(?:-[^/]*)?(?:/(?:\\d+|reply))?`), topic: 1 }],
-  discourse: [
-    { path: at("/t/external_id/", "") }, // another system's id
-    { path: at(`/raw/${ID}(?:/\\d+)?`), topic: 1 }, // a post's plain text
-    { path: at(`/p/${ID}(?:/\\d+)?`), post: 1 },
-    { path: at(`/[tn]/(?:[^/]*[^/\\d][^/]*/)?${ID}(?:/(?:\\d+|last|print|summary|unread))?(?:\\.(?:rss|json))?`), topic: 1 },
-  ],
-  nodebb: [
-    { path: at(`/topic/${ID}(?:/[^/]+(?:/\\d+)?)?`), topic: 1 },
-    { path: at(`/post/${ID}`), post: 1 },
-  ],
-};
-
-// XenForo can call "threads" anything: /brews/slug.12/. Tried last, because
-// other forums' addresses can look like that too.
-const RENAMED = { xenforo: [{ path: at(`/(?!(?:${XENFORO_WORDS})/)[^/]+/(?:[^/]*\\.)?${ID}${XENFORO_TAIL}`), topic: 1, post: 2 }] };
-
-function applyRules(rules, path, query) {
-  for (const rule of rules) {
-    const match = rule.path.exec(path);
-    if (!match) continue;
-    for (const kind of ["post", "topic"]) {
-      const from = rule[kind];
-      const id = typeof from === "string" ? query.get(from) : match[from];
-      if (/^\d{1,15}$/.test(id ?? "")) return { kind, id: String(Number(id)) };
-    }
-    return null;
-  }
-  return null;
-}
-
-/** "/forum/t/12" -> itself, "/t/12", "/12". */
-function withoutFolders(path) {
-  const parts = path.split("/").filter(Boolean);
-  const end = path.endsWith("/") ? "/" : "";
-  return Array.from({ length: Math.min(MAX_FOLDERS + 1, Math.max(1, parts.length)) }, (_, drop) => `/${parts.slice(drop).join("/")}${end}`);
-}
-
-function decoded(path) {
-  try {
-    return decodeURIComponent(path);
-  } catch {
-    return null;
-  }
-}
-
-/** Everything the address may mean, best guess first: [{ source, kind, id }]. */
-export function parseOldPath(pathname, search) {
-  const plain = search.replaceAll("&amp;", "&"); // copied out of a page's source
-  // XenForo and MyBB's archive can hold the path in the query: /index.php?threads/slug.12/, "index.php" or not
-  const [whole, inQuery] = (/(^|\/)(?:index\.php)?$/.test(pathname) && /^\?([a-z][a-z0-9_-]*\/[^&=]*|thread-[\d-]+\.html)/i.exec(plain)) || [""];
-  const path = decoded(inQuery ? pathname.replace(/index\.php$/, "") + inQuery : pathname);
-  if (path === null) return [];
-  // MyBB's plain-text copy of every topic: only what follows says which one.
-  const short = path.replace(/^.*\/archive\/index\.php(?=\/thread-)/, "");
-  const query = new URLSearchParams(plain.slice(whole.length));
-  const hits = [RULES, RENAMED].flatMap((sources) => withoutFolders(short).flatMap((shorter) =>
-    Object.entries(sources).map(([source, rules]) => ({ source, ...applyRules(rules, shorter, query) })))).filter((hit) => hit.id);
-  return [...new Map(hits.map((hit) => [`${hit.source}:${hit.kind}:${hit.id}`, hit])).values()];
-}
-
-/**
- * Some topics had other addresses that follow no rule (Discourse permalinks,
- * MyBB's Google SEO), so those are kept whole, without the slashes around them.
- */
-function wholePaths(pathname, search) {
-  const path = decoded(pathname);
-  if (path === null) return [];
-  return withoutFolders(path).map((shorter) => shorter.slice(1).replace(/\/$/, ""))
-    .flatMap((shorter) => (search ? [shorter + search, shorter] : [shorter]))
-    .flatMap((shorter) => [...new Set([shorter, shorter.toLowerCase()])])
-    .filter((shorter) => shorter && shorter.length <= MAX_ALIAS)
-    .flatMap((shorter) => ["discourse", "mybb"].map((source) => ({ source, kind: "topic", id: `path:${shorter}` })));
-}
-
-/** Our own posts never have a slash at the end, XenForo's always do: /posts/99/ may be an old one. */
-export const isXenforoPostPath = (pathname) => /^\/posts\/\d{1,15}\/$/.test(pathname);
+import { packedLookup, whereIs } from "../packed/links.js";
 
 // Best guess first, newest import first. Every step goes by a primary key.
 // CROSS JOIN keeps SQLite in that order. Left alone it reads every post, for
@@ -158,13 +49,14 @@ const LOOKUP = `WITH guess AS (
     CROSS JOIN import_topics it ON it.job_id = j.id AND it.source_topic_id = g.id WHERE g.kind = 'topic'
 ) SELECT p.id, hit.root_post_id FROM hit CROSS JOIN posts p ON p.id = hit.post_id WHERE`;
 
-/** Where an old address leads this viewer now: "/posts/<topic>", with "#reply-<id>" for a reply. Or null. */
+/** Where an old address leads this viewer now: "/posts/<topic>", with "#reply-<id>" for a reply, or another page of ours. Or null. */
 export async function oldLinkLocation(env, url, viewer) {
-  const guesses = [...parseOldPath(url.pathname, url.search), ...(isXenforoPostPath(url.pathname) ? [] : wholePaths(url.pathname, url.search))];
-  if (!guesses.length) return null;
+  const guesses = oldPathGuesses(url.pathname, url.search);
+  const packed = await packedLookup(env, guesses, url);
+  if (!guesses.length && !packed) return null;
   const viewable = viewableBySql("p", viewer);
-  const post = await db(env).prepare(`${LOOKUP} ${viewable.sql} ORDER BY hit.n, hit.job DESC LIMIT 1`).bind(JSON.stringify(guesses), ...viewable.binds).first();
-  if (!post) return null;
-  const topic = `/posts/${Number(post.root_post_id)}`;
-  return Number(post.id) === Number(post.root_post_id) ? topic : `${topic}#reply-${Number(post.id)}`;
+  const lookup = db(env).prepare(`${LOOKUP} ${viewable.sql} ORDER BY hit.n, hit.job DESC LIMIT 1`).bind(JSON.stringify(guesses), ...viewable.binds);
+  const [[post], ...answers] = (await db(env).batch([lookup, ...(packed?.statements ?? [])])).map((result) => result.results ?? []);
+  if (post) return whereIs(Number(post.root_post_id), Number(post.id));
+  return packed && packed.read(answers, viewer);
 }

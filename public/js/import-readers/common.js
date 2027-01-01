@@ -24,6 +24,7 @@
 // though a dump lists posts in whatever order the table had.
 
 export const DEFAULT_BATCH_SIZE = 500;
+const MAX_POSTS_PER_PAGE = 1000;
 export const NO_SITE_ADDRESS = "old site address not given";
 export const HIDDEN_DETAIL = "hidden on old forum";
 export const HIDDEN_PART_DETAIL = "part of the post was hidden from visitors on old forum";
@@ -42,6 +43,19 @@ export function str(v) {
 export function num(v) {
   const n = typeof v === "number" ? v : Number(v ?? 0);
   return Number.isFinite(n) ? n : 0;
+}
+
+/** The time a reader goes by when it asks if a ban still holds, in milliseconds. */
+export const clockOf = (options) => options.now ?? Date.now();
+
+/** Does a ban still hold? `until` in unix seconds; 0 or nothing is for good. */
+export const isStillOn = (until, now) => num(until) <= 0 || num(until) * 1000 > now;
+
+/** A member the old forum didn't let in any more: all but the password. */
+export function shutOut(member) {
+  const kept = { ...member };
+  delete kept.passwordHash;
+  return kept;
 }
 
 /** image/jpeg etc. for a copyable picture, else null. */
@@ -104,10 +118,17 @@ export class Batcher {
   place(p) { this.batch.places.push(p); }
   post(p) { this.batch.posts.push(p); }
   missing(m) { this.batch.missing.push(m); }
+  /** A post everybody saw over there that has nothing left to bring: it still counts on the old topic's pages. */
+  hole(topic, sourceId, createdAt) { (this.batch.holes ??= []).push({ topic, sourceId, createdAt }); }
+  /** How many posts the old forum put on a page, if its settings say. */
+  perPage(setting) {
+    const n = num(setting);
+    if (Number.isInteger(n) && n > 0 && n <= MAX_POSTS_PER_PAGE) this.batch.perPage = n;
+  }
   /** A batch if it's full (or `all` and not empty), else null. */
   take(all = false) {
     const b = this.batch;
-    const empty = b.members.length + b.places.length + b.posts.length + b.missing.length === 0;
+    const empty = b.members.length + b.places.length + b.posts.length + b.missing.length === 0 && !b.holes && !b.perPage;
     if (empty || (!all && b.posts.length < this.size)) return null;
     this.batch = { members: [], places: [], posts: [], missing: [] };
     return b;
@@ -133,6 +154,12 @@ export class MemberBook {
       out.member(m);
     }
     return id;
+  }
+  /** At the end: who never posted, but can sign in with an old password. Only
+   *  a packed forum has room for them, a row each would take days. */
+  rest(out, { everyMember = false }) {
+    if (!everyMember) return;
+    for (const [id, m] of this.known) if (m.passwordHash && !m.isBot && !this.sent.has(id)) this.use(id, "", out);
   }
 }
 

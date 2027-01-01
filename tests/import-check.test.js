@@ -55,7 +55,7 @@ test("the command prints counts only: no emails, no password hashes, no post tex
 });
 
 test("a wrong source, a missing file and the wrong kind of file each say so", () => {
-  assert.equal(cli("vbulletin", "x.sql").status, 2);
+  assert.equal(cli("usenet", "x.sql").status, 2);
   assert.equal(cli("phpbb").status, 2);
   assert.equal(cli("phpbb", "/nope/backup.sql").status, 1);
   const wrong = cli("phpbb", join(ROOT, "package.json"));

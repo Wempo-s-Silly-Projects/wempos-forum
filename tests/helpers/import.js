@@ -22,7 +22,9 @@
 // whole Worker, and the timer. scripts/import-score.js uses it too.
 import worker from "../../worker.js";
 import { randomToken, sha256Hex } from "../../api/core/crypto.js";
+import { AnubisRuntime } from "../../api/core/anubis.js";
 import { forgetOwnerConfig } from "../../api/core/owner-config.js";
+import { ARGON2_NAME } from "../../api/import/argon2.js";
 import { runImportTick } from "../../api/import/tick.js";
 import { testEnv } from "./d1.js";
 
@@ -88,9 +90,12 @@ export async function answer(response) {
   return body;
 }
 
+/** The Durable Object binding, with only the object that checks old argon2 passwords. */
+export const PASSWORD_OBJECT = { getByName: (name) => (name === ARGON2_NAME ? new AnubisRuntime(null, {}) : undefined) };
+
 /** A forum with an owner. `io` is what the import page hands to runUpload. */
 export async function importWorld() {
-  const env = makeEnv();
+  const env = makeEnv({ ANUBIS: PASSWORD_OBJECT });
   const owner = await session(env, seedUser(env, { username: "owner", role: "admin" }));
   const io = {
     json: async (path, body) => answer(await call(env, path, { method: "POST", as: owner, body })),
@@ -114,3 +119,10 @@ export async function tickUntil(env, want, fetch, { max = 200, ...options } = {}
 }
 
 export const fileOf = (bytes) => ({ size: bytes.length, stream: () => new Blob([Uint8Array.from(bytes)]).stream() });
+
+/** Takes the log of changed pages away, or puts an empty one there that only the code writes to, not the database's own triggers. */
+export function pageChanges(env, { isThere }) {
+  for (const { name } of all(env, "SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'page\\_changes%' ESCAPE '\\'")) row(env, `DROP TRIGGER ${name}`);
+  row(env, "DROP TABLE IF EXISTS page_changes");
+  if (isThere) row(env, "CREATE TABLE page_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, ref INTEGER, root INTEGER, word TEXT, bumps INTEGER DEFAULT 0, at INTEGER)");
+}

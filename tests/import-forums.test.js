@@ -28,6 +28,8 @@ import { readFileSync } from "node:fs";
 import { parseBbcode } from "../public/js/import-readers/bbcode.js";
 import { convertDiscourseRaw } from "../public/js/import-readers/discourse-markup.js";
 import { renderTree } from "../public/js/import-readers/markup.js";
+import { canSignIn, dumpTable, EARLIER, insertRows, LATER, NOW } from "./helpers/old-forum.js";
+import { bcrypt, hex, phpass, signsIn } from "./helpers/old-hashes.js";
 import { convertPhpbbText, readPhpbb } from "../public/js/import-readers/phpbb.js";
 import { rows } from "../public/js/import-readers/sql-dump.js";
 import { convertXenforoText, readXenforo, xfSlug } from "../public/js/import-readers/xenforo.js";
@@ -173,6 +175,22 @@ test("phpBB: small batches still keep every invariant", async () => {
   assertOrdered(r);
 });
 
+test("phpBB: members sign in with their old password", async () => {
+  const add = (id, name, hash, convert) => `INSERT INTO phpbb_users (user_id, user_type, username, user_password, user_pass_convert) VALUES (${id}, 0, '${name}', '${hash}', ${convert});\n`;
+  const member = async (name, hash, convert = 0) =>
+    (await run(readPhpbb, fixture("phpbb33-backup.sql") + add(2, name, hash, convert))).members.find((m) => m.sourceId === "2");
+  for (const hash of [bcrypt("pony &amp; co"), phpass("pony &amp; co"), hex("md5", "pony &amp; co")]) {
+    const found = await member("Admin &amp; Co", hash);
+    assert.equal(found.sourceUsername, "Admin & Co", "the name as it is typed");
+    assert.equal(await signsIn(found, "pony & co"), true, found.passwordHash?.scheme);
+    assert.equal(await signsIn(found, "pony"), false);
+  }
+  const old = await member("Admin", phpass(hex("md5", "pony")), 1);
+  assert.equal(old.passwordHash.scheme, "phpbb2-phpass");
+  assert.equal(await signsIn(old, "pony"), true);
+  for (const hash of ["", "*", "$2"]) assert.equal((await member("Admin", hash)).passwordHash, undefined);
+});
+
 // ------------------------------------------------------------------ phpBB 3.0
 
 test("phpBB 3.0 mysqldump: prefix found, column-less inserts, every post accounted for", async () => {
@@ -219,6 +237,42 @@ test("XenForo 2 phpMyAdmin export: every post accounted for, in order", async ()
   assert.deepEqual(r.missing.filter((m) => m.kind === "post").map((m) => [m.sourceId, m.detail]), [
     ["5", "hidden on old forum"], ["6", "topic hidden on old forum"],
   ]);
+});
+
+test("XenForo: members sign in with their old password", async () => {
+  const php = (fields) => `a:${Object.keys(fields).length}:{${Object.entries(fields).map(([k, v]) => `s:${k.length}:"${k}";s:${v.length}:"${v}";`).join("")}}`;
+  const member = async (scheme, data) => (await run(readXenforo, `${fixture("xenforo2-phpmyadmin.sql")}
+INSERT INTO \`xf_user_authenticate\` (\`user_id\`, \`scheme_class\`, \`data\`) VALUES (1, '${scheme.replaceAll("\\", "\\\\")}', 0x${Buffer.from(data).toString("hex")});`)).members.find((m) => m.sourceId === "1");
+  const salted = (name) => hex(name, hex(name, "pony") + "salt");
+  for (const [scheme, fields, known] of [
+    ["XF:Core12", { hash: bcrypt("pony") }, "bcrypt"],
+    ["XenForo_Authentication_Core12", { hash: bcrypt("pony", "2a") }, "bcrypt"],
+    ["XenForo_Authentication_Core", { hash: salted("sha256"), salt: "salt", hashFunc: "sha256" }, "xenforo-sha256"],
+    ["XF:Core", { hash: salted("sha1"), salt: "salt", hashFunc: "sha1" }, "xenforo-sha1"],
+    // brought in from another forum before
+    ["XF:vBulletin", { hash: salted("md5"), salt: "salt" }, "vbulletin"],
+    ["XenForo_Authentication_vBulletin", { hash: salted("md5"), salt: "salt" }, "vbulletin"],
+    ["XF:vBulletin5", { token: bcrypt(hex("md5", "pony")) }, "vbulletin-bcrypt"],
+    ["XF:MyBb", { hash: hex("md5", hex("md5", "salt") + hex("md5", "pony")), salt: "salt" }, "mybb-md5"],
+    ["XF:IpsForums3x", { hash: hex("md5", hex("md5", "salt") + hex("md5", "pony")), salt: "salt" }, "invision"],
+    ["XF:IpsForums4x", { hash: bcrypt("pony") }, "bcrypt"],
+    ["XF:PhpBb3", { hash: bcrypt("pony") }, "phpbb-bcrypt"],
+    ["XF:SMF", { username: "ada", hash: hex("sha1", "adapony") }, "smf-sha1"],
+  ]) {
+    const found = await member(scheme, php(fields));
+    assert.equal(found.sourceUsername, "Ada");
+    assert.equal(found.passwordHash?.scheme, known);
+    assert.equal(await signsIn(found, "pony"), true, known);
+    assert.equal(await signsIn(found, "Pony"), false);
+  }
+  // vBulletin 5 hashes the md5 of a password: taken for a plain argon2, that md5 would be the password.
+  const argon2 = "$argon2id$v=19$m=1024,t=2,p=1$SUxScXFuLmFIYmVnNUxqNA$QC4Hkg/ze1LoTBgtCmz0dkvP13PoBbDgphCv0eikgZ4";
+  assert.deepEqual((await member("XF:vBulletin5", php({ token: argon2 }))).passwordHash, { scheme: "vbulletin-argon2", hash: argon2 });
+  const hash = bcrypt("pony");
+  for (const [scheme, data] of [
+    ["XF:NoPassword", "a:0:{}"], ["Evil:vBulletin", php({ hash: hex("md5", "x"), salt: "abc" })], ["XF:constructor", php({ hash })], ["XF:Core12", ""], ["XF:Core12", "a:1:{"],
+    ["XF:Core12", `a:1:{s:4:"hash";s:999:"${hash}";}`], ["XF:Core12", `a:1:{s:-9:"hash";s:60:"${hash}";}`], ["XF:Core12", `a:1:{i:0;s:60:"${hash}";}`],
+  ]) assert.equal((await member(scheme, data)).passwordHash, undefined, data);
 });
 
 test("XenForo 2: BBCode, attachments, embeds, places, old paths", async () => {
@@ -270,4 +324,61 @@ test("a post that is one long run of spaces converts quickly", () => {
   assert.ok(text.endsWith("b\nc"), "spaces before a line end still go");
   assert.ok(convertDiscourseRaw(body).text.endsWith("b\nc"));
   assert.ok(performance.now() - started < 1500, "the slow version took seconds");
+});
+
+const holes = (r) => r.batches.flatMap((b) => b.holes ?? []);
+
+test("phpBB and XenForo: an empty post keeps its place, a forum its word, and pages their length", async () => {
+  assert.deepEqual(holes(await run(readPhpbb, fixture("phpbb33-backup.sql"))).map((h) => [h.topic, h.sourceId]), [["2", "10"]]);
+  const options = "\nCREATE TABLE `xf_option` (`option_id` varchar(50), `option_value` mediumblob);\nINSERT INTO `xf_option` VALUES ('boardTitle','x'),('messagesPerPage','35');\n";
+  const named = fixture("xenforo2-phpmyadmin.sql").replace("`description` text NOT NULL,", "`description` text NOT NULL, `node_name` varchar(50),")
+    .replace("`title`, `description`, `node_type_id`", "`title`, `description`, `node_name`, `node_type_id`").replace("anything; really', ", "anything; really', 'chatter', ")
+    .replace("(1, 'Main', '', ", "(1, 'Main', '', NULL, ").replace("'News & Updates', '', ", "'News & Updates', '', '', ").replace("'About us', '', ", "'About us', '', NULL, ").replace("'Our shop', '', ", "'Our shop', '', NULL, ");
+  const r = await run(readXenforo, named + options);
+  assert.equal(r.batches.find((b) => b.perPage)?.perPage, 35);
+  assert.deepEqual(r.places.map((p) => [p.sourceId, p.slugs]), [["2", ["chatter"]], ["3", undefined]]);
+});
+
+// ------------------------------------------------------- who was shut out
+
+test("phpBB: banned and inactive members don't sign in with their old password", async () => {
+  const people = [
+    ["ann", 0], ["banned", 0], ["banned for now", 0], ["ban ran out", 0], ["waiting", 1], ["excused", 0], ["excuse ran out", 0], ["founder", 3], ["bot", 2],
+  ].map(([username, user_type], i) => ({ user_id: 50 + i, user_type, username, user_password: phpass("pony") }));
+  const id = (name) => people.find((p) => p.username === name).user_id;
+  const ban = (ban_userid, ban_end = 0, ban_exclude = 0) => ({ ban_userid, ban_ip: "", ban_email: "", ban_end, ban_exclude });
+  const posts = people.map(({ user_id }) => ({ post_id: user_id, topic_id: 1, forum_id: 2, poster_id: user_id, post_time: 1, post_visibility: 1, post_username: "", post_text: "hi", bbcode_uid: "x" }));
+  const forum = fixture("phpbb33-backup.sql") + insertRows("phpbb_users", people) + insertRows("phpbb_posts", posts);
+  const bans = dumpTable("phpbb_banlist", [
+    ban(id("banned")), ban(id("banned for now"), LATER), ban(id("ban ran out"), EARLIER), ban(id("founder")), ban(id("excused")), ban(id("excused"), 0, 1),
+    ban(id("excuse ran out")), ban(id("excuse ran out"), EARLIER, 1), { ...ban(0), ban_ip: "192.0.2.1" },
+  ]);
+  const r = await run(readPhpbb, forum + bans, { now: NOW * 1000 });
+  assert.deepEqual(canSignIn(r), ["ann", "ban ran out", "excused", "founder"]);
+  assert.ok(people.every(({ user_id, username }) => byId(r, String(user_id)) && r.members.some((m) => m.displayName === username)), "posts and names still come");
+  // phpBB 4 has another table, without exceptions (ban_table_p1.php).
+  const newBan = (ban_mode, ban_userid, ban_item, ban_end = 0) => ({ ban_id: 1, ban_userid, ban_mode, ban_item, ban_end });
+  const newBans = dumpTable("phpbb_bans", [
+    ...[["banned"], ["banned for now", LATER], ["ban ran out", EARLIER], ["founder"]].map(([name, end]) => newBan("user", id(name), String(id(name)), end)),
+    newBan("email", 0, "*@example.com"), newBan("ip", 0, "192.0.2.1"),
+  ]);
+  assert.deepEqual(canSignIn(await run(readPhpbb, forum + newBans, { now: NOW * 1000 })), ["ann", "ban ran out", "excuse ran out", "excused", "founder"]);
+  assert.deepEqual(canSignIn(await run(readPhpbb, forum)), ["ann", "ban ran out", "banned", "banned for now", "excuse ran out", "excused", "founder"], "no ban table, nobody banned");
+});
+
+test("XenForo: banned members and those never let in don't sign in with their old password", async () => {
+  const people = [
+    ["ann"], ["new address", "email_confirm_edit"], ["bounced", "email_bounce"], ["banned", "valid", 1], ["ban without its row", "valid", 1], ["ban ran out", "valid", 1], ["only the row", "valid", 0],
+    ["waiting", "email_confirm"], ["moderated", "moderated"], ["rejected", "rejected"], ["disabled", "disabled"],
+  ].map(([username, user_state = "valid", is_banned = 0], i) => ({ user_id: 50 + i, username, register_date: 1, user_state, is_banned }));
+  const id = (name) => people.find((p) => p.username === name).user_id;
+  const hash = bcrypt("pony");
+  const logins = people.map(({ user_id }) => ({ user_id, scheme_class: "XF:Core12", data: `a:1:{s:4:"hash";s:${hash.length}:"${hash}";}` }));
+  const posts = people.map(({ user_id, username }) => ({ post_id: user_id, thread_id: 1, user_id, username, post_date: 1, message: "hi", message_state: "visible" }));
+  const forum = fixture("xenforo2-phpmyadmin.sql") + insertRows("xf_user", people) + insertRows("xf_post", posts) + dumpTable("xf_user_authenticate", logins);
+  const bans = dumpTable("xf_user_ban", [["banned", 0], ["ban ran out", EARLIER], ["only the row", LATER]].map(([name, end_date]) => ({ user_id: id(name), end_date })));
+  const r = await run(readXenforo, forum + bans, { now: NOW * 1000 });
+  assert.deepEqual(canSignIn(r), ["ann", "ban ran out", "bounced", "new address"]);
+  assert.ok(people.every(({ user_id, username }) => byId(r, String(user_id)) && r.members.some((m) => m.displayName === username)));
+  assert.deepEqual(canSignIn(await run(readXenforo, forum)), ["ann", "bounced", "new address", "only the row"]);
 });

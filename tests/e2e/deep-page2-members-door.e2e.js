@@ -41,8 +41,8 @@ const cameWith = (page, hash) => page.evaluate((behind) => { history.replaceStat
 test("signing in: a code that's asked for, a ban with its reason, a forgotten password and a mail's link", async () => {
   let login = [401, { error: "that's not right" }];
   let verify = {};
-  await onAPlayedPage("page2-door", ({ path }) => ({
-    "/api/auth/login": login, "/api/auth/totp": [401, { error: "wrong code" }], "/api/auth/recovery": { available: true }, "/api/auth/consent": {},
+  await onAPlayedPage("page2-door", ({ path, body }) => ({
+    "/api/auth/login": body?.keepGoing === "0.half" ? { totpRequired: true, challenge: "once" } : login, "/api/auth/totp": [401, { error: "wrong code" }], "/api/auth/recovery": { available: true }, "/api/auth/consent": {},
     "/api/auth/password/forgot": {}, "/api/auth/password/reset": {}, "/api/auth/email/verify": verify,
   })[path], async (page, asked) => {
     const show = (context) => drawPage(page, "members/sign-in", "signin", context);
@@ -53,10 +53,12 @@ test("signing in: a code that's asked for, a ban with its reason, a forgotten pa
     await show();
     await enter();
     await isRefused(page, "that's not right");
-    login = { totpRequired: true, challenge: "once" };
+    // an old forum's slow password takes the server more than one go
+    login = { keepGoing: "0.half" };
     await enter();
     const code = main(page).locator("#signin-totp-code");
     await code.waitFor();
+    assert.deepEqual(lastSent(asked), ["POST /api/auth/login", { username: "door_one", password: PASSWORD, keepGoing: "0.half" }]);
     assert.ok(await focusIsOn(code), "the keyboard is in the code's box");
     assert.equal(await page.locator("#error-message").textContent(), "");
     await code.fill("123456");

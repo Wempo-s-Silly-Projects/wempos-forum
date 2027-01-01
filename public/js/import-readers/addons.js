@@ -40,6 +40,30 @@ const KNOWN = {
     "fof-polls", "fof-reactions", "fof-upload", "irony-login2see", "jslirola-login2seeplus", "v17development-blog", "v17development-seo",
   ]),
   discourse: new Set(),
+  // Its own blog and CMS. WoltLab's own packages never get here (burningboard.js).
+  vbulletin: new Set(["vbulletin", "vbblog", "vbcms"]),
+  burningboard: new Set(),
+  // A Vanilla backup never has a list: it stood in conf/config.php.
+  vanilla: new Set(),
+  // WordPress plugins by folder. Hooks read 2026-12-31 on https://wordpress.org/plugins/<name>/: none keeps a topic or reply from visitors.
+  bbpress: new Set([
+    "bbpress", "akismet", "hello.php", "hello-dolly", "classic-editor", "classic-widgets", "contact-form-7", "wordpress-seo", "wp-super-cache", "w3-total-cache",
+    "litespeed-cache", "wp-fastest-cache", "autoptimize", "wordfence", "limit-login-attempts-reloaded", "updraftplus", "duplicator", "duplicate-post",
+    "all-in-one-wp-migration", "backwpup", "google-sitemap-generator", "seo-by-rank-math", "google-analytics-for-wordpress", "google-captcha",
+    "si-captcha-for-wordpress", "wp-mail-smtp", "redirection", "wp-optimize", "wp-smushit", "regenerate-thumbnails", "tinymce-advanced", "antispam-bee",
+    "simple-custom-css", "loco-translate", "wp-migrate-db", "wp-pagenavi", "cookie-notice", "cookie-law-info", "bbp-signature", "bbp-toolkit",
+    "bbpress-notify-nospam", "bbpress-enable-tinymce-visual-tab", "gd-bbpress-attachments", "buddypress",
+  ]),
+  smf: new Set(),
+  // Invision's own apps, by the folder they live in.
+  invision: new Set(["core", "forums", "members", "calendar", "chat", "portal", "gallery", "blog", "downloads", "nexus", "ccs", "cms"]),
+  // The ones NodeBB itself installs (install/package.json), whose hooks (each
+  // one's plugin.json) hide nothing from visitors. Read 2026-12-31:
+  // https://github.com/NodeBB/NodeBB/blob/master/install/package.json
+  nodebb: new Set([
+    ...["2factor", "composer-default", "dbsearch", "emoji", "emoji-android", "link-preview", "markdown", "mentions", "spam-be-gone", "web-push"].map((name) => `nodebb-plugin-${name}`),
+    "nodebb-rewards-essentials", "nodebb-widget-essentials", ...["harmony", "lavender", "peace", "persona"].map((name) => `nodebb-theme-${name}`),
+  ]),
 };
 
 /** The owner has to say something about these first. */

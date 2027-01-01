@@ -32,6 +32,8 @@ import { db, rows } from "./core/db.js";
 import { askProvider, logNotReady, matchStatements, scannerOn, scannerReady, sendAlerts, verdictStatement } from "./core/image-scan.js";
 import { hexPieces, joinedHexRows } from "./core/media-store.js";
 import { worldSql } from "./core/poly-world.js";
+import { packedPictureBytes } from "./packed/pictures.js";
+import { hasPackedForums } from "./packed/store.js";
 import { gifBytes } from "./gif-media.js";
 
 // Without the index hint SQLite would walk every member.
@@ -54,6 +56,13 @@ const PLACES = Object.freeze([
     next: `SELECT rowid AS row_no, id AS ref, hash, mime, created_by AS uploader_id, post_id FROM attachments WHERE rowid > ? AND ${worldSql("attachments")} = 0 ORDER BY rowid LIMIT 1`,
     read: async (env, { ref }) => await attachmentBytes(env, ref, "approved") ?? attachmentBytes(env, ref, "pending"),
     kept: "SELECT 1 FROM attachment_chunks WHERE attachment_id = ? LIMIT 1",
+  },
+  // Pictures of old posts that are still in a pack.
+  {
+    source: "packed",
+    next: "SELECT rowid AS row_no, id AS ref, hash, mime, member_id AS uploader_id, post_id FROM packed_pictures WHERE rowid > ? AND id IS NOT NULL ORDER BY rowid LIMIT 1",
+    read: (env, { ref }) => packedPictureBytes(env, ref),
+    kept: "SELECT 1 FROM packed_picture_chunks WHERE picture_id = ? LIMIT 1",
   },
   {
     source: "gif",
@@ -149,6 +158,7 @@ async function checkNextPicture(env, now) {
   const saved = await loadProgress(db(env));
   let skips = 0;
   for (const place of PLACES) {
+    if (place.source === "packed" && !(await hasPackedForums(env))) continue;
     let progress = saved.get(place.source) ?? AT_THE_START;
     while (skips < MAX_SKIPS) {
       const row = await db(env).prepare(place.next).bind(progress.lastRow).first();

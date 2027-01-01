@@ -43,10 +43,11 @@ CREATE TABLE phpbb_forums (
   forum_desc text NOT NULL,
   forum_type tinyint(4) DEFAULT '0' NOT NULL,
   forum_link varchar(255) DEFAULT '' NOT NULL,
+  forum_password varchar(255) DEFAULT '' NOT NULL,
   PRIMARY KEY (forum_id)
 ) CHARACTER SET `utf8` COLLATE `utf8_bin`;
 
-INSERT INTO phpbb_forums (forum_id, parent_id, forum_name, forum_desc, forum_type, forum_link) VALUES (1, 0, 'General Stuff', '', 0, ''), (2, 1, 'Announcements', 'News from the team', 1, ''), (3, 1, 'Chit &amp; chat', '', 1, ''), (4, 0, 'Our chat room', '', 2, 'https://chat.example.invalid/');
+INSERT INTO phpbb_forums (forum_id, parent_id, forum_name, forum_desc, forum_type, forum_link, forum_password) VALUES (1, 0, 'General Stuff', '', 0, '', ''), (2, 1, 'Announcements', 'News from the team', 1, '', ''), (3, 1, 'Chit &amp; chat', '', 1, '', ''), (4, 0, 'Our chat room', '', 2, 'https://chat.example.invalid/', '');
 
 # Table: phpbb_posts
 DROP TABLE IF EXISTS phpbb_posts;
@@ -125,6 +126,7 @@ CREATE TABLE phpbb_acl_users (
 CREATE TABLE phpbb_user_group (
   group_id mediumint(8) UNSIGNED NOT NULL,
   user_id mediumint(8) UNSIGNED NOT NULL,
+  group_leader tinyint(1) UNSIGNED NOT NULL,
   user_pending tinyint(1) UNSIGNED NOT NULL
 );
-INSERT INTO phpbb_user_group VALUES (1, 1, 0);
+INSERT INTO phpbb_user_group VALUES (1, 1, 0, 0);

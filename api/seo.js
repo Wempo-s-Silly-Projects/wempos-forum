@@ -33,9 +33,9 @@ import { escapeAttribute } from "./core/escape.js";
 import { hiddenProfileSql } from "./core/post-flags.js";
 import { siteOrigin } from "./core/site.js";
 import { maskSpoilers, maskedExcerpt, postTitle } from "./core/spoilers.js";
-import { ACTIVE_BAN_SQL, canViewPost } from "./core/visibility.js";
+import { ACTIVE_BAN_SQL } from "./core/visibility.js";
 import { feedPath } from "./feeds.js";
-import { postRow, replyCountOf } from "./public-posts.js";
+import { openRow, replyCountOf } from "./public-posts.js";
 import { tagNamed } from "./tags.js";
 import { pageAt } from "../public/js/shared/routes.js";
 
@@ -76,8 +76,9 @@ async function plainViewer(request, env) {
 /** { row, replies } of a post this visitor may see as a member or guest, else null. */
 async function readPost(request, env, id) {
   if (!Number.isSafeInteger(id) || id < 1) return null;
-  const [viewer, row] = await Promise.all([plainViewer(request, env), postRow(env, id)]);
-  return await canViewPost(env, row, viewer) ? { row, replies: await replyCountOf(env, viewer, row) } : null;
+  const viewer = plainViewer(request, env);
+  const row = await openRow(env, id, viewer);
+  return row && { row, replies: await replyCountOf(env, await viewer, row) };
 }
 
 function describePost(row, title, site) {

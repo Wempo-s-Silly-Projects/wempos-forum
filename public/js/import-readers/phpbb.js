@@ -35,30 +35,53 @@
 //   topic_type 1-3 (sticky, announce, global) -> pinned topic start.
 //   topic_status 1, or its forum's forum_status 1 (locked) -> closed topic.
 //   post_username on an ANONYMOUS (user_id 1) post -> a guest member.
+//   user_password -> passwordHash (password-schemes.js), but not for a member
+//   phpBB kept out: one in banlist (ban_end 0 or still to come, unless a
+//   ban_exclude row lets them in; founders can't be banned), and user_type 1
+//   (never activated, or switched off) or 2 (bots). A ban on an e-mail address
+//   or an IP alone doesn't stop the sign-in of a member. Read 2026-12-31:
+//   https://github.com/phpbb/phpbb/blob/3.3.x/phpBB/phpbb/session.php (check_ban)
+//   https://github.com/phpbb/phpbb/blob/3.3.x/phpBB/phpbb/auth/provider/db.php
+//   Version 4 calls the table bans, and has no exceptions there:
+//   https://github.com/phpbb/phpbb/blob/master/phpBB/phpbb/db/migration/data/v400/ban_table_p1.php
 //   Unapproved / soft-deleted posts and topics -> missing, "hidden on old forum".
 //   Attachments -> images fetched from <oldSiteUrl>/download/file.php?id=N.
 import { isS9e, parseBbcode, parseS9e } from "./bbcode.js";
 import { AddonMarks, hideMarked, saysHidden } from "./addon-marks.js";
-import { attachmentParts, Batcher, DEFAULT_BATCH_SIZE, guestId, HIDDEN_DETAIL, markupMissing, MemberBook, num, pickPrefix, siteBase, splitTable, str, TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer } from "./common.js";
+import { attachmentParts, Batcher, clockOf, DEFAULT_BATCH_SIZE, guestId, HIDDEN_DETAIL, isStillOn, markupMissing, MemberBook, num, pickPrefix, siteBase, splitTable, str, TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer } from "./common.js";
 import { CustomCodes, withoutHidden } from "./hidden-text.js";
 import { decodeEntities, renderTree } from "./markup.js";
+import { withPasswordHash } from "./password-schemes.js";
 import {
-  ClosedBoards, closedBoardItem, closedPostItem, listPrivateMessages, needPermissionTables, PHPBB_PERMISSION_TABLES, PhpbbGuest,
+  closedBoardItem, ClosedBoards, closedPostItem, columnsNeeded, isShown, listPrivateMessages, needColumns, needPermissionTables, PHPBB_PERMISSION_TABLES, PhpbbGuest, SeenColumns,
 } from "./privacy.js";
 import { rows } from "./sql-dump.js";
 
 export const PHPBB_DEFAULT_PREFIX = "phpbb_";
 const ANONYMOUS = "1";
+const USER_INACTIVE = 1;
 const USER_IGNORE = 2;
+const USER_FOUNDER = 3;
 const FORUM_POSTS = 1;
-const VISIBLE = 1;
 const LOCKED = 1;
 const GLOBAL_PLACE = "0";
-const PASS1 = [...PHPBB_PERMISSION_TABLES, "groups", "attachments", "privmsgs", "bbcode_permissions", "bbcodes", "ext", "forums", "topics", "users"];
+const PASS1 = [...PHPBB_PERMISSION_TABLES, "groups", "attachments", "privmsgs", "bbcode_permissions", "bbcodes", "banlist", "bans", "ext", "forums", "topics", "users"];
 const CORE = ["posts", "topics", "users"];
 const ADDONS = { topic: ["topic_id"], post: ["post_id"], known: new Set([...PASS1, ...CORE]) };
 /** Columns of the forum's own that the reader judges itself. */
 const OWN_COLUMNS = new Set(["topic_approved", "topic_posts_approved", "topic_posts_unapproved", "topic_posts_softdeleted", "post_approved"]);
+/** Who may read what stands in these (phpBB 3.0 and 3.3 install schema,
+ *  https://github.com/phpbb/phpbb, read 2026-12-31: all of them NOT NULL). */
+const COLUMNS = {
+  have: { topics: [["topic_visibility", "topic_approved"]], forums: ["forum_password"] },
+  filled: {
+    acl_groups: ["group_id", "forum_id", "auth_option_id", "auth_role_id", "auth_setting"], acl_users: ["user_id", "forum_id", "auth_option_id", "auth_role_id", "auth_setting"],
+    acl_options: ["auth_option_id", "auth_option"], acl_roles_data: ["role_id", "auth_option_id", "auth_setting"], user_group: ["group_id", "user_id", "user_pending", "group_leader"],
+    forums: ["forum_id"], topics: ["forum_id"], ext: ["ext_name", "ext_active"], bbcode_permissions: ["permission_id", "bbcode_tag", "permission_mode"],
+  },
+};
+/** Without the uid no code in a 3.0 post is known as one, [hide] neither. */
+const POST_COLUMNS = { have: { posts: [["post_visibility", "post_approved"]] }, filled: { posts: ["bbcode_uid"] } };
 const NEWS_NAME = /announce|news|updates/i;
 
 /** Converts one phpBB post_text (3.0 [b:uid] or 3.1+ s9e XML). */
@@ -67,25 +90,34 @@ export function convertPhpbbText(text, bbcodeUid, codes = new CustomCodes(), cut
   return { ...renderTree(tree), hiddenParts: count, hiddenFiles: files };
 }
 
+/** user_pass_convert 1: a phpBB 2 member who never signed in to phpBB 3, whose
+ *  phpass is over the old md5 (read 2026-12-31:
+ *  https://github.com/phpbb/phpbb/blob/3.0.x/phpBB/includes/auth/auth_db.php). */
+function phpbbPassword(row) {
+  const hash = str(row.user_password);
+  const isOld = num(row.user_pass_convert) === 1 && /^\$[HP]\$/.test(hash);
+  return withPasswordHash(hash, "phpbb", isOld ? { scheme: "phpbb2-phpass" } : {});
+}
+
 /** 3.1+ has *_visibility, 3.0 has *_approved. */
 function hidden(row, kind) {
   const vis = row[`${kind}_visibility`];
-  if (vis !== undefined && vis !== null) return num(vis) !== VISIBLE;
-  const approved = row[`${kind}_approved`];
-  return approved !== undefined && approved !== null && num(approved) === 0;
+  return !isShown(vis !== undefined ? vis : row[`${kind}_approved`]);
 }
 
 function emptyCollected() {
-  return { users: new Map(), forums: new Map(), topics: new Map(), attachments: new Map(), codes: new CustomCodes(), guest: new PhpbbGuest(), addons: [], privateMessages: 0, markedPosts: new Set() };
+  return { users: new Map(), bans: [], forums: new Map(), topics: new Map(), attachments: new Map(), codes: new CustomCodes(), guest: new PhpbbGuest(), addons: [], privateMessages: 0, markedPosts: new Set() };
 }
 
 function collect(c, suffix, row, base) {
   if (suffix === "users") {
-    c.users.set(str(row.user_id), { name: decodeEntities(str(row.username)), joinedAt: num(row.user_regdate), type: num(row.user_type) });
+    c.users.set(str(row.user_id), { name: decodeEntities(str(row.username)), joinedAt: num(row.user_regdate), type: num(row.user_type), ...phpbbPassword(row) });
+  } else if (suffix === "banlist" || suffix === "bans") {
+    if (num(row.ban_userid) > 0) c.bans.push({ id: str(row.ban_userid), until: num(row.ban_end), lets: num(row.ban_exclude) === 1 });
   } else if (suffix === "forums") {
     c.forums.set(str(row.forum_id), {
       id: str(row.forum_id), name: decodeEntities(str(row.forum_name)), parentId: str(row.parent_id), type: num(row.forum_type),
-      password: str(row.forum_password) !== "", locked: num(row.forum_status) === LOCKED,
+      password: row.forum_password === null || str(row.forum_password) !== "", locked: num(row.forum_status) === LOCKED,
     });
   } else if (suffix === "topics") {
     const type = num(row.topic_type);
@@ -116,6 +148,7 @@ function collect(c, suffix, row, base) {
 async function firstPass(reopen, options) {
   const tables = new Set();
   const buckets = new Map();
+  const seen = new SeenColumns();
   const base = siteBase(options.oldSiteUrl);
   const marks = new AddonMarks(ADDONS);
   const want = (t) => splitTable(t, PASS1, options.prefix) !== null || marks.wants(t);
@@ -123,7 +156,7 @@ async function firstPass(reopen, options) {
     tables.add(t);
     marks.create(t, columns);
   };
-  for await (const { table, row } of rows(reopen(), want, { onCreateTable })) {
+  for await (const { table, row } of rows(reopen(), want, { onCreateTable, onColumns: seen.hear })) {
     tables.add(table);
     marks.add(table, row);
     const where = splitTable(table, PASS1, options.prefix);
@@ -138,10 +171,22 @@ async function firstPass(reopen, options) {
   const prefix = pickPrefix(tables, CORE, PHPBB_DEFAULT_PREFIX, "phpBB", options.prefix);
   const data = buckets.get(prefix) ?? emptyCollected();
   needPermissionTables(tables, prefix, [...PHPBB_PERMISSION_TABLES, ...(data.guest.leads.size > 0 ? ["groups"] : [])], "phpBB");
+  needColumns(seen, prefix, COLUMNS, "phpBB");
+  // Came with 3.0.6, as did users.user_new (its install/database_update.php,
+  // https://github.com/phpbb/phpbb/tree/3.0.x, read 2026-12-31).
+  if (data.guest.leads.size > 0) needColumns(seen, prefix, { filled: { groups: ["group_id", ...(seen.has(`${prefix}users`, "user_new") || seen.has(`${prefix}groups`, "group_skip_auth") ? ["group_skip_auth"] : [])] } }, "phpBB");
   options.onAddons?.(tables.has(`${prefix}ext`) ? data.addons : null);
   hideMarked(data.topics, marks.marked("topic", prefix));
   data.markedPosts = marks.marked("post", prefix);
   return { prefix, data };
+}
+
+/** Whom phpBB wouldn't sign in. */
+function keptOut({ users, bans }, now) {
+  const active = bans.filter((ban) => isStillOn(ban.until, now));
+  const excused = new Set(active.filter((ban) => ban.lets).map((ban) => ban.id));
+  const banned = new Set(active.filter((ban) => !excused.has(ban.id) && users.get(ban.id)?.type !== USER_FOUNDER).map((ban) => ban.id));
+  return (id) => banned.has(id) || [USER_INACTIVE, USER_IGNORE].includes(users.get(id)?.type);
 }
 
 class Places {
@@ -207,11 +252,13 @@ export async function* readPhpbb(reopen, options = {}) {
   const { prefix, data } = await firstPass(reopen, options);
   const out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
   const members = new MemberBook();
+  const isOut = keptOut(data, clockOf(options));
   for (const [id, u] of data.users) {
     if (id === ANONYMOUS) continue;
     members.add({
       sourceId: id, displayName: u.name, sourceUsername: u.name,
       ...(u.joinedAt > 0 ? { joinedAt: u.joinedAt } : {}), ...(u.type === USER_IGNORE ? { isBot: true } : {}),
+      ...(u.passwordHash && !isOut(id) ? { passwordHash: u.passwordHash } : {}),
     });
   }
   const places = new Places(data.forums, data.guest);
@@ -220,7 +267,7 @@ export async function* readPhpbb(reopen, options = {}) {
   const orderer = new TopicOrderer();
   const emit = (posts) => posts.forEach((p) => out.post(p));
 
-  for await (const { row } of rows(reopen(), new Set([`${prefix}posts`]))) {
+  for await (const { row } of rows(reopen(), new Set([`${prefix}posts`]), { onColumns: columnsNeeded(prefix, POST_COLUMNS, "phpBB") })) {
     const id = str(row.post_id);
     const topic = data.topics.get(str(row.topic_id));
     if (!topic) {
@@ -235,6 +282,7 @@ export async function* readPhpbb(reopen, options = {}) {
     const t = data.topics.get(topicId);
     return { title: t?.title ?? "", extras: t ? topicStartExtras(t, data.forums) : {} };
   }));
+  members.rest(out, options);
   const last = out.take(true);
   if (last) yield last;
 }
@@ -265,6 +313,7 @@ function convertPost(row, topic, ctx) {
   const extra = [...missing, ...markupMissing(rendered, id, place.name)];
   if (rendered.text === "" && images.length === 0 && !isFirst) {
     ctx.out.missing({ kind: "post", reason: "empty_message", sourceId: id, place: place.name });
+    ctx.out.hole(topic.id, id, num(row.post_time));
     extra.forEach((m) => ctx.out.missing(m));
     return [];
   }

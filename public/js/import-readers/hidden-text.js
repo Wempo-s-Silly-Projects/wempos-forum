@@ -35,6 +35,13 @@ const HIDING_NAME = /^(?:hide|hidden|showto|login|loggedin|membersonly|registere
 /** The names add-ons use; [oldhide] only sounds like one. */
 const ADDON_NAME = /^(?:hide|hidden|showto|login|loggedin|membersonly|registeredonly)|2see$/;
 const HIDING = new Set(["REPLY", "REPLYTHANKS", "LIKE", "LIKES", "THANKS", "POSTS", "DAYS", "CLUB", "USERS", "USERIDS", "USERGROUP", "USERGROUPS", "GUEST", "GUESTS", "REG", "REGISTERED", "MEMBER", "MEMBERS"]);
+// Who may read it, in the languages most old forums spoke. These words say it alone...
+const FOR_SOME = /(?<!\p{L})(?:log(?:ged)?[ -]?(?:in|on)|sign(?:ed)?[ -]?in|registered (?:users?|members?|people)|members[ -]?only|guests?|private|g[aä]st(?:e|en)?|invit[ée]e?s?|connect[ée]e?s?|membres?|leden|гост(?:ь|я|и|ей|ям|ю|ями))(?!\p{L})|registrier|angemeldet|eingeloggt|enregistr|registrad|conectad|logad|registrat|identificad|ingelogd|geregistreerd|zalogowan|zarejestrowan|зарегистр|авториз/iu;
+// ...and these only next to a word that sets a limit: "for members", not "mention a member".
+const PEOPLE = /(?<!\p{L})(?:members?|users?|visitors?|staff|mods?|moderators?|admins?|administrators?|vips?|repl(?:y|ied|ying)|posted|leden|utenti|membri)(?!\p{L})|mitglied|benutzer|nutzer|utilisateur|miembro|membro|usuari|usuári|użytkownik|участник|пользовател/iu;
+const LIMIT = /(?<!\p{L})(?:only|for|visible|shown|must|unless|until|after|nur|für|sichtbar|seulement|uniquement|pour|solo|sólo|solamente|para|per|somente|só|apenas|tylko|dla|alleen|voor|только|для)(?!\p{L})/iu;
+/** What the forum's own words about a code say: not everybody may read its text. */
+const forSome = (words) => FOR_SOME.test(words) || (PEOPLE.test(words) && LIMIT.test(words));
 const TOKEN = "\u0002";
 
 /** Upper-case names are how the parsers store tags. */
@@ -125,7 +132,9 @@ export class CustomCodes {
     const inside = match.slice(match.indexOf("]") + 1).match(/\{[A-Z_]+\d*\}/g) ?? [];
     // A question we can't answer may show a visitor less.
     const asks = /<xsl:(?:if|when)\b[^<>]*\$|<!--\s*(?:ELSE)?IF\b/i.test(html);
-    this.set(str(row.bbcode_tag), asks ? "nothing" : worst(inside.map((token) => howShown(html, token))));
+    // An add-on hides in PHP, where a backup can't show it. The words for the posting page may say so.
+    const tells = forSome(`${str(row.bbcode_tag)} ${str(row.bbcode_helpline)}`);
+    this.set(str(row.bbcode_tag), asks || tells ? "nothing" : worst(inside.map((token) => howShown(html, token))));
   }
 
   addXenforo(row) {
@@ -139,7 +148,7 @@ export class CustomCodes {
     const regex = str(row.regex);
     const name = PLAIN_MYCODE.exec(regex)?.[1];
     if (num(row.active) === 0) return name === undefined ? undefined : this.switchedOff(name);
-    const shows = mycodeShows(regex, str(row.replacement));
+    const shows = forSome(`${name ?? ""} ${str(row.title)} ${str(row.description)}`) ? "nothing" : mycodeShows(regex, str(row.replacement));
     if (name !== undefined) this.set(name, shows);
     else if (shows === "nothing") this.patterns.push(mycodePattern(regex, str(row.title)));
   }

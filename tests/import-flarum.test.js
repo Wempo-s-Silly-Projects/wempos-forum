@@ -26,6 +26,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { canSignIn, EARLIER, insertRows, LATER, NOW } from "./helpers/old-forum.js";
+import { bcrypt, signsIn } from "./helpers/old-hashes.js";
 import { readFlarum } from "../public/js/import-readers/flarum.js";
 import { convertFlarumText, flarumTime } from "../public/js/import-readers/flarum-markup.js";
 import { rows } from "../public/js/import-readers/sql-dump.js";
@@ -142,10 +144,10 @@ test("Flarum 1.x: post mentions become replies, other discussions do not", async
 test("Flarum 1.x: tags to places, restricted tags and private discussions left out", async () => {
   const r = await run(V1);
   assert.deepEqual(r.places, [
-    { sourceId: "tag:1", name: "General", kind: "forum" },
-    { sourceId: "tag:2", name: "Help", kind: "forum", category: "General" },
-    { sourceId: "tag:4", name: "Announcements", kind: "announcements" },
-    { sourceId: "tag:5", name: "Misc", kind: "forum" },
+    { sourceId: "tag:1", name: "General", kind: "forum", slugs: ["general"] },
+    { sourceId: "tag:2", name: "Help", kind: "forum", category: "General", slugs: ["help"] },
+    { sourceId: "tag:4", name: "Announcements", kind: "announcements", slugs: ["announcements"] },
+    { sourceId: "tag:5", name: "Misc", kind: "forum", slugs: ["misc"] },
     { sourceId: "untagged", name: "General", kind: "forum" },
   ]);
   assert.equal(byId(r, "1").placeId, "tag:2", "the child tag wins");
@@ -164,12 +166,20 @@ test("Flarum 1.x: members, nicknames, deleted users, password hashes", async () 
   assert.equal(m["1"]?.displayName, "The Admin");
   assert.equal(m["1"]?.sourceUsername, "admin");
   assert.equal(m["1"]?.joinedAt, Date.UTC(2023, 0, 1) / 1000);
-  assert.deepEqual(m["1"]?.passwordHash, { scheme: "flarum-bcrypt", hash: "$2y$10$fake-test-hash-admina" });
+  assert.deepEqual(m["1"]?.passwordHash, { scheme: "bcrypt", hash: "$2y$10$fake-test-hash-admina" });
   assert.equal(m["3"]?.displayName, "carol", "empty nickname falls back to username");
   assert.equal(m["3"]?.passwordHash, undefined);
   assert.equal(byId(r, "9").authorId, "deleted");
   assert.equal(m.deleted?.displayName, "former member");
   assert.equal(new Set(r.members.map((x) => x.sourceId)).size, r.members.length);
+});
+
+test("Flarum: members sign in with their old password", async () => {
+  const r = await run(V1.replace("$2y$10$fake-test-hash-admina", () => bcrypt("pöny")));
+  const admin = r.members.find((m) => m.sourceId === "1");
+  assert.equal(admin.sourceUsername, "admin", "the name they signed in with, not the nickname");
+  assert.equal(await signsIn(admin, "pöny"), true);
+  assert.equal(await signsIn(admin, "pony"), false);
 });
 
 test("Flarum 1.x: fof/upload files and fof/polls", async () => {
@@ -202,9 +212,9 @@ test("Flarum 2: prefix found, every post accounted for, reply listed first waits
   assert.equal(byId(r, "2").body, "@ann nice ~~old~~ ||secret||");
   assert.equal(byId(r, "2").replyToId, "1");
   assert.deepEqual(byId(r, "1").oldPaths, ["/d/1-two-point-oh", "/d/1", "/d/1/1"]);
-  assert.deepEqual(r.places, [{ sourceId: "tag:1", name: "Lounge", kind: "forum" }]);
+  assert.deepEqual(r.places, [{ sourceId: "tag:1", name: "Lounge", kind: "forum", slugs: ["lounge"] }]);
   assert.equal(r.members.find((x) => x.sourceId === "1")?.displayName, "ann", "no nicknames column");
-  assert.equal(r.members.find((x) => x.sourceId === "2")?.passwordHash?.scheme, "flarum-bcrypt");
+  assert.equal(r.members.find((x) => x.sourceId === "2")?.passwordHash?.scheme, "bcrypt");
 });
 
 test("Flarum 2: link-table uploads with relative urls, polls by post id", async () => {
@@ -235,4 +245,24 @@ test("Flarum markup and time units", () => {
   assert.equal(flarumTime("2024-01-01 00:00:00"), Date.UTC(2024, 0, 1) / 1000);
   assert.equal(flarumTime(""), undefined);
   assert.equal(flarumTime("0000-00-00 00:00:00"), undefined);
+});
+
+test("Flarum: posts keep their number and members their address", async () => {
+  const r = await run(V1);
+  assert.deepEqual(["1", "2"].map((id) => byId(r, id).position), [1, 2]);
+  assert.equal(r.members.find((m) => m.sourceId === "1").handle, r.members.find((m) => m.sourceId === "1").sourceUsername);
+});
+
+test("Flarum: suspended members and unconfirmed ones don't sign in with their old password", async () => {
+  const time = (seconds) => new Date(seconds * 1000).toISOString().slice(0, 19).replace("T", " ");
+  const people = [["ann"], ["suspended", LATER], ["suspension ran out", EARLIER], ["waiting", null, 0]].map(([username, until = null, is_email_confirmed = 1], i) => ({
+    id: 50 + i, username, email: "x@example.invalid", is_email_confirmed, password: bcrypt("pony"), joined_at: "2023-01-01 00:00:00", suspended_until: until && time(until),
+  }));
+  const posts = people.map(({ id }) => ({ id, discussion_id: 1, number: id, created_at: "2024-01-09 10:00:00", user_id: id, type: "comment", content: "<t>hi</t>", hidden_at: null, is_private: 0, is_approved: 1 }));
+  const mine = (r) => canSignIn(r).filter((name) => people.some((p) => p.username === name));
+  const r = await run(V1 + insertRows("posts", posts) + insertRows("users", people), { now: NOW * 1000 });
+  assert.deepEqual(mine(r), ["ann", "suspension ran out"]);
+  assert.ok(people.every(({ id, username }) => byId(r, String(id)) && r.members.some((m) => m.displayName === username)));
+  const bare = people.map(({ id, username, password }) => ({ id, username, password }));
+  assert.equal(mine(await run(V1 + insertRows("posts", posts) + insertRows("users", bare))).length, people.length, "no such columns, nobody shut out");
 });
