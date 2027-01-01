@@ -38,8 +38,8 @@ const SPREAD_PER_READER_MS = 20;
 const SPREAD_MOST_MS = 5_000;
 const LOCAL = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const NEEDS_BROWSER = "the forum has its browser captcha on, and this app can't do that one. "
-  + "you can read without signing in: feed, board and post work. if this forum has API keys, make one on the website "
-  + "(settings, security) and come in with: signin --key";
+  + "you can read without signing in: feed, board and post work. to sign in, try just: signin (that goes through the website, "
+  + "where the forum has that). if it has API keys, make one there (settings, security) and come in with: signin --key";
 
 const OLD_CAPTCHA = "this forum has a captcha there that needs a browser, and this app can't do that one. reading works without it: feed, board and post.";
 
@@ -114,6 +114,29 @@ export class Forum {
       this.#kept = before;
       throw error;
     }
+  }
+
+  /** Can people sign in to apps on this forum's website? */
+  async hasAppSignIn() {
+    // Asked without the API key: a key may not ask this, and it may be gone.
+    const before = this.#kept;
+    if (this.hasKey) this.#kept = {};
+    try {
+      const { status, body } = await this.#once({ method: "GET", path: "/api/app-signin" }, "");
+      return status === 200 && body?.version === 1;
+    } finally {
+      this.#kept = before;
+    }
+  }
+
+  /** Trades the website's code for a session of this program's own. Gives who that is. */
+  async redeem(verifier, code) {
+    // A key never travels together with a cookie. An old cookie just gets replaced.
+    if (this.hasKey) this.forget();
+    const { body } = await this.#answered({ method: "POST", path: "/api/app-signin/redeem", json: { verifier, code } });
+    if (!this.#kept.cookie || !Number.isSafeInteger(body?.user?.id) || typeof body.csrfToken !== "string") throw new Oops("that didn't sign you in. try again.");
+    this.#remember({ csrf: body.csrfToken, me: String(body.user.id) });
+    return body.user;
   }
 
   async #keySession() {

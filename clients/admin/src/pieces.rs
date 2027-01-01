@@ -40,6 +40,9 @@ pub struct Me {
     pub name: String,
     pub role: String,
     pub two_step: bool,
+    /// The session came from the browser. Some things then only work on the
+    /// website: a stolen phone must not make anybody an admin.
+    pub from_browser: bool,
 }
 
 impl Me {
@@ -49,6 +52,7 @@ impl Me {
             name: text(&user["username"]).to_owned(),
             role: text(&user["role"]).to_owned(),
             two_step: user["totpEnabled"] == true,
+            from_browser: user["app"].is_object(),
         }
     }
 
