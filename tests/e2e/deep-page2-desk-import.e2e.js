@@ -348,13 +348,13 @@ test("a phpBB backup in a .zip: one question about an add-on nobody knows, then 
     assert.deepEqual([id, summary.posts, summary.topics, summary.members], [7, 5, 3, 2]);
     const up = textOf(asked);
     assert.match(up, /oldest words/);
-    // A post stands in its thread's line, or in one of its own.
-    const written = (value) => (value && typeof value === "object" ? [...(typeof value.body === "string" ? [value] : []), ...Object.values(value).flatMap(written)] : []);
-    const wordsOf = (words) => written(linesOf(asked)).find(({ body }) => body.includes(words));
-    const oldest = wordsOf("oldest words");
-    assert.deepEqual([oldest.createdAt, oldest.editedAt], [1_600_000_000, 1_600_000_060], "written and changed when it was");
-    assert.ok(oldest.oldPaths.includes("/viewtopic.php?p=100"), `${oldest.oldPaths}`);
-    assert.equal(wordsOf("first answer").editedAt, undefined, "never changed");
+    const lines = up.split("\n").filter(Boolean).map((line) => JSON.parse(line));
+    const postWith = (words) => lines.flatMap(({ posts }) => (Array.isArray(posts) ? posts : [])).find((post) => post.at(-1).includes(words));
+    assert.deepEqual(postWith("oldest words").slice(3, 5), [1_600_000_000, 1_600_000_060], "written and changed when it was");
+    assert.equal(postWith("first answer")[4], 0, "never changed");
+    // The old post numbers (each one as the step from the one before) and the posts they lead to now.
+    const oldPosts = lines.find(({ k }) => k?.length === 5);
+    assert.deepEqual(oldPosts, { k: [100, 1, 1, 2, 1], v: [100, 103, 104, 101, 102] }, "every old address still leads to its post");
     assert.doesNotMatch(up, /secret words|not approved/);
   });
 });

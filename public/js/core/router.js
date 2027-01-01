@@ -194,17 +194,10 @@ async function show(asked) {
   }
 }
 
+let shown = "";
 function showAddress() {
-  shownAddress = pageAddress();
+  shown = location.pathname + location.search;
   return show(pageAt(location.pathname, location.search));
-}
-
-// Following a link to a spot on this page (#reply-…) is a popstate too. When that spot is already there, nothing has to be asked again.
-let shownAddress = "";
-const pageAddress = () => location.pathname + location.search;
-const isSpotHere = () => pageAddress() === shownAddress && location.hash !== "" && document.getElementById(location.hash.slice(1)) !== null;
-function onPopState() {
-  if (!isSpotHere()) showAddress();
 }
 
 /** Goes to a page here. replace: the page you leave can't be gone back to. */
@@ -285,7 +278,10 @@ export function startHandlers(areas, ownActions) {
 
 export function startPages() {
   started = true;
-  addEventListener("popstate", onPopState);
+  // A link to a spot on this page (#reply-…) is a popstate too. The page is already there.
+  addEventListener("popstate", () => {
+    if (shown !== location.pathname + location.search || !document.getElementById(location.hash.slice(1))) showAddress();
+  });
   addEventListener("pageshow", async ({ persisted }) => { if (persisted && await isOutdated()) await showAddress(); });
   return showAddress();
 }
