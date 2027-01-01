@@ -24,8 +24,11 @@
 import { el, reducedMotion } from "../core/dom.js";
 import { t } from "../core/i18n.js";
 import { device } from "../core/storage.js";
+import gag20270102 from "./gags/2027-01-02-upside-down.js"; // saturday-fools:2027-01-02
 
-const GAGS = Object.freeze([]);
+const GAGS = Object.freeze([
+  gag20270102, // saturday-fools:2027-01-02
+]);
 const CLOSED = "forum-saturday-fools-banner-closed";
 const SATURDAY = 6;
 

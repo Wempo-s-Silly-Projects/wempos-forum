@@ -22,14 +22,15 @@
 import { api } from "../core/api.js";
 import { el, heading, setMessage } from "../core/dom.js";
 import { t } from "../core/i18n.js";
-import { SIGN_IN_PATH, setUnread } from "../core/nav.js";
+import { joinLinks } from "../core/join-panel.js";
+import { setUnread } from "../core/nav.js";
 import { navigate, rerender } from "../core/router.js";
 import { NOTIFICATIONS_PATH, notificationsPanel } from "./notification-rows.js";
 
 async function notificationsPage({ main, user, signal }) {
   if (!user) {
     main.append(heading({ icon: "bell", text: t("notificationsPage.title") }), el("p", { class: "muted", text: t("notificationsPage.signInPrompt") }),
-      el("a", { class: "button button-secondary", icon: "log-in", href: SIGN_IN_PATH, text: t("common.signIn") }));
+      joinLinks());
     return;
   }
   main.append(notificationsPanel(await api(NOTIFICATIONS_PATH, { signal })));

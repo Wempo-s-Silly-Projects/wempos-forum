@@ -80,7 +80,7 @@ impl SearchRequest {
 }
 
 /// Puts the chosen filters behind the words, like the website's own links.
-fn address(path: &str, more: &[(&str, &str)]) -> String {
+pub(crate) fn address(path: &str, more: &[(&str, &str)]) -> String {
     let more = more.iter().filter(|(_, value)| !value.is_empty());
     // Only what comes behind the question mark is used.
     let whole = Url::parse_with_params("https://forum.invalid/", more).ok();
@@ -225,15 +225,11 @@ impl Search {
         };
         let by_date = choices("search.sinceLabel", &SINCE, self.since, true);
         let sorted = choices("search.sortLabel", &SORT, self.sort, false);
+        // The forum never says who started the conversation.
         let replies = list("replies").map(|replies| {
             let replies = replies.iter().map(|reply| {
-                let key = if reply["parent"].is_object() {
-                    "feed.replyThreadByParent"
-                } else {
-                    "feed.replyThreadBySomeone"
-                };
                 let body = mask_spoilers(reply["body"].as_str().unwrap_or_default());
-                json!({ "where": say(key), "parts": marked(&body, &[&self.query]), "href": format!("/posts/{}", reply["threadId"]) })
+                json!({ "where": say("feed.replyThreadBySomeone"), "parts": marked(&body, &[&self.query]), "href": format!("/posts/{}", reply["threadId"]) })
             });
             replies.collect::<Vec<_>>()
         });
@@ -285,6 +281,11 @@ impl Search {
     pub fn posts(&self) -> impl Iterator<Item = &Value> {
         let posts = self.found["posts"].as_array().filter(|_| !self.full);
         posts.into_iter().flatten()
+    }
+
+    pub fn posts_mut(&mut self) -> impl Iterator<Item = &mut Value> {
+        let posts = self.found.get_mut("posts").filter(|_| !self.full);
+        posts.and_then(Value::as_array_mut).into_iter().flatten()
     }
 }
 

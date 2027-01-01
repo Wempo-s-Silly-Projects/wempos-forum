@@ -37,7 +37,7 @@ const forgetCounts = () => changeRows(["DELETE FROM site_settings WHERE key LIKE
 async function asVisitor(step, body) {
   const visitor = await Person.open(`visitor-${step}`);
   await visitor.run(step, async () => {
-    await visitor.goto("/signin");
+    await visitor.goto("/register");
     await body(visitor);
   });
 }

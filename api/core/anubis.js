@@ -49,8 +49,9 @@ export const ANUBIS_API_CHALLENGE_ERROR = "captcha required";
 // Machine endpoints with their own tokens: `auth_request off`, in nginx
 // terms. A script holding a member API key has no browser to solve a
 // challenge; those routes answer 401 without a valid key and are rate
-// limited per IP first. No header skips the check, only the path.
-const UNCHECKED_PREFIXES = Object.freeze(["/api/automod/", "/api/relay/", "/api/key/", "/api/admin/import/upload/"]);
+// limited per IP first. No header skips the check, only the path. An app
+// trading its code (/api/app-signin) has no browser either, and no session yet.
+const UNCHECKED_PREFIXES = Object.freeze(["/api/automod/", "/api/relay/", "/api/key/", "/api/admin/import/upload/", "/api/app-signin"]);
 
 const RUNTIME_NAME = "anubis";
 const POLICY_PATH = "/etc/anubis/botPolicies.yaml";

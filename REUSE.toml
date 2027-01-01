@@ -43,6 +43,7 @@ path = [
   ".vscode/**",
   ".zed/**",
   "Brewfile",
+  ".coderabbit.yaml",
   "lefthook.yml",
   "translator.yml",
   "wempos-forum.sublime-project",
@@ -319,6 +320,14 @@ precedence = "override"
 SPDX-FileCopyrightText = "b3yc0d3 and twemoji-flags contributors"
 SPDX-License-Identifier = "CC-BY-4.0"
 
+# The music on the maintenance page: made for the forum with our own code, no
+# samples or other people's recordings.
+[[annotations]]
+path = "public/img/maintenance-music.mp3"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 ItsWempo"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
 # Our own Twemoji-style emoji (public/img/forum-emoji), CC-BY 4.0 like the
 # Twemoji art they sit next to.
 [[annotations]]
@@ -429,10 +438,31 @@ SPDX-License-Identifier = "AGPL-3.0-or-later AND CC-BY-4.0"
 # script that copies them (only names and addresses, nobody's text). And the
 # files of the command line version that can't hold a comment.
 [[annotations]]
-path = ["clients/**/Cargo.toml", "clients/Cargo.toml", "clients/Cargo.lock", "clients/**/*.json", "clients/cli/README.md", "clients/**/*.kts", "clients/**/gradle.properties", "clients/translator/pnpm-lock.yaml", "clients/translator/README.md", "awesome/awesome-index.md", "awesome/pull-all.sh", "awesome/repo-list.txt"]
+path = ["clients/**/Cargo.toml", "clients/Cargo.toml", "clients/Cargo.lock", "clients/**/*.json", "clients/cli/README.md", "clients/**/*.kts", "clients/**/gradle.properties", "clients/wempiler/pnpm-lock.yaml", "clients/wempiler/README.md", "awesome/awesome-index.md", "awesome/pull-all.sh", "awesome/repo-list.txt"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 ItsWempo"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# The website's emoji list for the native apps (clients/core/emoji.js): the names come from Unicode's.
+[[annotations]]
+path = "clients/core/src/emoji.json"
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 ItsWempo", "2026 Unicode, Inc."]
+SPDX-License-Identifier = "AGPL-3.0-or-later AND Unicode-3.0"
+
+# What languages are called, for the native apps (clients/core/languages.js): the names come from Unicode's CLDR.
+[[annotations]]
+path = "clients/core/src/languages.json"
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 ItsWempo", "2026 Unicode, Inc."]
+SPDX-License-Identifier = "AGPL-3.0-or-later AND Unicode-3.0"
+
+# Prism's grammars as data for the native apps (clients/core/prism.js reads them from public/js/vendor/prism.js).
+[[annotations]]
+path = "clients/core/src/prism.json"
+precedence = "override"
+SPDX-FileCopyrightText = "Lea Verou and PrismJS contributors"
+SPDX-License-Identifier = "MIT"
 
 # franc-min 6.2.0 (https://github.com/wooorm/franc), the same files the website
 # loads from jsDelivr, for telling which language a post is in. Kept as they are

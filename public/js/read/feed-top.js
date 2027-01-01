@@ -38,6 +38,9 @@ export const boardTabs = (active) => el("div", { class: "feed-tabs" },
   tab("/", "activity", t("feed.recentActivity"), active === "all"),
   BOARD_SLUGS.map((slug) => tab(`/c/${slug}`, boardIcon(slug), boardLabel(slug), active === slug, boardBlurb(slug))));
 
+/** Somebody new who hasn't written yet (the server says so in their first days): writing comes before anything else. */
+export const isFresh = (user) => user?.onboarding?.postCount === 0;
+
 // ---- Active or newest
 
 /** The chips of the owner's own menu (module "top-menu"), or null for the usual two. */

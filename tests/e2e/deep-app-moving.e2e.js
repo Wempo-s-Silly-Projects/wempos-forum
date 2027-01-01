@@ -114,10 +114,10 @@ test("on a phone: the bar has what a guest may ask for, and the header gets out 
     await visitor.goto("/rules");
     const bar = visitor.page.locator(".mobile-bar > a");
     await bar.first().waitFor();
-    assert.deepEqual(await bar.evaluateAll((links) => links.map((link) => link.getAttribute("href"))), ["/", "/mine", "/notifications", "/signin"]);
-    assert.deepEqual(await bar.allTextContents(), [say("shell.home"), say("shell.myPosts"), say("shell.alertsShort"), say("shell.signIn")]);
+    assert.deepEqual(await bar.evaluateAll((links) => links.map((link) => link.getAttribute("href"))), ["/", "/register", "/signin"]);
+    assert.deepEqual(await bar.allTextContents(), [say("shell.home"), say("join.signUp"), say("shell.signIn")]);
     await bar.nth(1).click();
-    await visitor.page.getByText(say("feed.signInMine")).waitFor();
+    await visitor.page.locator("#signup-username").waitFor();
     await visitor.expectClean("the guest's bar");
   });
   await me.run("deep-app-phone", async () => {

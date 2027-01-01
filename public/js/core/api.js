@@ -155,7 +155,7 @@ export async function api(path, { method = "GET", as, ...options } = {}) {
   } catch {
     options.signal?.throwIfAborted();
     const { status } = response;
-    throw Object.assign(new Error(t(response.ok ? "api.invalidResponse" : "api.requestFailed", { status })), { status });
+    throw Object.assign(new Error(t(response.ok ? "api.invalidResponse" : "api.requestFailed", { status })), { status, isUnreadable: true });
   }
   options.signal?.throwIfAborted();
   if (response.ok) return answer;

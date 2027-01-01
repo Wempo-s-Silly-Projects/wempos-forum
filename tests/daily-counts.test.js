@@ -129,9 +129,10 @@ test("the daily job drops totals older than the retention time", async () => {
     run("INSERT INTO referrer_counts (day, referrer_host, views) VALUES (?, 'a.test', 1)", day);
     run("INSERT INTO web_vitals_daily (day, route, metric, count) VALUES (?, 'home', 'LCP', 1)", day);
     run("INSERT INTO client_errors_daily (day, route, kind, fingerprint, count) VALUES (?, 'home', 'window-error', 'f', 1)", day);
+    run("INSERT INTO signup_refusals (day, reason, times) VALUES (?, 'name', 1)", day);
   }
   await pruneDailyCounts(env);
-  for (const table of ["page_view_counts", "referrer_counts", "web_vitals_daily", "client_errors_daily"]) {
+  for (const table of ["page_view_counts", "referrer_counts", "web_vitals_daily", "client_errors_daily", "signup_refusals"]) {
     assert.deepEqual(run(`SELECT day FROM ${table} ORDER BY day`).map((row) => row.day), [utcDay(RETENTION_DAYS - 1), utcDay()], table);
   }
 });
@@ -148,4 +149,12 @@ test("Saturday Fools needs the deployment's yes, and the owner can say no", asyn
   assert.equal(await joking(), true);
   env.SATURDAY_FOOLS = "maybe";
   assert.deepEqual((await owner("admin/saturday-fools")).body, { mode: "off", forcedOff: false, active: false });
+});
+
+test("one missing table doesn't keep the others from being cleaned up, and it's still reported", async () => {
+  const { env, run } = await forum();
+  run("DROP TABLE signup_refusals");
+  run("INSERT INTO page_view_counts (day, route, views) VALUES (?, 'home', 1)", utcDay(RETENTION_DAYS));
+  await assert.rejects(pruneDailyCounts(env), /signup_refusals/);
+  assert.deepEqual(run("SELECT day FROM page_view_counts"), []);
 });

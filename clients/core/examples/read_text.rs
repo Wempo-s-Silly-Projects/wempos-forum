@@ -24,7 +24,57 @@
 use std::io::Read;
 
 use serde_json::{json, Value};
+use wempos_forum_core::markup::{
+    checklist_marks, extras, nicer, read_date, split_details, take_footnotes, tick, Extra, Markup,
+    Part,
+};
 use wempos_forum_core::text::{mask_spoilers, masked_excerpt, one_line, scan, tokenize};
+
+fn boxes(parts: Vec<Part>) -> Vec<Value> {
+    parts
+        .into_iter()
+        .map(|part| match part {
+            Part::Text(text) => json!(text),
+            Part::Details {
+                summary,
+                open,
+                parts,
+            } => {
+                json!({ "summary": summary, "open": open, "parts": boxes(parts) })
+            }
+        })
+        .collect()
+}
+
+/// What's found between the words, with the extra markup on that `on` says.
+fn found(text: &str, on: [bool; 3]) -> Vec<Value> {
+    let [footnotes, dates, checklist] = on;
+    let markup = Markup {
+        footnotes,
+        dates,
+        checklist,
+        ..Markup::default()
+    };
+    let all = extras(text, markup)
+        .into_iter()
+        .map(|(start, end, extra)| match extra {
+            Extra::Note(note) => json!([&text[start..end], "note", note]),
+            Extra::Ref(id) => json!([&text[start..end], "ref", id]),
+            Extra::Check(mark) => json!([&text[start..end], "check", mark]),
+            Extra::Date(date, attributes) => {
+                let typed = read_date(date, attributes).map(|typed| {
+                    json!([
+                        typed.at.as_millisecond(),
+                        typed.has_time,
+                        typed.zone,
+                        typed.raw
+                    ])
+                });
+                json!([&text[start..end], "date", typed])
+            }
+        });
+    all.collect()
+}
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut given = String::new();
@@ -46,7 +96,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     json!([format!("{:?}", block.kind).to_lowercase(), lines, block.level, block.info])
                 })
                 .collect();
+            let (kept, notes) = take_footnotes(text);
+            let mut notes: Vec<_> = notes.into_iter().collect();
+            notes.sort();
+            let marks: Vec<_> = checklist_marks(text).iter().map(|(_, _, mark)| json!(mark)).collect();
+            let ticked: Vec<_> = (0..marks.len()).flat_map(|at| [tick(text, at, true), tick(text, at, false)]).collect();
+            let every: Vec<_> = [[true, true, true], [true, false, false], [false, true, false], [false, false, true], [false, false, false]].map(|on| found(text, on)).into();
             json!({
+                "details": boxes(split_details(text)), "kept": kept, "notes": notes, "marks": marks, "ticked": ticked, "nicer": nicer(text),
+                "found": every,
                 "tokens": tokens(false), "tagged": tokens(true), "blocks": blocks,
                 "masked": mask_spoilers(text), "excerpt": masked_excerpt(text, 12), "line": one_line(text),
             })

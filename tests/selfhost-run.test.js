@@ -30,7 +30,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { after, test } from "node:test";
 import { sanitizeImage } from "../api/core/images.js";
-import { keepAddress } from "../deploy/host/backup.js";
+import { keepAddress, tableFingerprints } from "../deploy/host/backup.js";
 import { importD1 } from "../deploy/host/import-d1.js";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -255,7 +255,10 @@ test("install, run, ban, stop, back up, restore", async (t) => {
     const other = newFolder("other");
     writeFileSync(join(other, "forum.env"), "SITE_ORIGIN=http://new.example\nPORT=9100\nCAPTCHA=anubis\n");
     assert.match(ctlOk(other, ["restore", archive]), /every table matches \(3 users, 1 posts\)/);
-    assert.equal(ctlOk(other, ["counts"]), ctlOk(data, ["counts"]));
+    // The totals of refused sign-ups are saved once a minute, so that minute may come right after the backup.
+    const rowsIn = (folder) => Object.entries(tableFingerprints(join(folder, "forum.sqlite")))
+      .filter(([table]) => table !== "signup_refusals").map(([table, { rows }]) => [table, rows]);
+    assert.deepEqual(rowsIn(other), rowsIn(data));
     assert.equal(readFileSync(join(other, "secrets.env"), "utf8"), readFileSync(join(data, "secrets.env"), "utf8"));
     assert.match(readFileSync(join(other, "forum.env"), "utf8"), /^SITE_ORIGIN=http:\/\/new\.example\nPORT=9100\nCAPTCHA=off$/m);
     assert.equal(statSync(join(other, "forum.env")).mode & 0o777, 0o600);

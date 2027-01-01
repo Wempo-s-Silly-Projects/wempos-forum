@@ -21,6 +21,6 @@
 // Pages a signed-out visitor may still open while login_required is on
 // (router route names). One list, read by the worker and the browser.
 export const GUEST_ROUTES = Object.freeze([
-  "signin", "setup", "join", "terms", "privacy", "copyright", "take-it-down", "kids-consent", "kids-setup", "kids-parent",
-  "recover-owner",
+  "signin", "register", "setup", "join", "terms", "privacy", "copyright", "take-it-down", "kids-consent", "kids-setup", "kids-parent",
+  "recover-owner", "app-signin",
 ]);

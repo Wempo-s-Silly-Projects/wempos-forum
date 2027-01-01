@@ -19,6 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 import assert from "node:assert/strict";
+import { stat } from "node:fs/promises";
 import { afterEach, test } from "node:test";
 import { createClient } from "@libsql/client";
 import worker from "../worker.js";
@@ -73,18 +74,67 @@ test("only the owner flips the switch, and then only the owner gets in", async (
   assert.deepEqual(await (await owner(path, "PUT", { enabled: true })).json(), { saved: true, enabled: true });
   assert.deepEqual(await (await owner(path)).json(), { enabled: true });
   for (const who of [admin, member]) {
-    const refused = await who("/api/session");
+    const refused = await who("/api/users/ann");
     assert.deepEqual([refused.status, refused.headers.get("Retry-After"), (await refused.json()).code], [503, "60", "maintenance_mode"]);
   }
-  assert.equal((await owner("/api/session")).status, 200);
-  assert.equal((await guest("/api/session")).status, 200);
+  assert.equal((await owner("/api/users/ann")).status, 200);
+  // The sign-in form and the legal pages can't draw without these.
+  for (const who of [member, guest]) {
+    for (const read of ["/api/session", "/api/setup/status", "/api/legal/terms", "/api/legal/privacy", "/api/legal/copyright", "/api/legal/take-it-down"]) {
+      assert.equal((await who(read)).status, 200, read);
+    }
+  }
+  assert.equal((await member("/api/take-it-down", "POST", {})).status, 400, "the takedown form is read, not turned away");
   assert.equal((await guest("/api/users/ann")).status, 503);
+  assert.equal((await guest("/api/auth/register", "POST", { username: "newbie" })).status, 503, "nobody signs up meanwhile");
   assert.equal((await guest("/mcp")).status, 503);
   assert.equal((await guest("/c/general/feed.xml")).status, 503);
   assert.equal((await guest("/api/version")).status, 200);
-  assert.equal((await guest("/")).status, 200);
   await owner(path, "PUT", { enabled: false });
-  assert.equal((await member("/api/session")).status, 200);
+  assert.equal((await member("/api/users/ann")).status, 200);
+});
+
+test("with the switch on, visitors get the maintenance page and the owner's way in stays open", async () => {
+  const { as } = await forum();
+  const [owner, member, guest] = await Promise.all([OWNER, MEMBER, null].map(as));
+  const read = async (who, path) => {
+    const page = await who(path);
+    return [page.status, await page.text() === "file /maintenance.html"];
+  };
+  await owner("/api/admin/maintenance", "PUT", { enabled: true });
+  for (const who of [guest, member]) {
+    for (const path of ["/", "/posts/1", "/?settings"]) assert.deepEqual(await read(who, path), [503, true], path);
+    for (const path of ["/signin", "/recover-owner", "/admin", "/privacy", "/take-it-down"]) assert.deepEqual(await read(who, path), [200, false], path);
+    assert.deepEqual(await read(who, "/no/such/page"), [404, false]);
+    assert.deepEqual(await read(who, "/offline.html"), [200, false], "the browser keeps a copy of this one");
+    assert.equal((await who("/maintenance.js")).status, 200);
+  }
+  assert.equal((await guest("/")).headers.get("Retry-After"), "300");
+  assert.deepEqual(await read(owner, "/"), [200, false]);
+  await owner("/api/admin/maintenance", "PUT", { enabled: false });
+  assert.deepEqual(await read(guest, "/"), [200, false]);
+});
+
+test("with the switch on, programs don't get the pages either", async () => {
+  const { env, run, as } = await forum();
+  run("INSERT INTO posts (id, author_id, parent_id, body, created_at) VALUES (1, ?, NULL, 'the post itself', 1)", MEMBER);
+  const [owner, guest] = await Promise.all([OWNER, null].map(as));
+  const ask = async (path, accept) => {
+    const answer = await worker.fetch(new Request(ORIGIN + path, { headers: { Accept: accept } }), env, {});
+    return [answer.status, (await answer.text()).includes("the post itself")];
+  };
+  assert.deepEqual(await ask("/posts/1", "text/markdown"), [200, true]);
+  await owner("/api/admin/maintenance", "PUT", { enabled: true });
+  for (const type of ["text/markdown", "application/activity+json"]) {
+    for (const path of ["/", "/c/general", "/posts/1", "/users/ann"]) assert.deepEqual(await ask(path, type), [503, false], `${path} as ${type}`);
+  }
+  for (const path of ["/sitemap.xml", "/ap/p/1", "/ap/inbox", "/nodeinfo/2.1", "/.well-known/webfinger", "/.well-known/nodeinfo"]) {
+    assert.equal((await guest(path)).status, 503, path);
+  }
+  // Nothing from the forum in it, and a crawler that can't read this one may stay away for good.
+  assert.equal((await guest("/robots.txt")).status, 200);
+  await owner("/api/admin/maintenance", "PUT", { enabled: false });
+  assert.deepEqual(await ask("/posts/1", "text/markdown"), [200, true]);
 });
 
 test("three failed checks put the page up and three good ones take it down", async () => {
@@ -110,11 +160,22 @@ test("the maintenance page still loads its own files, and works without any", as
   const locale = await guest("/locales/pt-BR.json");
   assert.deepEqual([locale.status, await locale.text()], [200, "file /locales/pt-BR.json"]);
   assert.equal((await guest("/js/app.js")).status, 503);
+  const music = await guest("/img/maintenance-music.mp3");
+  assert.deepEqual([music.status, await music.text()], [200, "file /img/maintenance-music.mp3"]);
+  assert.equal((await guest("/img/something-else.mp3")).status, 503);
+  // The picture in the browser's tab: let through, and allowed by the page's own rules.
+  for (const icon of ["/icons/icon.svg", "/icons/icon-192.png"]) assert.equal((await guest(icon)).status, 200, icon);
+  assert.match((await guest("/")).headers.get("Content-Security-Policy"), /img-src 'self'/);
   env.ASSETS = files(["/maintenance.html"]);
   const plain = await guest("/");
   assert.equal(plain.status, 503);
   assert.match(plain.headers.get("Content-Type"), /text\/html/);
   assert.match(await plain.text(), /down for maintenance/);
+});
+
+test("the maintenance music is there, and small enough for a phone", async () => {
+  const { size } = await stat(new URL("../public/img/maintenance-music.mp3", import.meta.url));
+  assert.ok(size > 0 && size < 2_000_000, `${size} bytes`);
 });
 
 test("the minute tick checks health; the daily run cleans up and counts no second check", async () => {

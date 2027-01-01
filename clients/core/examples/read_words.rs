@@ -45,7 +45,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 Ok(json!([
                     words.ago(then, now),
                     words.full(then),
-                    words.until(then, now).unwrap_or_default()
+                    words.until(then, now).unwrap_or_default(),
+                    words.left(then, now),
                 ]))
             })
             .collect::<Result<Vec<Value>, jiff::Error>>()?;

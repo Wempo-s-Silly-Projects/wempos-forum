@@ -29,6 +29,13 @@ import { pipeline } from "node:stream";
 
 const HOST = "127.0.0.1";
 
+/** One side left before the two were joined: the other one goes too. pipeline() would throw here, on either side. */
+export function isGone(...ends) {
+  if (!ends.some(({ destroyed }) => destroyed)) return false;
+  for (const end of ends) end.destroy();
+  return true;
+}
+
 export async function openFrontDoor() {
   const folder = process.env.E2E_CERTIFICATE;
   const [protocol, maker] = folder ? ["https", https] : ["http", http];
@@ -44,7 +51,7 @@ export async function openFrontDoor() {
   const server = maker.createServer(certificate, (request, response) => {
     const inner = passOn(request);
     inner.on("response", (reply) => {
-      if (response.destroyed) return void reply.destroy(); // they left already
+      if (isGone(response, reply)) return; // they left already
       response.writeHead(reply.statusCode, reply.rawHeaders);
       // Broken off halfway on one side ends the other side too.
       pipeline(reply, response, (error) => { if (error) inner.destroy(error); });
@@ -57,7 +64,7 @@ export async function openFrontDoor() {
     lines.add(socket.on("close", () => lines.delete(socket)));
     const inner = passOn(request);
     inner.on("upgrade", (reply, line, first) => {
-      if (socket.destroyed) return void line.destroy();
+      if (isGone(socket, line)) return;
       const headers = Object.entries(reply.headers).map(([name, value]) => `${name}: ${value}\r\n`).join("");
       socket.write(`HTTP/1.1 101 Switching Protocols\r\n${headers}\r\n`);
       socket.write(first); // what the forum said right behind it

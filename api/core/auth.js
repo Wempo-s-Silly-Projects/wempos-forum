@@ -27,8 +27,9 @@ import { HttpError, fail } from "./errors.js";
 import { cookieValue, sessionCookie } from "./cookies.js";
 import { equalConstantTime, hex, randomToken, sha256Hex } from "./crypto.js";
 import { isGuestToken, newGuestToken, readGuestToken } from "./guest-token.js";
+import { APP_COUNT_SQL, APP_SIGN_IN_MODULE, MOST_APPS, appSessionSeconds, assertNotWebsiteOnly, describeApp, isAppToken, newAppToken, noteAppUse } from "./app-sessions.js";
 import { isModuleOn } from "./modules.js";
-import { isAdminOrOwner, publicRole } from "./roles.js";
+import { isAdminOrOwner, publicRole, ROLE_MEMBER_DB } from "./roles.js";
 import { noteStaffAction } from "./staff-log.js";
 import { assertFactsReady } from "./member-facts.js";
 import { assertKidCanPublish } from "./kid-limits.js";
@@ -138,15 +139,26 @@ async function findSession(request, env) {
   const token = cookieValue(request, SESSION_COOKIE);
   if (!token || !SESSION_TOKEN_PATTERN.test(token)) return null;
   if (isGuestToken(token)) return readGuestToken(env, token, SESSION_TTL_SECONDS);
+  const isApp = isAppToken(token);
+  // Switching the module off ends every app at once.
+  if (isApp && !(await isModuleOn(env, APP_SIGN_IN_MODULE, request))) return null;
   const row = await db(env).prepare(
     "SELECT s.token_hash, s.user_id, s.csrf_token, s.expires_at, " +
       "u.username, u.role, u.bio, u.avatar_status, u.avatar_mime, u.avatar_updated_at, u.avatar_version, " +
-      "u.totp_enabled, u.created_at FROM sessions s LEFT JOIN users u ON u.id = s.user_id " +
+      `u.totp_enabled, u.created_at${isApp ? ", a.id, a.app, a.device, a.desk, a.last_used_at" : ""} FROM sessions s ` +
+      `LEFT JOIN users u ON u.id = s.user_id ${isApp ? "JOIN app_sessions a ON a.token_hash = s.token_hash " : ""}` +
       "WHERE s.token_hash = ? AND s.expires_at > ? LIMIT 1",
   ).bind(await sha256Hex(token), nowSeconds()).first();
   if (!row) return null;
-  return { tokenHash: row.token_hash, csrfToken: row.csrf_token, expiresAt: Number(row.expires_at), user: sessionUser(row) };
+  const session = { tokenHash: row.token_hash, csrfToken: row.csrf_token, expiresAt: Number(row.expires_at), user: sessionUser(row) };
+  if (!isApp) return session;
+  await noteAppUse(env, row);
+  const app = describeApp(row);
+  return { ...session, app, user: session.user && { ...session.user, role: appRole(session.user.role, app.desk) } };
 }
+
+/** Without the admin tools, staff are plain members in their app. */
+export const appRole = (role, hasDesk) => (hasDesk ? role : publicRole(ROLE_MEMBER_DB));
 
 // Member approval (Discourse's must-approve-users, migration 0112). Discourse's
 // advisories GHSA-p63q-jp48-h8xh and GHSA-x7jh-mx5q-6f9q were sign-ins that
@@ -283,6 +295,40 @@ export async function createSession(request, env, userId = null, oldTokenHash = 
   return { tokenHash: fields.tokenHash, csrfToken: fields.csrfToken, setCookie: sessionCookie(SESSION_COOKIE, token, SESSION_TTL_SECONDS) };
 }
 
+/**
+ * The session an app gets for a yes on the website (its row in
+ * app_signin_codes), or null when that yes is gone: used, taken back, or its
+ * website session ended. Also null for a banned member or one app too many.
+ * All in one go, so a yes makes one session at most and none after it's taken back.
+ */
+export async function createAppSession(request, env, { user_id: userId, app, device, desk, challenge, code_hash: codeHash, session_hash: sessionHash }) {
+  await assertApproved(env, userId, request);
+  const now = nowSeconds();
+  const token = newAppToken();
+  const lifetime = appSessionSeconds(desk);
+  const [tokenHash, csrfToken, expiresAt] = [await sha256Hex(token), randomToken(24), now + lifetime];
+  const conditions = sessionConditions(userId, now, true, null);
+  const [inserted, made] = await db(env).batch([
+    db(env).prepare(
+      "INSERT INTO sessions (token_hash, user_id, csrf_token, created_at, expires_at) SELECT ?, ?, ?, ?, ? " +
+        "WHERE EXISTS (SELECT 1 FROM app_signin_codes WHERE challenge = ? AND code_hash = ?) " +
+        "AND EXISTS (SELECT 1 FROM sessions WHERE token_hash = ? AND user_id = ? AND expires_at > ?) " +
+        `AND ${APP_COUNT_SQL} < ?${conditions.sql}`,
+    ).bind(tokenHash, userId, csrfToken, now, expiresAt, challenge, codeHash, sessionHash, userId, now, userId, now, MOST_APPS, ...conditions.binds),
+    db(env).prepare(
+      "INSERT INTO app_sessions (token_hash, user_id, app, device, desk, created_at, last_used_at) SELECT ?, ?, ?, ?, ?, ?, ? " +
+        "WHERE EXISTS (SELECT 1 FROM sessions WHERE token_hash = ?) RETURNING id",
+    ).bind(tokenHash, userId, app, device, desk, now, now, tokenHash),
+    db(env).prepare("DELETE FROM app_signin_codes WHERE challenge = ? AND code_hash = ?").bind(challenge, codeHash),
+  ]);
+  if (!wroteRow(inserted)) return null;
+  await rememberNetwork(request, env, userId);
+  return {
+    csrfToken, setCookie: sessionCookie(SESSION_COOKIE, token, lifetime),
+    app: describeApp({ id: made.results[0].id, app, device, desk, expires_at: expiresAt }),
+  };
+}
+
 // Fetch Metadata: only same-origin and a user-started "none" pass; cross-site
 // and same-site (a sibling subdomain) are refused. Without the header (older
 // browsers, scripts) the Origin check still has to match exactly. Token
@@ -315,6 +361,7 @@ export async function requireCsrf(request, env) {
   }
   // Refused here, before a used cookie can make an account or spend an invite.
   if (await isUsedGuest(request, env, session)) throw new HttpError(401, SESSION_RAN_OUT);
+  assertNotWebsiteOnly(request, session);
   return session;
 }
 
