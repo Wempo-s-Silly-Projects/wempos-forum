@@ -24,6 +24,7 @@ import { el } from "./dom.js";
 import { currentLocale, t } from "./i18n.js";
 import { liveConnected, onLive } from "./live.js";
 import { startPoll } from "./poll.js";
+import { isQuiet } from "./ready.js";
 import { servedBuild } from "./site.js";
 
 const FRESH_MS = 60_000;
@@ -84,5 +85,7 @@ export async function keepBuild() {
   const { active } = await navigator.serviceWorker.ready;
   // Not while the reader still waits for something on a slow line.
   await new Promise((done) => { setTimeout(done, KEEP_AFTER_MS); });
+  // It asks the Worker a few things, and a guest on ready pages never does.
+  if (isQuiet()) return;
   active.postMessage({ type: "finish-build", language: currentLocale() });
 }

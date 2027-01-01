@@ -44,7 +44,9 @@ const count = (sqlite, sql) => (sqlite.prepare("SELECT COUNT(*) AS n FROM " + sq
 // Every row of every table, so "changes nothing" means exactly that.
 function dump(sqlite) {
   const tables = sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all();
-  return JSON.stringify(tables.map(({ name }) => [name, sqlite.prepare(`SELECT * FROM "${name}"`).all()]));
+  // SQLite may note a counter of 0 for a table nothing was written to.
+  const isWritten = (row) => row.seq !== 0;
+  return JSON.stringify(tables.map(({ name }) => [name, sqlite.prepare(`SELECT * FROM "${name}"`).all().filter(name === "sqlite_sequence" ? isWritten : () => true)]));
 }
 
 const now = () => Math.floor(Date.now() / 1000);

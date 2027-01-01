@@ -1825,6 +1825,7 @@
   "postApprovals.noneRejected": "нічога не адхілена.",
   "postApprovals.notification": "адмін ухваліў твой допіс. ён ужо апублікаваны!",
   "flagHide.notification": "некалькі ўдзельнікаў паскардзіліся на твой допіс, таму ён схаваны, пакуль адмін на яго не зірне.",
+  "wemposclaudeHide.notification": "WemposClaude, a bot, hid your post until an admin takes a look. it can be wrong.",
   "userSummary.title": "зводка",
   "userSummary.posts": "допісы",
   "userSummary.replies": "адказы",
@@ -2032,7 +2033,9 @@
   "modules.label.clefSorter": "Першасная сартыроўка Clef-flash",
   "modules.desc.clefSorter": "хай clef-flash ціха сартуе новыя допісы і паведамленні на магчымы спам ці злоўжыванні, а потым адпраўляе вынікі з высокай упэўненасцю ў чаргу аўтамадэратара. сам ён ніколі не прымае мер :3",
   "modules.label.lookout": "Lookout (кругласутачны чытач допісаў)",
-  "modules.desc.lookout": "Чытае кожны новы публічны допіс і адказ за хвіліну-другую, удзень і ўначы, і адпраўляе магчымы спам, абразы, пагрозы ці ўцечку асабістых звестак у чаргу AutoMod. Ён ніколі нічога не хавае і нікога не баніць: вырашаюць заўсёды адміны.",
+  "modules.desc.lookout": "reads every new public post and reply within a minute or two, day and night, and sends possible spam, abuse, threats or leaked personal info to the automod queue. on its own it never hides or bans anything: admins always decide :3",
+  "modules.label.wemposclaudeAutomod": "WemposClaude as the automod",
+  "modules.desc.wemposclaudeAutomod": "lookout reads as WemposClaude, and what it's very sure about (spam, abuse, threats, leaked personal info) gets hidden until an admin decides. it never bans or deletes, and sometimes it's wrong, so somebody has to look. needs lookout on :3",
   "modules.label.translate": "Аўтаматычна перакладаць допісы",
   "modules.desc.translate": "Допісы на іншай мове паказваюцца на тваёй, з кнопкай для арыгінала. Тэкст адпраўляецца ў Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] у допісе становяцца сцяжкамі.",
@@ -2836,5 +2839,7 @@
   "appSignIn.withDesk": "Прылады адміна",
   "modules.label.appSignIn": "Уваход у праграмы",
   "modules.desc.appSignIn": "Уласныя праграмы форуму (камандны радок, камп'ютар, тэлефон, адмінка) уваходзяць праз сайт, таму ніколі не бачаць пароль. Калі гэта выключыць, усе праграмы будуць выведзены, пакуль не ўключыш зноў.",
-  "appSignIn.addressCareful": "Калі наступная старонка не адкрыецца, нікому не дасылай яе адрас. Ён можа пусціць іх у твой акаўнт."
+  "appSignIn.addressCareful": "Калі наступная старонка не адкрыецца, нікому не дасылай яе адрас. Ён можа пусціць іх у твой акаўнт.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "the forum is super busy right now, so signing in is taking a break. here's the public version of this page meanwhile, and your account is fine :3"
 }

@@ -16,6 +16,11 @@ The live version is shown at <https://wempos-forum.com/api/version>.
   while you scroll, buttons are big enough for a finger, and when you hold the
   tablet sideways the boards stand next to the posts. Phones held sideways get the
   side menu too, and on phones the alerts button shows a dot when something's new.
+- Public pages can be ready-made files now, so a crowd or a crawler can't knock
+  the forum over. Hide or delete something and every file with it goes first.
+  Off until it's set up ([how](docs/ready-pages.md)).
+- With those files, search runs in your own browser. It finds things with typos
+  and without every word, and it doesn't cost the server anything.
 - Signing up has its own page now, at `/register`, with a green button that
   takes you there. The rules are under the boxes, "José Peña" turns into a
   name that fits while you type, and when something's wrong it says so in your
@@ -47,6 +52,9 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 - The forum's picture on your home screen is the yellow W now, not a light
   blue box.
+- The word filter is harder to dodge: words spelled out in little pieces, or
+  with `q` or `@` where a `g` goes, get masked now. Normal words, email
+  addresses and @names still come through fine.
 - The box for a new password says how long it has to be on this forum, on every
   page that has one.
 - With the forum closed from the admin panel, a signed-out owner couldn't get to

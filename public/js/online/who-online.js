@@ -26,6 +26,7 @@ import { i18nReady, t } from "../core/i18n.js";
 import { liveConnected, liveSettled } from "../core/live.js";
 import { profileHref } from "../core/people.js";
 import { startPoll } from "../core/poll.js";
+import { isQuiet } from "../core/ready.js";
 import { isStaff } from "../core/state.js";
 
 const EVERY_MS = 60_000;
@@ -77,7 +78,8 @@ const checkIn = async () => {
 /** Starts asking for this viewer, or starts over when it's somebody else. latest(): what the live connection said. */
 export async function watchRoster(user, latest) {
   const now = user ? `member:${user.id}` : "guest";
-  if (now === viewer) return;
+  // A guest on ready pages asks nothing, so there's no card.
+  if (now === viewer || (!user && isQuiet())) return;
   viewer = now;
   poll?.stop();
   poll = null;

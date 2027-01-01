@@ -37,6 +37,7 @@ import { unpinAfterReading } from "./pin-options.js";
 import { pollFor } from "./polls.js";
 import { viewerMarksOn } from "./post-marks.js";
 import { withPostNotices } from "./post-notices.js";
+import { isMarkedReady } from "./ready/mark.js";
 
 const REPLIES_PAGE_SIZE = 100;
 
@@ -116,7 +117,7 @@ async function openPost(request, env, idText, ctx) {
   const row = await requireViewablePost(env, idText, viewer);
   const id = Number(row.id);
   // Every open by someone else is a view, and this one shows in its own reply.
-  if (viewer?.id !== Number(row.author_id)) countPostView(id);
+  if (viewer?.id !== Number(row.author_id) && !isMarkedReady(request)) countPostView(id);
   unpinAfterReading(request, env, ctx, row, viewer);
   const post = publicPost(row, levelOf(row));
   // Guests share one copy of the rest for a minute. The post itself was just

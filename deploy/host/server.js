@@ -32,6 +32,8 @@ import { admit, makeGuard, readFloodSettings } from "./guard.js";
 import { clientAddress, proxyCheck, send, toRequest } from "./http.js";
 import { makeLimiter, readLimitRules, requireLimiters } from "./limiter.js";
 import { applyMigrations } from "./migrate.js";
+import { readyFolder } from "./ready-folder.js";
+import { readyObjects } from "./ready-object.js";
 import { SqliteD1 } from "./sqlite-d1.js";
 
 // The [triggers] in wrangler.toml: every minute, and 03:17 UTC every day.
@@ -128,7 +130,7 @@ function answerBroken(outgoing, error) {
   outgoing.end(BROKEN);
 }
 
-function requestListener({ config, worker, env, guard, background }) {
+function requestListener({ config, worker, env, ready, guard, background }) {
   const isProxy = proxyCheck(config.trustProxy);
   async function answer(incoming, outgoing) {
     let request;
@@ -141,6 +143,13 @@ function requestListener({ config, worker, env, guard, background }) {
     }
     const reading = request.method === "GET" || request.method === "HEAD";
     const isStatic = reading && servedDirectly(new URL(request.url).pathname);
+    // Ready files are for everybody and cost next to nothing, so they don't
+    // count against a visitor's budget either.
+    const readyAnswer = isStatic ? null : await ready.answer(request);
+    if (readyAnswer) {
+      await send(readyAnswer, outgoing, request.method);
+      return;
+    }
     if (!isStatic && !admit(guard, clientAddress(incoming, isProxy), incoming, outgoing)) return;
     const response = isStatic ? await env.ASSETS.fetch(request) : await worker.fetch(request, env, background.context());
     await send(response, outgoing, request.method);
@@ -187,16 +196,18 @@ export async function startForum(appDir) {
   installCaches();
   mkdirSync(config.dataDir, { recursive: true });
   const limiters = await openLimiters(appDir);
-  const { default: worker, AnubisRuntime } = await import(pathToFileURL(join(appDir, "worker.js")));
+  const { default: worker, AnubisRuntime, ReadyPublisher } = await import(pathToFileURL(join(appDir, "worker.js")));
   const databases = {
     FORUM_DB: openDatabase(config, "forum.sqlite", "migrations"),
     SEARCH_DB: openDatabase(config, "search.sqlite", "migrations-search"),
   };
-  const env = makeEnv(config, { ...limiters, ...databases, ASSETS: makeAssets(join(appDir, "public")) }, AnubisRuntime);
-  const guard = makeGuard(readFloodSettings(config.vars));
+  const ready = readyFolder(join(config.dataDir, "ready"), config.vars.ADMIN_ORIGIN);
   const background = backgroundWork();
+  const objects = readyObjects(ReadyPublisher, () => env, background.track);
+  const env = makeEnv(config, { ...limiters, ...databases, ASSETS: makeAssets(join(appDir, "public")), READY_TARGET: ready, READY: objects.binding }, AnubisRuntime);
+  const guard = makeGuard(readFloodSettings(config.vars));
 
-  const server = createServer(requestListener({ config, worker, env, guard, background }));
+  const server = createServer(requestListener({ config, worker, env, ready, guard, background }));
   server.headersTimeout = 20_000;
   server.requestTimeout = 120_000;
   server.keepAliveTimeout = 5_000;
@@ -207,11 +218,14 @@ export async function startForum(appDir) {
 
   return {
     url,
+    readyTarget: ready,
     /** Finishes the open requests and background work, then stops. */
     async close() {
       stopClock();
+      objects.stop();
       await new Promise((resolve) => server.close(resolve));
       await background.settle();
+      objects.close();
       for (const database of Object.values(databases)) database.close();
     },
   };

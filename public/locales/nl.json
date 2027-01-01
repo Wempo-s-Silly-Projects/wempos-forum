@@ -1769,6 +1769,7 @@
   "postApprovals.noneRejected": "er is niets afgewezen.",
   "postApprovals.notification": "een admin heeft je bericht goedgekeurd. het staat nu online!",
   "flagHide.notification": "een paar leden hebben je bericht gemeld, dus het is verborgen tot een admin ernaar kijkt.",
+  "wemposclaudeHide.notification": "WemposClaude, een bot, heeft je bericht verborgen tot een admin ernaar kijkt. hij kan het mis hebben.",
   "userSummary.title": "overzicht",
   "userSummary.posts": "berichten",
   "userSummary.replies": "reacties",
@@ -1976,7 +1977,9 @@
   "modules.label.clefSorter": "Voorsortering met Clef-flash",
   "modules.desc.clefSorter": "laat clef-flash nieuwe berichten en chatberichten stilletjes sorteren op mogelijke spam of misbruik en zekere treffers naar de AutoMod-wachtrij sturen. het grijpt nooit zelf in :3",
   "modules.label.lookout": "Lookout (leest dag en nacht berichten mee)",
-  "modules.desc.lookout": "Leest elk nieuw openbaar bericht en antwoord binnen een minuut of twee, dag en nacht, en stuurt mogelijke spam, misbruik, bedreigingen of gelekte persoonlijke gegevens naar de AutoMod-wachtrij. Het verbergt of verbant nooit iets: de admins beslissen altijd.",
+  "modules.desc.lookout": "reads every new public post and reply within a minute or two, day and night, and sends possible spam, abuse, threats or leaked personal info to the automod queue. on its own it never hides or bans anything: admins always decide :3",
+  "modules.label.wemposclaudeAutomod": "WemposClaude as the automod",
+  "modules.desc.wemposclaudeAutomod": "lookout reads as WemposClaude, and what it's very sure about (spam, abuse, threats, leaked personal info) gets hidden until an admin decides. it never bans or deletes, and sometimes it's wrong, so somebody has to look. needs lookout on :3",
   "modules.label.translate": "Berichten automatisch vertalen",
   "modules.desc.translate": "Berichten in een andere taal verschijnen in de jouwe, met een knop voor het origineel. De tekst gaat naar Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] in een bericht worden aanvinkvakjes.",
@@ -2780,5 +2783,7 @@
   "appSignIn.withDesk": "Admin-gereedschap",
   "modules.label.appSignIn": "Inloggen bij de apps",
   "modules.desc.appSignIn": "De eigen apps van het forum (opdrachtregel, computer, telefoon, admin) loggen in via de website, dus ze zien nooit een wachtwoord. Zet je dit uit, dan zijn alle apps uitgelogd tot het weer aanstaat.",
-  "appSignIn.addressCareful": "Als de pagina hierna niet wil openen, stuur het adres ervan dan naar niemand. Het kan ze in je account laten."
+  "appSignIn.addressCareful": "Als de pagina hierna niet wil openen, stuur het adres ervan dan naar niemand. Het kan ze in je account laten.",
+  "search.busy": "zoeken lukt nu even niet. probeer het over een paar minuten nog eens :3",
+  "ready.busy": "het is nu superdruk op het forum, dus inloggen neemt even pauze. hier is ondertussen de openbare versie van deze pagina, en met je account is alles goed :3"
 }

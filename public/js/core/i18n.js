@@ -24,6 +24,7 @@
 // text, never as markup.
 import { LOCALES } from "../shared/locales.js";
 import { takeEarly } from "../early-fetch.js";
+import { readyReply } from "./ready.js";
 import { DEFAULT_SITE_NAME, brand, moduleOptedIn, setting } from "./site.js";
 import { device } from "./storage.js";
 
@@ -112,7 +113,9 @@ export function withTranslator(translator, work) {
 }
 
 async function readJson(path) {
-  const response = await takeEarly(path) ?? await fetch(path, { headers: { Accept: "application/json" }, credentials: "same-origin" });
+  const ready = await readyReply(path);
+  if (ready === false) throw new Error(`${path} isn't in the ready page`);
+  const response = ready ?? await takeEarly(path) ?? await fetch(path, { headers: { Accept: "application/json" }, credentials: "same-origin" });
   if (!response.ok) throw new Error(`${path} answered ${response.status}`);
   return response.json();
 }

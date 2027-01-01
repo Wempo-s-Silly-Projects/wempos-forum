@@ -1769,6 +1769,7 @@
   "postApprovals.noneRejected": "چیزی رد نشده.",
   "postApprovals.notification": "یک مدیر پستت را تأیید کرد. الان منتشر شده!",
   "flagHide.notification": "چند عضو پستت را گزارش کردند، برای همین پنهان است تا یک مدیر نگاهی بیندازد.",
+  "wemposclaudeHide.notification": "ربات WemposClaude پستت را پنهان کرد تا یک مدیر نگاهی بیندازد. ممکن است اشتباه کرده باشد.",
   "userSummary.title": "خلاصه",
   "userSummary.posts": "پست‌ها",
   "userSummary.replies": "پاسخ‌ها",
@@ -1976,7 +1977,9 @@
   "modules.label.clefSorter": "دسته‌بندی اولیه با Clef-flash",
   "modules.desc.clefSorter": "بگذار clef-flash بی‌صدا پست‌ها و پیام‌های تازه را از نظر هرزنامه یا آزار احتمالی دسته‌بندی کند و نتیجه‌هایی را که خیلی از آن‌ها مطمئن است به صف AutoMod بفرستد. هیچ‌وقت خودش اقدامی نمی‌کند :3",
   "modules.label.lookout": "Lookout (خوانندهٔ شبانه‌روزی پست‌ها)",
-  "modules.desc.lookout": "هر پست و پاسخ عمومی تازه را شب و روز ظرف یکی دو دقیقه می‌خواند و موارد احتمالی هرزنامه، توهین، تهدید یا لو رفتن اطلاعات شخصی را به صف AutoMod می‌فرستد. هیچ‌وقت چیزی را پنهان یا کسی را مسدود نمی‌کند: تصمیم همیشه با مدیران است.",
+  "modules.desc.lookout": "reads every new public post and reply within a minute or two, day and night, and sends possible spam, abuse, threats or leaked personal info to the automod queue. on its own it never hides or bans anything: admins always decide :3",
+  "modules.label.wemposclaudeAutomod": "WemposClaude as the automod",
+  "modules.desc.wemposclaudeAutomod": "lookout reads as WemposClaude, and what it's very sure about (spam, abuse, threats, leaked personal info) gets hidden until an admin decides. it never bans or deletes, and sometimes it's wrong, so somebody has to look. needs lookout on :3",
   "modules.label.translate": "ترجمهٔ خودکار پست‌ها",
   "modules.desc.translate": "پست‌هایی که به زبان دیگری هستند به زبان تو نشان داده می‌شوند، با دکمه‌ای برای دیدن متن اصلی. متن به Cloudflare Workers AI فرستاده می‌شود.",
   "modules.desc.checklist": "[ ] / [x] در پست به کادر تیک تبدیل می‌شوند.",
@@ -2780,5 +2783,7 @@
   "appSignIn.withDesk": "ابزارهای مدیریت",
   "modules.label.appSignIn": "ورود به برنامه‌ها",
   "modules.desc.appSignIn": "برنامه‌های خود انجمن (خط فرمان، رایانه، گوشی، مدیریت) از راه وب‌سایت وارد می‌شوند، پس هرگز گذرواژه‌ای نمی‌بینند. اگر خاموشش کنی، همهٔ برنامه‌ها تا روشن شدن دوباره‌اش خارج می‌مانند.",
-  "appSignIn.addressCareful": "اگر صفحهٔ بعد از این باز نشد، نشانی‌اش را برای هیچ‌کس نفرست. ممکن است او را وارد حسابت کند."
+  "appSignIn.addressCareful": "اگر صفحهٔ بعد از این باز نشد، نشانی‌اش را برای هیچ‌کس نفرست. ممکن است او را وارد حسابت کند.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "the forum is super busy right now, so signing in is taking a break. here's the public version of this page meanwhile, and your account is fine :3"
 }

@@ -124,6 +124,7 @@ test("theme-preload adds the Comic Neue preload only for the default font", () =
       localStorage: memoryStorage(stored),
       document: { documentElement: root, head, createElement: (tag) => ({ tagName: tag }) },
       matchMedia: () => ({ matches: false, addEventListener() {} }),
+      MutationObserver: class { observe() {} disconnect() {} },
     };
     vm.runInNewContext(readFileSync(new URL("../public/js/theme-preload.js", import.meta.url), "utf8"), context);
     return { root, head };

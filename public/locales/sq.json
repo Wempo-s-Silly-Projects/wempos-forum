@@ -1769,6 +1769,7 @@
   "postApprovals.noneRejected": "asgjë nuk është refuzuar.",
   "postApprovals.notification": "një admin ta miratoi postimin. tani është publikuar!",
   "flagHide.notification": "disa anëtarë raportuan postimin tënd, ndaj është i fshehur derisa një admin t'i hedhë një sy.",
+  "wemposclaudeHide.notification": "WemposClaude, një bot, e fshehu postimin tënd derisa një admin t'i hedhë një sy. mund të gabojë.",
   "userSummary.title": "përmbledhje",
   "userSummary.posts": "postime",
   "userSummary.replies": "përgjigje",
@@ -1976,7 +1977,9 @@
   "modules.label.clefSorter": "Renditja e parë me Clef-flash",
   "modules.desc.clefSorter": "Clef-flash i rendit në heshtje postimet dhe mesazhet e reja për spam ose abuzim të mundshëm dhe i dërgon rastet me siguri të lartë në radhën e AutoMod. Nuk vepron kurrë vetë :3",
   "modules.label.lookout": "Lookout (lexues postimesh gjatë gjithë kohës)",
-  "modules.desc.lookout": "Lexon çdo postim dhe përgjigje të re publike brenda një a dy minutash, ditë e natë, dhe dërgon spam, abuzim, kërcënime ose të dhëna personale të rrjedhura të mundshme në radhën e AutoMod. Nuk fsheh e nuk bllokon kurrë asgjë: vendosin gjithmonë administratorët.",
+  "modules.desc.lookout": "reads every new public post and reply within a minute or two, day and night, and sends possible spam, abuse, threats or leaked personal info to the automod queue. on its own it never hides or bans anything: admins always decide :3",
+  "modules.label.wemposclaudeAutomod": "WemposClaude as the automod",
+  "modules.desc.wemposclaudeAutomod": "lookout reads as WemposClaude, and what it's very sure about (spam, abuse, threats, leaked personal info) gets hidden until an admin decides. it never bans or deletes, and sometimes it's wrong, so somebody has to look. needs lookout on :3",
   "modules.label.translate": "Përkthe postimet automatikisht",
   "modules.desc.translate": "Postimet në një gjuhë tjetër shfaqen në tënden, me një buton për origjinalin. Teksti shkon te Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] në një postim bëhen kuti për t'u shënuar.",
@@ -2780,5 +2783,7 @@
   "appSignIn.withDesk": "Mjetet e adminit",
   "modules.label.appSignIn": "Hyrja në aplikacione",
   "modules.desc.appSignIn": "Aplikacionet e vetë forumit (rreshti i komandave, kompjuteri, telefoni, admini) hyjnë përmes faqes, kështu që nuk shohin kurrë fjalëkalim. Nëse e fik këtë, të gjitha aplikacionet mbeten jashtë derisa të ndizet përsëri.",
-  "appSignIn.addressCareful": "Nëse faqja pas kësaj nuk hapet, mos ia dërgo askujt adresën e saj. Ajo mund ta fusë në llogarinë tënde."
+  "appSignIn.addressCareful": "Nëse faqja pas kësaj nuk hapet, mos ia dërgo askujt adresën e saj. Ajo mund ta fusë në llogarinë tënde.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "the forum is super busy right now, so signing in is taking a break. here's the public version of this page meanwhile, and your account is fine :3"
 }

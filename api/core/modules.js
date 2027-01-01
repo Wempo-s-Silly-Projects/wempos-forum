@@ -110,6 +110,8 @@ export const MODULES = Object.freeze([
   // Lookout reads every new public post within minutes and only ever files
   // AutoMod reports. Its free rule checks work without Workers AI too.
   module("lookout", "ai", "modules.label.lookout", "modules.desc.lookout", MODULE_OFF),
+  // Lookout works as WemposClaude, and hides what it's very sure about until an admin decides.
+  module("wemposclaude-automod", "ai", "modules.label.wemposclaudeAutomod", "modules.desc.wemposclaudeAutomod", MODULE_OFF, { deps: Object.freeze(["lookout"]) }),
   // Posts in another language show in the reader's, with "show original".
   module("translate", "localization", "modules.label.translate", "modules.desc.translate", MODULE_ON, {
     client: true, setupDone: hasAi, paths: paths(/^\/api\/posts\/[0-9]+\/translation$/),

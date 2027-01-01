@@ -75,7 +75,6 @@ async function movePost(env, post, to, { staffId, reason }) {
       `UPDATE posts SET board = ? WHERE (parent_id = ? OR parent_id IN (SELECT id FROM posts WHERE parent_id = ?)) AND ${still}`,
     ).bind(to, post.id, post.id, ...guard),
     db(env).prepare(`UPDATE posts SET board = ? WHERE id = ? AND parent_id IS NULL AND COALESCE(board, '${GENERAL_BOARD}') = ?`).bind(to, ...guard),
-    db(env).prepare("UPDATE guest_cache_gen SET gen = gen + 1 WHERE id = 1"),
   ]);
   if (!noted.results?.length) throw new HttpError(409, "that post moved while you were looking. reload and try again.");
 }

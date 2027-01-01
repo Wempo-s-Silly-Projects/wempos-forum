@@ -1769,6 +1769,7 @@
   "postApprovals.noneRejected": "hakuna kilichokataliwa.",
   "postApprovals.notification": "msimamizi ameidhinisha chapisho lako. liko hewani sasa!",
   "flagHide.notification": "wanachama kadhaa wameripoti chapisho lako, kwa hiyo limefichwa hadi msimamizi aliangalie.",
+  "wemposclaudeHide.notification": "WemposClaude, ambaye ni boti, ameficha chapisho lako hadi msimamizi aliangalie. anaweza kukosea.",
   "userSummary.title": "muhtasari",
   "userSummary.posts": "machapisho",
   "userSummary.replies": "majibu",
@@ -1976,7 +1977,9 @@
   "modules.label.clefSorter": "Upangaji wa awali wa Clef-flash",
   "modules.desc.clefSorter": "Clef-flash hupanga kimya kimya machapisho na jumbe mpya kutafuta uwezekano wa barua taka au matusi, kisha hutuma matokeo yenye uhakika mkubwa kwenye foleni ya AutoMod. Haichukui hatua yenyewe kamwe :3",
   "modules.label.lookout": "Lookout (msomaji wa machapisho usiku na mchana)",
-  "modules.desc.lookout": "Husoma kila chapisho na jibu jipya la umma ndani ya dakika moja au mbili, usiku na mchana, na hutuma barua taka, matusi, vitisho au taarifa binafsi zilizovuja zinazowezekana kwenye foleni ya AutoMod. Haifichi wala kupiga marufuku chochote kamwe: wasimamizi ndio wanaoamua kila wakati.",
+  "modules.desc.lookout": "reads every new public post and reply within a minute or two, day and night, and sends possible spam, abuse, threats or leaked personal info to the automod queue. on its own it never hides or bans anything: admins always decide :3",
+  "modules.label.wemposclaudeAutomod": "WemposClaude as the automod",
+  "modules.desc.wemposclaudeAutomod": "lookout reads as WemposClaude, and what it's very sure about (spam, abuse, threats, leaked personal info) gets hidden until an admin decides. it never bans or deletes, and sometimes it's wrong, so somebody has to look. needs lookout on :3",
   "modules.label.translate": "Tafsiri machapisho kiotomatiki",
   "modules.desc.translate": "Machapisho ya lugha nyingine yanaonekana kwa lugha yako, pamoja na kitufe cha asili. Maandishi yanaenda kwa Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] kwenye chapisho huwa visanduku vya kuweka alama.",
@@ -2780,5 +2783,7 @@
   "appSignIn.withDesk": "Zana za msimamizi",
   "modules.label.appSignIn": "Kuingia kwenye programu",
   "modules.desc.appSignIn": "Programu za jukwaa lenyewe (mstari wa amri, kompyuta, simu, msimamizi) huingia kupitia tovuti, kwa hiyo hazioni nenosiri kamwe. Ukiizima, kila programu inakuwa imetolewa hadi iwashwe tena.",
-  "appSignIn.addressCareful": "Ikiwa ukurasa unaofuata huu haufunguki, usimtumie mtu yeyote anwani yake. Inaweza kumwingiza kwenye akaunti yako."
+  "appSignIn.addressCareful": "Ikiwa ukurasa unaofuata huu haufunguki, usimtumie mtu yeyote anwani yake. Inaweza kumwingiza kwenye akaunti yako.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "the forum is super busy right now, so signing in is taking a break. here's the public version of this page meanwhile, and your account is fine :3"
 }

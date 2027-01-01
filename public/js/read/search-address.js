@@ -19,6 +19,7 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // The addresses of both search pages, and finding the words in what they found.
+import { pageModuleOn } from "../core/site.js";
 import { SEARCH_SINCE, SEARCH_SORTS } from "../shared/routes.js";
 
 const chosen = (list, value) => (list.includes(value) && value !== list[0] ? value : null);
@@ -30,6 +31,8 @@ export const searchFilters = ({ since, sort } = {}) => ({ since: chosen(SEARCH_S
 export const searchAddress = (q, filters) => `/?${query({ q, ...searchFilters(filters) })}`;
 /** The one that looks through every word (module "search"). */
 export const fullSearchAddress = (q, sort) => `/search?${query({ q, sort: chosen(SEARCH_SORTS, sort) })}`;
+/** Where a search box leads: the page with every word where there is one. */
+export const searchPageAddress = (q) => (pageModuleOn("search") ? fullSearchAddress : searchAddress)(q);
 export const apiQuery = query;
 
 /** Cuts a text around what was searched: [{ text, hit }]. */

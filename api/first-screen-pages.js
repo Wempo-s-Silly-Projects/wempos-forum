@@ -34,6 +34,7 @@ import { FOLDERS, folderRow, introduction, savedPath } from "../public/js/read/f
 import {
   TAGS_PATH, filterPage, filterPath, leaderboardPage, leaderboardPath, tagPage, tagPath, tagsPage, topPage, topPath, usersPage, usersPath,
 } from "../public/js/read/list-views.js";
+import { readyPagesOn } from "../public/js/core/site.js";
 import { fullSearchChoices, fullSearchList, fullSearchPath, fullSearchTop, searchPage, searchPath } from "../public/js/read/search-views.js";
 import {
   ABOUT_PATH, LEGAL_PAGES, RULES_PATH, aboutPage, legalPage, legalPath, mcpSetupPage, publishedPage, publishedPath, rulesPage,
@@ -79,7 +80,7 @@ const legal = Object.keys(LEGAL_PAGES);
 /** What each page shows first: (route, the first read's answer, user, { url, extra: the second read's answer }). */
 export const PAGE_SCREENS = Object.freeze({
   search,
-  "full-search": (route, found) => [fullSearchTop(route), fullSearchChoices(route), route.query && fullSearchList(first(found, "posts", MOST.results))],
+  "full-search": (route, found) => [fullSearchTop(route), fullSearchChoices(route), found.posts && fullSearchList(first(found, "posts", MOST.results))],
   profile: (_, member, user) => profile(member, user),
   settings: (_, __, user, { url }) => settings(user, url),
   notifications: (_, answer, user) => (user ? [notificationsPanel(answer, { most: MOST.rows, hasDays: false })]
@@ -104,7 +105,8 @@ export const PAGE_SCREENS = Object.freeze({
 /** Where that comes from: an address, a list of them, or nothing. */
 export const PAGE_READS = Object.freeze({
   search: searchPath,
-  "full-search": (route) => route.query && fullSearchPath(route),
+  // With ready pages the browser searches by itself.
+  "full-search": (route) => route.query && !readyPagesOn() && fullSearchPath(route),
   profile: ({ username }) => profilePath(username),
   notifications: (_, user) => user && NOTIFICATIONS_PATH,
   bookmarks: ({ folder }, user) => user && [savedPath(folder), FOLDERS],

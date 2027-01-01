@@ -4798,6 +4798,9 @@ form[data-form] .form-field textarea[name="body"] {
 
 /* Site settings (Discourse-parity G1, desk/settings.js): category rail +
    searchable list, and the owner's site-wide notice bar (site-settings.js). */
+/* A ready page is painted for a guest at its own address; js/theme-preload.js says who's looking. */
+[data-ready]:not([data-ready="guest"][data-ready-use="own"]) .first-screen { visibility: hidden; }
+
 .global-notice {
   margin: 0;
   padding: 0.55rem 1rem;

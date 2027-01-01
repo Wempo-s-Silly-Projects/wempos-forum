@@ -80,7 +80,7 @@ not_found_handling = "single-page-application"
 # Negative patterns win over "/*", so these never invoke the Worker or count
 # against the free plan's daily request cap. Docs, 2026-12-17:
 # https://developers.cloudflare.com/workers/static-assets/binding/#run_worker_first
-run_worker_first = ["/*", "!/js/*", "!/polytoria/*", "!/locales/*", "!/icons/*", "!/styles.css", "!/fun.css", "!/img/*", "!/fonts/*", "!/translate/*", "!/responsive.css", "!/og-image.*", "!/favicon.ico"]
+run_worker_first = ["/*", "!/js/*", "!/polytoria/*", "!/locales/*", "!/icons/*", "!/styles.css", "!/fun.css", "!/img/*", "!/fonts/*", "!/translate/*", "!/responsive.css", "!/og-image.*", "!/favicon.ico", "!/manifest.webmanifest", "!/sw.js"]
 
 # Stock Anubis (the CAPTCHA): upstream's Go program, compiled to WebAssembly
 # by scripts/build-anubis.js, runs in this Durable Object (api/core/anubis.js).
@@ -282,7 +282,7 @@ not_found_handling = "single-page-application"
 # Negative patterns win over "/*", so these never invoke the Worker or count
 # against the free plan's daily request cap. Docs, 2026-12-17:
 # https://developers.cloudflare.com/workers/static-assets/binding/#run_worker_first
-run_worker_first = ["/*", "!/js/*", "!/polytoria/*", "!/locales/*", "!/icons/*", "!/styles.css", "!/fun.css", "!/img/*", "!/fonts/*", "!/translate/*", "!/responsive.css", "!/og-image.*", "!/favicon.ico"]
+run_worker_first = ["/*", "!/js/*", "!/polytoria/*", "!/locales/*", "!/icons/*", "!/styles.css", "!/fun.css", "!/img/*", "!/fonts/*", "!/translate/*", "!/responsive.css", "!/og-image.*", "!/favicon.ico", "!/manifest.webmanifest", "!/sw.js"]
 
 [[env.beta.durable_objects.bindings]]
 name = "ANUBIS"
@@ -305,6 +305,16 @@ new_sqlite_classes = ["AnubisRuntime"]
 [[env.beta.migrations]]
 tag = "v2"
 new_sqlite_classes = ["LiveHub"]
+
+# Keeps the ready-made pages in step with the forum (docs/ready-pages.md). Does
+# nothing until FILES_ACCOUNT_ID, FILES_SCRIPT and the secret FILES_TOKEN are set.
+[[env.beta.durable_objects.bindings]]
+name = "READY"
+class_name = "ReadyPublisher"
+
+[[env.beta.migrations]]
+tag = "v3"
+new_sqlite_classes = ["ReadyPublisher"]
 
 [[env.beta.d1_databases]]
 binding = "FORUM_DB"
@@ -601,7 +611,7 @@ not_found_handling = "single-page-application"
 # 100k/day cap (12-16 outage: a crawler x every JS module counted); their
 # security headers come from public/_headers. The Worker still handles API,
 # pages, /emoji.css, feeds, discovery, maintenance and honest 404s.
-run_worker_first = ["/*", "!/js/*", "!/polytoria/*", "!/locales/*", "!/icons/*", "!/styles.css", "!/fonts/*", "!/translate/*", "!/responsive.css", "!/og-image.*", "!/favicon.ico"]
+run_worker_first = ["/*", "!/js/*", "!/polytoria/*", "!/locales/*", "!/icons/*", "!/styles.css", "!/fonts/*", "!/translate/*", "!/responsive.css", "!/og-image.*", "!/favicon.ico", "!/manifest.webmanifest", "!/sw.js"]
 
 [[env.preview.d1_databases]]
 binding = "FORUM_DB"

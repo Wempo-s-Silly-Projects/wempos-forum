@@ -1825,6 +1825,7 @@
   "postApprovals.noneRejected": "ничего не отклонено.",
   "postApprovals.notification": "админ одобрил твой пост. он уже опубликован!",
   "flagHide.notification": "несколько участников пожаловались на твой пост, поэтому он скрыт, пока админ на него не глянет.",
+  "wemposclaudeHide.notification": "WemposClaude, бот, скрыл твой пост, пока админ на него не глянет. он может ошибаться.",
   "userSummary.title": "сводка",
   "userSummary.posts": "посты",
   "userSummary.replies": "ответы",
@@ -2032,7 +2033,9 @@
   "modules.label.clefSorter": "Первичная сортировка Clef-flash",
   "modules.desc.clefSorter": "Clef-flash тихо сортирует новые посты и сообщения, ищет возможный спам или оскорбления и отправляет уверенные находки в очередь AutoMod. Сам он никогда не принимает мер :3",
   "modules.label.lookout": "Lookout (круглосуточный читатель постов)",
-  "modules.desc.lookout": "Читает каждый новый публичный пост и ответ за минуту-другую, днём и ночью, и отправляет возможный спам, оскорбления, угрозы или утечку личных данных в очередь AutoMod. Он никогда ничего не скрывает и никого не банит: решают всегда админы.",
+  "modules.desc.lookout": "reads every new public post and reply within a minute or two, day and night, and sends possible spam, abuse, threats or leaked personal info to the automod queue. on its own it never hides or bans anything: admins always decide :3",
+  "modules.label.wemposclaudeAutomod": "WemposClaude as the automod",
+  "modules.desc.wemposclaudeAutomod": "lookout reads as WemposClaude, and what it's very sure about (spam, abuse, threats, leaked personal info) gets hidden until an admin decides. it never bans or deletes, and sometimes it's wrong, so somebody has to look. needs lookout on :3",
   "modules.label.translate": "Автоматически переводить посты",
   "modules.desc.translate": "Посты на другом языке показываются на твоём, с кнопкой для оригинала. Текст отправляется в Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] в посте превращаются в галочки.",
@@ -2836,5 +2839,7 @@
   "appSignIn.withDesk": "Инструменты админа",
   "modules.label.appSignIn": "Вход в приложения",
   "modules.desc.appSignIn": "Собственные приложения форума (командная строка, компьютер, телефон, админка) входят через сайт, поэтому никогда не видят пароль. Если выключить, все приложения выйдут и не войдут, пока это снова не включат.",
-  "appSignIn.addressCareful": "Если следующая страница не откроется, никому не отправляй её адрес. По нему могут попасть в твой аккаунт."
+  "appSignIn.addressCareful": "Если следующая страница не откроется, никому не отправляй её адрес. По нему могут попасть в твой аккаунт.",
+  "search.busy": "поиск сейчас не работает. попробуй ещё раз через несколько минут :3",
+  "ready.busy": "на форуме сейчас очень много народу, поэтому вход взял паузу. вот пока публичная версия этой страницы, а с твоим аккаунтом всё в порядке :3"
 }

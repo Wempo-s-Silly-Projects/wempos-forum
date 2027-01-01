@@ -1769,6 +1769,7 @@
   "postApprovals.noneRejected": "ဘာမှ မငြင်းရသေးဘူး။",
   "postApprovals.notification": "အက်ဒမင်က သင့်ပို့စ်ကို အတည်ပြုလိုက်ပြီ။ အခု တက်သွားပြီ!",
   "flagHide.notification": "အဖွဲ့ဝင် တချို့က သင့်ပို့စ်ကို တိုင်ကြားထားလို့ အက်ဒမင် မကြည့်မချင်း ဖျောက်ထားတယ်။",
+  "wemposclaudeHide.notification": "WemposClaude, a bot, hid your post until an admin takes a look. it can be wrong.",
   "userSummary.title": "အကျဉ်းချုပ်",
   "userSummary.posts": "ပို့စ်များ",
   "userSummary.replies": "ပြန်စာများ",
@@ -1976,7 +1977,9 @@
   "modules.label.clefSorter": "Clef-flash ပထမအဆင့် ခွဲခြားခြင်း",
   "modules.desc.clefSorter": "Clef-flash က ပို့စ်နဲ့ စာအသစ်တွေကို စပမ် ဒါမှမဟုတ် စော်ကားနှောင့်ယှက်မှု ဖြစ်နိုင်မလား တိတ်တိတ်လေး ခွဲခြားပြီး အတော်သေချာတဲ့ ရလဒ်တွေကို AutoMod စာရင်းထဲ ပို့ပါတယ်။ သူ့ဘာသာ ဘယ်တော့မှ အရေးမယူပါ :3",
   "modules.label.lookout": "Lookout (နေ့ရောညပါ ပို့စ်ဖတ်သူ)",
-  "modules.desc.lookout": "အများမြင် ပို့စ်အသစ်နှင့် ပြန်စာတိုင်းကို နေ့ရောညပါ တစ်မိနစ် နှစ်မိနစ်အတွင်း ဖတ်ပြီး spam၊ စော်ကားမှု၊ ခြိမ်းခြောက်မှု သို့မဟုတ် ပေါက်ကြားသည့် ကိုယ်ရေးအချက်အလက် ဖြစ်နိုင်သည်များကို AutoMod တန်းစီထဲ ပို့သည်။ မည်သည့်အရာကိုမျှ မဖျောက်၊ မည်သူ့ကိုမျှ မပိတ်ပင်ပါ။ အက်ဒမင်များကသာ အမြဲ ဆုံးဖြတ်သည်။",
+  "modules.desc.lookout": "reads every new public post and reply within a minute or two, day and night, and sends possible spam, abuse, threats or leaked personal info to the automod queue. on its own it never hides or bans anything: admins always decide :3",
+  "modules.label.wemposclaudeAutomod": "WemposClaude as the automod",
+  "modules.desc.wemposclaudeAutomod": "lookout reads as WemposClaude, and what it's very sure about (spam, abuse, threats, leaked personal info) gets hidden until an admin decides. it never bans or deletes, and sometimes it's wrong, so somebody has to look. needs lookout on :3",
   "modules.label.translate": "ပို့စ်တွေကို အလိုအလျောက် ဘာသာပြန်ရန်",
   "modules.desc.translate": "တခြားဘာသာစကားနဲ့ ပို့စ်တွေကို သင့်ဘာသာစကားနဲ့ ပြပြီး မူရင်းကြည့်ဖို့ ခလုတ် ပါပါတယ်။ ပို့စ်စာသားကို Cloudflare Workers AI ဆီ ပို့ပါတယ်။",
   "modules.desc.checklist": "[ ] / [x] က ပို့စ်ထဲမှာ အမှန်ခြစ်ကွက် ဖြစ်သွားတယ်။",
@@ -2780,5 +2783,7 @@
   "appSignIn.withDesk": "အက်ဒမင် ကိရိယာများ",
   "modules.label.appSignIn": "အက်ပ်များထဲ ဝင်ခြင်း",
   "modules.desc.appSignIn": "ဖိုရမ်ရဲ့ ကိုယ်ပိုင်အက်ပ်တွေ (ကွန်မန်းလိုင်း၊ ကွန်ပျူတာ၊ ဖုန်း၊ အက်ဒမင်) က ဝဘ်ဆိုက်ကတစ်ဆင့် ဝင်တာမို့ စကားဝှက်ကို ဘယ်တော့မှ မမြင်ရပါဘူး။ ဒါကို ပိတ်လိုက်ရင် ပြန်မဖွင့်မချင်း အက်ပ်အားလုံး ထွက်နေပါမယ်။",
-  "appSignIn.addressCareful": "ဒီနောက်က စာမျက်နှာ မပွင့်ရင် သူ့လိပ်စာကို ဘယ်သူ့ကိုမှ မပို့ပါနဲ့။ အဲဒါက သူတို့ကို သင့်အကောင့်ထဲ ဝင်ခွင့်ပေးသွားနိုင်ပါတယ်။"
+  "appSignIn.addressCareful": "ဒီနောက်က စာမျက်နှာ မပွင့်ရင် သူ့လိပ်စာကို ဘယ်သူ့ကိုမှ မပို့ပါနဲ့။ အဲဒါက သူတို့ကို သင့်အကောင့်ထဲ ဝင်ခွင့်ပေးသွားနိုင်ပါတယ်။",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "the forum is super busy right now, so signing in is taking a break. here's the public version of this page meanwhile, and your account is fine :3"
 }

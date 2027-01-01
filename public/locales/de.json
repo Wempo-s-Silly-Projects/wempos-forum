@@ -1769,6 +1769,7 @@
   "postApprovals.noneRejected": "nichts wurde abgelehnt.",
   "postApprovals.notification": "ein Admin hat deinen Beitrag freigegeben. er ist jetzt online!",
   "flagHide.notification": "ein paar Mitglieder haben deinen Beitrag gemeldet, deshalb ist er ausgeblendet, bis ein Admin draufschaut.",
+  "wemposclaudeHide.notification": "WemposClaude, ein Bot, hat deinen Beitrag ausgeblendet, bis ein Admin draufschaut. er kann sich irren.",
   "userSummary.title": "Übersicht",
   "userSummary.posts": "Beiträge",
   "userSummary.replies": "Antworten",
@@ -1976,7 +1977,9 @@
   "modules.label.clefSorter": "Vorsortierung mit Clef-flash",
   "modules.desc.clefSorter": "Clef-flash sortiert neue Beiträge und Nachrichten still nach möglichem Spam oder Missbrauch und schickt eindeutige Treffer in die AutoMod-Warteschlange. Es greift nie selbst ein :3",
   "modules.label.lookout": "Lookout (liest Beiträge rund um die Uhr)",
-  "modules.desc.lookout": "Liest jeden neuen öffentlichen Beitrag und jede Antwort innerhalb von ein bis zwei Minuten, Tag und Nacht, und schickt möglichen Spam, Missbrauch, Drohungen oder durchgesickerte persönliche Daten in die AutoMod-Warteschlange. Es blendet nie etwas aus und sperrt niemanden: Die Entscheidung liegt immer bei den Admins.",
+  "modules.desc.lookout": "reads every new public post and reply within a minute or two, day and night, and sends possible spam, abuse, threats or leaked personal info to the automod queue. on its own it never hides or bans anything: admins always decide :3",
+  "modules.label.wemposclaudeAutomod": "WemposClaude as the automod",
+  "modules.desc.wemposclaudeAutomod": "lookout reads as WemposClaude, and what it's very sure about (spam, abuse, threats, leaked personal info) gets hidden until an admin decides. it never bans or deletes, and sometimes it's wrong, so somebody has to look. needs lookout on :3",
   "modules.label.translate": "Beiträge automatisch übersetzen",
   "modules.desc.translate": "Beiträge in einer anderen Sprache erscheinen in deiner, mit einem Knopf fürs Original. Der Text geht an Cloudflare Workers AI.",
   "modules.desc.checklist": "[ ] / [x] in einem Beitrag werden zu Kästchen zum Abhaken.",
@@ -2780,5 +2783,7 @@
   "appSignIn.withDesk": "Admin-Werkzeuge",
   "modules.label.appSignIn": "Anmeldung bei den Apps",
   "modules.desc.appSignIn": "Die eigenen Apps des Forums (Kommandozeile, Desktop, Handy, Admin) melden sich über die Website an und sehen so nie ein Passwort. Schaltest du das aus, sind alle Apps abgemeldet, bis es wieder an ist.",
-  "appSignIn.addressCareful": "Wenn die nächste Seite nicht aufgeht, schick ihre Adresse an niemanden. Sie kann andere in dein Konto lassen."
+  "appSignIn.addressCareful": "Wenn die nächste Seite nicht aufgeht, schick ihre Adresse an niemanden. Sie kann andere in dein Konto lassen.",
+  "search.busy": "die suche klappt gerade nicht. probier's in ein paar minuten nochmal :3",
+  "ready.busy": "im forum ist gerade die hölle los, darum macht das anmelden kurz pause. hier ist solange die öffentliche version dieser seite, und deinem konto geht's gut :3"
 }
