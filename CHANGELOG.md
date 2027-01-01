@@ -12,6 +12,10 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Added
 
+- The forum fits tablets now. The menu stands down the side and stays there
+  while you scroll, buttons are big enough for a finger, and when you hold the
+  tablet sideways the boards stand next to the posts. Phones held sideways get the
+  side menu too, and on phones the alerts button shows a dot when something's new.
 - Public pages can be ready-made files now, so a crowd or a crawler can't knock
   the forum over. Hide or delete something and every file with it goes first.
   Off until it's set up ([how](docs/ready-pages.md)).
@@ -46,6 +50,8 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Fixed
 
+- The forum's picture on your home screen is the yellow W now, not a light
+  blue box.
 - The word filter is harder to dodge: words spelled out in little pieces, or
   with `q` or `@` where a `g` goes, get masked now. Normal words, email
   addresses and @names still come through fine.

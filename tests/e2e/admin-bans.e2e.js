@@ -107,6 +107,9 @@ test("a timed ban from a post report locks the member out, and unbanning from th
       await member.expectClean("browsing as a guest while banned");
 
       // Everybody else: the profile says so and the post is gone.
+      // A banned member's wall is hidden from everyone but staff and the member
+      // (owner decision 2026-12-31), so a non-staff viewer's wall fetch 403s.
+      other.allow({ method: "GET", path: /\/wall$/, status: 403, maybe: true });
       await other.goto(`/users/${username}`);
       await other.page.locator(".profile-banned-banner").waitFor();
       await openMissingPost(other, postId);

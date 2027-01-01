@@ -24,8 +24,8 @@ notes:
 
 ## the moderation desk
 
-open **moderation desk** from the **account** menu in the header (on phones,
-from **more** in the bottom bar) while signed in as an admin or the owner. users never see
+open **moderation desk** from the **account** menu in the header (on phones and tablets,
+from **more** in the bar) while signed in as an admin or the owner. users never see
 the entry. its sections:
 
 - **overview** — the front page of the desk, with a tile for each section.

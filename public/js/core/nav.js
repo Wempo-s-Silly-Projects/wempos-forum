@@ -18,7 +18,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// The menus: the header on a wide screen, the bar at the bottom of a phone.
+// The menus: the header on a wide screen, the bar at the bottom of a phone or
+// down the side of a tablet.
 // Both are drawn from this one list, so they can't drift apart.
 import { api, setCsrfToken } from "./api.js";
 import { BOARD_SLUGS, boardBlurb, boardIcon, boardLabel } from "./boards.js";
@@ -124,8 +125,9 @@ function languagePicker() {
 
 const bellLabel = (count) => (count ? t("bell.labelUnread", { count }) : t("bell.label"));
 // The number is in its name; what you see is a dot.
+const unreadDot = () => el("span", { class: "notification-badge", data: { notificationCount: "true" }, hidden: state.unread === 0 });
 const bell = () => el("a", { id: "notification-bell", class: "button button-secondary notification-bell icon-button", href: "/notifications", "aria-label": bellLabel(state.unread) },
-  icon("bell"), el("span", { class: "notification-badge", data: { notificationCount: "true" }, hidden: state.unread === 0 }));
+  icon("bell"), unreadDot());
 
 function headerItem(item) {
   if (item.id === "notifications") return bell();
@@ -151,7 +153,7 @@ function drawHeader() {
 function barItem(item) {
   const label = t(item.phoneLabel);
   return el("a", { class: "mobile-bar-item", id: ["signup", "signin", "profile"].includes(item.id) ? `mobile-${item.id}` : null, "aria-label": label, title: label, ...linkTo(item) },
-    icon(item.icon), el("span", { text: t(item.short) }));
+    icon(item.icon), el("span", { text: t(item.short) }), item.id === "notifications" && unreadDot());
 }
 
 function drawPhoneBar() {
@@ -181,10 +183,11 @@ export function drawNav() {
 }
 
 function paintUnread() {
-  const link = document.querySelector("#notification-bell");
-  if (!link) return;
-  link.setAttribute("aria-label", bellLabel(state.unread));
-  link.querySelector("[data-notification-count]").hidden = state.unread === 0;
+  // In the header and in the bar: only one of them is on the screen.
+  for (const link of document.querySelectorAll('#notification-bell, .mobile-bar-item[href="/notifications"]')) {
+    link.setAttribute("aria-label", bellLabel(state.unread));
+    link.querySelector("[data-notification-count]").hidden = state.unread === 0;
+  }
 }
 
 /** A new number of unread notifications: the bell, the tab's title, its icon and the other tabs. */
