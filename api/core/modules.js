@@ -173,6 +173,7 @@ export const MODULES = Object.freeze([
   parity("featured-link", "posting", "featuredLink", { paths: paths(/^\/api\/posts\/\d+\/featured-link$/) }),
   parity("suggested-topics", "posting", "suggestedTopics", { paths: paths(/^\/api\/posts\/\d+\/suggested$/) }),
   parity("fast-edit", "posting", "fastEdit"),
+  parity("app-sign-in", "users", "appSignIn", { paths: paths("/api/app-signin", "/api/app-signin/", "/api/me/apps", "/api/me/apps/") }),
   parity("pin-options", "basic", "pinOptions", {
     paths: paths(/^\/api\/admin\/threads\/\d+\/pin-options$/, /^\/api\/threads\/\d+\/pin-clear$/),
   }),
@@ -200,6 +201,10 @@ export const MODULES = Object.freeze([
 
 const BY_ID = new Map(MODULES.map((entry) => [entry.id, entry]));
 
+// A new forum starts without these, so there's less to take in on day one. The
+// owner switches them on from the desk. A forum that already has members keeps
+// what it has (POST /api/setup).
+export const OFF_AT_FIRST = Object.freeze(["fun", "wall"]);
 export const moduleById = (id) => BY_ID.get(id) ?? null;
 export const moduleEnvName = (id) => MODULE_ENV_PREFIX + id.toUpperCase().replace(/-/g, "_");
 

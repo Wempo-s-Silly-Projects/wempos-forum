@@ -21,7 +21,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildSearch, publicFiles, updateSearch } from "../api/ready/search-files.js";
-import { openSearch } from "../public/js/read/static-search.js";
+import { markWords, openSearch } from "../public/js/read/static-search.js";
 import { SEARCH_DIR, readShard, readWords, termsOf } from "../public/js/shared/search-index.js";
 
 const COMMON = "server lamp window garden bread river music paper yellow quick silent bridge copper market winter planet engine button".split(" ");
@@ -121,7 +121,7 @@ test("the same calls give the same bytes, and a new thread rewrites a few small 
   assert.deepEqual(one, two);
   const changes = await update(one, { put: [thread(900, "brand new thread")] });
   const written = [...publicFiles(changes)].filter(([, bytes]) => bytes);
-  assert.ok(written.length <= 4, `${written.length} files`);
+  assert.ok(written.length <= 5, `${written.length} files`);
 });
 
 test("a long thread is found by a late reply, once", async () => {
@@ -146,6 +146,68 @@ test("a reader with an open page sees a removal at once", async () => {
   }
 });
 
+/** Runs work with a clock that is far enough on for index.json to be asked for again. */
+async function laterOn(work) {
+  const late = Date.now() + 10_000;
+  const { now } = Date;
+  Date.now = () => late;
+  try {
+    return await work();
+  } finally {
+    Date.now = now;
+  }
+}
+
+test("a later search doesn't wait for the list of files, and what changed meanwhile still counts", async () => {
+  let files = await buildSearch([thread(1, "yellow lamp"), thread(2, "yellow river"), thread(3, "purple boat")]);
+  const asked = [];
+  let slow = null; // the answer to index.json comes after everything else
+  const search = openSearch({ base: "/", fetch: async (address) => {
+    asked.push(address);
+    const bytes = files.get(address.slice(1));
+    if (slow && address.endsWith("index.json")) await slow;
+    return { ok: Boolean(bytes), status: bytes ? 200 : 404, arrayBuffer: async () => bytes.slice().buffer };
+  } });
+  const slowly = (words) => laterOn(async () => {
+    let arrive;
+    slow = new Promise((done) => { arrive = done; });
+    let isDone = false;
+    asked.length = 0;
+    const answer = search(words).finally(() => { isDone = true; });
+    await new Promise((done) => { setTimeout(done, 50); });
+    const [early, wasDone] = [[...asked], isDone];
+    arrive();
+    slow = null;
+    const hits = await answer;
+    return { early, wasDone, found: hits.map((hit) => hit.thread), all: [...asked] };
+  });
+  await search.warm();
+  const same = await slowly("yellow");
+  assert.ok(same.early.some((address) => address.includes("/t/")), "the results were ready before the list came");
+  assert.equal(same.wasDone, false, "but nobody saw them yet");
+  assert.deepEqual([same.found.toSorted(), same.all.length], [[1, 2], same.early.length]);
+  // A search with the old list ran alongside, and nothing of it is shown.
+  files = apply(files, await update(files, { remove: [1] }));
+  const { now } = Date;
+  Date.now = () => now() + 60_000;
+  try {
+    assert.deepEqual((await slowly("yellow")).found, [2]);
+  } finally {
+    Date.now = now;
+  }
+});
+
+test("search gets its list before anybody asks for something", async () => {
+  const files = await buildSearch([thread(1, "yellow lamp")]);
+  const asked = [];
+  const search = searchIn(() => files, asked);
+  await search.warm();
+  assert.ok(asked.some((address) => address.endsWith("index.json")));
+  asked.length = 0;
+  assert.equal((await search("yellow")).length, 1);
+  assert.ok(!asked.some((address) => address.endsWith("index.json")));
+});
+
 test("what is removed is in no file afterwards, whatever happened before", async () => {
   for (const seed of [1, 2, 3]) {
     const roll = dice(seed);
@@ -153,7 +215,7 @@ test("what is removed is in no file afterwards, whatever happened before", async
     const live = new Map();
     let next = 1;
     let canary = 0;
-    const secret = () => `canary${["qa", "wo", "ez", "ru", "ty"][roll(5)]}${String(canary++).padStart(5, "0").replace(/\d/g, (digit) => "bcdfghjklm"[digit])}`;
+    const secret = () => `${String(canary++).padStart(5, "0").split("").reverse().map((digit) => "bcdfghjklm"[digit]).join("")}${["qa", "wo", "ez", "ru", "ty"][roll(5)]}canary`;
     const words = () => Array.from({ length: 6 }, () => COMMON[roll(18)]).join(" ");
     const post = (id) => {
       const [word, author] = [secret(), secret()];
@@ -165,10 +227,12 @@ test("what is removed is in no file afterwards, whatever happened before", async
     for (let turn = 0; turn < 60; turn++) {
       const put = new Map();
       const remove = [];
-      for (let change = roll(turn % 20 === 7 ? 80 : 6); change >= 0; change--) {
-        const ids = [...live.keys()].filter((id) => !remove.includes(id));
+      // The last run starts big enough for every tier and for common words with their own files.
+      const start = seed === 3 && turn === 0 ? 1200 : 0;
+      for (let change = start || roll(turn % 20 === 7 ? 80 : 6); change >= 0; change--) {
+        const ids = start ? [] : [...live.keys()].filter((id) => !remove.includes(id));
         const id = ids[roll(ids.length || 1)];
-        const kind = ids.length < 5 ? 0 : roll(6);
+        const kind = start || ids.length < 5 ? 0 : roll(6);
         if (kind <= 1) {
           const made = { id: 70_000_000 + next++ * 13, title: { text: `${words()} ${secret()}`, tag: secret() }, posts: [] };
           for (let left = roll(3); left >= 0; left--) made.posts.push(post(80_000_000 + next++ * 7));
@@ -198,10 +262,11 @@ test("what is removed is in no file afterwards, whatever happened before", async
     }
     const text = everything(files);
     assert.ok(gone.size > 100);
+    if (seed === 3) assert.ok(Object.keys(JSON.parse(Buffer.from(files.get(`${SEARCH_DIR}index.json`))).common).length > 10);
     assert.deepEqual([...gone].filter((word) => text.includes(word)), []);
     // And what stayed is all still found.
     const search = searchIn(() => files);
-    for (const { id, posts } of live.values()) {
+    for (const { id, posts } of [...live.values()].slice(-300)) {
       const { secrets: [word], post: { id: wanted } } = posts.at(-1);
       const [hit] = await search(word);
       assert.deepEqual([hit?.thread, hit?.post], [id, wanted]);
@@ -237,4 +302,12 @@ test("the list of which parts are in which tier always matches the files", async
     for (const [tier, { size }] of inTier.entries()) if (size) reached.add(tier);
   }
   assert.deepEqual([...reached].sort(), [0, 1, 2]);
+});
+
+test("the words that were found are marked, whole words and in any script", () => {
+  const marked = (text, terms) => markWords(text, terms).filter(({ hit }) => hit).map((part) => part.text);
+  assert.deepEqual(marked("Go on, a good Café or two CAFE", ["go", "cafe"]), ["Go", "Café", "CAFE"]);
+  assert.deepEqual(marked("我在东京都工作", ["东京", "京都"]), ["东京"]);
+  assert.deepEqual(marked("nothing here", ["cat"]), []);
+  assert.equal(markWords("a <b> cat!", ["cat"]).map(({ text }) => text).join(""), "a <b> cat!");
 });

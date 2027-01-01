@@ -18,36 +18,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
-// The way in: signing in and up, a forgotten password, the code of two-step
-// sign-in, and the very first owner.
-import { api, setCsrfToken } from "../core/api.js";
+// The way in: signing in, a forgotten password, the code of two-step sign-in,
+// and the very first owner. Making an account is sign-up.js.
+import { api } from "../core/api.js";
+import { arrive } from "../core/arrive.js";
 import { el, panel, setMessage } from "../core/dom.js";
 import { form, inputField, selectField } from "../core/forms.js";
 import { t } from "../core/i18n.js";
-import { SIGN_IN_PATH } from "../core/nav.js";
+import { SIGN_UP_PATH, guestDoor, newHere } from "../core/join-panel.js";
 import { navigate } from "../core/router.js";
 import { setting } from "../core/site.js";
-import { safeLegalUrl } from "../shared/legal-url.js";
 import { LOCALES } from "../shared/locales.js";
 import { showBanned } from "./banned.js";
 import { passkeySignIn } from "./passkeys.js";
+import { MAX_PASSWORD, newPassword } from "./sign-up-fields.js";
 import { addStrengthMeter } from "./strength.js";
-
-const MAX_PASSWORD = 128;
-const PARENTAL_CONTROLS_URL = "https://consumer.ftc.gov/articles/how-use-parental-controls-keep-your-kid-safer-online";
-
-// The questions about you are only for signing up, so they're not in the first download.
-const aboutYou = () => import("./about-you.js");
-
-const newPassword = (id, label, minlength) => inputField({
-  id, name: "password", label, type: "password", autocomplete: "new-password", required: true, minlength, maxlength: MAX_PASSWORD,
-});
-
-// A full page load, so everything on the page belongs to the new member.
-function arrive(answer) {
-  setCsrfToken(answer?.csrfToken);
-  location.assign("/");
-}
 
 /** Puts another panel where this one was, with the keyboard in its first field. */
 function swap(from, to) {
@@ -153,7 +138,7 @@ const forgotPanel = () => panel({ icon: "key-round", text: t("auth.forgotTitle")
 ], t("auth.forgotSend")));
 
 const resetPanel = () => addStrengthMeter(panel({ icon: "key-round", text: t("auth.resetTitle") }, t("auth.resetBody"), form("password-reset", [
-  newPassword("reset-password", t("feed.newPassword"), setting("min_password_length")),
+  newPassword("reset-password", t("feed.newPassword")),
 ], t("auth.resetSave"))), "#reset-password");
 
 async function askForReset(_sent, text) {
@@ -179,139 +164,9 @@ async function confirmEmail(key, user) {
   }
 }
 
-// ---- signing up ------------------------------------------------------------------------
-
-// Most people tick one box. Where the law wants every item agreed to by itself
-// there's a box for each, and one that ticks them all. The server's own list
-// of those countries replaces this one as soon as it's here.
-let itemized = ["CN", "KR"];
-const ITEMS = Object.freeze([["terms", "tos_url"], ["privacy", "privacy_policy_url"], ["overseas", "privacy_policy_url"]]);
-const READ = Object.freeze({ tos_url: "consent.readTerms", privacy_policy_url: "consent.readPolicy" });
-
-const legalLink = (key) => {
-  const href = safeLegalUrl(setting(key));
-  return href && el("a", { href, target: "_blank", rel: "noopener noreferrer", text: t(READ[key]) });
-};
-
-const tickBox = (name, required = true) => el("input", { type: "checkbox", name, id: `signup-consent-${name}`, required });
-const tickLine = (box, text, ...links) => el("div", { class: "consent-row" },
-  el("label", { for: box.id }, box, ` ${text}`), links.filter(Boolean).flatMap((link) => [" ", link]));
-
-function boxesFor(mode) {
-  if (mode === "combined") return [tickLine(tickBox("agree"), t("consent.agreeCombined"), legalLink("tos_url"), legalLink("privacy_policy_url"))];
-  const [all, items] = [tickBox("agreeAll", false), ITEMS.map(([name, link]) => ({ name, link, box: tickBox(name) }))];
-  all.addEventListener("change", () => items.forEach(({ box }) => { box.checked = all.checked; }));
-  for (const { box } of items) box.addEventListener("change", () => { all.checked = items.every((item) => item.box.checked); });
-  const first = tickLine(all, t("consent.agreeAll"));
-  first.classList.add("consent-all");
-  return [first, ...items.map(({ name, link, box }) => tickLine(box, t("consent.required", { item: t(`consent.${name}`) }), legalLink(link)))];
-}
-
-export const consentMode = (country, list = itemized) => (list.includes(country) ? "itemized" : "combined");
-
-function consentFields({ askWhere, COUNTRY_CODES }) {
-  const group = el("fieldset", { class: "signup-consent" }, el("legend", { text: t("consent.title") }));
-  const country = askWhere(group, { id: "signup-consent-country", name: "consentCountry", regionId: "signup-region", help: t("consent.countryHelp") });
-  const boxes = el("div", { class: "consent-boxes" });
-  const paint = () => {
-    const mode = consentMode(country.value);
-    if (boxes.dataset.mode === mode) return;
-    boxes.dataset.mode = mode;
-    boxes.replaceChildren(...boxesFor(mode));
-  };
-  country.addEventListener("change", paint);
-  group.append(boxes);
-  paint();
-  // The server's guess from the connection, unless somebody picked already.
-  api("/api/auth/consent").then((answer) => {
-    if (Array.isArray(answer?.itemizedCountries)) itemized = answer.itemizedCountries;
-    if (!country.value && COUNTRY_CODES.includes(answer?.country)) {
-      country.value = answer.country;
-      country.dispatchEvent(new Event("change"));
-    }
-    paint();
-  }, () => {});
-  return group;
-}
-
-export function readConsent(text, ticked) {
-  const country = text("consentCountry");
-  if (consentMode(country) === "combined") return { country, agree: ticked("agree") };
-  return { country, ...Object.fromEntries(ITEMS.map(([name]) => [name, ticked(name)])) };
-}
-
-const INVITE_CODE = /^[A-Za-z0-9_-]{16,64}$/;
-const invitedWith = () => {
-  const code = new URLSearchParams(location.search).get("invite") ?? "";
-  return INVITE_CODE.test(code) ? code : "";
-};
-
-const parentalControls = () => el("p", { class: "muted parental-controls" }, `${t("signupSafety.parentalControls")} `,
-  el("a", { href: PARENTAL_CONTROLS_URL, rel: "noopener noreferrer", text: t("signupSafety.parentalControlsLink") }));
-
-const heldNotice = () => el("p", { class: "empty-state signup-held", text: t("errors.ageBlocked") });
-
-function signUpPanel(questions) {
-  if (questions.signUpHeld()) return panel({ icon: "user-plus", text: t("auth.signUpTitle") }, "", heldNotice());
-  const shortest = setting("min_username_length");
-  return addStrengthMeter(panel({ icon: "user-plus", text: t("auth.signUpTitle") }, "", form("signup", [
-    setting("invite_only") && inputField({
-      id: "signup-invite", name: "inviteCode", label: t("auth.inviteCode"), autocomplete: "off", required: true,
-      minlength: 16, maxlength: 64, value: invitedWith(), description: t("auth.inviteCodeHelp"),
-    }),
-    inputField({
-      id: "signup-username", name: "username", label: t("auth.username"), autocomplete: "username", required: true,
-      minlength: shortest, maxlength: Math.max(shortest, setting("max_username_length")),
-    }),
-    newPassword("signup-password", t("auth.password"), setting("min_password_length")),
-    questions.askBirth(), consentFields(questions), parentalControls(),
-  ], t("join.signUp"))), "#signup-password");
-}
-
-const signUpFailed = () => panel({ icon: "user-plus", text: t("auth.signUpTitle") }, t("common.unknownError"),
-  el("button", { type: "button", class: "button button-secondary", icon: "refresh-cw", text: t("app.reload"), on: { click: () => location.reload() } }));
-
-async function signUp(sent, text, values) {
-  const { holdSignUp, readBirth } = await aboutYou();
-  const age = readBirth(text);
-  const consent = readConsent(text, (name) => values.has(name));
-  const region = text("region");
-  let answer;
-  try {
-    answer = await api("/api/auth/register", {
-      method: "POST",
-      body: {
-        username: text("username"), password: text("password"),
-        ...(setting("invite_only") ? { inviteCode: text("inviteCode") } : {}),
-        age, consent, region,
-      },
-    });
-  } catch (error) {
-    // Young enough to need a parent's ok, on a forum that takes kids: ask for the grown-up instead.
-    if (error.code === "kid_consent_needed") {
-      const { askParentPanel } = await import("./kids.js");
-      sent.replaceWith(askParentPanel({ age, country: consent.country, region }));
-      setMessage();
-      return;
-    }
-    if (error.code === "age_blocked") {
-      holdSignUp();
-      sent.replaceWith(heldNotice());
-    }
-    throw error;
-  }
-  // The account is there, but an admin lets it in first.
-  if (answer?.approval === "pending") {
-    sent.reset();
-    setMessage(t("auth.pendingApproval"));
-    return;
-  }
-  arrive(answer);
-}
-
 // ---- the page ------------------------------------------------------------------------------
 
-async function signInPage({ main: root, user, signal }) {
+async function signInPage({ main: root, user }) {
   const mail = mailLink();
   if (mail?.kind === "verify") {
     // The key alone proves whose mailbox it is, signed in or not.
@@ -327,11 +182,16 @@ async function signInPage({ main: root, user, signal }) {
     root.append(resetPanel());
     return;
   }
-  root.append(signInPanel());
-  // Signing in has to work without the sign-up form.
-  const signUpPart = await aboutYou().then(signUpPanel, signUpFailed);
-  if (!signal.aborted) root.append(signUpPart);
+  // Links with an invite code from before sign-up had its own page.
+  if (new URLSearchParams(location.search).has("invite")) {
+    navigate(SIGN_UP_PATH + location.search, { replace: true });
+    return;
+  }
+  signInDoor(root);
 }
+
+/** Signing in, with the way to an account over it for somebody who has none. */
+export const signInDoor = (root) => root.append(newHere(), signInPanel());
 
 // ---- the first owner --------------------------------------------------------------------------
 
@@ -343,7 +203,7 @@ function setupPanel(selfHosted) {
       options: [{ value: "", label: t("auth.forumLanguageAuto") }, ...LOCALES.map(({ code, name }) => ({ value: code, label: name }))],
     }),
     inputField({ id: "setup-username", name: "username", label: t("auth.ownerUsername"), autocomplete: "username", required: true, minlength: 3, maxlength: 24 }),
-    newPassword("setup-password", t("auth.password"), 12),
+    newPassword("setup-password", t("auth.password")),
     inputField({
       id: "setup-key", name: "setupKey", label: t("auth.setupSecret"), type: "password", autocomplete: "off", required: true, minlength: 32, maxlength: 4096,
       // A copy on its own server gets this from forumctl, not from Cloudflare.
@@ -367,21 +227,14 @@ function firstRun(setup) {
 async function setUp(_sent, text) {
   const fields = ["username", "password", "setupKey", "siteName", "locale"];
   const answer = await api("/api/setup", { method: "POST", body: Object.fromEntries(fields.map((name) => [name, text(name)])) });
-  // The forum's name and language come with the page, so those need a full load.
-  if (text("siteName").trim() || text("locale")) {
-    arrive(answer);
-    return;
-  }
-  setCsrfToken(answer?.csrfToken);
-  await navigate("/");
-  setMessage(t("auth.ownerCreated"));
+  // The forum's name, its language and what's switched on come with the page, so it's loaded again.
+  arrive(answer);
 }
 
 /** On home: how a guest comes in, or the first-run form when there's no owner yet. */
 export function homeAccess(setup, user) {
   if (setup?.required) return firstRun(setup);
-  return user ? null : panel({ icon: "log-in", text: t("auth.doorTitle") }, t("auth.signInBody"),
-    el("a", { class: "button button-primary", icon: "log-in", href: SIGN_IN_PATH, text: t("common.signIn") }), passkeySignIn());
+  return user ? null : guestDoor(passkeySignIn());
 }
 
 export const PAGES = {
@@ -390,5 +243,5 @@ export const PAGES = {
 };
 export const ACTIONS = {};
 export const FORMS = {
-  signin: signIn, "signin-totp": sendCode, signup: signUp, "password-forgot": askForReset, "password-reset": resetPassword, setup: setUp,
+  signin: signIn, "signin-totp": sendCode, "password-forgot": askForReset, "password-reset": resetPassword, setup: setUp,
 };

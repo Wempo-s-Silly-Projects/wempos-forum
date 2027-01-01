@@ -44,6 +44,7 @@ import { handleVersionRoutes } from "./api/version.js";
 import { handleAuthRoutes } from "./api/session.js";
 import { handleAccountsV2Routes } from "./api/accounts-v2.js";
 import { handleAccountSecurityRoutes } from "./api/account-security.js";
+import { handleAppSignInRoutes } from "./api/app-signin.js";
 import { handleTotpRoutes } from "./api/twofa.js";
 import { handlePasskeyRoutes } from "./api/passkeys.js";
 import { handleBrandingRoutes } from "./api/branding.js";
@@ -62,7 +63,7 @@ import { handleProfilePinRoutes } from "./api/profile-pin.js";
 import { handleApiKeyRoutes } from "./api/api-keys.js";
 import { handleRecoveryEmailRoutes } from "./api/recovery-email.js";
 import { handleExportRoutes } from "./api/export.js";
-import { handleMaintenanceRoutes, maintenancePage, maintenanceRefusal, maintenanceScene } from "./api/maintenance.js";
+import { closedPage, handleMaintenanceRoutes, maintenancePage, maintenanceRefusal, maintenanceScene } from "./api/maintenance.js";
 import { siteLock } from "./api/site-lock.js";
 import { handleSiteSettingsRoutes } from "./api/site-settings.js";
 import { handleSiteTextRoutes } from "./api/site-texts.js";
@@ -150,6 +151,7 @@ import { handleWelcomeRoutes } from "./api/welcome.js";
 import { handleAutoTranslateRoutes, handleHideProfileRoutes } from "./api/core/member-prefs.js";
 import { adminHostRouting, envForHost, handleAdminHandoff, markAdminHost } from "./api/admin-host.js";
 import { countPageView, handleAnalyticsRoutes } from "./api/analytics.js";
+import { handleNewcomerRoutes } from "./api/newcomers.js";
 import { handleClientErrorRoutes } from "./api/client-errors.js";
 import { handleExperimentRoutes } from "./api/experiments.js";
 import { handleFediverse, handleFediverseApiRoutes } from "./api/fediverse/routes.js";
@@ -177,7 +179,7 @@ export { LiveHub } from "./api/live/hub.js";
 export const ReadyPublisher = readyPublisher(answerRequest, readyTarget);
 
 const API_HANDLERS = [
-  handleVersionRoutes, handleAuthRoutes, handleAccountsV2Routes, handleAccountSecurityRoutes, handleTotpRoutes, handlePasskeyRoutes, handleBrandingRoutes, handleNotificationsRoutes, handlePushRoutes,
+  handleVersionRoutes, handleAuthRoutes, handleAccountsV2Routes, handleAccountSecurityRoutes, handleAppSignInRoutes, handleTotpRoutes, handlePasskeyRoutes, handleBrandingRoutes, handleNotificationsRoutes, handlePushRoutes,
   handleFilterAdminRoutes, handleInviteCodeRoutes, handleInviteRoutes, handleWelcomeRoutes,
   handleAutoTranslateRoutes, handleHideProfileRoutes, handlePronounsRoutes, handleStatusRoutes, handleProfilePinRoutes, handleAvatarRoutes, handleProfileRoutes, handleProfileThemeRoutes, handleProfileReportRoutes, handleApiKeyRoutes, handleWebhookRoutes,
   handleWallRoutes, handleFollowRoutes, handleUserCardRoutes, handleUserSummaryRoutes, handleUserFieldRoutes, handleUserDirectoryRoutes,
@@ -195,7 +197,7 @@ const API_HANDLERS = [
   handleReportRoutes, handleDsaReportRoutes, handleCaseRoutes, handleAppealRoutes, handleBanRoutes, handleAutoModRoutes, handlePostTranslationRoutes, handleTranslateModelRoutes,
   handleStaffPostRoutes, handleMemberAdminRoutes, handleMemberFactsRoutes, handleOwnershipRoutes, handlePepperCopyRoutes, handleSilenceRoutes, handleBlockRoutes,
   handleLeaderboardRoutes, handleTraditionRoutes, handleTutorialRoutes, handleRewindRoutes, handleSidebarLinkRoutes, handleExperimentRoutes,
-  handleAnalyticsRoutes, handleClientErrorRoutes, handleVitalsRoutes, handleSaturdayFoolsRoutes,
+  handleAnalyticsRoutes, handleNewcomerRoutes, handleClientErrorRoutes, handleVitalsRoutes, handleSaturdayFoolsRoutes,
   handleRelayRoutes, handleFediverseApiRoutes,
   handleImportRoutes, handleImportUploadRoutes, handlePackedUploadRoutes, handleClaimRoutes,
   handleKidRoutes, handleRemovalDeskRoutes, handleTakeItDownRoutes, handleLegalHoldRoutes, handleMemberApprovalRoutes, handleRulesRoutes, handleAboutRoutes, handleLegalRoutes,
@@ -221,6 +223,8 @@ async function serveStatic(request, env, ctx) {
   if (!env.ASSETS) return json({ error: "static assets are not configured." }, 503);
   try {
     const url = new URL(request.url);
+    const down = await closedPage(request, env, url);
+    if (down) return down;
     const file = honestStatus(await env.ASSETS.fetch(unconditional(request)), url);
     const page = await stampPage(file, env, request, url, (read) => answerRequest(read, env, ctx));
     // An old address may have moved; only a 404 is looked up.

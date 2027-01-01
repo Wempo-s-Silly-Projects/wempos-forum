@@ -273,7 +273,8 @@ export class LiveHub {
     const clients = this.#clients();
     this.#tellReplies(clients, visible, apart);
     for (const { ws, info } of clients) {
-      if (counts.has(info.userId)) send(ws, { t: "unread", count: counts.get(info.userId) });
+      const count = counts.get(`${info.userId} ${info.staff}`);
+      if (count !== undefined) send(ws, { t: "unread", count });
     }
     if (later.length > 0) await this.ctx.storage.setAlarm(now + BELL_RETRY_MS);
   }
@@ -284,8 +285,9 @@ export class LiveHub {
   }
 
   async #unreadCounts(clients, members) {
-    const staff = new Set(clients.filter(({ info }) => info.staff).map(({ info }) => info.userId));
-    return new Map(await Promise.all(members.map(async (id) => [id, await unreadCount(this.env, id, staff.has(id) ? "admin" : "member")])));
+    // Twice for staff who also have an app without the admin tools open: that one counts like a member's.
+    const kinds = new Map(clients.filter(({ info }) => members.includes(info.userId)).map(({ info }) => [`${info.userId} ${info.staff}`, info]));
+    return new Map(await Promise.all([...kinds].map(async ([kind, { userId, staff }]) => [kind, await unreadCount(this.env, userId, staff ? "admin" : "member")])));
   }
 
   #tellReplies(clients, replies, apart) {

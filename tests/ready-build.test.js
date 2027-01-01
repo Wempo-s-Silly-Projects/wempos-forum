@@ -23,7 +23,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import worker from "../worker.js";
 import { buildFurther, buildReady, buildWhole } from "../api/ready/build.js";
-import { wordMention } from "../api/ready/mentions.js";
+import { memberMention, mentionsOf, wordMention } from "../api/ready/mentions.js";
 import { ANN, BLOCKED, BOB, forum } from "./helpers/forum.js";
 
 const INDEX = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
@@ -64,7 +64,7 @@ test("a thread's file has the shared answers, no session of anyone, no counts", 
   assert.equal(boot["/api/presence"], undefined);
   assert.equal(JSON.parse(boot["/api/posts/10"].b).replies[0].id, 11);
   for (const { b } of Object.values(boot)) assert.doesNotMatch(b, /"(?:likeCount|viewCount|dislikeCount)"/);
-  for (const wanted of [10, 11, ANN, BOB, wordMention("Ann"), wordMention("bob")]) assert.ok(mentions.includes(wanted), String(wanted));
+  for (const wanted of [10, 11, memberMention(ANN), memberMention(BOB), wordMention("Ann"), wordMention("bob")]) assert.ok(mentions.includes(wanted), String(wanted));
   assert.ok(!mentions.includes(wordMention("Blo")) && !mentions.includes(BLOCKED * 1000));
   await f.settle();
   assert.equal(f.run("SELECT total_changes() AS n")[0].n, before, "making a page writes nothing");
@@ -140,4 +140,16 @@ test("fediverse servers find their version of a page through a link", async () =
   const theirs = await worker.fetch(new Request("https://forum.example/ap/p/10", { headers: { Accept: "application/activity+json" } }), f.env, { waitUntil() {} });
   assert.equal(theirs.status, 200);
   assert.equal((await theirs.json()).id, "https://forum.example/ap/p/10");
+});
+
+test("a number counts as a member's unless it clearly isn't one", () => {
+  const data = {
+    posts: [{ id: 3, body: "hi", replyCount: 4, repliesCount: 5, subReplyCount: 6, author: { id: 7, publicLevel: 8, postsCount: 9 } }, { id: 13, excerpt: "hi" }, { id: 14, snippet: "hi" }],
+    board: { id: 15, slug: "help", label: "Help" },
+    member: { id: 16, username: "Cy", body: "about me" }, somethingNew: 17, list: [18], 19: 1,
+  };
+  const mentions = mentionsOf(data, '<a href="/posts/20"></a><img src="/api/avatars/21">');
+  for (const id of [7, 16, 17, 18, 19, 21]) assert.ok(mentions.includes(memberMention(id)), `member ${id}`);
+  for (const id of [3, 4, 5, 6, 8, 9, 13, 14, 15, 20]) assert.ok(!mentions.includes(memberMention(id)), `no member ${id}`);
+  for (const id of [3, 7, 13, 14, 16, 17, 18, 19, 20, 21]) assert.ok(mentions.includes(id), `any ${id}`);
 });

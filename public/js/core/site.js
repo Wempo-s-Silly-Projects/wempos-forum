@@ -37,8 +37,10 @@ export const brand = () => ({ siteName: meta("site-name") || DEFAULT_SITE_NAME, 
 export const moduleOn = (id) => !ids("site-modules-off").includes(id);
 /** Features that are off until the owner switches them on. */
 export const moduleOptedIn = (id) => ids("site-modules-on").includes(id);
-/** A page that belongs to a feature is there only while that feature is on. */
-export const pageModuleOn = (id) => (OPT_IN_PAGE_MODULES.includes(id) ? moduleOptedIn(id) : moduleOn(id));
+/** Whether this forum has ready-made pages, and with them a search that runs in the browser (read/static-search.js). */
+export const readyPagesOn = () => meta("ready-pages") === "1";
+/** A page that belongs to a feature is there only while that feature is on. The search page is there for the ready-made search, too. */
+export const pageModuleOn = (id) => (id === "search" && readyPagesOn()) || (OPT_IN_PAGE_MODULES.includes(id) ? moduleOptedIn(id) : moduleOn(id));
 
 // The settings a page may read, at their defaults (api/core/settings.js has
 // the full list; a test keeps the two the same).

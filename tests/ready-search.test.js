@@ -21,7 +21,9 @@
 // The search index next to the pages it's made from (api/ready/publisher.js):
 // a reader finds what a guest may read, and nothing of what's gone.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { MOST_SEARCH_FILES } from "../api/ready/publisher.js";
 import { openSearch } from "../public/js/read/static-search.js";
 import { ANN, BOB, NOW, OWNER } from "./helpers/forum.js";
 import { readyForum } from "./helpers/ready.js";
@@ -165,4 +167,37 @@ test("when the index can't be made, the pages go on without search", async () =>
   assert.ok(f.place.up.has("/posts/10.html"));
   assert.deepEqual(searchPaths(f), []);
   assert.match(f.problems.join(), /search/);
+});
+
+test("an index of too many files goes, so the pages keep their room", async () => {
+  const f = await smallForum();
+  f.breakSearch(async () => new Map(Array.from({ length: MOST_SEARCH_FILES + 1 }, (_, n) => [`ready/search/many${n}.bin`, new Uint8Array([1])])));
+  write(f, 40, BOB);
+  await f.settle();
+  assert.deepEqual(searchPaths(f), []);
+  assert.ok(f.place.up.has("/posts/40.html") && f.place.up.has("/posts/10.html"));
+  assert.match(f.problems.join(), /too many files/);
+});
+
+test("the search page has a file with nobody's words in it, with the module off", async () => {
+  const f = await smallForum();
+  const html = f.place.text("/search.html");
+  assert.match(html, /<meta name="ready-path" content="\/search">/);
+  assert.match(html, /<meta name="ready-pages" content="1">/);
+  assert.match(html, /<meta name="site-modules-off" content="[^"]*\bsearch\b/);
+});
+
+test("every address with a file has a route to the files Worker, live and on beta", async () => {
+  const f = await smallForum();
+  f.run("INSERT INTO forum_tags (id, slug, label, created_by, created_at) VALUES (1, 'tips', 'tips', ?, ?)", OWNER, NOW);
+  await f.settle();
+  const [live, beta] = readFileSync(new URL("../ready/wrangler.toml", import.meta.url), "utf8").split("[env.beta]")
+    .map((config) => [...config.matchAll(/pattern = "[^/"]+([^"]+)"/g)].map(([, path]) => path));
+  assert.deepEqual(beta, live);
+  for (const path of f.place.up.keys()) {
+    const address = path === "/index.html" ? "/" : path.replace(/\.html$/, "");
+    assert.ok(live.some((route) => (route.endsWith("*") ? address.startsWith(route.slice(0, -1)) : route === address)), address);
+  }
+  // A question in the address doesn't lead around the files.
+  assert.ok(live.includes("/search*"));
 });

@@ -28,7 +28,7 @@ import { deskFilterWords, filterWords } from "./filterstore.js";
 import {
   assertNetworkNotBanned, createSession, isUsedGuest, MEMBER_APPROVAL_MODULE, PASSWORD_JUST_CHANGED, PENDING_APPROVAL_MESSAGE, readSession, requireCsrf, requireGuestCsrf, requireUser, SESSION_COOKIE,
 } from "./core/auth.js";
-import { isModuleOn } from "./core/modules.js";
+import { isModuleOn, OFF_AT_FIRST } from "./core/modules.js";
 import { assertMaintenanceLoginAllowed } from "./core/maintenance-state.js";
 import { sessionCookie } from "./core/cookies.js";
 import { equalConstantTime, sha256Hex } from "./core/crypto.js";
@@ -43,6 +43,7 @@ import { ROLE_ADMIN_DB, ROLE_OWNER_DB } from "./core/roles.js";
 import { isValidUsername, publicUser, SOCIAL_SELECT_COLUMNS, userByUsernameKey } from "./core/shapers.js";
 import { issueTotpChallenge } from "./twofa.js";
 import { invitedBy } from "./invites.js";
+import { countingRefusals } from "./newcomers.js";
 import { blockFilterSql } from "./core/blocks.js";
 import { ACTIVE_BAN_SQL } from "./core/visibility.js";
 import { accountsV2Status, readAccountVersion } from "./core/accounts-v2.js";
@@ -57,6 +58,7 @@ import { kidAccountsActive } from "./core/kid-switch.js";
 import { hasPackedForums } from "./packed/store.js";
 import { FIRST_OLD_STEP, hasSealedWork, MAX_OLD_LOGIN, oldMemberSignIn } from "./packed/sign-in.js";
 import { isPackedMemberName } from "./packed/wake.js";
+import { hasToAnswer } from "./fediverse/objects.js";
 import { readFactsStatus, readSignupFacts, storeMemberFacts } from "./core/member-facts.js";
 import { isMarkedReady } from "./ready/mark.js";
 
@@ -166,8 +168,8 @@ export async function assertNewUsernameAllowed(env, request, username) {
 /** The username/password shape every new account needs. */
 export function validateNewCredentials(body) {
   const username = typeof body.username === "string" ? body.username.trim() : "";
-  if (!isValidUsername(username)) throw new HttpError(400, "username must be 3–24 characters and use only letters, numbers, and underscores.");
-  if (!isValidPassword(body.password)) throw new HttpError(400, "password must be 12–128 characters long.");
+  if (!isValidUsername(username)) throw new HttpError(400, "usernames are 3 to 24 characters: a to z, numbers and _. no spaces!");
+  if (!isValidPassword(body.password)) throw new HttpError(400, "passwords are 12 to 128 characters long. a few random words work great!");
   return { username, usernameKey: username.toLowerCase(), password: body.password };
 }
 
@@ -187,8 +189,10 @@ async function readSessionRoute(request, env) {
         accountsV2: accountsV2Status(await readAccountVersion(env, user.id)),
         autoTranslate: await readAutoTranslate(env, user.id),
         facts: { missing: facts.missing, held: facts.held },
+        askFediverse: facts.missing.length === 0 && await hasToAnswer(env, user.id),
       },
       csrfToken: existing.csrfToken,
+      ...(existing.app ? { app: existing.app } : {}),
       unreadNotifications: await unreadCount(env, user.id, user.role),
     });
   }
@@ -208,11 +212,13 @@ const setupStatus = async (env) => json({
   selfHosted: env.SELF_HOSTED === "true",
 });
 
-/** The forum's name and language from the first-run form. Both can be left out, and changed later. */
+/** The small start, and the forum's name and language from the first-run form. Both can be left out, and all of it changed later. */
 function firstRunChoices(env, body) {
   const name = body.siteName === undefined ? "" : cleanSiteName(env, body.siteName);
   const locale = body.locale === undefined ? "" : cleanValue(settingByKey("default_locale"), body.locale);
   return [
+    ...OFF_AT_FIRST.map((id) => db(env).prepare("INSERT INTO instance_modules (id, enabled, updated_at) SELECT ?, 0, ? WHERE NOT EXISTS (SELECT 1 FROM users) " +
+      "ON CONFLICT(id) DO NOTHING").bind(id, nowSeconds())),
     ...(name ? [saveSiteName(env, name)] : []),
     ...(locale ? [saveSettingRow(db(env), storedKey("default_locale"), locale)] : []),
   ];
@@ -233,10 +239,8 @@ async function firstOwnerSetup(request, env) {
   if (!equalConstantTime(await sha256Hex(supplied), await sha256Hex(env.SETUP_SECRET))) throw new HttpError(403, "the setup secret is not correct.");
   // Saved before the owner exists: if this fails, the form can be sent again.
   const choices = firstRunChoices(env, body);
-  if (choices.length) {
-    await db(env).batch(choices);
-    forgetSettingStates(request);
-  }
+  await db(env).batch(choices);
+  forgetSettingStates(request);
   let user;
   try {
     user = await storeUser(env, credentials, "owner");
@@ -394,7 +398,7 @@ const ROUTES = Object.freeze({
   "GET /api/setup/status": (request, env) => setupStatus(env),
   "POST /api/setup": firstOwnerSetup,
   "GET /api/auth/consent": (request) => json(consentRegionReply(request), 200, { "Cache-Control": "private, no-store" }),
-  "POST /api/auth/register": register,
+  "POST /api/auth/register": countingRefusals(register),
   "POST /api/auth/login": login,
   "POST /api/auth/logout": logout,
 });

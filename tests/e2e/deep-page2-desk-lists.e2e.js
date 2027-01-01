@@ -247,7 +247,7 @@ test("under a setting: invite codes with their link, permalinks to three places,
     await page.getByLabel(say("inviteCodes.days")).fill("7");
     await press(desk(page), say("inviteCodes.create"));
     const { origin } = new URL(page.url());
-    await says(page.locator(".invite-codes-fresh"), say("inviteCodes.created", { code: "ABC-123", link: `${origin}/signin?invite=ABC-123` }));
+    await says(page.locator(".invite-codes-fresh"), say("inviteCodes.created", { code: "ABC-123", link: `${origin}/register?invite=ABC-123` }));
     assert.deepEqual(lastSent(asked), ["POST /api/admin/invite-codes", { uses: 5, days: 7 }]);
     await rows.first().getByRole("button").click();
     await eventually("the code is taken back", () => lastSent(asked)[0] === "DELETE /api/admin/invite-codes/3");

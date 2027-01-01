@@ -31,7 +31,7 @@ import { device } from "./storage.js";
 const MARK = "wf.member";
 /** Answers every guest shares, so a guest has them on every page. */
 const SAME_FOR_GUESTS = ["/api/session", "/api/setup/status", "/api/emoji"];
-const CAN_BE_READY = /^\/(?:(?:c|posts|tag|users)\/[^/]+|tags|rules|about|terms|privacy|copyright)?$/;
+const CAN_BE_READY = /^\/(?:(?:c|posts|tag|users)\/[^/]+|tags|search|rules|about|terms|privacy|copyright)?$/;
 // What a page may still ask for: somebody pressed a button for it, or it's a
 // picture, and those are files too. Anything else a ready page doesn't have is
 // an extra it goes without.
@@ -40,7 +40,7 @@ const ALLOWED = [
   /^\/api\/posts\/\d+\/(?:replies|edits)(?:\?|$)/,
   /^\/api\/tags\/[^/]+\/posts\?before=/,
   /^\/api\/(?:user-card|avatars|attachments|emoji\/i|fediverse\/remote-posts)\//,
-  /^\/api\/search\?/,
+  /^\/api\/search(?:\/full)?\?/,
 ];
 const REPLIES = /^\/api\/posts\/\d+\/replies(?:\?|$)/;
 
@@ -85,7 +85,8 @@ async function fetchPage(path, signal) {
   return made?.path === readablePath(path) ? made : null;
 }
 
-const canBeReady = () => CAN_BE_READY.test(location.pathname) && [ownSearch, ""].includes(location.search);
+// The search page finds the words in its address by itself: one file for all of them.
+const canBeReady = () => CAN_BE_READY.test(location.pathname) && (location.pathname === "/search" || [ownSearch, ""].includes(location.search));
 
 /** The ready page for the address on screen, or null. */
 async function find(signal) {

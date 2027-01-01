@@ -83,6 +83,8 @@ export async function readyForum({ pagesPerLook = 500 } = {}) {
   const problems = [];
   const place = madeUpPlace();
   const store = memoryStore();
+  // Switched on like on a server of its own; the publisher below does the looking.
+  Object.assign(f.env, { READY_TARGET: place, READY_PAGES: "on", READY: { getByName: () => ({ fetch: async () => Response.json({ seen: 0 }) }) } });
   const stamp = { value: "1" };
   const make = {
     page: (address) => buildWhole(address, {
@@ -91,11 +93,8 @@ export async function readyForum({ pagesPerLook = 500 } = {}) {
     }),
     picture: (address) => buildPicture(address, f.env, answer),
   };
-  let isBroken = false;
-  const search = async (read, changes) => {
-    if (isBroken) throw new Error("the search files are broken");
-    return updateSearch(read, changes);
-  };
+  let searching = updateSearch;
+  const search = (...how) => searching(...how);
   const open = () => new Publisher({
     search,
     store, target: place, build: make, now: () => clock.now, pagesPerLook, report: (what, error) => problems.push(`${what}: ${error.message}`),
@@ -111,5 +110,5 @@ export async function readyForum({ pagesPerLook = 500 } = {}) {
     }
     throw new Error("never settles");
   };
-  return { ...f, answer, make, place, clock, stamp, problems, settle, look: () => publisher.look(), breakSearch: () => { isBroken = true; }, restart: () => { publisher = open(); }, finish: () => Promise.all(later) };
+  return { ...f, answer, make, place, clock, stamp, problems, settle, look: () => publisher.look(), breakSearch: (instead = async () => { throw new Error("the search files are broken"); }) => { searching = instead; }, restart: () => { publisher = open(); }, finish: () => Promise.all(later) };
 }

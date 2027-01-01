@@ -38,7 +38,7 @@ test("sign up, sign out, wrong password, sign in again", async () => {
   await person.run("join-and-return", async () => {
     const { page } = person;
     await person.goto("/tags");
-    await page.locator('#account-actions a[href="/signin"]').click();
+    await page.locator('#account-actions a[href="/register"]').click();
     await fillSignUp(person, { username });
     const made = await submitSignUp(person);
     assert.equal(made.status, 201, `signing up: ${made.text}`);
@@ -77,7 +77,7 @@ test("the sign-up form turns down a taken name, a short password and a missing t
   const person = await Person.open("visitor-refused");
   await person.run("sign-up-refusals", async () => {
     const { page } = person;
-    await person.goto("/signin");
+    await person.goto("/register");
     await fillSignUp(person, { username: "member_a" });
     person.allow({ method: "POST", path: REGISTER, status: 409 });
     await expectRefusal(person, await submitSignUp(person), 409, /already taken/, "a taken name");
@@ -108,7 +108,7 @@ test("somebody too young is told no, and stays told after a reload", async () =>
   const person = await Person.open("visitor-young");
   await person.run("sign-up-too-young", async () => {
     const { page } = person;
-    await person.goto("/signin");
+    await person.goto("/register");
     const username = unique("young");
     await fillSignUp(person, { username, birthYear: String(new Date().getUTCFullYear() - 8) });
     person.allow({ method: "POST", path: REGISTER, status: 403 });

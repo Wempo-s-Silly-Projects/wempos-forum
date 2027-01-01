@@ -105,15 +105,35 @@ function push({ configured, membersOn, membersSignedIn, daily }) {
       el("tr", {}, el("td", { text: day }), [sent, failed, opened].map((sum) => el("td", { class: "visits-count", text: count(sum) }))))));
 }
 
+// Numbers too small to show come as null.
+const few = (number, least) => (number === null ? t("desk.newcomers.few", { least: count(least) }) : count(number));
+
+function newcomers({ weeks, refusals, hiddenBelow, retentionDays }) {
+  const cell = (number) => el("td", { class: "visits-count", text: few(number, hiddenBelow) });
+  const heads = (...names) => names.map((name) => t(`desk.newcomers.${name}`));
+  return el("div", { class: "visits-panel" },
+    muted(t("desk.newcomers.privacyNote", { least: count(hiddenBelow), days: count(retentionDays) })),
+    table("visits-table", t("desk.newcomers.title"), heads("weekColumn", "joined", "posted", "cameBack"), weeks.map(({ from, joined, posted, cameBack }) =>
+      el("tr", {}, el("th", { scope: "row", text: from }), [joined, posted, cameBack].map(cell)))),
+    refusals.length
+      ? table("visits-table", t("desk.newcomers.refusedTitle"), heads("reasonColumn", "timesColumn"), refusals.map(({ reason, times }) =>
+        el("tr", {}, el("th", { scope: "row", text: t(`desk.newcomers.reason.${reason}`) }), cell(times))))
+      : empty("desk.newcomers.noRefusals"),
+    muted(t("desk.newcomers.blockedNote")));
+}
+
 export const siteHealth = {
   load: async (ask) => {
-    const [health, seen, pushed] = await Promise.all([
+    const [health, seen, pushed, arrivals] = await Promise.all([
       ask("/api/admin/site-health"), ask(visitsPath(WINDOWS[0])),
       // Extra: the page is fine without it.
       ask(`/api/admin/push-stats?days=${WINDOWS[1]}`).catch(() => null),
+      ask("/api/admin/newcomers").catch(() => null),
     ]);
-    return { health, seen, pushed };
+    return { health, seen, pushed, arrivals };
   },
-  build: ({ health, seen, pushed }) => [speed(health), deskPart("admin.section.visits", "admin.lede.visits", visits(seen)),
+  build: ({ health, seen, pushed, arrivals }) => [
+    ...(arrivals ? [deskPart("desk.newcomers.title", "desk.newcomers.lede", newcomers(arrivals))] : []),
+    speed(health), deskPart("admin.section.visits", "admin.lede.visits", visits(seen)),
     ...(pushed ? [deskPart("push.title", "desk.push.lede", push(pushed))] : [])],
 };

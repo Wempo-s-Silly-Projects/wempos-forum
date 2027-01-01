@@ -20,6 +20,7 @@
 
 // The page on its way out, and the counts Australian visitors never get.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { FEEDBACK_HIDDEN_COUNTRIES, stripFeedbackCounts, withoutFeedbackCounts } from "../api/core/feedback-counts.js";
 import { forgetOwnerConfig } from "../api/core/owner-config.js";
@@ -174,4 +175,23 @@ test("the feed and a post: no counts for Australia, even from the shared guest c
       assert.equal(/likeCount|viewCount/.test(text), country === "US", `${path} from ${country}`);
     }
   }
+});
+
+test("a forum with ready pages says so, and has a search page without the module", async () => {
+  const { env } = await pages();
+  const open = async (more, path = "/search?q=cat") => openPage({ ...env, ...more }, path);
+  const ready = { READY: {}, FILES_ACCOUNT_ID: "x", FILES_SCRIPT: "x", FILES_TOKEN: "x" };
+  assert.deepEqual([(await open({})).status, (await open({})).meta("ready-pages")], [404, undefined]);
+  assert.deepEqual([(await open(ready)).status, (await open(ready)).meta("ready-pages")], [200, "1"]);
+  const off = await open({ ...ready, READY_PAGES: "off" });
+  assert.deepEqual([off.status, off.meta("ready-pages")], [404, undefined]);
+});
+
+test("the search box works before the app is up, too", async () => {
+  const box = '<form id="site-search" data-form="site-search" action="/" method="get">';
+  assert.ok(readFileSync(new URL("../public/index.html", import.meta.url), "utf8").includes(box));
+  const { env } = await pages({ READY: {}, FILES_ACCOUNT_ID: "x", FILES_SCRIPT: "x", FILES_TOKEN: "x" });
+  env.ASSETS = { fetch: async () => new Response(SHELL.replace("<body>", `<body>${box}`), { headers: { "Content-Type": "text/html" } }) };
+  assert.match((await openPage(env, "/")).html, /id="site-search" data-form="site-search" action="\/search"/);
+  assert.match((await openPage({ ...env, READY: undefined }, "/")).html, /id="site-search" data-form="site-search" action="\/"/);
 });

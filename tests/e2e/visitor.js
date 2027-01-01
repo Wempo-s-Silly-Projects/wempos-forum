@@ -22,9 +22,12 @@
 import assert from "node:assert/strict";
 import * as playwright from "playwright";
 import { saveTouched, watchTouches } from "./coverage.js";
+import { everythingOn } from "./rows.js";
 
 export let BASE_URL = process.env.E2E_BASE_URL;
 let setupSecret = process.env.E2E_SETUP_SECRET;
+// Without a slow line in between, for the rows that don't go through a browser.
+let directUrl = BASE_URL;
 export const PASSWORD = "correct horse battery staple 42";
 // "chromium", "firefox" or "webkit"; the last two run on GitHub (.github/workflows/other-browsers.yml).
 export const BROWSER = process.env.E2E_BROWSER || "chromium";
@@ -42,7 +45,7 @@ process.once("exit", () => { saveTouched(touched); });
 
 /** forum: one the spec started itself, instead of the one all specs share. */
 export async function openBrowser(forum) {
-  if (forum) ({ baseUrl: BASE_URL, setupSecret } = forum);
+  if (forum) ({ baseUrl: BASE_URL, setupSecret, directUrl = BASE_URL } = forum);
   assert.ok(BASE_URL, "run this with `pnpm e2e`");
   browser = await playwright[BROWSER].launch(OPTIONS);
 }
@@ -95,11 +98,18 @@ export async function signUp(member, username) {
   assert.equal(made.user.username, username);
 }
 
-// Nobody can sign up before there's an owner. For specs that run on their own.
+// Nobody can sign up before there's an owner. For specs that run on their own;
+// two that start together may both find nobody, and the first one wins.
 export async function ownerIsSetUp() {
   const owner = await visitor();
-  if ((await owner.get("/api/setup/status")).required) {
-    await owner.expectStatus(201, "POST", "/api/setup", { username: "e2eowner", password: PASSWORD, setupKey: setupSecret });
+  const isMissing = async () => (await owner.get("/api/setup/status")).required;
+  if (await isMissing()) {
+    await everythingOn({ baseUrl: directUrl, setupSecret });
+    try {
+      await owner.expectStatus(201, "POST", "/api/setup", { username: "e2eowner", password: PASSWORD, setupKey: setupSecret });
+    } catch (error) {
+      if (await isMissing()) throw error;
+    }
   }
   await owner.close();
 }

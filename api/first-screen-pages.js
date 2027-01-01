@@ -24,9 +24,9 @@
 //
 // Not painted: the desk, setup, and the kid pages (the secret in their link is
 // after a #, which never reaches a server).
-import { el, heading, panel } from "../public/js/core/dom.js";
+import { el, heading } from "../public/js/core/dom.js";
 import { t } from "../public/js/core/i18n.js";
-import { joinPanel } from "../public/js/core/join-panel.js";
+import { guestDoor, joinPanel } from "../public/js/core/join-panel.js";
 import { NOTIFICATIONS_PATH, notificationsPanel } from "../public/js/members/notification-rows.js";
 import { banner, bioLine, closedProfile, nameLines, profilePath } from "../public/js/members/profile-top.js";
 import { GROUPS, filterBox, filterInput, groupTitle, hub, openGroup, signInFirst, tabButton, tabRow } from "../public/js/members/settings-frame.js";
@@ -34,12 +34,13 @@ import { FOLDERS, folderRow, introduction, savedPath } from "../public/js/read/f
 import {
   TAGS_PATH, filterPage, filterPath, leaderboardPage, leaderboardPath, tagPage, tagPath, tagsPage, topPage, topPath, usersPage, usersPath,
 } from "../public/js/read/list-views.js";
+import { readyPagesOn } from "../public/js/core/site.js";
 import { fullSearchChoices, fullSearchList, fullSearchPath, fullSearchTop, searchPage, searchPath } from "../public/js/read/search-views.js";
 import {
   ABOUT_PATH, LEGAL_PAGES, RULES_PATH, aboutPage, legalPage, legalPath, mcpSetupPage, publishedPage, publishedPath, rulesPage,
 } from "../public/js/read/text-views.js";
 import { drawText } from "../public/js/text/draw.js";
-import { picture, postList, signInLink, signInPrompt } from "./first-screen-posts.js";
+import { picture, postList, signInPrompt } from "./first-screen-posts.js";
 
 // Enough to fill a phone's screen twice; the app brings the rest.
 const MOST = Object.freeze({ rows: 20, results: 10, replies: 5, blocks: 30 });
@@ -66,7 +67,7 @@ function profile(member, user) {
 }
 
 const search = (route, found, user) => [introduction(),
-  !user && panel(t("auth.doorTitle"), t("auth.signInBody"), signInLink("primary")),
+  !user && guestDoor(),
   searchPage(route, first(first(found, "replies", MOST.replies), "users", MOST.results), postList(found, user))];
 
 const saved = (folder, answer, user, folders) => [
@@ -79,7 +80,7 @@ const legal = Object.keys(LEGAL_PAGES);
 /** What each page shows first: (route, the first read's answer, user, { url, extra: the second read's answer }). */
 export const PAGE_SCREENS = Object.freeze({
   search,
-  "full-search": (route, found) => [fullSearchTop(route), fullSearchChoices(route), route.query && fullSearchList(first(found, "posts", MOST.results))],
+  "full-search": (route, found) => [fullSearchTop(route), fullSearchChoices(route), found.posts && fullSearchList(first(found, "posts", MOST.results))],
   profile: (_, member, user) => profile(member, user),
   settings: (_, __, user, { url }) => settings(user, url),
   notifications: (_, answer, user) => (user ? [notificationsPanel(answer, { most: MOST.rows, hasDays: false })]
@@ -104,7 +105,8 @@ export const PAGE_SCREENS = Object.freeze({
 /** Where that comes from: an address, a list of them, or nothing. */
 export const PAGE_READS = Object.freeze({
   search: searchPath,
-  "full-search": (route) => route.query && fullSearchPath(route),
+  // With ready pages the browser searches by itself.
+  "full-search": (route) => route.query && !readyPagesOn() && fullSearchPath(route),
   profile: ({ username }) => profilePath(username),
   notifications: (_, user) => user && NOTIFICATIONS_PATH,
   bookmarks: ({ folder }, user) => user && [savedPath(folder), FOLDERS],

@@ -84,7 +84,7 @@ test("an admin makes a post the site banner, members can dismiss it, and it come
 
 async function askToJoin(person, username) {
   const page = person.page;
-  await person.goto("/signin");
+  await person.goto("/register");
   await page.fill("#signup-username", username);
   await page.fill("#signup-password", PASSWORD);
   await page.selectOption("#signup-birth-month", { index: 1 });

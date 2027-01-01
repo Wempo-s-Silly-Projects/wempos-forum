@@ -25,6 +25,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { after, before, test } from "node:test";
 import { PASSWORD } from "./browser.js";
+import { everythingOn } from "./rows.js";
 import { startForum } from "./server.js";
 
 const KEY = randomBytes(24).toString("hex");
@@ -69,6 +70,7 @@ const acts = (status, action, type, id, more = {}) => program(status, "POST", "a
 
 before(async () => {
   forum = await startForum({ AUTOMOD_KEY: KEY });
+  await everythingOn(forum);
   const [owner, member, other] = [somebody(), somebody(), somebody()];
   await owner(201, "POST", "/api/setup", { username: "e2eowner", password: PASSWORD, setupKey: forum.setupSecret });
   await owner(200, "POST", "/api/me/facts", { country: "CA", age: { birthYear: 1990, birthMonth: 5 } });

@@ -149,6 +149,8 @@ export const SCHEMAS = Object.freeze({
   PostRow: shape({ id: whole, board, author: text, excerpt: text, createdAt: date, replies: whole, "likes?": whole }),
   Tag: shape({ id: whole, slug: text, label: text }),
   User: shape(USER),
+  App: note("the forum app this session belongs to; `desk` is whether it may use the admin tools",
+    shape({ id: whole, name: words("cli", "desktop", "mobile", "admin"), device: text, desk: yesNo, expiresAt: date })),
   SignedIn: shape({ user: ref("User"), csrfToken: note("send it back as X-CSRF-Token on every write", text) }),
   Profile: shape({
     id: whole, username: text,

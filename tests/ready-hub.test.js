@@ -25,13 +25,10 @@ import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { objectStore, readyPublisher } from "../api/ready/hub.js";
 import { TOO_LATE_SECONDS, checkReady } from "../api/ready/ready.js";
+import { fromNode, toNode } from "../deploy/host/ready-object.js";
 import { openSearch } from "../public/js/read/static-search.js";
 import { ANN } from "./helpers/forum.js";
 import { madeUpPlace, readyForum } from "./helpers/ready.js";
-
-// Cloudflare gives and takes a blob as an ArrayBuffer, Node as a Uint8Array.
-const toNode = (value) => (value instanceof ArrayBuffer ? new Uint8Array(value) : value);
-const fromNode = (row) => Object.fromEntries(Object.entries(row).map(([name, value]) => [name, value instanceof Uint8Array ? value.slice().buffer : value]));
 
 function objectStorage() {
   const database = new DatabaseSync(":memory:");

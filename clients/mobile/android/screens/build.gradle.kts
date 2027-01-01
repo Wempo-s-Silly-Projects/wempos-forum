@@ -10,11 +10,11 @@ val clients = rootDir.resolve("../..")
 
 android {
   namespace = "com.wemposforum.screens"
-  compileSdk = 37
+  compileSdk { version = release(37) { minorApiLevel = 1 } }
   defaultConfig { minSdk = 26 }
   buildFeatures { compose = true }
   sourceSets["main"].apply {
-    kotlin.directories += listOf("kotlin", "compose").map { clients.resolve("translator/runtime/$it").path }
+    kotlin.directories += listOf("kotlin", "compose").map { clients.resolve("wempiler/runtime/$it").path }
     assets.directories += listOf("fonts/text", "screens/art").map { clients.resolve(it).path }
   }
 }

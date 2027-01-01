@@ -23,6 +23,7 @@
 //
 //   const search = openSearch({ fetch, base: "/" });
 //   const hits = await search("words", { board, author, since, sort, limit });
+//   search.warm() gets what every search needs, before there are words
 //   hits: [{ thread, post, title, excerpt, board, tags, author, at }]
 //
 // One search fetches index.json (the list of files, asked for anew once it is
@@ -30,23 +31,31 @@
 // threads it shows. Word files are named after their content, so a changed one
 // has a new name and an old one is never used again.
 import {
-  CARDS_PER_FILE, DATES_PER_FILE, SEARCH_DIR, WEIGHTS, authorTerm, boardTerm, fold, groupOf, isPlainWord, readMore,
-  readShard, readWords, termsOf,
+  ABOUT_PER_FILE, CARDS_PER_FILE, DATES_PER_FILE, IN_TITLE, SEARCH_DIR, WEIGHTS, authorTerm, boardTerm, groupOf,
+  groupsNear, isPlainWord, postsIn, readMore, readShard, readWords, termsOf, titleWordsIn,
 } from "../shared/search-index.js";
+import { highlightTerms } from "./search-address.js";
 
 const FRESH_MS = 5000;
 const MAX_TERMS = 24;
 const EXCERPT_CHARS = 200;
 const EXCERPT_LEAD = 60;
 
-// What ranking is made of. The numbers were tuned on public question sites.
-const SOFTNESS = 1.2; // how fast more of the same word stops counting
-const FORMS_SHARE = 0.8; // what the word together with its other forms adds
-const FORM_WEIGHT = 0.7;
-const HALF_TYPED_WEIGHT = 0.8;
+// What ranking is made of, fitted on public question sites.
+export const RANK = {
+  softness: 2.2, // how fast more of the same word stops counting
+  forms: 1.6, // what a word together with its other forms adds to the word itself
+  form: 0.8, // how much "installing" counts for "install"
+  halfTyped: 0.8, // and "installing" for "insta" while typing
+  fixes: [0, 0.8, 0.5], // a word one or two typos away
+  posts: 2.6, // a thread people answered, for each e times the posts
+  titleUsed: 7.6, // how much of the title was asked for
+  titleWord: 4, // what a title word that wasn't asked for is taken to weigh
+  covered: 4.6, // how much of what was asked is in the thread
+};
 const MOST_FORMS = 12;
-const TYPO_WEIGHTS = [0, 0.8, 0.5];
 const MOST_FIXES = 3;
+const ENOUGH_WORDS = 3; // with this many rarer words, words like "the" only count in titles
 
 /** How many letters two words share at the start. */
 function sharedStart(one, two) {
@@ -128,10 +137,20 @@ class Files {
     return this.kept.get(name);
   }
 
-  shards(manifest, term) {
-    const group = groupOf(term);
-    return Promise.all(manifest.tiers.map(({ files }) => (files.length ? this.file(files[group % files.length], readShard) : null)))
-      .then((found) => found.filter(Boolean));
+  /** The files of these groups, in every tier. */
+  shards(manifest, groups) {
+    const names = manifest.tiers.flatMap(({ files }) => (files.length ? groups.map((group) => files[group % files.length]) : []));
+    return Promise.all([...new Set(names)].filter(Boolean).map((name) => this.file(name, readShard)));
+  }
+
+  /** Every list of parts of one word; of a common word in brief, only those with it in the title. */
+  async lists(manifest, term, inBrief = false) {
+    const common = Object.hasOwn(manifest.common, term) ? await this.file(manifest.common[term][inBrief ? "titles" : "all"], readShard) : null;
+    const shards = await this.shards(manifest, [groupOf(term)]);
+    return [common, ...shards].filter(Boolean).flatMap((shard) => {
+      const place = placeOf(shard.terms, term);
+      return shard.terms[place] === term ? [shard.list(place)] : [];
+    });
   }
 
   async card(part) {
@@ -148,23 +167,14 @@ class Files {
     return (await this.cards.get(file))[part] ?? null;
   }
 
-  /** part -> the time of its newest post, for the parts of these files. */
-  async dates(manifest) {
-    const files = await Promise.all(manifest.dates.map((name) => this.file(name, (bytes) => new DataView(bytes.buffer, bytes.byteOffset, bytes.length))));
-    return (part) => files[Math.floor(part / DATES_PER_FILE)]?.getUint32((part % DATES_PER_FILE) * 4, true) ?? 0;
+  /** A function from a part to its number in one of the manifest's lists of numbers. */
+  async numbers(names, NumberArray, perFile) {
+    const files = await Promise.all(names.map((name) => this.file(name, (bytes) => new NumberArray(bytes.slice().buffer))));
+    return (part) => files[Math.floor(part / perFile)]?.[part % perFile] ?? 0;
   }
 }
 
 // ---- finding ---------------------------------------------------------------------------
-
-/** Raises `into` (part -> weight) to what these words say. Returns nothing. */
-function gather(into, shard, place, share) {
-  const list = shard.list(place);
-  for (let at = 0; at < list.length; at += 2) {
-    const weight = WEIGHTS[list[at + 1]] * share;
-    if (weight > (into.get(list[at]) ?? 0)) into.set(list[at], weight);
-  }
-}
 
 /** A sorted list: the first place that is not before `term`. */
 function placeOf(terms, term) {
@@ -178,15 +188,6 @@ function placeOf(terms, term) {
   return low;
 }
 
-async function exactly(files, manifest, term) {
-  const parts = new Map();
-  for (const shard of await files.shards(manifest, term)) {
-    const place = placeOf(shard.terms, term);
-    if (shard.terms[place] === term) gather(parts, shard, place, 1);
-  }
-  return parts;
-}
-
 /** The word's other forms, or for a half-typed word all it may become: term -> weight. */
 function relatives(shards, word, isHalfTyped) {
   const found = new Map();
@@ -195,7 +196,7 @@ function relatives(shards, word, isHalfTyped) {
     for (let at = placeOf(terms, start); at < terms.length && terms[at].startsWith(start); at++) {
       const term = terms[at];
       if (term === word) continue;
-      const weight = isForm(word, term) ? FORM_WEIGHT : isHalfTyped && term.startsWith(word) ? HALF_TYPED_WEIGHT : 0;
+      const weight = isForm(word, term) ? RANK.form : isHalfTyped && term.startsWith(word) ? RANK.halfTyped : 0;
       if (weight) found.set(term, { weight, count: (found.get(term)?.count ?? 0) + counts[at] });
     }
   }
@@ -218,47 +219,92 @@ async function fixes(files, manifest, word, shards0) {
       if (score > (found.get(term)?.score ?? -Infinity)) found.set(term, { score, wrong });
     }
   }
-  return [...found].sort((one, two) => two[1].score - one[1].score || (one[0] < two[0] ? -1 : 1)).slice(0, MOST_FIXES).map(([term, { wrong }]) => [term, TYPO_WEIGHTS[wrong]]);
+  return [...found].sort((one, two) => two[1].score - one[1].score || (one[0] < two[0] ? -1 : 1)).slice(0, MOST_FIXES).map(([term, { wrong }]) => [term, RANK.fixes[wrong]]);
 }
 
-/** One word of the question: which parts have it, and which have it in any form. */
-async function lookUp(files, manifest, word, isHalfTyped) {
-  const shards = await files.shards(manifest, word);
-  const exact = await exactly(files, manifest, word);
-  if (!isPlainWord(word)) return { exact, any: exact, words: [word] };
-  let others = word.length >= 3 ? relatives(shards, word, isHalfTyped) : [];
-  if (!exact.size && word.length >= 4 && !(isHalfTyped && others.length)) {
+/** One word of the question and the words that count for it: { exact: lists, others: [[weight, lists]], words, count? }. */
+async function lookUp(files, manifest, word, isHalfTyped, inBrief) {
+  if (inBrief) return { exact: await files.lists(manifest, word, true), others: [], words: [word], count: manifest.common[word].parts };
+  const near = files.shards(manifest, groupsNear(word));
+  const exact = await files.lists(manifest, word);
+  if (!isPlainWord(word) || word.length < 3) return { exact, others: [], words: [word] };
+  let others = relatives(await near, word, isHalfTyped);
+  if (!exact.length && word.length >= 4 && !(isHalfTyped && others.length)) {
     const fresh = await files.file(manifest.tiers[0].files[0], readShard);
     others = [...others, ...(await fixes(files, manifest, word, fresh))];
   }
-  const any = new Map(exact);
-  await Promise.all(others.map(async ([term, weight]) => {
-    for (const shard of await files.shards(manifest, term)) {
-      const place = placeOf(shard.terms, term);
-      if (shard.terms[place] === term) gather(any, shard, place, weight);
-    }
-  }));
-  return { exact, any, words: [word, ...others.map(([term]) => term)] };
+  return {
+    exact,
+    others: await Promise.all(others.map(async ([term, weight]) => [weight, await files.lists(manifest, term)])),
+    words: [word, ...others.map(([term]) => term)],
+  };
 }
 
 const rarity = (count, all) => (count ? Math.log(1 + (all - count + 0.5) / (count + 0.5)) : 0);
 
-/** Adds one word's points to `scores` (thread's first part -> points), its best part counting. */
-function addPoints(scores, parts, share, all, threadOf) {
-  const threads = new Map();
-  for (const [part, weight] of parts) {
-    const thread = threadOf(part);
-    if (weight > (threads.get(thread) ?? 0)) threads.set(thread, weight);
+/** The best weight of a word in every thread, by the thread's first part. */
+class Tally {
+  constructor(size, threadOf) {
+    this.threadOf = threadOf;
+    this.weight = new Float32Array(size);
+    this.title = new Uint8Array(size);
+    this.threads = [];
   }
-  const rare = rarity(threads.size, all) * share;
-  for (const [thread, weight] of threads) scores.set(thread, (scores.get(thread) ?? 0) + (rare * weight) / (SOFTNESS + weight));
+  add(lists, share) {
+    for (const list of lists) {
+      for (let at = 0; at < list.length; at += 2) {
+        const thread = this.threadOf(list[at]);
+        const weight = WEIGHTS[list[at + 1]] * share;
+        if (!this.weight[thread]) this.threads.push(thread);
+        if (weight > this.weight[thread]) this.weight[thread] = weight;
+        if (list[at + 1] >= IN_TITLE) this.title[thread] = 1;
+      }
+    }
+  }
+}
+
+/** Points for every thread that has a word of the question: Map(first part -> points), and each word's rarity. */
+function rank(manifest, looked, threadOf, aboutThread) {
+  const size = manifest.next;
+  const points = new Float32Array(size);
+  const covered = new Float32Array(size);
+  const inTitle = new Float32Array(size);
+  const titleWords = new Uint8Array(size);
+  const seen = new Set();
+  let asked = 0;
+  const rare = looked.map(({ exact, others, count = 0 }) => {
+    const tally = new Tally(size, threadOf);
+    tally.add(exact, 1);
+    const own = rarity(Math.max(count, tally.threads.length), manifest.parts);
+    for (const thread of tally.threads) points[thread] += (own * tally.weight[thread]) / (RANK.softness + tally.weight[thread]);
+    for (const [weight, lists] of others) tally.add(lists, weight);
+    const any = rarity(Math.max(count, tally.threads.length), manifest.parts);
+    asked += any;
+    for (const thread of tally.threads) {
+      seen.add(thread);
+      points[thread] += (RANK.forms * any * tally.weight[thread]) / (RANK.softness + tally.weight[thread]);
+      covered[thread] += any;
+      if (tally.title[thread]) {
+        inTitle[thread] += any;
+        titleWords[thread]++;
+      }
+    }
+    return any;
+  });
+  const scores = new Map();
+  for (const thread of seen) {
+    const { posts, titleSize } = aboutThread(thread);
+    const unused = Math.max(0, titleSize - titleWords[thread]) * RANK.titleWord;
+    scores.set(thread, points[thread] + RANK.posts * Math.log(1 + posts) + (RANK.covered * covered[thread]) / asked
+      + (inTitle[thread] ? (RANK.titleUsed * inTitle[thread]) / (inTitle[thread] + unused) : 0));
+  }
+  return { scores, rare };
 }
 
 // ---- showing -------------------------------------------------------------------------------
 
-/** The post of these cards that says the most of what was asked, and where in it. */
-function bestPost(cards, looked, all, allowed) {
-  const values = new Map(looked.flatMap(({ any, words }) => words.map((word, at) => [word, rarity(any.size, all) * (at ? 0.7 : 1)])));
+/** The post of these cards that says the most of what was asked, and where in it. `values`: Map(word -> points). */
+function bestPost(cards, values, allowed) {
   let best = null;
   for (const card of cards) {
     for (const [id, author, at, text] of card.p) {
@@ -275,6 +321,16 @@ function bestPost(cards, looked, all, allowed) {
     }
   }
   return best;
+}
+
+/** Of a long thread only the parts with the most of the words are read. */
+function usefulParts(parts, looked) {
+  if (parts.length < 4) return parts;
+  const words = new Map(parts.map((part) => [part, 0]));
+  for (const { exact } of looked) {
+    for (const list of exact) for (let at = 0; at < list.length; at += 2) if (words.has(list[at])) words.set(list[at], words.get(list[at]) + 1 + WEIGHTS[list[at + 1]] / 100);
+  }
+  return parts.toSorted((one, two) => words.get(two) - words.get(one)).slice(0, 3);
 }
 
 /** A piece of the text around the place with the most of the words. */
@@ -297,56 +353,83 @@ function excerptOf({ text, values }) {
   return `${start ? "\u2026" : ""}${piece}${start + EXCERPT_CHARS < text.length ? "\u2026" : ""}`;
 }
 
+/** Cuts a text up by the words that were found (a search's `terms`): [{ text, hit }]. */
+export function markWords(text, terms) {
+  return text.split(/([\p{L}\p{N}\p{M}]+(?:\+\+|#(?![\p{L}\p{N}]))?)/u).filter(Boolean).flatMap((piece) => {
+    const own = termsOf(piece);
+    const found = own.filter((term) => terms.includes(term));
+    return own.length > 1 ? highlightTerms(piece, found) : [{ text: piece, hit: found.length > 0 }];
+  });
+}
+
 /** Opens the search. `fetch` and `base` can be replaced in tests. */
 export function openSearch({ fetch: fetcher = (...args) => globalThis.fetch(...args), base = "/" } = {}) {
   const files = new Files(fetcher, base);
 
-  async function run(text, { board, author, since, sort = "relevant", limit = 10, offset = 0, typing = true } = {}) {
-    const manifest = await files.open();
-    const asked = [...new Set(termsOf(String(text ?? "")))].slice(0, MAX_TERMS);
-    const wantedAuthor = author ? fold(String(author)) : null;
-    const sinceSeconds = since instanceof Date ? since.getTime() / 1000 : Number(since ?? 0);
-    const halfTyped = typing && /[\p{L}\p{N}\p{M}]$/u.test(String(text ?? "")) ? asked.at(-1) : null;
-    const byDate = sort === "new" || sinceSeconds > 0 || !asked.length;
-    const [looked, filters, more, dateOf] = await Promise.all([
-      Promise.all(asked.map((word) => lookUp(files, manifest, word, word === halfTyped))),
-      Promise.all([board && boardTerm(board), author && authorTerm(author)].filter(Boolean).map((term) => exactly(files, manifest, term))),
+  async function find(manifest, text, { board, author, since, sort, typing }) {
+    const asked = [...new Set(termsOf(text))].slice(0, MAX_TERMS);
+    const halfTyped = typing && /[\p{L}\p{N}\p{M}]$/u.test(text) ? asked.at(-1) : null;
+    const isCommon = (word) => Object.hasOwn(manifest.common, word);
+    const isLong = asked.filter((word) => !isCommon(word)).length >= ENOUGH_WORDS;
+    const byDate = sort === "new" || since > 0 || !asked.length;
+    const [looked, filters, more, aboutPart, dateOf] = await Promise.all([
+      Promise.all(asked.map((word) => lookUp(files, manifest, word, word === halfTyped, isLong && isCommon(word)))),
+      Promise.all([board && boardTerm(board), author && authorTerm(author)].filter(Boolean).map((term) => files.lists(manifest, term))),
       files.file(manifest.more, readMore),
-      byDate ? files.dates(manifest) : null,
+      files.numbers(manifest.about, Uint8Array, ABOUT_PER_FILE),
+      byDate ? files.numbers(manifest.dates, Uint32Array, DATES_PER_FILE) : null,
     ]);
-    const threadOf = (part) => more?.get(part) ?? part;
-    const scores = new Map();
-    for (const { exact, any } of looked) {
-      addPoints(scores, exact, 1, manifest.parts, threadOf);
-      if (any !== exact) addPoints(scores, any, FORMS_SHARE, manifest.parts, threadOf);
-    }
-    const passes = filters.map((parts) => new Set([...parts.keys()].map(threadOf)));
+    const threadOf = more ? (part) => more.get(part) ?? part : (part) => part;
+    const later = Map.groupBy(more ? more.keys() : [], (part) => more.get(part));
+    const partsOf = (thread) => [thread, ...(later.get(thread) ?? [])];
+    const aboutThread = (thread) => ({
+      posts: partsOf(thread).reduce((sum, part) => sum + postsIn(aboutPart(part)), 0),
+      titleSize: titleWordsIn(aboutPart(thread)),
+    });
+    const newest = (thread) => Math.max(...partsOf(thread).map(dateOf));
+
+    const passes = filters.map((lists) => new Set(lists.flatMap((list) => list.filter((_, at) => at % 2 === 0)).map(threadOf)));
+    const { scores, rare } = rank(manifest, looked, threadOf, aboutThread);
     if (!asked.length) for (const thread of passes[0] ?? []) scores.set(thread, 0);
-    const partsOf = Map.groupBy(more ?? [], ([, first]) => first);
-    const allParts = (thread) => [thread, ...(partsOf.get(thread) ?? []).map(([part]) => part)];
-    const newest = (thread) => Math.max(...allParts(thread).map(dateOf));
     let found = [...scores].filter(([thread]) => passes.every((pass) => pass.has(thread)));
-    if (sinceSeconds > 0) found = found.filter(([thread]) => newest(thread) >= sinceSeconds);
+    if (since > 0) found = found.filter(([thread]) => newest(thread) >= since);
     if (sort === "new" || !asked.length) found = found.map(([thread]) => [thread, newest(thread)]);
     found.sort((one, two) => two[1] - one[1] || two[0] - one[0]);
-
-    const allowed = (name, at) => (!wantedAuthor || fold(name) === wantedAuthor) && at >= sinceSeconds;
-    const show = async ([thread]) => {
-      const parts = allParts(thread);
-      // A long thread: only its parts with the most of the words are read.
-      const useful = parts.length < 4 ? parts : parts.map((part) => [part, looked.reduce((sum, { any }) => sum + (any.has(part) ? rarity(any.size, manifest.parts) : 0), 0)])
-        .sort((one, two) => two[1] - one[1]).slice(0, 3).map(([part]) => part);
-      const cards = (await Promise.all(useful.map((part) => files.card(part)))).filter(Boolean);
-      const best = cards.length ? bestPost(cards, looked, manifest.parts, allowed) : null;
-      if (!best) return null;
-      const [{ i, t, b, g }] = cards;
-      return { thread: i, post: best.id, title: t, excerpt: excerptOf(best), board: b, tags: g, author: best.author, at: best.at };
-    };
-    const hits = (await Promise.all(found.slice(offset, offset + limit).map(show))).filter(Boolean);
-    return Object.assign(hits, { total: found.length, terms: [...new Set(looked.flatMap(({ words }) => words))] });
+    return { found, looked, rare, partsOf };
   }
 
-  return async function search(text, options) {
+  // A later search doesn't wait for index.json: it looks with the list it has
+  // while asking for the new one. The same list came back: nothing was lost.
+  // Another one: look again, and nobody sees the first answer.
+  async function withNewList(look) {
+    const old = files.manifest;
+    const asking = files.open();
+    const early = old && look(old);
+    if (early) early.catch(() => {}); // only counts when the list is still the same
+    const manifest = await asking;
+    return manifest === old ? early : look(manifest);
+  }
+
+  async function run(text, { board, author, since: from, sort = "relevant", limit = 10, offset = 0, typing = true } = {}) {
+    const since = from instanceof Date ? from.getTime() / 1000 : Number(from ?? 0);
+    return withNewList(async (manifest) => {
+      const { found, looked, rare, partsOf } = await find(manifest, String(text ?? ""), { board, author, since, sort, typing });
+      const values = new Map(looked.flatMap(({ words }, place) => words.map((word, at) => [word, rare[place] * (at ? RANK.form : 1)])));
+      const wantedAuthor = author ? String(author).toLowerCase() : null;
+      const allowed = (name, at) => (!wantedAuthor || name.toLowerCase() === wantedAuthor) && at >= since;
+      const show = async ([thread]) => {
+        const cards = (await Promise.all(usefulParts(partsOf(thread), looked).map((part) => files.card(part)))).filter(Boolean);
+        const best = bestPost(cards, values, allowed);
+        if (!best) return null;
+        const [{ i, t, b, g }] = cards;
+        return { thread: i, post: best.id, title: t, excerpt: excerptOf(best), board: b, tags: g, author: best.author, at: best.at };
+      };
+      const hits = (await Promise.all(found.slice(offset, offset + limit).map(show))).filter(Boolean);
+      return Object.assign(hits, { total: found.length, terms: [...values.keys()] });
+    });
+  }
+
+  async function search(text, options) {
     try {
       return await run(text, options);
     } catch (error) {
@@ -355,5 +438,10 @@ export function openSearch({ fetch: fetcher = (...args) => globalThis.fetch(...a
       await files.open(true);
       return run(text, options);
     }
+  }
+  const warm = async () => {
+    const manifest = await files.open();
+    await Promise.all([files.file(manifest.more, readMore), files.numbers(manifest.about, Uint8Array, ABOUT_PER_FILE)]);
   };
+  return Object.assign(search, { warm });
 }

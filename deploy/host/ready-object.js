@@ -24,8 +24,8 @@
 import { DatabaseSync } from "node:sqlite";
 
 // Cloudflare gives and takes a blob as an ArrayBuffer, Node as a Uint8Array.
-const toNode = (value) => (value instanceof ArrayBuffer ? new Uint8Array(value) : value);
-const fromNode = (row) => Object.fromEntries(Object.entries(row).map(([name, value]) => [name, value instanceof Uint8Array ? value.slice().buffer : value]));
+export const toNode = (value) => (value instanceof ArrayBuffer ? new Uint8Array(value) : value);
+export const fromNode = (row) => Object.fromEntries(Object.entries(row).map(([name, value]) => [name, value instanceof Uint8Array ? value.slice().buffer : value]));
 
 function memoryStorage(ring) {
   const database = new DatabaseSync(":memory:");

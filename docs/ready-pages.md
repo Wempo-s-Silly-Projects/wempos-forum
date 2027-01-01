@@ -20,12 +20,13 @@ Taking a file away is always safe. Leaving one isn't. So whenever something does
 - A thread's text comes from its own page, so search can't know more than a guest. An unlisted thread keeps its page and isn't in search.
 - A thread is in search only while its page has a file. What takes the page away takes it out of search in the same publish.
 - Search goes up once every page was made. Until then, and when a file is missing, the browser asks the forum.
-- If the files can't be made, all of search goes until the next release, and the pages stay.
+- If the files can't be made, all of search goes until the next release, and the pages stay. That's also so above 5,000 search files, which takes thousands of very long threads.
 - Measured with 12,000 real threads: 1,407 files, 26 MB. A new thread changes 6 files. Taking an old one out took up to 1.1 s of computing. Everything from nothing wrote 43,600 rows of the 100,000 a free Durable Object may write in a day.
 
 ## What makes sure a hidden post is gone
 
-- "Mentions" is too much on purpose: every whole number and every one-word value in a page's data counts (`mentions.js`).
+- "Mentions" is too much on purpose: every whole number and every one-word value in a page's data counts (`mentions.js`). A number counts as a member's too unless `mentions.js` knows it isn't one (a count, a post's or board's own id), so a new field is safe before anyone lists it.
+- The sitemap is made again once an hour for new posts, because it reads every thread. A removal still takes it down and remakes it right away.
 - A page is only published after the log was read again, so nothing hidden while it was being made gets out.
 - When the publisher can't be reached after a write, or a change waits longer than 40 seconds, the forum itself takes every file away (`checkReady` in `ready.js`). An upload that's still on its way then stops.
 - Files have `Cache-Control: no-cache`, so browsers ask again each time.
@@ -62,5 +63,6 @@ Put `READY_PAGES=on` in `data/forum.env` and restart. The files are in `data/rea
 
 ## Limits (Cloudflare's free plan, read 2026-12-31)
 
+- The service worker (`/sw.js`), which every new visitor's browser asks for, is a free file too.
 - 20,000 files of at most 25 MiB: the publisher stops at 18,500 files, so search has room, the 12,000 threads with the newest activity first. Older ones are answered by the forum, like before.
 - A run of a Worker may ask the database 50 questions, so every page is made in a run of its own.

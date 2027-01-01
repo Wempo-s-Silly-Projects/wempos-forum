@@ -81,7 +81,7 @@ test("with no code set, beta is open and /setup works", async () => {
 test("a locked beta gives a stranger nothing, on any kind of address", async () => {
   const { ask } = await lockedBeta();
   for (const path of [
-    "/", "/signin", "/setup", "/posts/100", "/c/general", "/admin", "/feed.xml", "/c/general/feed.xml", "/sitemap.xml",
+    "/", "/signin", "/register", "/setup", "/posts/100", "/c/general", "/admin", "/feed.xml", "/c/general/feed.xml", "/sitemap.xml",
     "/robots.txt", "/llms.txt", "/openapi.json", "/.well-known/mcp/server-card.json", "/.well-known/security.txt", "/emoji.css", "/sw.js",
     "/offline.html", "/maintenance.html", "/.within.website/?redir=%2F", "/admin-handoff/issue?state=" + "a".repeat(32), "/nope",
   ]) {

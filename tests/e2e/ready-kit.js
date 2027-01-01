@@ -21,7 +21,10 @@
 // Ready pages before their publisher exists: a file server in front of a forum
 // of our own. make() turns the page a guest gets into a ready one; whatever has
 // no file goes on to the Worker and is written down, or refused.
+import { readFileSync } from "node:fs";
 import http from "node:http";
+import https from "node:https";
+import { join } from "node:path";
 import { pipeline } from "node:stream";
 
 const HOST = "127.0.0.1";
@@ -45,32 +48,41 @@ export function moreReads(path, answers) {
   return path === "/c/showcase" ? ["/api/traditions/showcase"] : [];
 }
 
-export async function openReadyServer() {
+/** hasFile(path): whether the forum behind this one has a ready file there itself. */
+export async function openReadyServer({ hasFile = () => false } = {}) {
   const files = new Map();
   const asked = [];
   let target = "";
   let refusal = null;
 
+  // WebKit only: madeUpCertificate in server.js says why.
+  const folder = process.env.E2E_CERTIFICATE;
   const passOn = (request, response) => {
-    const inner = http.request(new URL(request.url, target), { method: request.method, headers: request.headers }, (reply) => {
+    const { protocol, hostname, port } = new URL(target);
+    const headers = { ...request.headers, "x-forwarded-proto": folder ? "https" : "http" };
+    const inner = (protocol === "https:" ? https : http).request({ hostname, port, path: request.url, method: request.method, headers }, (reply) => {
+      // The browser may have left while the forum was still thinking.
+      if (response.destroyed) return void reply.destroy();
       response.writeHead(reply.statusCode, reply.rawHeaders);
       pipeline(reply, response, () => {});
     });
     inner.on("error", () => response.destroy());
     request.pipe(inner);
   };
-  const server = http.createServer((request, response) => {
+  const answerTo = async (request, response) => {
     const { pathname } = new URL(request.url, target);
     const file = request.method === "GET" && files.get(pathname);
     if (file) {
       if (request.headers["if-none-match"] === file.tag) return void response.writeHead(304, { ETag: file.tag, "Cache-Control": "no-cache" }).end();
       return void response.writeHead(200, { "Content-Type": file.type, "Cache-Control": "no-cache", ETag: file.tag }).end(file.body);
     }
-    if (PLAIN.test(pathname)) return void passOn(request, response);
+    if (PLAIN.test(pathname) || (request.method === "GET" && await hasFile(pathname))) return void passOn(request, response);
     asked.push(`${request.method} ${request.url}`);
     if (refusal) return void response.writeHead(refusal.status, { "Content-Type": refusal.type }).end(refusal.body);
     passOn(request, response);
-  });
+  };
+  const certificate = folder ? { key: readFileSync(join(folder, "key.pem")), cert: readFileSync(join(folder, "cert.pem")) } : {};
+  const server = (folder ? https : http).createServer(certificate, (request, response) => { answerTo(request, response).catch(() => response.destroy()); });
   server.on("upgrade", (request, socket) => {
     asked.push(`LIVE ${request.url}`);
     socket.destroy();
@@ -96,7 +108,7 @@ export async function openReadyServer() {
   }
 
   return {
-    baseUrl: `http://${HOST}:${server.address().port}`,
+    baseUrl: `${folder ? "https" : "http"}://${HOST}:${server.address().port}`,
     files, asked,
     leadTo(baseUrl) { target = baseUrl; },
     /** Everything but files gets this answer; null: the forum is back. */

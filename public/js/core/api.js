@@ -75,10 +75,10 @@ async function send(path, { method, body, idempotencyKey, signal }) {
 
 // One request for everybody who asks at once. A write in between (signing in,
 // say) makes the running answer old news, so the next asker gets their own.
-async function sendShared(path, options) {
+async function sendShared(path, options, asked) {
   const running = inFlight.get(path);
-  if (running?.writes === writes) return (await running.reply).clone();
-  const entry = { writes, reply: send(path, options) };
+  if (running?.asked === asked) return (await running.reply).clone();
+  const entry = { asked, reply: send(path, options) };
   inFlight.set(path, entry);
   try {
     return (await entry.reply).clone();
@@ -89,7 +89,8 @@ async function sendShared(path, options) {
 
 // Reads, and writes that are safe to send twice, get two more tries when the
 // network or the server trips. Anything else is sent exactly once.
-async function sendWithRetries(path, options) {
+// asked: how many writes had gone out when somebody wanted to know.
+async function sendWithRetries(path, options, asked = writes) {
   const safeTwice = READS.includes(options.method) || options.idempotent || options.idempotencyKey;
   const waits = safeTwice && options.retry !== false ? RETRY_WAITS_MS : [];
   const once = options.method === "GET" && !options.signal && SHARED.includes(path) ? sendShared : send;
@@ -97,7 +98,7 @@ async function sendWithRetries(path, options) {
     const last = tries >= waits.length;
     if (!READS.includes(options.method)) writes += 1;
     try {
-      const response = await once(path, options);
+      const response = await once(path, options, asked);
       if (last || response.status < 500) return response;
     } catch (error) {
       if (last || options.signal?.aborted) throw error;
@@ -167,8 +168,9 @@ async function fromReadyPage(path) {
  */
 export async function api(path, { method = "GET", as, ...options } = {}) {
   const isWrite = !READS.includes(method);
+  const asked = writes; // now, not after a look at the ready page
   if (isWrite && isQuiet() && !csrfToken) await openSession();
-  const response = (method === "GET" && await fromReadyPage(path)) || await sendWithRetries(path, { ...options, method });
+  const response = (method === "GET" && await fromReadyPage(path)) || await sendWithRetries(path, { ...options, method }, asked);
   options.signal?.throwIfAborted();
   if (as === "blob" && response.ok) return response.blob();
   if (response.status === 204) return null;
@@ -178,7 +180,7 @@ export async function api(path, { method = "GET", as, ...options } = {}) {
   } catch {
     options.signal?.throwIfAborted();
     const { status } = response;
-    throw Object.assign(new Error(t(response.ok ? "api.invalidResponse" : "api.requestFailed", { status })), { status });
+    throw Object.assign(new Error(t(response.ok ? "api.invalidResponse" : "api.requestFailed", { status })), { status, isUnreadable: true });
   }
   options.signal?.throwIfAborted();
   if (response.ok && isWrite) noteWrite(path, answer);
