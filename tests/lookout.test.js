@@ -23,7 +23,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { reviewNew } from "../api/ai/post-review.js";
-import { JUDGE_MODEL, SCREEN_MODEL, clipForAi } from "../api/lookout/ai.js";
+import { JUDGE_MODEL, SCREEN_MODEL, buildJudgeInput, buildScreenInput, clipForAi } from "../api/lookout/ai.js";
 import { LINES, decide, isSureEnoughToHide, needsJudge } from "../api/lookout/decide.js";
 import { CATCH_UP_MAX_POSTS, FAILED_RETRY_SECONDS, TICK_MAX_POSTS, lookAgain, runLookoutTick } from "../api/lookout/lookout.js";
 import { runLookoutJob } from "../api/lookout/own-run.js";
@@ -688,4 +688,11 @@ test("WemposClaude's older, weaker check rests while it's the automod", async ()
   f.env.AUTOMOD_ENABLED = "true";
   await reviewNew(f.env, null, write(SCAM));
   assert.equal(calls.length, 0);
+});
+
+test("each call names the model it goes to: Cloudflare refuses a mismatch", () => {
+  const posts = [{ key: "post:1", text: "hi" }];
+  assert.equal(JUDGE_MODEL, "@cf/cloudflare/clef-2");
+  assert.equal(`@cf/cloudflare/${buildJudgeInput(posts).model}`, JUDGE_MODEL);
+  assert.equal(`@cf/cloudflare/${buildScreenInput(posts).model}`, SCREEN_MODEL);
 });

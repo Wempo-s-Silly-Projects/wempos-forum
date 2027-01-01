@@ -29,7 +29,7 @@ import { withinQuota } from "./quota.js";
 const GATEWAY = "default";
 
 export const CLEF = "@cf/cloudflare/clef-flash";
-export const CLEF_JUDGE = "@cf/cloudflare/clef";
+export const CLEF_JUDGE = "@cf/cloudflare/clef-2";
 export const M2M100 = "@cf/meta/m2m100-1.2b";
 export const GEMMA = "@cf/google/gemma-4-26b-a4b-it";
 const GRANITE = "@cf/ibm-granite/granite-4.0-h-micro";
