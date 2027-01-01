@@ -109,6 +109,11 @@ test("seeing members online takes no page away, a site setting takes them all", 
   f.setting("member_counts.at", "5");
   f.setting("translate_usage.3", "5");
   assert.deepEqual(news(), []);
+  // Copying an old forum saves its permit with every step, for hours on end.
+  f.setting("import.crawl", "{}");
+  f.setting("import.crawl", '{"used":5}');
+  f.run("DELETE FROM site_settings WHERE key = 'import.crawl'");
+  assert.deepEqual(news(), []);
 });
 
 // Tables a guest's page reads that may change without a row in the log, and why.
