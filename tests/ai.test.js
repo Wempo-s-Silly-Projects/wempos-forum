@@ -88,6 +88,31 @@ test("a tag under a post gets one answer, which pings its author and nobody else
   assert.equal(options.gateway.collectLog, false);
 });
 
+test("a follow-up brings its own last answer along, but never somebody else's post", async () => {
+  const root = await f.newPost(f.bob, "bob wrote this without a tag");
+  const ask = async (parentId, body) => {
+    assert.equal((await f.ann(`posts/${parentId}/replies`, "POST", { body })).status, 201);
+    return { asked: f.run("SELECT MAX(id) AS id FROM posts WHERE author_id = ?", ANN)[0].id, input: f.answers().at(-1).input, model: f.answers().at(-1).model };
+  };
+  const first = await ask(root, "@WemposClaude is this right?");
+  assert.ok(!JSON.stringify(first.input).includes("bob wrote this"), "bob didn't tag it, so bob's words stay here");
+  assert.match(first.model, /gemma-4/);
+  assert.deepEqual(first.input.chat_template_kwargs, { enable_thinking: false });
+  const next = await ask(first.asked, "@WemposClaude why though?");
+  assert.match(next.input.messages[1].content, /<your_answer>\nhi there\n<\/your_answer>/, "its answer sits next to the follow-up");
+  const tagged = await f.newPost(f.ann, "@WemposClaude hello");
+  const under = await ask(f.repliesTo(tagged)[0].id, "@WemposClaude and now?");
+  assert.match(under.input.messages[1].content, /<your_answer>/, "its answer is the post above");
+});
+
+test("it stops for the day at 150 answers", async () => {
+  for (let index = 0; index < 150; index += 1) {
+    f.run("INSERT INTO wemposclaude_replies (source_kind, source_id, requester_id, day) VALUES ('post', ?, ?, ?)", 9000 + index, BOB, Math.floor(Date.now() / 86400000));
+  }
+  await f.newPost(f.ann, "@WemposClaude one more");
+  assert.equal(f.answers().length, 0);
+});
+
 test("it doesn't answer without a tag, itself, a hidden post, or when it's switched off", async () => {
   await f.newPost(f.ann, "WemposClaude without the sign");
   f.run("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, 1)", BOB, CLAUDE);

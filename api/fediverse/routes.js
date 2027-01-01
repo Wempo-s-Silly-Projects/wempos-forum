@@ -365,13 +365,17 @@ const removeFrom = (table) => async (request, env, ctx, id) => {
   return json({ ok: true });
 };
 
-async function readOwnChoice(request, env) {
-  const { user } = await requireSignedInRead(request, env);
-  // `allowed`: is it up to them at all? Not on a kid account or one held for its age.
+// `allowed`: is it up to them at all? (memberOldEnoughSql)
+async function readChoice(env, userId) {
   const row = await db(env).prepare(
     "SELECT EXISTS (SELECT 1 FROM fedi_member_prefs WHERE user_id = ?1 AND opt_out = 0) AS said_yes, " + memberOldEnoughSql("?1") + " AS allowed",
-  ).bind(user.id).first();
-  return json({ optOut: !row.said_yes, allowed: Boolean(row.allowed) });
+  ).bind(userId).first();
+  return { optOut: !row.said_yes, allowed: Boolean(row.allowed) };
+}
+
+async function readOwnChoice(request, env) {
+  const { user } = await requireSignedInRead(request, env);
+  return json(await readChoice(env, user.id));
 }
 
 async function saveOwnChoice(request, env) {
@@ -379,6 +383,7 @@ async function saveOwnChoice(request, env) {
   const { optOut } = await readJson(request);
   if (typeof optOut !== "boolean") throw new HttpError(400, "send optOut as true or false.");
   await assertNotKidAccount(env, user.id);
+  if (!optOut && !(await readChoice(env, user.id)).allowed) throw new HttpError(403, "your account can't send posts to other servers.");
   // Saying the same again keeps the time: posts count from the first yes.
   await db(env).prepare(
     "INSERT INTO fedi_member_prefs (user_id, opt_out, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET opt_out = excluded.opt_out, updated_at = excluded.updated_at " +

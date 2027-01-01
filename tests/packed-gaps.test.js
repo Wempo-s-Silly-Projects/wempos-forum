@@ -263,11 +263,11 @@ test("a post says which of its pictures didn't come and why", () => {
   const english = JSON.parse(readFileSync(new URL("../public/locales/en.json", import.meta.url), "utf8"));
   const drawn = (reasons) => onPaper({ metas: {}, translator: createTranslator("en", english, english, "forum") }, () =>
     String(el("div", {}, missingPictures({ missingPictures: reasons?.map((reason) => ({ reason })) }))));
-  const lines = [...drawn(["image_too_big", "waiting", "image_fetch_failed", "image_too_big", "unsupported", "opted_out"])
+  const lines = [...drawn(["image_too_big", "waiting", "removed", "image_fetch_failed", "unsupported"])
     .matchAll(/<p class="muted missing-picture">([^<]*)<\/p>/g)].map(([, line]) => line.replaceAll("&#39;", "'"));
   assert.deepEqual(lines, [
-    "a picture that was here didn't make it over: it's too big (\u00d72)", "a picture from the old forum is still on its way",
-    "a picture that was here didn't make it over: the old forum didn't hand it over", "a picture that was here didn't make it over: it couldn't come along (\u00d72)",
+    "a picture that was here didn't make it over: it couldn't come along (\u00d73)", "a picture from the old forum is still on its way",
+    "a picture that was here didn't make it over: it got taken down",
   ]);
   assert.equal(drawn(undefined), "<div></div>");
 });

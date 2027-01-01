@@ -41,7 +41,12 @@
 //   4. Stitching: runs of tokens of at most two letters ("b a d w o r d")
 //      are joined, and an entry masks the run's tail when it matches from
 //      some token to the end. Longer tokens never stitch, so "is land"
-//      can't become "island".
+//      can't become "island". Pattern entries get the same treatment: they
+//      mask any stretch of such a run they match from end to end, unless it's
+//      all everyday short words ("as so").
+//   5. Lookalike g: "q" and "@" beside each other or beside a "g" ("bi@@er")
+//      are read as "g" as well, and passes 2 to 4 run once more. Email
+//      addresses and the @ in front of a name are left alone.
 //
 // These passes also hit real words by accident ("shirt", "count", "horse"),
 // so the built-in list yields to FILTER_SAFE_WORDS. The owner's own entries
@@ -64,8 +69,17 @@ const compileCache = new Map();
 const TOKEN_MATCH_MAX_CHARS = 96;
 const STITCH_MAX_TOKEN = 2;
 const STITCH_MAX_STARTS = 64;
+// Pattern entries on stitched runs: the longest stretch tried, and the most
+// tries one text can cost.
+const STITCH_MAX_LETTERS = 24;
+const STITCH_MAX_TRIES = 20_000;
 const SCRAMBLE_MIN_TOKEN = 5;
 const SCRAMBLE_MIN_ENTRY = 4;
+
+// Everyday words of one or two letters. Two of these in a row are a sentence,
+// not a word spelled out.
+const SHORT_WORDS = new Set(("a i am an as at be by do go he hi if in is it me my no of oh ok on or so to up us we " +
+  "de la le el en es un tu te se si su ya yo da du et il je ne on ou ce ca ma sa ta au zu er im ab so wo ja").split(" "));
 
 // The cheapest bypass: invisible characters inside a word.
 const INVISIBLE_UNITS = new Set(["\u200B", "\u200C", "\u200D", "\u2060", "\uFEFF", "\u00AD"]);
@@ -256,25 +270,65 @@ function maskPatternsOnSkeleton(masked, skeleton, spans, patterns) {
   }
 }
 
-function maskStitchedRuns(masked, skeleton, spans, tokens, entries) {
-  for (let runStart = 0; runStart < tokens.length;) {
-    let runEnd = runStart;
-    while (runEnd < tokens.length && tokens[runEnd].end - tokens[runEnd].start <= STITCH_MAX_TOKEN) runEnd += 1;
-    if (runEnd - runStart >= 2) {
-      const run = tokens.slice(runStart, runEnd);
-      const stitched = run.map((token) => skeleton.slice(token.start, token.end)).join("");
-      // Only the last STITCH_MAX_STARTS tokens can start a match.
-      const firstMin = Math.max(0, run.length - STITCH_MAX_STARTS);
-      let offset = run.slice(0, firstMin).reduce((sum, token) => sum + token.end - token.start, 0);
-      for (let first = firstMin; first < run.length; first++) {
-        if (first > firstMin) offset += run[first - 1].end - run[first - 1].start;
-        if (isStretchedWord(stitched.slice(offset), entries)) {
-          maskSkeleton(masked, spans, run[first].start, run[run.length - 1].end - 1);
-          break;
-        }
+// The runs of two or more short tokens, each token with its letters.
+function shortRuns(skeleton, tokens) {
+  const runs = [];
+  let run = [];
+  for (const { start, end } of tokens) {
+    if (end - start <= STITCH_MAX_TOKEN) {
+      run.push({ start, end, letters: skeleton.slice(start, end) });
+      continue;
+    }
+    runs.push(run);
+    run = [];
+  }
+  return [...runs, run].filter(({ length }) => length >= 2);
+}
+
+const joined = (run) => run.map(({ letters }) => letters).join("");
+
+function maskStitchedRuns(masked, spans, runs, entries) {
+  for (const run of runs) {
+    const stitched = joined(run);
+    // Only the last STITCH_MAX_STARTS tokens can start a match.
+    const firstMin = Math.max(0, run.length - STITCH_MAX_STARTS);
+    let offset = joined(run.slice(0, firstMin)).length;
+    for (let first = firstMin; first < run.length; first++) {
+      if (first > firstMin) offset += run[first - 1].letters.length;
+      if (isStretchedWord(stitched.slice(offset), entries)) {
+        maskSkeleton(masked, spans, run[first].start, run[run.length - 1].end - 1);
+        break;
       }
     }
-    runStart = Math.max(runEnd, runStart + 1);
+  }
+}
+
+function matchesWhole(pattern, letters) {
+  pattern.lastIndex = 0;
+  const match = pattern.exec(letters);
+  return match?.index === 0 && match[0].length === letters.length;
+}
+
+function maskPatternsOnRuns(masked, spans, runs, patterns) {
+  // Nearly every text stops here: no pattern has its letters in any run.
+  const regexes = patternsFor(runs.map(joined).join(" "), patterns);
+  if (regexes.length === 0) return;
+  let tries = 0;
+  for (const run of runs) {
+    for (let first = 0; first < run.length; first++) {
+      let letters = run[first].letters;
+      let everyday = SHORT_WORDS.has(letters);
+      for (let last = first + 1; last < run.length && letters.length < STITCH_MAX_LETTERS; last++) {
+        letters += run[last].letters;
+        everyday &&= SHORT_WORDS.has(run[last].letters);
+        if (everyday) continue;
+        tries += regexes.length;
+        if (tries > STITCH_MAX_TRIES) return;
+        if (!regexes.some((pattern) => matchesWhole(pattern, letters))) continue;
+        maskSkeleton(masked, spans, run[first].start, run[last].end - 1);
+        break;
+      }
+    }
   }
 }
 
@@ -289,7 +343,25 @@ function applySkeletonPasses(masked, text, entries, patterns) {
     const token = skeleton.slice(start, end);
     if (isStretchedWord(token, entries) || scrambledMatch(token, entries)) maskSkeleton(masked, spans, start, end - 1);
   }
-  maskStitchedRuns(masked, skeleton, spans, tokens, entries);
+  const runs = shortRuns(skeleton, tokens);
+  maskStitchedRuns(masked, spans, runs, entries);
+  maskPatternsOnRuns(masked, spans, runs, patterns);
+}
+
+// "q" and "@" standing in for "g", in one token or spelled out. One alone
+// stays what it is: "faq", "niqab", "me@home".
+const FAKE_G = /(?<=[\p{L}\p{N}])[gq@]{2,}|(?<=[\p{L}\p{N}]\s)(?:[gq@]{2}|[gq@](?:\s[gq@])+)(?=\s|$)/giu;
+const ADDRESS = /(?<![^\s@])[^\s@]+@[^\s@]+\.[^\s@.]{2,}/g;
+
+/** The text with those read as "g", as long as it was, or the same text. */
+function withRealG(text) {
+  if (!/[q@]/i.test(text)) return text;
+  const looked = text.replace(ADDRESS, (address) => " ".repeat(address.length));
+  const letters = text.split("");
+  for (const { 0: found, index } of looked.matchAll(FAKE_G)) {
+    for (let i = 0; i < found.length; i++) if (/[q@]/i.test(found[i])) letters[index + i] = "g";
+  }
+  return letters.join("");
 }
 
 // The middle finger emoji (with any skin tone or presentation selector) is
@@ -339,6 +411,8 @@ function maskList(text, list) {
   maskExactWords(masked, text, folded, origin, list.words);
   maskPatternsOnText(masked, folded, origin, list.patterns);
   applySkeletonPasses(masked, text, list.entries, list.patterns);
+  const reread = withRealG(text);
+  if (reread !== text) applySkeletonPasses(masked, reread, list.entries, list.patterns);
   return masked.join("");
 }
 
@@ -406,12 +480,17 @@ export function normalizeUsernameForFilter(value) {
   return out;
 }
 
-function listContains(lowered, { words, entries, patterns }) {
+function holdsListed(lowered, { words, entries, patterns }) {
   if (words.some((piece) => lowered.includes(piece)) || hasStretchedWord(lowered, entries)) return true;
   return patternsFor(lowered, patterns).some((pattern) => {
     pattern.lastIndex = 0;
     return pattern.test(lowered);
   });
+}
+
+function listContains(lowered, list) {
+  const reread = withRealG(lowered);
+  return holdsListed(lowered, list) || (reread !== lowered && holdsListed(reread, list));
 }
 
 /** Loose substring check (usernames, titles): any word, skeleton or pattern anywhere. */

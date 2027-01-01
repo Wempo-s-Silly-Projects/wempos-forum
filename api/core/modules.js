@@ -110,6 +110,8 @@ export const MODULES = Object.freeze([
   // Lookout reads every new public post within minutes and only ever files
   // AutoMod reports. Its free rule checks work without Workers AI too.
   module("lookout", "ai", "modules.label.lookout", "modules.desc.lookout", MODULE_OFF),
+  // Lookout works as WemposClaude, and hides what it's very sure about until an admin decides.
+  module("wemposclaude-automod", "ai", "modules.label.wemposclaudeAutomod", "modules.desc.wemposclaudeAutomod", MODULE_OFF, { deps: Object.freeze(["lookout"]) }),
   // Posts in another language show in the reader's, with "show original".
   module("translate", "localization", "modules.label.translate", "modules.desc.translate", MODULE_ON, {
     client: true, setupDone: hasAi, paths: paths(/^\/api\/posts\/[0-9]+\/translation$/),
@@ -173,6 +175,7 @@ export const MODULES = Object.freeze([
   parity("featured-link", "posting", "featuredLink", { paths: paths(/^\/api\/posts\/\d+\/featured-link$/) }),
   parity("suggested-topics", "posting", "suggestedTopics", { paths: paths(/^\/api\/posts\/\d+\/suggested$/) }),
   parity("fast-edit", "posting", "fastEdit"),
+  parity("app-sign-in", "users", "appSignIn", { paths: paths("/api/app-signin", "/api/app-signin/", "/api/me/apps", "/api/me/apps/") }),
   parity("pin-options", "basic", "pinOptions", {
     paths: paths(/^\/api\/admin\/threads\/\d+\/pin-options$/, /^\/api\/threads\/\d+\/pin-clear$/),
   }),
@@ -200,6 +203,10 @@ export const MODULES = Object.freeze([
 
 const BY_ID = new Map(MODULES.map((entry) => [entry.id, entry]));
 
+// A new forum starts without these, so there's less to take in on day one. The
+// owner switches them on from the desk. A forum that already has members keeps
+// what it has (POST /api/setup).
+export const OFF_AT_FIRST = Object.freeze(["fun", "wall"]);
 export const moduleById = (id) => BY_ID.get(id) ?? null;
 export const moduleEnvName = (id) => MODULE_ENV_PREFIX + id.toUpperCase().replace(/-/g, "_");
 

@@ -32,22 +32,41 @@
 
 pub mod altcha;
 pub mod app;
+pub mod bell;
 pub mod card;
+pub mod code;
+pub mod compose;
 pub mod drawing;
+pub mod embed;
 pub mod error;
+pub mod export;
 pub mod feed;
+pub mod format;
 pub mod keys;
+pub mod listen;
+pub mod lists;
 pub mod live;
+pub mod markup;
+pub mod math;
+pub mod member;
 pub mod models;
+pub mod more;
+pub mod paste;
+pub mod picture;
+pub mod prism;
+pub mod profile;
+pub mod quote;
 pub mod search;
 pub mod server;
 pub mod session;
+pub mod settings;
 pub mod site;
 pub mod text;
 pub mod thread;
+pub mod tools;
 pub mod words;
 
-pub use app::{Answer, App, Ask, Frame, Kept, Room, Spot, Step, Window};
+pub use app::{chime, About, Answer, App, Ask, Frame, Kept, Room, Spot, Step, Window};
 pub use error::ForumError;
 pub use jiff::Timestamp;
 

@@ -187,7 +187,7 @@ const searchDb = new NestedD1();
 await searchDb.exec(readFileSync(new URL("../../migrations-search/0001_search_index.sql", import.meta.url), "utf8"));
 
 // Counting and remembering, which any request may do whoever asks.
-const NOISE = new Set(["known_ips", "crawler_budget", "page_view_counts", "referrer_counts", "guest_cache_gen", "web_vitals_daily", "client_errors"]);
+const NOISE = new Set(["known_ips", "crawler_budget", "page_view_counts", "referrer_counts", "guest_cache_gen", "web_vitals_daily", "client_errors", "signup_refusals"]);
 // The first use of a 2FA secret stored the old way seals it in its row.
 const isSealing = ({ table, before, after }) => table === "users" && Boolean(before?.includes(TOTP_SECRET)) && after?.filter((value) => value !== undefined).length === 1;
 

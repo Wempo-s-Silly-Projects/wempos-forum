@@ -57,6 +57,7 @@ const PATTERNS = Object.freeze([
   [/^dsa:hidden:(\d+):(.*)$/s, ([, post, law]) => (law.trim() ? t("dsaReports.authorHidden", { post, law: law.trim() }) : t("dsaReports.authorHiddenNoLaw", { post }))],
   [/^welcome:(.*)$/s, ([, note], onPost) => (onPost ? null : note.trim() || t("welcome.message"))],
   [/^flags:hidden$/, (_, onPost) => (onPost ? null : t("flagHide.notification"))],
+  [/^wemposclaude:hidden$/, (_, onPost) => (onPost ? null : t("wemposclaudeHide.notification"))],
   [/^move:board:(.+)$/, ([, board], onPost) => (onPost && Object.hasOwn(BOARDS, board) ? t("moveBoard.notification", { board: boardLabel(board) }) : null)],
   [/^boardwatch:([a-z-]{1,40})$/, ([, board], onPost) => (onPost ? t("boardWatch.notification", { board: boardLabel(board) }) : null)],
   [/^New thread from (.*)$/s, ([, username]) => t("bell.followThread", { username })],

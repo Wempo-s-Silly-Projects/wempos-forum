@@ -41,6 +41,40 @@ test("scramble and stitching catch spaced and one-letter-off spellings", () => {
   assert.equal(applyWordFilter("is land", "island"), "is land");
 });
 
+test("pattern entries see words spelled out in pieces", () => {
+  const pattern = "/(?<![\\p{L}\\p{N}])[\\p{L}\\p{N}]*badger[\\p{L}\\p{N}]*(?![\\p{L}\\p{N}])/u";
+  assert.equal(applyWordFilter("you b a d g e r", pattern), "you ###########");
+  assert.equal(applyWordFilter("you ba dg er s ok bye", pattern), "you ######## s ok bye");
+  assert.equal(applyWordFilter("b a d g e is fine", pattern), "b a d g e is fine");
+  assert.equal(applyWordFilter("b a d g e r u n", "/badger/,/gerun/"), "###############");
+  assert.equal(applyWordFilter("it is so, as so it is", "/asso/,/isso/"), "it is so, as so it is");
+});
+
+test("q and @ standing in for g are read as g", () => {
+  const list = "/bigger/,stagger";
+  for (const text of ["bi@@er", "biqqer", "bigqer", "BiQ@er", "b i q q e r", "bi @@ er", "sta@@er", "st4qqer"]) {
+    assert.equal(applyWordFilter(text, list), "#".repeat(text.length), text);
+  }
+  for (const text of ["bi@gger.com", "hi @gger", "big @er", "biqer", "faq"]) {
+    assert.equal(applyWordFilter(text, "/bigger/,stagger,fag"), text);
+  }
+  assert.equal(containsFilteredWord("xbiqqerx", list), true);
+});
+
+test("long texts stay cheap", () => {
+  const size = 40_000;
+  const long = (piece) => piece.repeat(Math.ceil(size / piece.length)).slice(0, size);
+  applyWordFilter("warm up q@g b a d", BUILTIN_FILTER_WORDS);
+  for (const piece of ["b a d g e ", "a@@ q q ", "a1", "a@", "a.", "a@b.", "q", "@", "g q ", "n i "]) {
+    for (const text of ["q " + long(piece), "q a@" + long(piece)]) {
+      const started = performance.now();
+      applyWordFilter(text, BUILTIN_FILTER_WORDS);
+      const took = performance.now() - started;
+      assert.ok(took < 400, `${piece}: ${Math.round(took)} ms`);
+    }
+  }
+});
+
 test("regex and glob entries mask; slow patterns are dropped", () => {
   assert.equal(applyWordFilter("badwords coolscrub", "/badwords?/,*scrub*"), "######## #########");
   assert.equal(isPatternTooSlow("(a+)+"), true);

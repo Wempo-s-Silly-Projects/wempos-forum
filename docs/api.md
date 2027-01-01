@@ -132,6 +132,13 @@ a row; "send a test" switches it back on. Redirects aren't followed. A changed
 or reset password, and signing out everywhere else, delete your webhooks and
 your keys.
 
+## Signing in through the browser
+
+The forum's own apps can send people to the website to sign in, and get a
+session of their own back. That's only for those apps; a script of yours uses an
+API key. How it works is in
+[native-clients.md](native-clients.md#signing-in-through-the-browser).
+
 ## Signing in without a browser
 
 Apps that sign people in themselves use the same addresses as the website.

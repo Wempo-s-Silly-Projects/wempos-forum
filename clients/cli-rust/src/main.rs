@@ -21,6 +21,7 @@
 //! Wempo's Forum in a terminal: the experimental Rust version of clients/cli.
 //! Both read the same commands.txt. Only in Node: browse, completion and update.
 
+mod app_signin;
 mod commands;
 mod extras;
 mod forum;
@@ -828,7 +829,10 @@ impl Cli {
             "offline" => self.offline(what, typed("number").as_deref()),
             "forums" => self.forums(what, &typed("address").unwrap_or_default()),
             "signin" if raw.contains_key("key") => self.use_key(command),
-            "signin" => self.sign_in(typed("username")),
+            "signin" => self.sign_in(
+                typed("username").filter(|name| !name.is_empty()),
+                raw.contains_key("desk"),
+            ),
             "signout" => {
                 // A key has no session to end. It's deleted on the website.
                 let has_key = self.forum.has_key();
@@ -928,11 +932,28 @@ impl Cli {
         }
     }
 
-    fn sign_in(&self, typed_name: Option<String>) -> Fine<()> {
-        if let Some(name) = self.forum.session()?["user"]["username"].as_str() {
+    fn sign_in(&self, typed_name: Option<String>, wants_desk: bool) -> Fine<()> {
+        // A name means: with my password, here.
+        let is_on_website = typed_name.is_none() && self.forum.has_app_sign_in()?;
+        if wants_desk && !is_on_website {
+            return oops(if typed_name.is_some() {
+                "--desk goes through the website, so leave your name out: signin --desk"
+            } else {
+                "this forum doesn't have signing in through the website, so --desk does nothing here. try: signin"
+            });
+        }
+        let session = match self.forum.session() {
+            // The browser captcha also stops a session that ended.
+            Err(error) if is_on_website && error.status == 401 => Value::Null,
+            session => session?,
+        };
+        if let Some(name) = session["user"]["username"].as_str() {
             return oops(format!(
                 "you're already signed in as {name}. sign out first: signout"
             ));
+        }
+        if is_on_website {
+            return self.sign_in_on_website(wants_desk);
         }
         let username = match typed_name {
             Some(name) => name,
@@ -956,6 +977,45 @@ impl Cli {
             None => return oops("that didn't sign you in. try again."),
         }
         Ok(())
+    }
+
+    fn sign_in_on_website(&self, desk: bool) -> Fine<()> {
+        let mine = app_signin::Try::new()?;
+        let site = &self.forum.site;
+        let hello = |user: Value| {
+            let kept = read_kept(forum::SESSIONS)?;
+            let me = kept.get(site).and_then(|mine| mine["me"].as_str());
+            if me != Some(user["id"].to_string().as_str()) {
+                return oops("somebody else signed in on this computer at the same time, so it stays with them. to switch: signout, then signin");
+            }
+            let name = user["username"].as_str().unwrap_or_default();
+            say(&format!("hi {} :3", clean_text(name)));
+            Ok(())
+        };
+        if app_signin::has_browser_here() {
+            let code = app_signin::code_from_browser(&mine.state, |port| {
+                say("sign in on this page in your browser, and i'll wait here:");
+                open_link(&mine.page(site, Some(port), desk));
+            })?;
+            return hello(self.forum.redeem(&mine.verifier, &code)?);
+        }
+        if desk {
+            return oops("the desk needs a browser on this same computer, and there's none here. without --desk you can sign in.");
+        }
+        say(&format!(
+            "open this on any device with a browser, and sign in there:\n{}",
+            mine.page(site, None, false)
+        ));
+        loop {
+            let code = ask_line("the code it shows you:")?;
+            match self.forum.redeem(&mine.verifier, code.trim()) {
+                // The forum counts the tries and ends it itself.
+                Err(error) if error.code == "app_code_wrong" => {
+                    eprintln!("{}", clean_text(&error.message));
+                }
+                user => return hello(user?),
+            }
+        }
     }
 
     /// Asked for like a password: it opens the same door.

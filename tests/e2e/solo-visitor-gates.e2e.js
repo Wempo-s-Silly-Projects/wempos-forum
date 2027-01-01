@@ -46,6 +46,9 @@ test("the sign-in page of a closed forum asks for nothing a visitor can't have",
       await visitor.goto("/signin");
       await visitor.page.locator("#signin-username").waitFor();
       await visitor.expectClean("the sign-in page of a closed forum");
+      await visitor.page.locator('main a[href="/register"]').click();
+      await visitor.page.locator("#signup-username").waitFor();
+      await visitor.expectClean("the sign-up page of a closed forum");
     });
   });
 });
@@ -74,7 +77,7 @@ test("with sign-in required a visitor sees the door and nothing behind it", asyn
       await page.goto(`${BASE_URL}/terms`, { waitUntil: "domcontentloaded" });
       await page.locator("main h2", { hasText: "terms of service" }).waitFor();
       await onlyQuietRefusals(visitor, "the terms stay readable");
-      await page.goto(`${BASE_URL}/signin`, { waitUntil: "domcontentloaded" });
+      await page.goto(`${BASE_URL}/register`, { waitUntil: "domcontentloaded" });
       const username = unique("inside");
       await fillSignUp(visitor, { username });
       assert.equal((await submitSignUp(visitor)).status, 201, "joining a closed forum");
@@ -110,13 +113,13 @@ test("invite-only: joining takes a working code, and each use counts", async () 
           await page.fill("#signup-invite", inviteCode);
           return await submitSignUp(visitor);
         };
-        await visitor.goto("/signin");
+        await visitor.goto("/register");
         visitor.allow({ method: "POST", path: /^\/api\/auth\/register$/, status: 403 });
         await expectRefusal(visitor, await join(username, "not-a-real-code-at-all"), 403, NEEDS_CODE, "a made-up code");
         // A taken name mustn't eat the code's only use.
         visitor.allow({ method: "POST", path: /^\/api\/auth\/register$/, status: 409 });
         await expectRefusal(visitor, await join("member_a", code), 409, /already taken/, "a taken name with a good code");
-        await visitor.goto(`/signin?invite=${code}`);
+        await visitor.goto(`/register?invite=${code}`);
         assert.equal(await page.inputValue("#signup-invite"), code, "the link fills the code in");
         assert.equal((await join(username, code)).status, 201, "joining with the code");
         await expectSignedInAs(visitor, username);
@@ -124,7 +127,7 @@ test("invite-only: joining takes a working code, and each use counts", async () 
       });
       const second = await Person.open("visitor-second-use");
       await second.run("invite-code-used-up", async () => {
-        await second.goto(`/signin?invite=${code}`);
+        await second.goto(`/register?invite=${code}`);
         await fillSignUp(second, { username: unique("late") });
         second.allow({ method: "POST", path: /^\/api\/auth\/register$/, status: 403 });
         await expectRefusal(second, await submitSignUp(second), 403, /working invite code/, "a used-up code");
@@ -134,7 +137,7 @@ test("invite-only: joining takes a working code, and each use counts", async () 
   });
   const later = await Person.open("visitor-no-code");
   await later.run("no-code-needed", async () => {
-    await later.goto("/signin");
+    await later.goto("/register");
     await later.page.locator("#signup-username").waitFor();
     assert.equal(await later.page.locator("#signup-invite").count(), 0, "no code asked for any more");
     await later.expectClean("the sign-up form afterwards");

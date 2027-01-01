@@ -46,9 +46,9 @@ const readTexts = (code) => ({ ...JSON.parse(readFileSync(join(LOCALE_FILES, `${
 
 /** Every text the screens and the core name, found as "group.name" in their code. */
 function usedKeys(english) {
-  const files = [[join(HERE, "../screens"), /^[a-z]+\.js$/], [join(HERE, "src"), /\.rs$/]]
-    .flatMap(([folder, kind]) => readdirSync(folder).filter((name) => kind.test(name)).map((name) => join(folder, name)));
-  const named = files.flatMap((file) => [...readFileSync(file, "utf8").matchAll(/"([a-z]\w*\.\w+)"/gi)].map(([, key]) => key));
+  const files = [[join(HERE, "../screens"), /^[a-z]+\.js$/], [join(HERE, "src"), /\.rs$/], [join(HERE, "../admin/src"), /\.rs$/]]
+    .flatMap(([folder, kind]) => readdirSync(folder, { recursive: true }).filter((name) => kind.test(name)).map((name) => join(folder, name)));
+  const named = files.flatMap((file) => [...readFileSync(file, "utf8").matchAll(/"([a-z]\w*(?:\.\w+)+)"/gi)].map(([, key]) => key));
   return [...new Set(named)].sort().flatMap((key) => [key, ...FORMS.map((form) => `${key}.${form}`)])
     .filter((key) => key in english || FORMS.some((form) => key.endsWith(`.${form}`) && key.replace(/\w+$/, "other") in english));
 }
@@ -89,6 +89,20 @@ function months(locale, options, time) {
   });
 }
 
+/** What's left of a ban ("3d 2h 14m"): how each plural form of a unit looks, and how two or three units go together. */
+function durations(known, number) {
+  const rules = new Intl.PluralRules(known);
+  const looks = (unit) => {
+    const words = new Intl.NumberFormat(known, { style: "unit", unit, unitDisplay: "narrow", useGrouping: false });
+    return FORMS.map((form) => {
+      const example = count(200).find((value) => rules.select(value) === form);
+      return example === undefined ? "" : words.format(example).replace(number(example), "{n}");
+    });
+  };
+  const lists = new Intl.ListFormat(known, { type: "unit", style: "narrow" });
+  return { units: ["day", "hour", "minute"].map(looks), pair: lists.format(["{0}", "{1}"]), three: lists.format(["{0}", "{1}", "{2}"]) };
+}
+
 function times(code) {
   // A language Node knows nothing about gets English times, as on a computer that doesn't know it.
   const known = Intl.DateTimeFormat.supportedLocalesOf(code).length ? code : "en";
@@ -103,9 +117,11 @@ function times(code) {
     calendar, digits: count(10).map(number).join(""), now: ago.format(0, "second"), forms,
     ago: { minute: table(59, "minute", ago, -1), hour: table(23, "hour", ago, -1), day: table(6, "day", ago, -1) },
     until: { minute: table(60, "minute", until, 1), hour: table(24, "hour", until, 1), day: table(31, "day", until, 1) },
+    left: durations(known, number),
     pauses: Object.fromEntries(PAUSES.map((seconds) => [seconds, slowTime(seconds, known)])),
     date: months(known, { calendar, look: { dateStyle: "medium" } }),
     full: months(known, { calendar, look: { dateStyle: "long", timeStyle: "short" } }, time),
+    months: count(12).map((month) => new Date(Date.UTC(YEAR, month, 15)).toLocaleDateString(known, { calendar: "gregory", month: "long", timeZone: "UTC" })),
     hours: count(24).map((hour) => replaceOnce(time.format(Date.UTC(YEAR, 0, 1, hour, 47)), number(47), "{m}", `${known} hour ${hour}`)),
   };
 }

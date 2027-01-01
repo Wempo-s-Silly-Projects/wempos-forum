@@ -24,6 +24,7 @@ import assert from "node:assert/strict";
 import { MODULES, MODULE_OFF } from "../../api/core/modules.js";
 import { totpAt } from "../../api/core/totp.js";
 import { PASSWORD, Person, SETUP_SECRET } from "./browser.js";
+import { everythingOn } from "./rows.js";
 
 export const OWNER = "wempo_owner";
 
@@ -34,6 +35,7 @@ async function fillFacts(person, prefix) {
 }
 
 export async function setupOwner(person) {
+  await everythingOn();
   await person.goto("/setup");
   const page = person.page;
   await page.fill("#setup-username", OWNER);
@@ -51,7 +53,7 @@ export async function setupOwner(person) {
 }
 
 export async function signUp(person, username) {
-  await person.goto("/signin");
+  await person.goto("/register");
   const page = person.page;
   await page.fill("#signup-username", username);
   await page.fill("#signup-password", PASSWORD);
@@ -136,7 +138,7 @@ export async function buildWorld() {
 // Features that ship switched off. The ones left out change what everybody
 // may do (approval queues, limits for new members) or call Workers AI, which
 // the check has no line to; solo specs turn those on for themselves.
-const KEEP_OFF = new Set(["wemposclaude", "wempogpt", "clef-sorter", "must-approve-users", "approve-post-count", "newuser-limits"]);
+const KEEP_OFF = new Set(["wemposclaude", "wemposclaude-automod", "wempogpt", "clef-sorter", "must-approve-users", "approve-post-count", "newuser-limits"]);
 
 // The owner's switches for every optional feature, between the two phases.
 export async function switchExtras(enabled) {

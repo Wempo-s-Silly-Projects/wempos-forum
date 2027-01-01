@@ -173,7 +173,7 @@ test("Discord: a bot that can only read, the servers it's in, and everything the
     assert.equal(await page.getByLabel(say("import.upload.oldSite")).count(), 1);
     await sources.nth(3).click();
     assert.equal(await page.getByLabel(say("import.upload.oldSite")).count(), 0, "a Discourse backup carries its pictures");
-    await sources.last().click();
+    await sources.filter({ hasText: "NodeBB" }).click();
     assert.deepEqual(await pressed(), ["NodeBB"]);
     const withoutBackup = page.locator(".import-upload").last();
     assert.equal(await page.locator(".import-upload").count(), 2, "with a backup or without");

@@ -17,6 +17,9 @@ wempos-forum-core = { path = "../core" }
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "multipart", "rustls-tls"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 rpassword = "7"
+sha2 = "0.10"
+base64 = "0.22"
+getrandom = "0.3"
 uuid = { version = "1", features = ["v4"] }
 icu_experimental = "0.7"
 icu_plurals = "2.4"

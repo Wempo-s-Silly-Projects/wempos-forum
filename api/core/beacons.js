@@ -27,7 +27,7 @@ import { HttpError, rateLimit, readLimitedBody } from "./http.js";
 // The page names a report may carry (public/js/shared/routes.js makes them).
 const PAGE_NAMES = new Set([
   "setup", "home", "admin", "notifications", "bookmarks", "category", "mine", "leaderboard", "rules", "join", "tags", "tag",
-  "signin", "post", "profile", "search", "settings", "full-search", "about", "mcp-setup", "users", "filter", "top",
+  "signin", "register", "post", "profile", "search", "settings", "full-search", "about", "mcp-setup", "users", "filter", "top",
   "published-page", "terms", "privacy", "copyright", "take-it-down",
 ]);
 export const isPageName = (value) => PAGE_NAMES.has(value);

@@ -25,7 +25,7 @@ import { viewerBlockFilterSql } from "./core/blocks.js";
 import { db, rows } from "./core/db.js";
 import { blockBinds, hiddenAuthors, openReplySql, replyCounts } from "./core/post-cards.js";
 import { canViewPost } from "./core/visibility.js";
-import { packedRepliesBelow, packedReplyCount, packedRoots } from "./packed/lists.js";
+import { newestPackedEntries, packedRepliesBelow, packedReplyCount, packedRoots } from "./packed/lists.js";
 import { packedPost } from "./packed/read.js";
 import { hasPackedForums, isPackedPostId } from "./packed/store.js";
 import { byActivity, listedPosts } from "./posts-feed.js";
@@ -61,6 +61,18 @@ export async function latestRoots(env, board, limit) {
       "ORDER BY p.last_activity_at DESC, p.id DESC LIMIT ?",
   ).bind(...wanted.binds, ...(board ? [board] : []), limit));
   return withPacked(env, null, found, { scope: board ? `board:${board}` : "all", limit, order: byActivity });
+}
+
+/** The ids of a guest's list, latest activity first. */
+export async function listedRootIds(env, limit) {
+  const wanted = listedPosts(null);
+  const [awake, packed] = await Promise.all([
+    rows(db(env).prepare(`SELECT p.id AS id, p.last_activity_at AS at FROM posts p INDEXED BY idx_posts_root_activity WHERE ${wanted.sql} ORDER BY p.last_activity_at DESC, p.id DESC LIMIT ?`).bind(...wanted.binds, limit)),
+    // One that woke up, or doesn't show, may still be in this list. The page itself knows.
+    newestPackedEntries(env, limit),
+  ]);
+  const found = [...awake.map(({ id, at }) => ({ id: Number(id), at: Number(at) })), ...packed].sort((a, b) => b.at - a.at || b.id - a.id);
+  return [...new Set(found.map(({ id }) => id))].slice(0, limit);
 }
 
 /**

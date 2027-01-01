@@ -36,10 +36,10 @@ import app.cash.paparazzi.Paparazzi
 import java.io.File
 import org.junit.Rule
 import org.junit.Test
-import webtonative.Screen
-import webtonative.Value
-import webtonative.screens.posts.STYLES
-import webtonative.screens.posts.posts
+import wempiler.Screen
+import wempiler.Value
+import wempiler.screens.posts.STYLES
+import wempiler.screens.posts.posts
 
 /** Draws the post list the way an Android phone does. */
 class PostsPicture {
@@ -68,7 +68,7 @@ class PostsPicture {
     val words = example.field("words").field(state.getValue("language").asText().orEmpty()) as Value.Object
     val own = state.getValue("words") as Value.Object
     val screen = posts(Value.Object(state + ("words" to Value.Object(words.fields + own.fields)) + ("dark" to Value.Bool(dark))))
-    Screen(STYLES, dark, mapOf("Wempos Forum Icons" to icons), { if (it == "art:crown") crown else picture }, still, { _, _ -> }).Draw(screen, TextStyle(fontFamily = text))
+    Screen(STYLES, dark, mapOf("Wempos Forum Icons" to icons), { if (it == "art:crown") crown else picture }, still = still, onAct = { _, _ -> }).Draw(screen, TextStyle(fontFamily = text))
   }
 
   @Test fun light() = phone.snapshot { Posts("phone", dark = false) }
@@ -84,8 +84,26 @@ class PostsPicture {
   @Test fun forums() = phone.snapshot { Posts("forums", dark = false) }
   @Test fun older() = phone.snapshot { Posts("oldPhone", dark = true) }
 
+  @Test fun door() = phone.snapshot { Posts("door", dark = false) }
+  @Test fun member() = phone.snapshot { Posts("member", dark = false) }
+  @Test fun answering() = phone.snapshot { Posts("answering", dark = true) }
+
+  @Test fun ownProfile() = phone.snapshot { Posts("ownProfile", dark = true) }
+  @Test fun memberCard() = phone.snapshot { Posts("memberCard", dark = false) }
+  @Test fun leaders() = phone.snapshot { Posts("leaders", dark = false) }
+  @Test fun recent() = phone.snapshot { Posts("recent", dark = true) }
+  @Test fun folder() = phone.snapshot { Posts("folder", dark = false) }
   @Test fun gone() = phone.snapshot { Posts("gone", dark = false) }
   @Test fun failed() = phone.snapshot { Posts("failed", dark = false) }
+
+  @Test fun toy() = phone.snapshot { Posts("toy", dark = false) }
+  @Test fun changing() = phone.snapshot { Posts("changing", dark = true) }
+
+  /** What waits is at the end of a post. */
+  @Test fun waiting() {
+    phone.unsafeUpdateConfig(DeviceConfig.PIXEL_6.copy(screenHeight = 15000, softButtons = false))
+    phone.snapshot { Posts("waiting", dark = false) }
+  }
 
   /** The whole list on one very long phone. */
   @Test fun everything() {
@@ -97,5 +115,11 @@ class PostsPicture {
   @Test fun thread() {
     phone.unsafeUpdateConfig(DeviceConfig.PIXEL_6.copy(screenHeight = 9000, softButtons = false))
     phone.snapshot { Posts("thread", dark = false) }
+  }
+
+  /** Everything about a member. */
+  @Test fun profile() {
+    phone.unsafeUpdateConfig(DeviceConfig.PIXEL_6.copy(screenHeight = 11000, softButtons = false))
+    phone.snapshot { Posts("profile", dark = false) }
   }
 }

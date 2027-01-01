@@ -38,7 +38,7 @@ const TYPES = Object.freeze({
 });
 
 // What wrangler.toml keeps away from the Worker (run_worker_first).
-const DIRECT = /^\/(?:(?:js|locales|icons|img|fonts|translate|polytoria)\/|(?:styles|fun|responsive)\.css$|og-image\.|favicon\.ico$)/;
+const DIRECT = /^\/(?:(?:js|locales|icons|img|fonts|translate|polytoria)\/|(?:styles|fun|responsive)\.css$|og-image\.|favicon\.ico$|manifest\.webmanifest$|sw\.js$)/;
 
 /** Is this one of the paths that are served without asking the forum? */
 export const servedDirectly = (pathname) => DIRECT.test(pathname);

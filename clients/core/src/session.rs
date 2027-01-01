@@ -24,29 +24,67 @@
 //! the session response and every non-GET request echoes it back as a header,
 //! the same contract the web client follows.
 
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use reqwest::cookie::{CookieStore, Jar};
 use reqwest::header::{HeaderValue, ACCEPT};
+use reqwest::multipart::Form;
 use reqwest::{Client, StatusCode, Url};
 use serde_json::{json, Value};
+use tokio::sync::watch;
 
 use crate::altcha::Challenge;
 use crate::app::{Answer, Ask};
 use crate::error::ForumError;
+use crate::export::{self, Export, Writer};
 use crate::feed::{FeedPage, FeedRequest};
+use crate::live::{Line, Tune};
+use crate::member::{Change, Secret, BOARD_WATCH, FOLDERS};
 use crate::models::{Notification, Session};
+use crate::picture::Picture;
+use crate::quote::{self, Quote};
 use crate::server::{wants_human, Server};
+use crate::settings::{Setting, FACE, PRESENCE};
 use crate::site::Site;
 use crate::CLIENT_HEADER;
 
+mod account;
+mod browser;
+
+pub use account::SignIn;
+pub use browser::{Asker, BrowserTry, Returned};
+
 const TIMEOUT: Duration = Duration::from_secs(15);
 const PAGE_MAX: usize = 4 << 20;
+/// Three pictures over a slow line take a while.
+const UPLOAD_TIMEOUT: Duration = Duration::from_secs(180);
+/// Whoever stops typing for this long wants to see names.
+const PAUSE: Duration = Duration::from_millis(200);
+const SETTLED: Duration = Duration::from_millis(1500);
 /// Uploads stop at 10 MiB.
 const PICTURE_MAX: usize = 16 << 20;
+/// The member's own files go into a file on the device, so they may be bigger.
+const EXPORT_MAX: usize = 128 << 20;
+
+/// What goes along with a request.
+pub(crate) enum Load {
+    Nothing,
+    Json(Value),
+    /// Only this, without saying that it's JSON.
+    Text(String),
+    Form(Form),
+}
 
 pub struct ForumClient {
     origin: Url,
     http: Client,
+    jar: Arc<Jar>,
+    /// The token of the session in the jar, once somebody asked for it.
+    token: Mutex<Option<String>>,
+    /// The live connection. Only one call at a time listens to it.
+    line: tokio::sync::Mutex<Line>,
+    tune: watch::Sender<Tune>,
 }
 
 impl ForumClient {
@@ -55,6 +93,7 @@ impl ForumClient {
         let origin: Url = origin.parse().map_err(|error| {
             ForumError::Network(format!("{origin} isn't a forum origin: {error}"))
         })?;
+        let jar = Arc::new(Jar::default());
         let http = Client::builder()
             .user_agent(concat!(
                 env!("CARGO_PKG_NAME"),
@@ -64,13 +103,20 @@ impl ForumClient {
                 env!("CARGO_CRATE_NAME"),
                 ")"
             ))
-            .cookie_store(true)
+            .cookie_provider(jar.clone())
             // A forum may only answer for itself: following it elsewhere could
             // take a password along.
             .redirect(reqwest::redirect::Policy::none())
             .build()
             .map_err(|error| ForumError::Network(error.to_string()))?;
-        Ok(Self { origin, http })
+        Ok(Self {
+            origin,
+            http,
+            jar,
+            token: Mutex::new(None),
+            line: tokio::sync::Mutex::default(),
+            tune: watch::channel(Tune::default()).0,
+        })
     }
 
     pub fn origin(&self) -> &Url {
@@ -94,7 +140,8 @@ impl ForumClient {
         body: Option<Value>,
         altcha: Option<&str>,
     ) -> Result<(StatusCode, Value), ForumError> {
-        self.send_to(method, self.url(path)?, csrf, body, altcha)
+        let load = body.map_or(Load::Nothing, Load::Json);
+        self.send_to(method, self.url(path)?, csrf, load, altcha, None)
             .await
     }
 
@@ -103,8 +150,9 @@ impl ForumClient {
         method: reqwest::Method,
         url: Url,
         csrf: Option<&str>,
-        body: Option<Value>,
+        load: Load,
         altcha: Option<&str>,
+        key: Option<&str>,
     ) -> Result<(StatusCode, Value), ForumError> {
         let path = url.path().to_owned();
         let mut request = self
@@ -133,15 +181,18 @@ impl ForumClient {
                 })?,
             );
         }
-        if let Some(payload) = body {
-            request = request.json(&payload);
+        if let Some(key) = key {
+            request = request.header("Idempotency-Key", key);
         }
+        request = match load {
+            Load::Nothing => request,
+            Load::Json(payload) => request.json(&payload),
+            Load::Text(text) => request.body(text),
+            Load::Form(form) => request.multipart(form).timeout(UPLOAD_TIMEOUT),
+        };
         let response = request.send().await.map_err(ForumError::from)?;
         let status = response.status();
-        let text = response
-            .text()
-            .await
-            .map_err(|error| ForumError::Network(error.to_string()))?;
+        let text = response.text().await.map_err(ForumError::from)?;
         let parsed: Value = if text.is_empty() {
             Value::Null
         } else {
@@ -227,7 +278,7 @@ impl ForumClient {
     pub async fn ask(&self, ask: &Ask) -> Result<Answer, ForumError> {
         Ok(match ask {
             Ask::Site => Answer::Site(Site::read(&String::from_utf8_lossy(
-                &self.fetch(self.url("/")?, PAGE_MAX).await?,
+                &self.fetch(self.url("/")?, PAGE_MAX, TIMEOUT).await?,
             ))),
             Ask::Posts(request) => Answer::Posts(self.feed(request).await?),
             Ask::Online => {
@@ -257,8 +308,120 @@ impl ForumClient {
                     .await?;
                 Answer::Tags(body["tags"].take())
             }
+            Ask::Extra(asked) => Answer::Extra(self.get(self.url(&asked.address())?).await?),
+            Ask::TagChoices(_) => {
+                let mut answer: Value = self.get(self.url("/api/tags")?).await?;
+                Answer::Tags(answer["tags"].take())
+            }
             Ask::Search(asked) => Answer::Search(self.get(self.url(asked.address())?).await?),
+            Ask::List(asked) => Answer::List(self.get(self.url(asked.address())?).await?),
+            Ask::Watching => Answer::Board(self.get(self.url(BOARD_WATCH)?).await?),
+            Ask::Showcase => Answer::Board(self.get(self.url("/api/traditions/showcase")?).await?),
+            Ask::Folders => {
+                let mut body = self.get(self.url(FOLDERS)?).await?;
+                Answer::Folders(list(body["folders"].take()))
+            }
             Ask::Check(address) => Answer::Server(Server::check(address).await?),
+            Ask::Who => {
+                let user = self.who().await?;
+                Answer::Member(user.is_object().then_some(user))
+            }
+            Ask::Door => Answer::Door(self.has_browser_sign_in().await?),
+            Ask::Redeem { tried, code } => Answer::Member(Some(self.redeem(tried, &code.0).await?)),
+            Ask::SignIn { username, password } => {
+                match self.sign_in_as(username, &password.0).await? {
+                    SignIn::Done(user) => Answer::Member(Some(user)),
+                    SignIn::Code(challenge) => Answer::Code(Secret(challenge)),
+                }
+            }
+            Ask::Code { challenge, code } => {
+                Answer::Member(Some(self.send_code(&challenge.0, &code.0).await?))
+            }
+            Ask::Appeal(appeal) => Answer::Appeal(self.appeal(&appeal.body()).await?),
+            Ask::SignOut => {
+                self.sign_out().await?;
+                Answer::Member(None)
+            }
+            Ask::Bell => {
+                let mut body = self.get(self.url("/api/me/notifications")?).await?;
+                Answer::Bell(list(body["notifications"].take()))
+            }
+            Ask::Prepare { name, file } => {
+                let (name, file) = (name.clone(), file.clone());
+                // It keeps a processor busy, and others wait for this thread.
+                let ready = tokio::task::spawn_blocking(move || {
+                    if name == FACE {
+                        file.face()
+                    } else {
+                        file.cleaned()
+                    }
+                })
+                .await;
+                let ready = ready.ok().flatten();
+                Answer::Prepared(ready.ok_or_else(|| ForumError::Json("not a picture".into()))?)
+            }
+            Ask::Gallery => {
+                let mut body = self.get(self.url("/api/gifs")?).await?;
+                Answer::Gallery(list(body["gifs"].take()))
+            }
+            Ask::Tune(tune) => {
+                self.tune.send_replace(*tune);
+                Answer::Paused
+            }
+            Ask::Live => {
+                let mut line = self.line.lock().await;
+                let cookies = || self.jar.cookies(&self.origin);
+                Answer::Live(
+                    line.listen(&self.origin, cookies, self.tune.subscribe())
+                        .await?,
+                )
+            }
+            Ask::Pause(_) => {
+                tokio::time::sleep(PAUSE).await;
+                Answer::Paused
+            }
+            Ask::Names { wanted, .. } => {
+                let mut url = self.url("/api/search")?;
+                url.query_pairs_mut().append_pair("q", wanted);
+                Answer::Names(list(self.get(url).await?["users"].take()))
+            }
+            Ask::SavedReplies => {
+                Answer::SavedReplies(self.get(self.url("/api/canned-replies")?).await?)
+            }
+            Ask::Templates => {
+                let mut body = self.get(self.url("/api/board-templates")?).await?;
+                Answer::Templates(body["templates"].take())
+            }
+            Ask::Hint(post) => {
+                let url = self.url(&format!("/api/composer-messages?postId={post}"))?;
+                Answer::Hint(self.get(url).await?)
+            }
+            Ask::Translation(wanted) => {
+                Answer::Translation(self.get(self.url(&wanted.address())?).await?)
+            }
+            Ask::Draft(draft) => Answer::Draft(self.draft(draft).await?),
+            Ask::StillVisible(kept) => Answer::StillVisible(self.still_visible(kept).await?),
+            Ask::Export => Answer::Export(self.export().await?),
+            Ask::Quote(quote) => Answer::Quote(self.quote_card(quote).await?),
+            Ask::Settle { .. } => {
+                tokio::time::sleep(SETTLED).await;
+                Answer::Paused
+            }
+            Ask::Preview(address) => {
+                let mut url = self.url("/api/link-preview")?;
+                url.query_pairs_mut().append_pair("url", address);
+                Answer::Preview(self.get(url).await?)
+            }
+            Ask::About { name, what } => {
+                Answer::About(self.get(self.url(&what.address(name))?).await?)
+            }
+            Ask::Change(change) => Answer::Changed(self.change(change).await?),
+            Ask::Setting { path, .. } if path == PRESENCE => {
+                // Saying nothing asks what the forum knows.
+                let said = Setting::question(path);
+                Answer::Setting(self.change(&Change::Setting(Box::new(said))).await?)
+            }
+            Ask::Setting { path, .. } => Answer::Setting(self.get(self.url(path)?).await?),
             Ask::Suggested(id) => {
                 let mut body = self
                     .get(self.url(&format!("/api/posts/{id}/suggested"))?)
@@ -281,23 +444,53 @@ impl ForumClient {
         if url.origin() != self.origin.origin() {
             return Err(ForumError::Network(format!("{url} isn't on the forum")));
         }
-        self.fetch(url, PICTURE_MAX).await
+        self.fetch(url, PICTURE_MAX, TIMEOUT).await
+    }
+
+    /// Without a line, or a face, there's a letter in its place.
+    async fn quote_card(&self, quote: &Quote) -> Result<Picture, ForumError> {
+        let face = match &quote.face {
+            Some(address) => self.picture(address).await.ok(),
+            None => None,
+        };
+        let quote = quote.clone();
+        // It takes too long for the thread the answers come in on.
+        let drawn = tokio::task::spawn_blocking(move || quote::draw(&quote, face.as_deref()));
+        let drawn = drawn.await.ok().flatten();
+        drawn.ok_or_else(|| ForumError::Server("couldn't draw the picture".into()))
+    }
+
+    /// Everything the member has here. A picture that's gone by now is left out;
+    /// without a line there's no file at all.
+    async fn export(&self) -> Result<Export, ForumError> {
+        let data = self.get(self.url("/api/me/export")?).await?;
+        let mut file = Writer::new(&data)?;
+        let mut missing = 0;
+        for (address, name) in export::pictures(&data) {
+            let own = self.fetch(self.url(&address)?, EXPORT_MAX, UPLOAD_TIMEOUT);
+            match own.await {
+                Ok(bytes) => file.add_picture(&name, &bytes)?,
+                Err(ForumError::Http(..)) => missing += 1,
+                Err(error) => return Err(error),
+            }
+        }
+        file.finish(missing)
     }
 
     async fn get(&self, url: Url) -> Result<Value, ForumError> {
         let (status, body) = self
-            .send_to(reqwest::Method::GET, url, None, None, None)
+            .send_to(reqwest::Method::GET, url, None, Load::Nothing, None, None)
             .await?;
         if !status.is_success() {
             return Err(ForumError::Http(status.as_u16(), session_message(&body)));
         }
-        Ok(body)
+        account::with_names(body)
     }
 
-    async fn fetch(&self, url: Url, most: usize) -> Result<Vec<u8>, ForumError> {
+    async fn fetch(&self, url: Url, most: usize, timeout: Duration) -> Result<Vec<u8>, ForumError> {
         let request = self.http.get(url).header("X-Wempo-Client", CLIENT_HEADER);
         let mut response = request
-            .timeout(TIMEOUT)
+            .timeout(timeout)
             .send()
             .await
             .map_err(ForumError::from)?;
@@ -355,6 +548,13 @@ impl ForumClient {
             return Err(ForumError::Http(status.as_u16(), session_message(&body)));
         }
         Ok(())
+    }
+}
+
+fn list(value: Value) -> Vec<Value> {
+    match value {
+        Value::Array(items) => items,
+        _ => vec![],
     }
 }
 

@@ -24,6 +24,7 @@ import { api } from "../core/api.js";
 import { el } from "../core/dom.js";
 import { t } from "../core/i18n.js";
 import { BACKUPS } from "../import-readers/sources.js";
+import { pagesSetup } from "./import-pages.js";
 import { nodebbSetup, uploadSetup } from "./import-upload.js";
 import { button, copyText, errorText, labelled, muted, picker, statusLine, tick, whileBusy } from "./parts.js";
 
@@ -49,7 +50,7 @@ export const tokenField = () => el("input", { type: "password", autocomplete: "o
 const step = (title, ...body) => el("section", { class: "import-step" }, el("h3", { text: t(title) }), ...body);
 
 /** Ways in that aren't a backup file: { source: { name(), setup(finished, begun) } }, setup being like uploadSetup. */
-const OTHER_WAYS = Object.freeze({});
+const OTHER_WAYS = Object.freeze({ pages: { name: () => t("import.pages.source"), setup: pagesSetup } });
 
 /** The steps for one source. `begun` is an import that was cut off. */
 export const setupFor = (source, finished, begun) =>

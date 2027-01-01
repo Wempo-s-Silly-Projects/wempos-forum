@@ -191,6 +191,31 @@ test("a deploy in the middle: the rest is dropped, and an open tab never gets th
   assert.equal(await caches.has(`forum-static-${OLD}`), false);
 });
 
+test("a tab with a ready page goes by the archive's ETag and leaves the Worker alone", async () => {
+  const server = fakeServer(OLD);
+  const caches = fakeCaches();
+  const files = (path, request) => {
+    if (path === "/js/app-pack-start.bin") {
+      const tag = `W/"${server.build}"`;
+      if (request.method === "HEAD") return new Response(null, { headers: { ETag: tag } });
+      return new Response(gzipSync(JSON.stringify({ commit: `${server.build.split("@")[1]}cafe`, files: {} })), { headers: { ETag: tag } });
+    }
+    return path === "/" ? new Response(`<head><meta name="app-build" content="${OLD}"><meta name="ready" content="1"></head>`, { headers: { "Content-Type": "text/html" } }) : null;
+  };
+  server.files = files;
+  await startWorker(server, caches, OLD).install();
+  // The browser may stop it at any time: what a tab runs is written down.
+  await startWorker(server, caches, OLD).page("a");
+  const worker = startWorker(server, caches, OLD);
+  assert.match(await textOf(worker.file("a", "/js/late.js")), /late/);
+  server.build = NEW;
+  assert.equal((await worker.file("a", "/js/later.js")).type, "error", "another build went live");
+  assert.ok(!server.asked.includes("/api/version"));
+  await worker.page("b", "/mine");
+  await worker.file("b", "/js/later.js");
+  assert.ok(server.asked.includes("/api/version"), "an ordinary page asks like before");
+});
+
 test("files that trickle in share questions about the live build: one at a time, each asked after its file", async () => {
   const server = fakeServer(OLD);
   const worker = startWorker(server, fakeCaches(), OLD, [], 1000);
@@ -270,6 +295,29 @@ test("the API and other people's sites are left alone, and no page is kept", asy
   }
 });
 
+test("a site in maintenance, or behind a lock, is what an old worker shows too", async () => {
+  const server = fakeServer(OLD);
+  const worker = startWorker(server, fakeCaches(), OLD);
+  await worker.install();
+  await worker.page("a", "/posts/1");
+  await worker.finish("de");
+  // /sw.js and the scripts are files that stay up; every page is the server's word.
+  for (const [status, words] of [[503, "be right back"], [401, "this site is locked"]]) {
+    server.files = (path) => (path.endsWith(".bin") || path.endsWith(".js") ? null : new Response(words, { status, headers: { "Content-Type": "text/html" } }));
+    for (const path of ["/", "/posts/1", "/search?q=river"]) {
+      const reply = await worker.page("b", path);
+      assert.deepEqual([reply.status, await reply.text()], [status, words], path);
+    }
+    const updated = startWorker(server, fakeCaches(), OLD);
+    await updated.install();
+    await updated.finish("de");
+    server.isDown = true;
+    server.files = () => null;
+    await assert.rejects(updated.page("c", "/posts/1"), /offline/, "nothing was kept that could stand in");
+    server.isDown = false;
+  }
+});
+
 test("a library: jsDelivr first, the forum's copy when that's blocked, never changed bytes", async () => {
   const url = "https://cdn.jsdelivr.net/npm/small@1.0.0/index.js";
   const integrity = "sha384-" + createHash("sha384").update("good").digest("base64");
@@ -315,7 +363,7 @@ class FakeLine {
   port2 = { postMessage: (data) => queueMicrotask(() => this.port1.onmessage({ data })) };
 }
 
-function boot({ build = OLD, live = build, restarted = "", controller = null, register = async () => ({}), hasWorkers = true }) {
+function boot({ ready, build = OLD, live = build, restarted = "", controller = null, register = async () => ({}), hasWorkers = true }) {
   const seen = { started: [], registered: [], reloads: 0 };
   const stored = new Map(restarted ? [["forum-boot-restart", restarted]] : []);
   const timers = [];
@@ -328,6 +376,7 @@ function boot({ build = OLD, live = build, restarted = "", controller = null, re
   const heard = {};
   const page = {
     document: {
+      documentElement: { dataset: ready ? { ready } : {} },
       querySelector: (selector) => (selector === ".install-panel" ? null : { content: build }), getElementById: () => ({ content: { children: [entry] } }),
       createElement: (localName) => ({ localName, setAttribute(name, value) { this[name] = value; }, addEventListener: (_, listener) => failures.push(listener) }),
       head: { append: ({ src }) => { seen.started.push(src); } },
@@ -368,6 +417,15 @@ test("a return visit starts at once; a first one waits for the worker", async ()
   worker.become("activated");
   await settle();
   assert.deepEqual(first.started, STARTED);
+});
+
+test("a guest on a ready page gets no worker, and nobody asks which build is live", async () => {
+  const guest = boot({ ready: "guest", live: NEW });
+  await settle();
+  assert.deepEqual([guest.started, guest.registered, guest.reloads], [STARTED, [], 0]);
+  const member = boot({ ready: "member", register: async () => ({ installing: fakeWorker(OLD, "activated") }) });
+  await settle();
+  assert.deepEqual([member.started, member.registered.length], [STARTED, 1]);
 });
 
 test("a worker that is refused, fails or never answers: the scripts start anyway, once", async () => {

@@ -72,7 +72,7 @@ export async function seesText(person, path, text) {
 
 // Fills and sends the sign-up form, whatever the forum answers (people.js's
 // signUp insists on a 201).
-export async function trySignUp(person, username, path = "/signin") {
+export async function trySignUp(person, username, path = "/register") {
   await person.goto(path);
   const page = person.page;
   await page.fill("#signup-username", username);

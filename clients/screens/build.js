@@ -24,25 +24,34 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
-import { translate } from "../translator/src/index.js";
+import { translate } from "../wempiler/src/index.js";
 
 const HERE = import.meta.dirname;
 const CLIENTS = join(HERE, "..");
 export const PLACES = Object.freeze({
   rust: "desktop/src/screens",
-  kotlin: "mobile/android/screens/src/main/kotlin/webtonative/screens",
+  kotlin: "mobile/android/screens/src/main/kotlin/wempiler/screens",
   swift: "mobile/ios/Screens",
 });
 const NOTICE = `${readFileSync(fileURLToPath(import.meta.url), "utf8").split("\n").slice(0, 19).join("\n")}\n\n`;
 
+// The moderation desk is an app of its own, for phones only.
+const FOLDERS = Object.freeze({ screens: PLACES, admin: { kotlin: PLACES.kotlin, swift: PLACES.swift } });
+
+/** A screen's CSS; `@import "../screens/posts.css";` on a line of its own brings that file in. */
+export const readStyles = (file) => readFileSync(file, "utf8").replace(/^@import "([^"]+)";$/gm, (_, other) => readFileSync(join(file, "..", other), "utf8"));
+
 /** [{ path, code }] for every screen in every language. */
 export function madeScreens() {
-  const names = readdirSync(HERE).filter((file) => file.endsWith(".css")).map((file) => basename(file, ".css"));
-  return names.flatMap((name) => Object.entries(PLACES).map(([language, folder]) => {
-    const [js, css] = ["js", "css"].map((kind) => readFileSync(join(HERE, `${name}.${kind}`), "utf8"));
-    const { file, code } = translate({ name, js, css, language });
-    return { path: join(CLIENTS, folder, file), code: `${NOTICE}// Made from clients/screens/${name}.js by build.js there. Change that file, not this one.\n${code}` };
-  }));
+  return Object.entries(FOLDERS).flatMap(([from, places]) => {
+    const names = readdirSync(join(CLIENTS, from)).filter((file) => file.endsWith(".css")).map((file) => basename(file, ".css"));
+    return names.flatMap((name) => Object.entries(places).map(([language, folder]) => {
+      const js = readFileSync(join(CLIENTS, from, `${name}.js`), "utf8");
+      const css = readStyles(join(CLIENTS, from, `${name}.css`));
+      const { file, code } = translate({ name, js, css, language });
+      return { path: join(CLIENTS, folder, file), code: `${NOTICE}// Made from clients/${from}/${name}.js by clients/screens/build.js. Change that file, not this one.\n${code}` };
+    }));
+  });
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

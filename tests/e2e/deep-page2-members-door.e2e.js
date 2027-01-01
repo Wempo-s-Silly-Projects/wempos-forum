@@ -118,7 +118,6 @@ test("signing up: the country's own boxes, your pick over the forum's guess, wai
   let answers = asked;
   await onAPlayedPage("page2-sign-up", ({ path }) => {
     if (path === "/api/auth/consent") return answers;
-    if (path === "/api/auth/recovery") return { available: false };
     return path === "/api/auth/register" ? register : undefined;
   }, async (page, calls) => {
     const form = main(page).locator("[data-form=signup]");
@@ -126,9 +125,8 @@ test("signing up: the country's own boxes, your pick over the forum's guess, wai
     const boxes = () => form.locator(".consent-boxes input").evaluateAll((all) => all.map(({ name }) => name));
     await useSettings(page, { invite_only: true });
     await cameWith(page, "?invite=ABCDEFGHIJKLMNOPQRST");
-    await drawPage(page, "members/sign-in", "signin");
+    await drawPage(page, "members/sign-up", "register");
     await form.waitFor();
-    assert.equal(await main(page).locator(".forgot-password").isVisible(), false, "no mail, no button");
     assert.equal(await form.locator("#signup-invite").inputValue(), "ABCDEFGHIJKLMNOPQRST");
     await country.selectOption("DE");
     guess({ country: "BR", itemizedCountries: ["KR", "DE"] });
@@ -164,7 +162,7 @@ test("signing up: the country's own boxes, your pick over the forum's guess, wai
 
     answers = { country: "BR", itemizedCountries: ["KR"] };
     await useSettings(page, {});
-    await drawPage(page, "members/sign-in", "signin");
+    await drawPage(page, "members/sign-up", "register");
     await eventually("the forum's guess", async () => await country.inputValue() === "BR");
     assert.equal(await form.locator("#signup-invite").count(), 0);
     register = [403, { error: "ask a grown-up", code: "kid_consent_needed" }];
@@ -172,13 +170,13 @@ test("signing up: the country's own boxes, your pick over the forum's guess, wai
     await signUp();
     await main(page).locator("#kid-parent-email").waitFor();
     assert.deepEqual(lastSent(calls)[1].consent, { country: "BR", agree: true });
-    await drawPage(page, "members/sign-in", "signin");
+    await drawPage(page, "members/sign-up", "register");
     register = [403, { error: "not yet", code: "age_blocked" }];
     await eventually("the forum's guess", async () => await country.inputValue() === "BR");
     await form.locator("[name=agree]").check();
     await signUp();
     await says(main(page).locator(".signup-held"), say("errors.ageBlocked"));
-    await drawPage(page, "members/sign-in", "signin");
+    await drawPage(page, "members/sign-up", "register");
     await says(main(page).locator(".signup-held"), say("errors.ageBlocked"), "a day long");
     assert.equal(await form.count(), 0);
   });

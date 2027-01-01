@@ -92,7 +92,7 @@ export async function assertUsernameRules(env, request, username) {
   ]);
   const length = String(username).length;
   const ceiling = Math.max(minimum, maximum);
-  if (length < minimum || length > ceiling) throw new HttpError(400, `usernames here need ${minimum}–${ceiling} characters.`);
+  if (length < minimum || length > ceiling) throw new HttpError(400, `usernames here need ${minimum}–${ceiling} characters.`, { code: "username_length" });
   if (isAiAgentLookalike(username)) throw new HttpError(400, "that username isn't allowed.");
   if (reserved && isReserved(username, reserved)) throw new HttpError(400, "that username isn't allowed.");
 }

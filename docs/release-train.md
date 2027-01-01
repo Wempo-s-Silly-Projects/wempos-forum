@@ -25,6 +25,10 @@ sure that what he approved arrives whole, or not at all.
 6. **100%, then watch.** The same test again on the real address, and again for
    three minutes. If it fails, the old version goes back by itself.
 
+7. **The files Worker**, only on a site with [ready-made pages](ready-pages.md),
+   when it's missing or `ready/` changed. When this fails the release stays: the
+   build says `SHIPPED, BUT` and the forum makes its pages itself.
+
 The full test runs several times, because a fault that hits one visitor in ten
 passes a single test easily. One failed look is forgiven only when the next nine
 are all fine.
