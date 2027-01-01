@@ -39,6 +39,9 @@ const STOP_TIMEOUT_MS = 5_000;
 const LOG_CHARS = 20_000;
 // The live connection, which wrangler.toml has under env.beta only.
 const LIVE_HUB = '\n[[durable_objects.bindings]]\nname = "LIVE_HUB"\nclass_name = "LiveHub"\n\n[[migrations]]\ntag = "v2"\nnew_sqlite_classes = ["LiveHub"]\n';
+// Extra databases for a very big old forum (scripts/import-shelves.js).
+const shelfName = (_, index) => `e2e-posts-${index + 1}`;
+const shelfToml = (name, index) => `\n[[d1_databases]]\nbinding = "PACKS_${index + 1}"\ndatabase_name = "${name}"\ndatabase_id = "00000000-0000-4000-8000-00000000000${index + 1}"\nmigrations_dir = "migrations-packs"\n`;
 const CHILD_ENV = { ...process.env, CI: "1", WRANGLER_HIDE_BANNER: "true", WRANGLER_SEND_METRICS: "false" };
 
 const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
@@ -123,15 +126,17 @@ function adminHostVars(port) {
  * extraVars: settings this forum has and the usual one doesn't. fill(persistDir)
  * may put rows in the migrated databases before the forum opens
  * (scripts/live-soak.js). adminHost: the admin panel gets its own host, as on
- * the live site; its address comes back as adminUrl.
+ * the live site; its address comes back as adminUrl. shelves: how many extra
+ * databases for old posts it has.
  */
-export async function startForum(extraVars = {}, fill = null, { adminHost = false } = {}) {
+export async function startForum(extraVars = {}, fill = null, { adminHost = false, shelves = 0 } = {}) {
   const persistDir = mkdtempSync(join(tmpdir(), "wempos-e2e-"));
   // Next to wrangler.toml, so its relative paths still work.
   const configPath = join(ROOT, `.wrangler-e2e-${process.pid}.toml`);
+  const extra = Array.from({ length: shelves }, shelfName);
   const toml = readFileSync(join(ROOT, "wrangler.toml"), "utf8")
     .replace(/^(\s*limit\s*=\s*)\d+/gm, `$1${RAISED_LIMIT}`)
-    .replace(/^main = "worker\.js"$/m, 'main = "tests/e2e/worker-with-door.js"') + LIVE_HUB;
+    .replace(/^main = "worker\.js"$/m, 'main = "tests/e2e/worker-with-door.js"') + LIVE_HUB + extra.map(shelfToml).join("");
   let child = null;
   const stop = async () => {
     if (child?.pid && child.exitCode === null) {
@@ -150,7 +155,7 @@ export async function startForum(extraVars = {}, fill = null, { adminHost = fals
     writeFileSync(configPath, toml);
     // The top level's two databases come first; the other environments follow.
     const databases = [...new Set([...toml.matchAll(/^\s*database_name\s*=\s*"([^"]+)"/gm)].map((match) => match[1]))].slice(0, 2);
-    for (const database of databases) migrate(configPath, persistDir, database);
+    for (const database of [...databases, ...extra]) migrate(configPath, persistDir, database);
     await fill?.(persistDir);
     const [port, inspector, setupSecret] = [await freePort(), await freePort(), secret()];
     const certificate = process.env.E2E_CERTIFICATE;

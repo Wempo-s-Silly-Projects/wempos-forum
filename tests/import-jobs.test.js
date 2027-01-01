@@ -231,7 +231,7 @@ test("start needs all three consent ticks, a server, and no other import running
   const w = await world();
   const noConsent = await call(w.env, "/api/admin/import/discord/start", { method: "POST", as: w.owner, body: startBody({ consent: { ownerOfServer: true, membersTold: true } }) });
   assert.equal(noConsent.status, 400);
-  assert.equal((await noConsent.json()).code, "consent_required");
+  assert.equal((await noConsent.json()).code, "import_consent_required");
   assert.equal((await call(w.env, "/api/admin/import/discord/start", { method: "POST", as: w.owner, body: startBody({ guildId: "nope" }) })).status, 400);
   assert.equal((await call(w.env, "/api/admin/import/discord/start", { method: "POST", as: w.owner, body: startBody({ gapHours: 100 }) })).status, 400);
   assert.equal((await call(w.env, "/api/admin/import/discord/start", { method: "POST", as: w.owner, body: startBody() })).status, 201);

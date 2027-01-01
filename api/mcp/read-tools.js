@@ -27,8 +27,7 @@ import { HttpError, rateLimit } from "../core/http.js";
 import { isStaffViewer } from "../core/roles.js";
 import { siteOrigin } from "../core/site.js";
 import { maskSpoilers, maskedExcerpt } from "../core/spoilers.js";
-import { canViewPost } from "../core/visibility.js";
-import { newestRoots, openReplies, postRow } from "../public-posts.js";
+import { newestRoots, openReplies, openRow } from "../public-posts.js";
 import { POST_LIMIT, QUERY_CHARS } from "./tools.js";
 
 const LIST_CHARS = 500;
@@ -52,15 +51,15 @@ export function readAfter(name, sent) {
 
 function shapePost(row, origin, most = Infinity) {
   const masked = maskSpoilers(row.body);
-  const isCut = masked.length > most;
+  const isLong = masked.length > most;
   return {
     id: Number(row.id),
     url: `${origin}/posts/${row.id}`,
     board: row.board || null,
     author: row.author_username || null,
     created_at: isoTime(row.created_at),
-    body: isCut ? maskedExcerpt(row.body, most) : masked,
-    ...(isCut ? { truncated: true } : {}),
+    body: isLong ? maskedExcerpt(row.body, most) : masked,
+    ...(isLong || row.isCut ? { truncated: true } : {}),
   };
 }
 
@@ -83,8 +82,8 @@ function listBoard(env, args, caller) {
 async function getPost(env, { id }, { viewer, origin }) {
   if (!Number.isInteger(id) || id < 1) throw new HttpError(400, "id must be an integer >= 1.");
   const reader = isStaffViewer(viewer) ? null : viewer;
-  const row = await postRow(env, id);
-  if (!(await canViewPost(env, row, reader))) throw new HttpError(404, "couldn't find that post.");
+  const row = await openRow(env, id, reader);
+  if (!row) throw new HttpError(404, "couldn't find that post.");
   const replies = await openReplies(env, reader, id, MOST_REPLIES);
   return { ...shapePost(row, origin), replies: replies.map((reply) => ({ ...shapePost(reply, origin), parent_id: Number(reply.parent_id) })) };
 }

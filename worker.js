@@ -111,7 +111,7 @@ import { handleTagRoutes } from "./api/tags.js";
 import { handleSuggestedPostRoutes } from "./api/suggested-posts.js";
 import { handlePostListRoutes } from "./api/post-lists.js";
 import { handlePublishedPageRoutes } from "./api/published-pages.js";
-import { handlePermalinkRoutes, permalinkRedirect } from "./api/permalinks.js";
+import { handlePermalinkRoutes, isOldFront, permalinkRedirect } from "./api/permalinks.js";
 import { handleBookmarkFolderRoutes } from "./api/bookmark-folders.js";
 import { handleBookmarkReminderRoutes } from "./api/bookmark-reminders.js";
 import { handleReportRoutes } from "./api/reports.js";
@@ -159,6 +159,8 @@ import { handleLeaderboardRoutes } from "./api/leaderboard.js";
 import { handleClaimRoutes } from "./api/import/claim.js";
 import { handleImportRoutes } from "./api/import/routes.js";
 import { handleImportUploadRoutes } from "./api/import/uploads.js";
+import { handlePackedUploadRoutes } from "./api/packed/upload.js";
+import { wakeForWrite } from "./api/packed/wake.js";
 import { polytoriaSandbox } from "./api/polytoria-sandbox.js";
 import { handlePresenceRoutes } from "./api/presence.js";
 import { handlePushRoutes } from "./api/push.js";
@@ -197,7 +199,7 @@ const API_HANDLERS = [
   handleLeaderboardRoutes, handleTraditionRoutes, handleTutorialRoutes, handleRewindRoutes, handleSidebarLinkRoutes, handleExperimentRoutes,
   handleAnalyticsRoutes, handleNewcomerRoutes, handleClientErrorRoutes, handleVitalsRoutes, handleSaturdayFoolsRoutes,
   handleRelayRoutes, handleFediverseApiRoutes,
-  handleImportRoutes, handleImportUploadRoutes, handleClaimRoutes,
+  handleImportRoutes, handleImportUploadRoutes, handlePackedUploadRoutes, handleClaimRoutes,
   handleKidRoutes, handleRemovalDeskRoutes, handleTakeItDownRoutes, handleLegalHoldRoutes, handleMemberApprovalRoutes, handleRulesRoutes, handleAboutRoutes, handleLegalRoutes,
 ];
 
@@ -211,6 +213,7 @@ async function routeApi(request, env, ctx) {
   await ensureFilterWords(env);
   // A route of a switched-off module is a 404 before any handler runs.
   await gateModulePath(request, env, url.pathname);
+  await wakeForWrite(request, env, url);
   const answer = await answerApi(request, env, url, url.pathname, request.method.toUpperCase(), ctx);
   await recordStaffAction(request, env, answer);
   return answer;
@@ -225,7 +228,7 @@ async function serveStatic(request, env, ctx) {
     const file = honestStatus(await env.ASSETS.fetch(unconditional(request)), url);
     const page = await stampPage(file, env, request, url, (read) => answerRequest(read, env, ctx));
     // An old address may have moved; only a 404 is looked up.
-    const moved = page.status === 404 ? await permalinkRedirect(request, env, url) : null;
+    const moved = page.status === 404 || isOldFront(url) ? await permalinkRedirect(request, env, url) : null;
     if (moved) await page.body?.cancel();
     else countPageView(request, env, url, page, ctx);
     return moved ? secureResponse(moved) : markAdminHost(withDiscoveryHeaders(secureResponse(page), url.pathname), env, url);

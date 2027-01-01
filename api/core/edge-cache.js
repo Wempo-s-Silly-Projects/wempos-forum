@@ -78,6 +78,12 @@ export async function guestCacheGeneration(database) {
 const BUMP = "UPDATE guest_cache_gen SET gen = gen + 1 WHERE id = 1";
 
 /**
+ * The drop as a statement, for a change that must not be saved without it. Its
+ * batch writes the page_changes row itself (packed/changes.js, `bumps`).
+ */
+export const dropGuestCopiesStatement = (database) => database.prepare(BUMP);
+
+/**
  * Makes every guest copy old at once, for a change no trigger watches. `why`
  * goes into the change log for the ready-made pages (migration 0310): "all"
  * takes every one away, "presence" none, because they never say who's online.

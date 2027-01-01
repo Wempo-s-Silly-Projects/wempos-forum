@@ -38,7 +38,8 @@ import { isPostId, isReply } from "./core/post-access.js";
 import { viewerOrGuest } from "./core/profile-gate.js";
 import { viewableBySql } from "./core/visibility.js";
 import { startStaffWrite } from "./core/writers.js";
-import { isXenforoPostPath, oldLinkLocation } from "./import/old-links.js";
+import { isXenforoPostPath } from "../public/js/shared/old-paths.js";
+import { oldLinkLocation } from "./import/old-links.js";
 import { pageAt } from "../public/js/shared/routes.js";
 
 const PREFIX = "permalink.";
@@ -193,15 +194,23 @@ async function permalinkLocation(request, env, from, url, viewer) {
   return saved.post_id === null ? null : withQuery(`/posts/${saved.post_id}`, url);
 }
 
+// What only our own front page has in the query, and what old forums at the root of
+// a domain kept there: WordPress' /?p=12, SMF's /?topic=12.0, Invision's /?showtopic=12.
+const OUR_FRONT = ["q", "settings"];
+const OLD_FRONT = /[?&;](?:p|page_id|post_type|topic|reply|threadid|forum|board|msg|action|showtopic|showforum|showuser|act|app|threadID|boardID|postID)=|^\?\/?[a-z]+\/\d/;
+
+/** Our front page, asked for the way an old forum's topic was. */
+export const isOldFront = ({ pathname, search, searchParams }) => pathname === "/" && OLD_FRONT.test(search) && !OUR_FRONT.some((name) => searchParams.has(name));
+
 /**
- * Call this for an address that is no page and no file. What staff saved goes
+ * Call this for an address that is no page and no file, or isOldFront. What staff saved goes
  * first, then the links of an imported forum. A 301, or null to show
  * the 404. It never throws: a lookup that breaks is a 404 too.
  */
 export async function permalinkRedirect(request, env, url) {
   if (request.method !== "GET" && request.method !== "HEAD") return null;
   const from = cleanPath(url.pathname);
-  const isOldPost = isXenforoPostPath(url.pathname);
+  const isOldPost = isXenforoPostPath(url.pathname) || isOldFront(url);
   if (!from || (isTaken(from) && !isOldPost)) return null;
   try {
     if (await loginGate(request, env)) return null;

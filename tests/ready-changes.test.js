@@ -122,6 +122,7 @@ const NOT_WATCHED = Object.freeze({
   import_jobs: "says how to find an imported tag, shows nothing of its own",
   import_posts: "the same",
   import_topics: "the same",
+  packed_forums: "opening one or taking it out writes an \"all\" row itself (packed/upload.js)",
   presence: "who's online is left out of the file (build.js)",
   reactions: "counts are left out of the file (feedback-counts.js)",
   thread_reply_tally: "a count that follows posts",

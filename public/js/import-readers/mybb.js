@@ -32,46 +32,61 @@
 //   posts and are skipped. visible 0 (unapproved) / -1 (soft deleted) on a
 //   thread or post -> missing, "hidden on old forum".
 //   uid 0 (guest or deleted member) -> a guest member by post username.
-//   usergroup 7 (banned) members still come: their posts are history.
+//   usergroup 7 (banned) members still come: their posts are history. Their
+//   passwordHash doesn't: MyBB signed them in, but to a group that opens
+//   nothing. Kept out are members in a group with isbannedgroup 1, and coppauser
+//   1 (a parent has yet to agree). A ban that ran out (`banned`.lifted) puts them
+//   back in `oldgroup`, so that one counts. MyBB looks at that row only for
+//   somebody whose first group is a banned one: an admin who moves a member back
+//   by hand leaves it there. "Awaiting activation" (group 5) could sign in and read, only not
+//   post, so they keep their password. Read 2026-12-31:
+//   https://github.com/mybb/mybb/blob/feature/inc/class_session.php (load_user)
+//   https://github.com/mybb/mybb/blob/feature/member.php (do_login)
+//   https://github.com/mybb/mybb/blob/feature/install/resources/usergroups.xml
 //   posts.replyto, or the first [quote pid=N] in the same thread -> replyToId.
 //   attachments -> images from <oldSiteUrl>/attachment.php?aid=N.
 //   polls -> one MissingItem 'poll' per poll.
 //   password + salt -> passwordHash 'mybb-md5' (md5(md5(salt) . md5(pw)));
-//   a "$2y$" hash (newer installs / password_algorithm) -> 'bcrypt'.
+//   a "$2y$" hash (newer installs) -> 'bcrypt'.
 import { mybbPlugins } from "./addons.js";
 import { AddonMarks, hideMarked, saysHidden } from "./addon-marks.js";
 import { parseBbcode } from "./bbcode.js";
-import { attachmentParts, Batcher, DEFAULT_BATCH_SIZE, guestId, HIDDEN_DETAIL, markupMissing, MemberBook, num, pickPrefix, siteBase, splitTable, str, TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer } from "./common.js";
+import { attachmentParts, Batcher, clockOf, DEFAULT_BATCH_SIZE, guestId, HIDDEN_DETAIL, isStillOn, markupMissing, MemberBook, num, pickPrefix, shutOut, siteBase, splitTable, str, TOPIC_GONE_DETAIL, TOPIC_HIDDEN_DETAIL, TopicOrderer } from "./common.js";
 import { CustomCodes, withoutHidden } from "./hidden-text.js";
 import { htmlToMarkup, visibleHtml } from "./html-text.js";
 import { renderTree } from "./markup.js";
+import { withPasswordHash } from "./password-schemes.js";
 import {
-  ClosedBoards, closedBoardItem, closedPostItem, listPrivateMessages, MYBB_PERMISSION_TABLES, MybbGuest, needPermissionTables,
+  closedBoardItem, ClosedBoards, closedPostItem, columnsNeeded, isShown, listPrivateMessages, MYBB_PERMISSION_TABLES, MybbGuest, needColumns, needPermissionTables, SeenColumns,
 } from "./privacy.js";
 import { rows } from "./sql-dump.js";
 
 export const MYBB_DEFAULT_PREFIX = "mybb_";
-const PASS1 = [...MYBB_PERMISSION_TABLES, "privatemessages", "attachments", "mycode", "forums", "threads", "polls", "users", "google_seo", "mgw_hide_tags", "settings", "datacache"];
+const PASS1 = [...MYBB_PERMISSION_TABLES, "privatemessages", "attachments", "mycode", "forums", "threads", "polls", "users", "banned", "google_seo", "mgw_hide_tags", "settings", "datacache"];
 const CORE = ["posts", "threads", "users"];
 const ADDONS = { topic: ["tid", "thread_id"], post: ["pid", "post_id"], known: new Set([...PASS1, ...CORE]) };
 /** Columns of the forum's own that the reader judges itself. */
 const OWN_COLUMNS = new Set(["visible", "unapprovedposts", "deletedposts"]);
-const VISIBLE = 1;
+/** Who may read what stands in these (install/resources/mysql_db_tables.php of
+ *  1.4, 1.6 and 1.8, https://github.com/mybb/mybb, read 2026-12-31). */
+const COLUMNS = {
+  have: { forums: ["type", "password", "active"], threads: ["visible"], attachments: ["visible"] },
+  filled: { usergroups: ["gid", "canview", "canviewthreads"], forumpermissions: ["fid", "gid", "canview", "canviewthreads"], forums: ["fid", "pid"], threads: ["fid"] },
+};
+/** "Only their own threads" came with 1.6 and only a forum's own rights have
+ *  it, never the group's. So did usergroups.canundovotes (same files). */
+const SINCE_16 = { filled: { forumpermissions: ["canonlyviewownthreads"] } };
+const POST_COLUMNS = { have: { posts: ["visible"] } };
 /** mybb_google_seo.idtype for a thread. */
 const SEO_THREAD = 4;
 const SEO_SCHEME = "Thread-{url}";
 const NEWS_NAME = /announce|news|updates/i;
-const BCRYPT = /^\$2[abxy]\$/;
 const VIDEO = /\[video=([a-z0-9_]+)\]((?:(?!\[video=)[\s\S])*?)\[\/video\]/gi;
 
 /** MyBB's stored password, for sign-in with the old password later. */
 export function mybbPasswordHash(row) {
   const hash = str(row.password);
-  if (hash === "") return undefined;
-  const algo = str(row.password_algorithm).toLowerCase();
-  if (BCRYPT.test(hash) || algo.includes("bcrypt")) return { scheme: "bcrypt", hash };
-  const salt = str(row.salt);
-  return { scheme: "mybb-md5", hash, ...(salt !== "" ? { salt } : {}) };
+  return withPasswordHash(hash, "mybb", hash.startsWith("$2") ? {} : { salt: str(row.salt) }).passwordHash;
 }
 
 /** First [quote pid=N] in the post: the post it answers. */
@@ -146,7 +161,7 @@ export function convertMybbText(text, options = {}) {
 function emptyCollected() {
   const forums = new Map();
   return {
-    users: new Map(), forums, threads: new Map(), attachments: new Map(), hiddenAttachments: new Map(), polls: [], seoNames: new Map(), codes: new CustomCodes(),
+    users: new Map(), groupsOf: new Map(), bans: new Map(), bannedGroups: new Set(), waiting: new Set(), forums, threads: new Map(), attachments: new Map(), hiddenAttachments: new Map(), polls: [], seoNames: new Map(), codes: new CustomCodes(),
     guest: new MybbGuest((id) => forums.get(id)?.parentId), plugins: undefined, privateMessages: 0, markedPosts: new Set(), mgwHideOff: false, seoScheme: SEO_SCHEME, seoLowercase: false,
   };
 }
@@ -160,13 +175,27 @@ function collectUser(c, row) {
     sourceId: id, displayName: name, sourceUsername: name,
     ...(joinedAt > 0 ? { joinedAt } : {}), ...(passwordHash ? { passwordHash } : {}),
   });
+  c.groupsOf.set(id, groupList(row.usergroup, row.additionalgroups));
+  if (num(row.coppauser) === 1) c.waiting.add(id);
+}
+
+const groupList = (first, others) => `${str(first)},${str(others)}`.split(",").map((group) => group.trim()).filter(Boolean);
+
+/** Whom MyBB wouldn't let sign in, or only to a page that says "banned". */
+function isKeptOut({ groupsOf, bans, bannedGroups, waiting }, id, now) {
+  if (waiting.has(id)) return true;
+  const ban = bans.get(id);
+  const isOn = ban !== undefined && isStillOn(ban.until, now);
+  if (bannedGroups.size === 0) return isOn; // the backup doesn't say which groups are banned
+  const groups = groupsOf.get(id);
+  return (ban && !isOn && bannedGroups.has(groups[0]) ? ban.groups : groups).some((group) => bannedGroups.has(group));
 }
 
 function collectAttachment(c, row, base) {
   const postId = str(row.pid);
   if (postId === "" || postId === "0") return;
   const filename = str(row.filename);
-  if (row.visible !== undefined && row.visible !== null && num(row.visible) !== VISIBLE) {
+  if (!isShown(row.visible)) {
     c.hiddenAttachments.set(postId, [...(c.hiddenAttachments.get(postId) ?? []), filename]);
     return;
   }
@@ -186,14 +215,14 @@ function collect(c, suffix, row, base) {
     c.forums.set(str(row.fid), {
       id: str(row.fid), name: str(row.name), parentId: str(row.pid), type: str(row.type), isLink: str(row.linkto).trim() !== "",
       // Behind a password, or switched off for everyone.
-      shut: str(row.password) !== "" || str(row.active) === "0", html: num(row.allowhtml) === 1,
+      shut: row.password === null || str(row.password) !== "" || num(row.active) !== 1, html: num(row.allowhtml) === 1,
       takesNoPosts: str(row.open) === "0",
     });
   } else if (suffix === "threads") {
     if (str(row.closed).startsWith("moved|")) return;
     c.threads.set(str(row.tid), {
       id: str(row.tid), forumId: str(row.fid), title: str(row.subject), firstPostId: str(row.firstpost),
-      pinned: num(row.sticky) === 1, locked: str(row.closed) === "1", hidden: (row.visible !== undefined && row.visible !== null && num(row.visible) !== VISIBLE) || saysHidden(row, OWN_COLUMNS),
+      pinned: num(row.sticky) === 1, locked: str(row.closed) === "1", hidden: !isShown(row.visible) || saysHidden(row, OWN_COLUMNS),
       byGuest: str(row.uid) === "0",
     });
   } else if (suffix === "attachments") {
@@ -211,11 +240,15 @@ function collect(c, suffix, row, base) {
     c.codes.addMgwHide(row);
   } else if (suffix === "settings") {
     if (str(row.name) === "mgw_hide_enabled") c.mgwHideOff = num(row.value) !== 1;
+    if (str(row.name) === "postsperpage") c.perPage = str(row.value);
     if (str(row.name) === "google_seo_url_lowercase") c.seoLowercase = num(row.value) === 1;
     if (str(row.name) === "google_seo_url_threads" && str(row.value).includes("{url}")) c.seoScheme = str(row.value);
   } else if (suffix === "privatemessages") {
     c.privateMessages += 1;
+  } else if (suffix === "banned") {
+    c.bans.set(str(row.uid), { until: num(row.lifted), groups: groupList(row.oldgroup, row.oldadditionalgroups) });
   } else {
+    if (suffix === "usergroups" && num(row.isbannedgroup) === 1) c.bannedGroups.add(str(row.gid));
     c.guest.add(suffix, row);
   }
 }
@@ -223,6 +256,7 @@ function collect(c, suffix, row, base) {
 async function firstPass(reopen, options) {
   const tables = new Set();
   const buckets = new Map();
+  const seen = new SeenColumns();
   const base = siteBase(options.oldSiteUrl);
   const marks = new AddonMarks(ADDONS);
   const want = (t) => splitTable(t, PASS1, options.prefix) !== null || marks.wants(t);
@@ -230,7 +264,7 @@ async function firstPass(reopen, options) {
     tables.add(t);
     marks.create(t, columns);
   };
-  for await (const { table, row } of rows(reopen(), want, { onCreateTable })) {
+  for await (const { table, row } of rows(reopen(), want, { onCreateTable, onColumns: seen.hear })) {
     tables.add(table);
     marks.add(table, row);
     const where = splitTable(table, PASS1, options.prefix);
@@ -244,6 +278,8 @@ async function firstPass(reopen, options) {
   }
   const prefix = pickPrefix(tables, CORE, MYBB_DEFAULT_PREFIX, "MyBB", options.prefix);
   needPermissionTables(tables, prefix, [...MYBB_PERMISSION_TABLES, "forums"], "MyBB");
+  needColumns(seen, prefix, COLUMNS, "MyBB");
+  if (seen.has(`${prefix}usergroups`, "canundovotes") || seen.has(`${prefix}forumpermissions`, "canonlyviewownthreads")) needColumns(seen, prefix, SINCE_16, "MyBB");
   const data = buckets.get(prefix) ?? emptyCollected();
   options.onAddons?.(mybbPlugins(data.plugins));
   hideMarked(data.threads, marks.marked("topic", prefix));
@@ -338,8 +374,10 @@ function emitPolls(ctx) {
 export async function* readMybb(reopen, options = {}) {
   const { prefix, data } = await firstPass(reopen, options);
   const out = new Batcher(options.batchSize ?? DEFAULT_BATCH_SIZE);
+  out.perPage(data.perPage);
   const members = new MemberBook();
-  for (const m of data.users.values()) members.add(m);
+  const now = clockOf(options);
+  for (const [id, m] of data.users) members.add(isKeptOut(data, id, now) ? shutOut(m) : m);
   const places = new Places(data.forums, data.guest);
   places.all(out);
   listPrivateMessages(data.privateMessages, out);
@@ -348,7 +386,7 @@ export async function* readMybb(reopen, options = {}) {
   emitPolls(ctx);
   const emit = (posts) => posts.forEach((p) => out.post(p));
 
-  for await (const { row } of rows(reopen(), new Set([`${prefix}posts`]))) {
+  for await (const { row } of rows(reopen(), new Set([`${prefix}posts`]), { onColumns: columnsNeeded(prefix, POST_COLUMNS, "MyBB") })) {
     const id = str(row.pid);
     const thread = data.threads.get(str(row.tid));
     if (!thread) {
@@ -363,6 +401,7 @@ export async function* readMybb(reopen, options = {}) {
     const t = data.threads.get(threadId);
     return { title: t?.title ?? "", extras: t ? threadStartExtras(t, data) : {} };
   }));
+  members.rest(out, options);
   const last = out.take(true);
   if (last) yield last;
 }
@@ -389,7 +428,7 @@ function convertPost(row, thread, ctx) {
   }
   const place = ctx.places.use(thread.forumId, ctx.out);
   const extras = threadStartExtras(thread, ctx.data);
-  const postHidden = (row.visible !== undefined && row.visible !== null && num(row.visible) !== VISIBLE)
+  const postHidden = !isShown(row.visible)
     || ctx.data.markedPosts.has(id) || saysHidden(row, OWN_COLUMNS);
   if (thread.hidden || postHidden) {
     ctx.out.missing({ kind: "post", reason: "unsupported", sourceId: id, place: place.name, detail: thread.hidden ? TOPIC_HIDDEN_DETAIL : HIDDEN_DETAIL });
@@ -403,6 +442,7 @@ function convertPost(row, thread, ctx) {
   extra.forEach((m) => ctx.out.missing(m));
   if (rendered.text === "" && images.length === 0 && !isFirst) {
     ctx.out.missing({ kind: "post", reason: "empty_message", sourceId: id, place: place.name });
+    ctx.out.hole(thread.id, id, num(row.dateline));
     return [];
   }
   const editedAt = num(row.edittime);

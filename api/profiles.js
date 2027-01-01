@@ -30,6 +30,7 @@ import { HttpError } from "./core/errors.js";
 import { json, rateLimit, readJson, requireRowChanged } from "./core/http.js";
 import { assertNotKidAccount } from "./core/kid-limits.js";
 import { isAgeHeld } from "./core/member-facts.js";
+import { hiddenAuthors } from "./core/post-cards.js";
 import { profileHiddenFrom, unlistedFilterSql } from "./core/post-flags.js";
 import { requireProfileWriter } from "./core/profile-write.js";
 import { isStaffViewer, publicRole } from "./core/roles.js";
@@ -39,6 +40,8 @@ import {
 } from "./core/shapers.js";
 import { normalizeBodyText } from "./core/text.js";
 import { banFilterSql, publicChainSql } from "./core/visibility.js";
+import { asleepById, asleepByName, packedThreadsBy } from "./packed/members.js";
+import { isPackedMemberId } from "./packed/store.js";
 import { applyWordFilter, containsFilteredWord, normalizeUsernameForFilter } from "./filter.js";
 import { deskFilterWords, filterWords } from "./filterstore.js";
 import { scopeProfileCss } from "./profile-css.js";
@@ -144,6 +147,16 @@ async function fullProfile(env, user, viewer) {
   };
 }
 
+// An old member who was never here yet (api/packed): what fullProfile says of
+// an account nobody touched. The old forum's count doesn't tell posts from
+// replies. Nobody blocked or banned is ever here, because both wake a member.
+const asleepProfile = ({ id, name, joined, posts }) => ({
+  id, username: name, role: publicRole("member"), postsCount: posts, repliesCount: 0, earlyV2: false,
+  isNew: joined > nowSeconds() - NEW_MEMBER_WINDOW_SECONDS, joinedAt: iso(joined), profileAccent: "", bannerColor: "", bannerText: "", flair: "", customCss: "",
+  bio: "", pronouns: "", pinnedThread: null, status: null, profileHeader: "", socials: socialsFromRow({}), polytoriaUsername: null, avatarUrl: null,
+  banned: false, banExpiresAt: null,
+});
+
 async function readProfile(request, env, encodedName) {
   let username;
   try {
@@ -152,18 +165,32 @@ async function readProfile(request, env, encodedName) {
     throw new HttpError(404, NO_MEMBER);
   }
   const user = await userByUsernameKey(env, username.toLowerCase());
-  if (!user) throw new HttpError(404, NO_MEMBER);
+  if (!user) {
+    const asleep = await asleepByName(env, username);
+    if (!asleep) throw new HttpError(404, NO_MEMBER);
+    return json(asleepProfile(asleep));
+  }
   const viewer = (await readSession(request, env))?.user ?? null;
   if (await blockedFrom(env, viewer, Number(user.id))) return json(blockedProfile(user));
   if (await profileHiddenFrom(env, viewer, user.id)) return json(hiddenProfile(user));
   return json(await fullProfile(env, user, viewer));
 }
 
+const threadRow = ({ id, body, board, created_at: createdAt }) => ({ id: Number(id), body: String(body ?? ""), board: board || "general", createdAt: iso(createdAt) });
+
+/** The ones that are still in the pack of an old forum. While the member is banned there are none, for staff too. */
+const packedRows = async (env, authorId) => (await isPackedMemberId(env, authorId)
+  ? (await packedThreadsBy(env, authorId, PROFILE_THREADS_LIMIT, (await hiddenAuthors(env, null)).all)).map(({ at, ...card }) => threadRow({ ...card, created_at: at })) : []);
+
 // The newest posts on a profile: public ones only, for staff and the member
 // too, and none while the member is banned.
 async function readProfileThreads(request, env, authorId) {
   const member = await db(env).prepare("SELECT id FROM users WHERE id = ? LIMIT 1").bind(authorId).first();
-  if (!member) throw new HttpError(404, NO_MEMBER);
+  if (!member) {
+    const asleep = await asleepById(env, authorId);
+    if (!asleep) throw new HttpError(404, NO_MEMBER);
+    return json({ threads: await packedRows(env, authorId), postsCount: asleep.posts });
+  }
   const viewer = (await readSession(request, env))?.user ?? null;
   if (await blockedFrom(env, viewer, authorId)) throw new HttpError(403, "those posts aren't available.");
   if (await profileHiddenFrom(env, viewer, authorId)) return json({ threads: [] });
@@ -171,11 +198,8 @@ async function readProfileThreads(request, env, authorId) {
     "SELECT p.id, p.body, p.board, p.created_at FROM posts p WHERE p.author_id = ? AND p.parent_id IS NULL AND p.visibility = 'public' AND " +
       `${banFilterSql("p")}${unlistedFilterSql("p.id", viewer)} ORDER BY p.id DESC LIMIT ${PROFILE_THREADS_LIMIT}`,
   ).bind(authorId).all();
-  return json({
-    threads: (results || []).map((row) => ({
-      id: Number(row.id), body: String(row.body ?? ""), board: row.board || "general", createdAt: iso(row.created_at),
-    })),
-  });
+  const threads = [...(results || []).map(threadRow), ...await packedRows(env, authorId)];
+  return json({ threads: threads.sort((a, b) => b.id - a.id).slice(0, PROFILE_THREADS_LIMIT) });
 }
 
 // ---- editing ---------------------------------------------------------------

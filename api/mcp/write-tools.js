@@ -33,6 +33,7 @@ import { normalizeBodyText } from "../core/text.js";
 import { VIEWABLE_POST_BINDS, viewablePostSql } from "../core/visibility.js";
 import { applyWordFilter } from "../filter.js";
 import { ensureFilterWords, filterWords } from "../filterstore.js";
+import { wakeFirst } from "../packed/wake.js";
 import { bump, findTarget, insertPost, replyConditions } from "../post-create.js";
 import { deleteOwnPost } from "../post-edit.js";
 import { pingAboutPost, pingAboutReply } from "../post-pings.js";
@@ -86,6 +87,7 @@ async function createReply(env, args, caller) {
   if (!Number.isSafeInteger(targetId) || targetId < 1) fail(404, "post_not_found");
   const body = await readBody(env, author, args.body, "reply");
   await countWrite(env, caller);
+  await wakeFirst(request, env, targetId, author);
   const { target, rootId, board } = await findTarget(env, author, targetId);
   await assertUnlocked(env, author, rootId);
   await assertNotTooSoon(env, author, rootId);

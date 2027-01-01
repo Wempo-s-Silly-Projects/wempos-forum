@@ -82,6 +82,7 @@ code. database migrations are a separate step. teh full steps are in
 - [using the forum](docs/using-the-forum.md) — for users and guests
 - [admin and moderation guide](docs/admin-guide.md) and teh
   [moderation desk reference](docs/moderation.md)
+- [moving your old forum here](docs/move-an-old-forum.md) — bring your topics, members and pictures along
 - [architecture overview](docs/architecture.md)
 - [public API](docs/api.md) — reading, API keys, webhooks and a bot to start from
 - [running your own instance](docs/self-hosting.md) — host your own instance

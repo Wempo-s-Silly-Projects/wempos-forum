@@ -57,9 +57,10 @@ test("old codes: what's in a code box stays as typed, and add-ons that hide keep
 
 test("a whole backup: closed boards close their topics, a file nobody could see isn't named as a picture, old addresses first", () => onAPage("past-import-backup", async (page) => {
   const backup = (await readFile(join(ROOT, "tests", "fixtures", "import-mybb", "mybb18-phpmyadmin.sql"), "utf8"))
-    .replace("`disporder`) VALUES", "`disporder`, `open`) VALUES").replace("'c', 0, 1),", "'c', 0, 1, 1),")
-    .replace("'f', 1, 1),", "'f', 1, 1, 1),").replace("'f', 1, 2),", "'f', 1, 2, 0),").replace("'f', 1, 3);", "'f', 1, 3, 1);")
-    .replace("  `disporder` smallint(5) UNSIGNED NOT NULL DEFAULT 0\n", "  `disporder` smallint(5) UNSIGNED NOT NULL DEFAULT 0,\n  `open` tinyint(1) NOT NULL DEFAULT 1\n");
+    .replace("`password`) VALUES\n(1, 'General", "`password`, `open`) VALUES\n(1, 'General")
+    .replace(/^(\((\d), '(?:General|Chit|News|Our).*'')\)/gm, (_, row, id) => `${row}, ${id === "3" ? 0 : 1})`)
+    .replace("  `password` varchar(50) NOT NULL DEFAULT ''\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;\n\nINSERT INTO `mybb_forums`",
+      "  `password` varchar(50) NOT NULL DEFAULT '',\n  `open` tinyint(1) NOT NULL DEFAULT 1\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;\n\nINSERT INTO `mybb_forums`");
   const { posts, missing } = await page.evaluate(async (sql) => {
     const { readMybb } = await import("/js/import-readers/mybb.js");
     const all = { posts: [], missing: [] };

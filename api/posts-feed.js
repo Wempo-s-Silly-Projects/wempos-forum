@@ -34,10 +34,12 @@ import { db, rows } from "./core/db.js";
 import { edgeCachedJson, guestQueryKey } from "./core/edge-cache.js";
 import { HttpError, fail, json } from "./core/http.js";
 import { effectivePinSql } from "./core/pins.js";
-import { blockBinds, loadPosts, openReplySql, postCards } from "./core/post-cards.js";
+import { blockBinds, hiddenAuthors, loadPosts, openReplySql, postCards } from "./core/post-cards.js";
 import { unlistedFilterSql } from "./core/post-flags.js";
 import { postSelect } from "./core/shapers.js";
 import { banFilterSql } from "./core/visibility.js";
+import { packedPage, packedPosts } from "./packed/lists.js";
+import { hasPackedForums } from "./packed/store.js";
 
 export const FEED_PAGE_SIZE = 20;
 // One more than a page, to know whether there is a next one.
@@ -66,7 +68,7 @@ const unanswered = (viewer) => ({
 });
 
 const pick = (env, filter, tail) =>
-  rows(db(env).prepare(`SELECT p.id, p.last_activity_at, p.board FROM posts p WHERE ${filter.sql}${tail}`).bind(...filter.binds));
+  rows(db(env).prepare(`SELECT p.id, p.last_activity_at, p.board, p.pinned_at FROM posts p WHERE ${filter.sql}${tail}`).bind(...filter.binds));
 
 const idsOf = (list) => list.map(({ id }) => Number(id));
 
@@ -80,8 +82,30 @@ async function finishPage(env, viewer, ids, cursorFor, select) {
   };
 }
 
+/**
+ * Threads of an old forum that are still packed belong in the same list. Both
+ * halves come in the list's order, so the page is the first ones of the two.
+ * `picked` are ordinary posts, `wanted` is what packedPage takes.
+ */
+async function finishMixedPage(env, viewer, { pinned = [], picked, wanted, order }, cursorFor, select) {
+  const fetch = FETCH - pinned.length;
+  if (fetch <= 0 || !(await hasPackedForums(env))) return finishPage(env, viewer, idsOf([...pinned, ...picked]), cursorFor, select);
+  const hidden = (await hiddenAuthors(env, viewer)).all;
+  const packed = await packedPage(env, { ...wanted, limit: fetch, hidden });
+  const all = [...pinned, ...[...picked, ...packed].sort(order).slice(0, fetch)];
+  const shown = all.slice(0, FEED_PAGE_SIZE);
+  const found = await loadPosts(env, viewer, idsOf(shown.filter(({ card }) => !card)), select);
+  const [cards, old] = await Promise.all([postCards(env, viewer, found), packedPosts(env, shown.flatMap(({ card }) => card ?? []), hidden)]);
+  const live = new Map(cards.map((card) => [card.id, card]));
+  const last = shown.at(-1);
+  return {
+    posts: shown.flatMap(({ id, card }) => (card ? old.get(id) : live.get(Number(id))) ?? []),
+    nextBefore: all.length > FEED_PAGE_SIZE && last ? cursorFor(last.card ? last : found.find((row) => row.id === last.id) ?? last) : null,
+  };
+}
+
 // Newest activity first, a post without any last (as SQLite sorts it).
-const byActivity = (a, b) =>
+export const byActivity = (a, b) =>
   ((b.last_activity_at ?? -Infinity) - (a.last_activity_at ?? -Infinity)) || Number(b.id) - Number(a.id);
 
 /**
@@ -90,7 +114,7 @@ const byActivity = (a, b) =>
  * when the page is full. A cursor's rank says which half it stopped in (0 is
  * pinned). An old cursor without a rank applies to both halves.
  */
-async function activityFeed(env, viewer, base, { board, before }) {
+async function activityFeed(env, viewer, base, { board, before, onlyUnanswered }) {
   const pin = effectivePinSql(viewer, { onHome: !board });
   const after = before
     ? { sql: " AND (p.last_activity_at < ? OR (p.last_activity_at = ? AND p.id < ?))", binds: [before.seconds, before.seconds, before.id] }
@@ -104,7 +128,8 @@ async function activityFeed(env, viewer, base, { board, before }) {
   const rest = room > 0 ? await pick(env,
     joined(base, { sql: ` AND ${pin} IS NULL`, binds: [] }, before?.rank === 0 ? NOTHING : after, onBoard(board)),
     ` ORDER BY p.last_activity_at DESC, p.id DESC LIMIT ${room}`) : [];
-  return finishPage(env, viewer, idsOf([...pinned, ...rest]), encodeActivityCursor, postSelect(pin));
+  const wanted = { scope: board ? `board:${board}` : "all", after: before && before.rank !== 0 ? [before.seconds, before.id] : null, onlyUnanswered };
+  return finishMixedPage(env, viewer, { pinned, picked: rest, wanted, order: byActivity }, encodeActivityCursor, postSelect(pin));
 }
 
 const onBoard = (board) => (board ? { sql: " AND p.board = ?", binds: [board] } : NOTHING);
@@ -121,11 +146,13 @@ const only = (sql, value) => (value === null ? NOTHING : { sql: ` AND ${sql}`, b
 
 // Newest first, by id or (for search's "new") by date. A search term must be
 // in lower case already; SQLite's lower() only knows A to Z.
-async function newestFeed(env, viewer, base, { board, before, authorId, term, since, byDate }) {
+async function newestFeed(env, viewer, base, { board, before, authorId, term, since, byDate, onlyUnanswered }) {
   const filter = joined(base, only("p.id < ?", before), only("p.author_id = ?", authorId), onBoard(board),
     only("instr(lower(p.body), ?) > 0", term), only("p.created_at >= ?", since));
   const picked = await pick(env, filter, ` ORDER BY ${byDate ? "p.created_at DESC, " : ""}p.id DESC LIMIT ${FETCH}`);
-  return finishPage(env, viewer, idsOf(picked), (row) => Number(row.id));
+  if (authorId !== null || term !== null || since !== null || byDate) return finishPage(env, viewer, idsOf(picked), (row) => Number(row.id));
+  const wanted = { scope: board ? `new:board:${board}` : "new:all", after: before === null ? null : [0, before], onlyUnanswered };
+  return finishMixedPage(env, viewer, { picked, wanted, order: (a, b) => Number(b.id) - Number(a.id) }, (row) => Number(row.id));
 }
 
 const FEEDS = Object.freeze({ activity: activityFeed, score: scoreFeed, newest: newestFeed });

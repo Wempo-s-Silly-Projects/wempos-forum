@@ -54,7 +54,7 @@ const MAX_COUNT = 100_000_000;
 const MAX_SUMMARY_BYTES = 1024 * 1024;
 const SMALLEST_GZIP = 18;
 /** So an upload can't fill the database before a single post is written. */
-const MAX_DATABASE_WHILE_UPLOADING = 300 * 1024 * 1024;
+export const MAX_DATABASE_WHILE_UPLOADING = 300 * 1024 * 1024;
 
 const trimmed = (value) => (typeof value === "string" ? value.trim() : "");
 const sizeOf = (value) => (Number.isSafeInteger(value) && value > 0 ? value : 0);
@@ -62,13 +62,13 @@ const objectOf = (value) => (value && typeof value === "object" ? value : {});
 
 export function requireForumConsent(consent) {
   if (consent?.ownerOfForum !== true || consent.membersTold !== true) {
-    refuse(400, "consent_required", "tick both boxes first. they're what makes this ok to do.");
+    refuse(400, "import_consent_required", "tick both boxes first. they're what makes this ok to do.");
   }
 }
 
-function readStart(body) {
+export function readStart(body, sources = null) {
   const { source, oldSiteUrl } = body;
-  if (!isUploaded(source)) refuse(400, "import_source", "pick where your community is now: phpBB, XenForo, Discourse, MyBB or Flarum.");
+  if (!(sources ? sources.includes(source) : isUploaded(source))) refuse(400, "import_source", "that kind of forum can't come over yet. pick one from the list.");
   const communityName = trimmed(body.communityName);
   if (!communityName || communityName.length > MAX_NAME) refuse(400, "import_name", "give your community a name (200 letters at most).");
   const address = trimmed(oldSiteUrl);

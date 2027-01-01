@@ -20,49 +20,16 @@
 
 // Old names -> forum usernames and tags. No database here: the writer finds
 // out whether a name is still free.
+import { plainUsername, withSuffix } from "../../public/js/import-readers/names.js";
 import { isAiAgentLookalike } from "../core/username-rules.js";
 
-const USERNAME_MIN = 3;
-const USERNAME_MAX = 24;
-const TAG_MIN = 2;
-const TAG_MAX = 24;
-
-// Letters NFKD doesn't take apart into a plain letter and an accent.
-const SPELLED_OUT = Object.freeze({
-  ß: "ss", ẞ: "SS", æ: "ae", Æ: "AE", œ: "oe", Œ: "OE", ø: "o", Ø: "O", đ: "d", Đ: "D",
-  ł: "l", Ł: "L", þ: "th", Þ: "Th", ð: "d", Ð: "D", ı: "i", ħ: "h", Ħ: "H",
-});
-
-/** "Zoë Łukasz" -> "Zoe Lukasz". */
-export const transliterate = (text) =>
-  Array.from(text.normalize("NFKD"), (char) => SPELLED_OUT[char] ?? char).join("").replace(/\p{M}+/gu, "");
-
-const fold = (text) => transliterate(text || "")
-  .replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, USERNAME_MAX).replace(/_+$/g, "");
-
-/** base + suffix, with base cut so the whole still fits. */
-export const withSuffix = (base, suffix) => base.slice(0, USERNAME_MAX - suffix.length) + suffix;
+export { tagLabel, tagSlug, usernameCandidate, withSuffix } from "../../public/js/import-readers/names.js";
 
 /**
- * The name an old member gets when it is free: 3 to 24 of [A-Za-z0-9_]. A
- * lookalike of the forum's AI agents gets "_old", so nobody imported wears
- * their badge.
+ * The name an old member gets when it is free. A lookalike of the forum's AI
+ * agents gets "_old", so nobody imported wears their badge.
  */
 export function baseUsername(displayName, sourceUsername) {
-  const name = (fold(displayName) || fold(sourceUsername) || "member").padEnd(USERNAME_MIN, "_");
+  const name = plainUsername(displayName, sourceUsername);
   return isAiAgentLookalike(name) ? withSuffix(name, "_old") : name;
 }
-
-/** Try 1 is the name itself, try 2 is name_2, and so on. */
-export const usernameCandidate = (base, attempt) => (attempt <= 1 ? base : withSuffix(base, "_" + attempt));
-
-/** A place's name as a tag address: 2 to 24 lowercase letters, digits and hyphens. */
-export function tagSlug(name) {
-  const slug = transliterate(name || "").toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, TAG_MAX).replace(/-+$/g, "") || "imported";
-  return slug.length < TAG_MIN ? slug + "-x" : slug;
-}
-
-/** A tag's label: the place's name in 24 characters at most, never empty. */
-export const tagLabel = (name) =>
-  Array.from((name || "").replace(/[\s\0]+/g, " ").trim()).slice(0, TAG_MAX).join("").trim() || "imported";

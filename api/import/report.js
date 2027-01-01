@@ -21,6 +21,7 @@
 // The owner's report: what one import brought, and what it couldn't, by
 // reason. The list exports as CSV. It holds ids, places and file names, never
 // what someone wrote.
+import { missingAsCsv } from "../../public/js/shared/csv.js";
 import { rows, scalar } from "../core/db.js";
 
 const MAX_CSV_ROWS = 50_000;
@@ -44,16 +45,9 @@ export async function importReport(database, jobId) {
   return { members, bots, places, posts, missingTotal, missingByReason, missingByKind };
 }
 
-/** One CSV cell. A leading = + - @ gets a ' in front, so a spreadsheet never runs it. */
-export function csvCell(value) {
-  const text = String(value ?? "").replace(/^[=+\-@\t\r]/, "'$&");
-  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-}
-
 export async function missingCsv(database, jobId) {
   const missing = await rows(database.prepare(
     `SELECT kind, reason, source_id, place, detail FROM import_missing WHERE job_id = ? ORDER BY id LIMIT ${MAX_CSV_ROWS}`,
   ).bind(jobId));
-  return [["kind", "reason", "source_id", "place", "detail"], ...missing.map((row) => [row.kind, row.reason, row.source_id, row.place, row.detail])]
-    .map((cells) => cells.map(csvCell).join(",") + "\n").join("");
+  return missingAsCsv(missing.map((row) => ({ ...row, sourceId: row.source_id })));
 }

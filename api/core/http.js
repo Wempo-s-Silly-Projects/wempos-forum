@@ -231,7 +231,8 @@ export async function readLimitedBody(request, maximum) {
     if (part.done) break;
     total += part.value.byteLength;
     if (total > maximum) {
-      await reader.cancel().catch(() => {});
+      // Not waited for: with a clone it only ends when the other copy does.
+      reader.cancel().catch(() => {});
       fail(413, "upload_too_large");
     }
     chunks.push(part.value);
