@@ -69,7 +69,7 @@ test("links on a post may be http or https, never with a sign-in in them", () =>
 test("where one box says yes to both, both texts are a click away", () => onAPage("more-consent", async (page) => {
   await useSettings(page, { tos_url: "https://example.com/terms", privacy_policy_url: "https://example.com/privacy" });
   const row = page.locator(".consent-row", { hasText: say("consent.agreeCombined") });
-  await page.evaluate(async () => { (await import("/js/core/router.js")).navigate("/signin"); });
+  await page.evaluate(async () => { (await import("/js/core/router.js")).navigate("/register"); });
   await page.locator("#signup-consent-country").selectOption("CA");
   await row.waitFor();
   assert.deepEqual(await row.locator("a").evaluateAll((all) => all.map((one) => [one.textContent, one.href, one.target])), [
