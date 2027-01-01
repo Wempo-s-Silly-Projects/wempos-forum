@@ -23,6 +23,7 @@
 // HTTP status sit on it.
 import { takeEarly } from "../early-fetch.js";
 import { t } from "./i18n.js";
+import { isFile, isQuiet, isWorthACheck, noteWho, noteWrite, readyReply } from "./ready.js";
 import { tab } from "./storage.js";
 
 const READS = ["GET", "HEAD", "OPTIONS"];
@@ -35,6 +36,7 @@ const SHARED = ["/api/session", "/api/setup/status", "/api/version"];
 // Loading the page again lets it check them; once a minute, so never in a loop.
 const ANUBIS_ERROR = "captcha required";
 const ANUBIS_KEY = "wempo:anubis-reload-at";
+const ANUBIS_CHECK = "/.within.website/?redir="; // api/core/anubis.js
 const ANUBIS_WAIT_MS = 60_000;
 
 let csrfToken = "";
@@ -118,13 +120,16 @@ export function errorMessage(answer, status) {
   return typeof answer?.error === "string" && answer.error ? answer.error : t("api.requestFailed", { status });
 }
 
-function reloadForAnubis(answer, status) {
-  if (status !== 401 || answer?.error !== ANUBIS_ERROR) return;
+function reloadForAnubis(path, answer, status) {
+  if (status !== 401 || answer?.error !== ANUBIS_ERROR || (isFile() && !isWorthACheck(path))) return;
   const last = tab.get(ANUBIS_KEY);
   if (last !== null && Date.now() - Number(last) < ANUBIS_WAIT_MS) return;
   tab.set(ANUBIS_KEY, String(Date.now()));
   // A browser that can't remember this would load the page again forever.
-  if (tab.get(ANUBIS_KEY) !== null) location.reload();
+  if (tab.get(ANUBIS_KEY) === null) return;
+  // A ready page is a file, open to everybody: loading it again checks nobody.
+  if (isFile()) location.assign(ANUBIS_CHECK + encodeURIComponent(location.href));
+  else location.reload();
 }
 
 // The rest of the answer (a code, a wait, a case id) comes along on the error.
@@ -133,6 +138,22 @@ const OWN_FIELDS = new Set(["error", "message", "status"]);
 function failure(answer, status) {
   const details = Object.fromEntries(Object.entries(answer && typeof answer === "object" ? answer : {}).filter(([name]) => !OWN_FIELDS.has(name)));
   return Object.assign(new Error(errorMessage(answer, status)), details, { status });
+}
+
+// A guest on a ready page has no session yet; the first thing they send needs one.
+async function openSession() {
+  const reply = await sendWithRetries("/api/session", { method: "GET" });
+  if (!reply.ok) return;
+  const { user, csrfToken: token } = await reply.json();
+  setCsrfToken(token);
+  noteWho(Boolean(user));
+}
+
+/** What a ready page brought along, or null. An extra it doesn't have fails right here. */
+async function fromReadyPage(path) {
+  const reply = await readyReply(path);
+  if (reply === false) throw Object.assign(new Error(t("api.requestFailed", { status: 0 })), { code: "not_ready" });
+  return reply;
 }
 
 /**
@@ -145,7 +166,9 @@ function failure(answer, status) {
  *   as: "blob"      the file itself
  */
 export async function api(path, { method = "GET", as, ...options } = {}) {
-  const response = await sendWithRetries(path, { ...options, method });
+  const isWrite = !READS.includes(method);
+  if (isWrite && isQuiet() && !csrfToken) await openSession();
+  const response = (method === "GET" && await fromReadyPage(path)) || await sendWithRetries(path, { ...options, method });
   options.signal?.throwIfAborted();
   if (as === "blob" && response.ok) return response.blob();
   if (response.status === 204) return null;
@@ -158,8 +181,9 @@ export async function api(path, { method = "GET", as, ...options } = {}) {
     throw Object.assign(new Error(t(response.ok ? "api.invalidResponse" : "api.requestFailed", { status })), { status });
   }
   options.signal?.throwIfAborted();
+  if (response.ok && isWrite) noteWrite(path, answer);
   if (response.ok) return answer;
-  reloadForAnubis(answer, response.status);
+  reloadForAnubis(path, answer, response.status);
   throw failure(answer, response.status);
 }
 

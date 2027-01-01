@@ -25,12 +25,15 @@ import { db, rows } from "../core/db.js";
 import { AUTHOR_COLUMNS_SQL, publicPost } from "../core/shapers.js";
 import { packedAttachments } from "./pictures.js";
 import { AUTHORLESS, packedThread } from "./read.js";
-import { bytesFromHex, isPackedPostId, packedForums, rowsWith } from "./store.js";
+import { bytesFromHex, hasPackedForums, isPackedPostId, packedForums, rowsWith } from "./store.js";
 
 /** A file of the sitemap is about this many posts, so at most three rows of a list. */
 const POSTS_PER_FILE = 2000;
 /** Rows of a list (1,000 threads each) one page may open while it skips what doesn't show. */
 const MAX_LIST_ROWS = 4;
+const ENTRIES_PER_ROW = 1000;
+/** The last row of a forum is hardly ever full. */
+const SPARE_ROWS = 2;
 const MORE_THAN_NEEDED = 5;
 const WIDER = 4;
 
@@ -137,6 +140,20 @@ export async function packedEntries(env, scope, most) {
     if (entries.length >= most) break;
   }
   return entries.slice(0, most);
+}
+
+/** The newest entries of all packed threads in one question, however many: [{ id, at }]. Like packedEntries, it doesn't say which show. */
+export async function newestPackedEntries(env, most) {
+  if (!(await hasPackedForums(env))) return [];
+  const found = await rows(db(env).prepare(
+    "SELECT hex(data) AS data FROM packed_lists WHERE scope = 'all' AND forum_id IN (SELECT id FROM packed_forums WHERE status = 'open') ORDER BY low_at DESC, low_id DESC LIMIT ?",
+  ).bind(Math.ceil(most / ENTRIES_PER_ROW) + SPARE_ROWS));
+  const entries = [];
+  for (const { data } of found) {
+    const { ids, at } = await readPackedRow(bytesFromHex(data));
+    ids.forEach((id, index) => entries.push({ id, at: at[index] }));
+  }
+  return entries.sort((a, b) => b.at - a.at || b.id - a.id).slice(0, most);
 }
 
 /** Cards as the post lists give them, by id. */

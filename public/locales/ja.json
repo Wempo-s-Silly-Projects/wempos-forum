@@ -2732,5 +2732,6 @@
   "import.nodebb.scanning": "まず前のフォーラムを読んでいます。まだ何もコピーしていません({total}個中{done}個の掲示板を確認)…",
   "import.nodebb.found": "読み終わりました!投稿は約{posts}件です。人数と画像は移しながら数えます。",
   "import.claim.help": "bring your old members back: find a name, copy their link and send it privately to that person only. it works once, for 14 days, and they pick a new password with it.",
-  "import.problem.forumRefused": "前のフォーラムが読めなくなりました。ログインなしで開けるか確認してから、続けてください。"
+  "import.problem.forumRefused": "前のフォーラムが読めなくなりました。ログインなしで開けるか確認してから、続けてください。",
+  "ready.busy": "いまフォーラムがとても混んでいるので、ログインはちょっとお休み中です。そのあいだ、このページの公開版をどうぞ。アカウントは無事です :3"
 }

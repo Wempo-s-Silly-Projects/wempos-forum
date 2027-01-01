@@ -70,7 +70,7 @@ async function stillHere(request, env, ctx) {
   const more = body.roster === true ? await roster(request, env, user) : {};
   const stored = await markPresent(env, user.id, invisible);
   if (stored && invisible !== null) {
-    await dropGuestCopies(db(env));
+    await dropGuestCopies(db(env), "presence");
     // Other tabs and new visitors see the choice at once.
     const poke = pokeLiveHub(env, true, user.id);
     if (poke) ctx?.waitUntil?.(poke);

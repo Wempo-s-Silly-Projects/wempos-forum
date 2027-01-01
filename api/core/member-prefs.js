@@ -34,7 +34,6 @@
 // profile again; choices stay stored for next time.
 import { db, nowSeconds, saveSettingRow } from "./db.js";
 import { requireSignedInRead, requireUser } from "./auth.js";
-import { dropGuestCopiesStatement } from "./edge-cache.js";
 import { HttpError } from "./errors.js";
 import { json, rateLimit, readJson } from "./http.js";
 import { getSetting } from "./settings.js";
@@ -114,8 +113,7 @@ export async function handleHideProfileRoutes(request, env, url, path, method) {
   if (method === "GET") return json({ allowed, hidden: await readFlag(env, HIDE_PROFILE_PREFIX, userId) });
   const hidden = await readBoolean(request, "hidden");
   if (hidden && !allowed) throw new HttpError(403, "hiding profiles isn't turned on here.");
-  // Together or not at all: nobody hears they're hidden while an old copy of
-  // the member list still shows them.
-  await db(env).batch([flagStatement(env, HIDE_PROFILE_PREFIX, userId, hidden), dropGuestCopiesStatement(db(env))]);
+  // The row's own trigger (0210) makes every guest copy old in the same write.
+  await flagStatement(env, HIDE_PROFILE_PREFIX, userId, hidden).run();
   return json({ allowed, hidden });
 }

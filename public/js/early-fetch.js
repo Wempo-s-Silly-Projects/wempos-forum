@@ -25,6 +25,7 @@
 const KEPT_MS = 15_000;
 const LOCALE_CODE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$/;
 const EMPTY_STATUS = new Set([204, 205, 304]);
+const SAME_FOR_ALL = ["/api/version", "/api/emoji", "/api/setup/status"];
 const waiting = new Map();
 
 const put = (path, reply) => { if (!waiting.has(path)) waiting.set(path, { at: Date.now(), reply }); };
@@ -36,8 +37,8 @@ export function takeEarly(path) {
   return entry && Date.now() - entry.at <= KEPT_MS ? entry.reply : null;
 }
 
-/** Answers the server already wrote into the page: { address: { s: status, t: type, b: body } }. */
-export function takeFromPage(text) {
+/** Answers the server already wrote into the page: { address: { s: status, t: type, b: body } }. only: just these. */
+export function takeFromPage(text, only = null) {
   let answers = null;
   try {
     answers = JSON.parse(text || "null");
@@ -45,6 +46,7 @@ export function takeFromPage(text) {
     // Then they're fetched like any other.
   }
   for (const [path, answer] of Object.entries(answers ?? {})) {
+    if (only && !only.includes(path)) continue;
     const { s: status, t: type, b: body } = answer ?? {};
     if (typeof body !== "string" || !Number.isInteger(status) || status < 200 || status > 599 || EMPTY_STATUS.has(status)) continue;
     put(path, Promise.resolve(new Response(body, { status, headers: { "Content-Type": type || "application/json" } })));
@@ -83,14 +85,20 @@ function storedLocale() {
 }
 
 if (globalThis.document) {
-  takeFromPage(document.getElementById("boot-data")?.textContent);
-  startEarly(startPaths(storedLocale()));
+  // A ready page has a guest's answers (js/core/ready.js reads them). A member
+  // only shares a few of those.
+  const { ready, readyUse } = document.documentElement.dataset;
+  const isGuest = ready === "guest";
+  if (!isGuest) takeFromPage(document.getElementById("boot-data")?.textContent, ready ? SAME_FOR_ALL : null);
+  startEarly(startPaths(storedLocale()).filter((path) => !isGuest || !path.startsWith("/api/")));
   // The switched-on features are written at the end of <head>, after this script.
   const startFeed = () => {
     const on = document.querySelector('meta[name="site-modules-on"]')?.content ?? "";
     const path = homeFeedPath(location.pathname, location.search, on.split(","));
     if (path) startEarly([path]);
   };
-  if (document.readyState === "loading") document.addEventListener("readystatechange", startFeed, { once: true });
-  else startFeed();
+  // On a ready page a guest has it already, and "ask" doesn't know yet who wants it.
+  const wantsFeed = !ready || ready === "member" || (isGuest && readyUse === "no");
+  if (wantsFeed && document.readyState === "loading") document.addEventListener("readystatechange", startFeed, { once: true });
+  else if (wantsFeed) startFeed();
 }
