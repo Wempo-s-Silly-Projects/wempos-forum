@@ -39,6 +39,7 @@ import {
   SETTINGS, SETTING_CATEGORIES, cleanValue, encodeValue, forgetSettingStates, publicSettings, settingByKey, settingStates, storedKey,
 } from "./core/settings.js";
 import { ACTIVE_BAN_SQL } from "./core/visibility.js";
+import { recheckAfterSetting } from "./fediverse/objects.js";
 import { siteLockUrl } from "./site-lock.js";
 
 // Every write checks again that the caller is an unbanned owner, so losing
@@ -129,9 +130,11 @@ async function changeModule(env, request, module, { reset, value }, ownerId) {
 }
 
 async function changeSetting(env, request, entry, { reset, value }, ownerId) {
-  if (!reset) return saveSetting(env, entry, cleanValue(entry, value), ownerId);
-  if (!(await settingStates(env, request)).get(entry.key).changed) return undefined;
-  return removeAsOwner(env, "DELETE FROM site_settings WHERE key = ?", storedKey(entry.key), ownerId);
+  if (!reset) await saveSetting(env, entry, cleanValue(entry, value), ownerId);
+  else if ((await settingStates(env, request)).get(entry.key).changed) {
+    await removeAsOwner(env, "DELETE FROM site_settings WHERE key = ?", storedKey(entry.key), ownerId);
+  }
+  await recheckAfterSetting(env, entry.key);
 }
 
 async function saveFromSettingsPage(env, request, ownerId) {

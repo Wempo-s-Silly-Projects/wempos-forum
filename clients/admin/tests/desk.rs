@@ -393,6 +393,50 @@ fn links_that_are_not_the_answer_do_nothing() {
 }
 
 #[test]
+fn an_answer_to_a_lost_try_waits_until_it_is_known_who_is_here() {
+    let answer = "wempos-forum-admin://app-signin?code=c1&state=x";
+    let who = |phone: &mut Phone, user: Value| {
+        let now = phone.window.now;
+        phone.app.receive(&Ask::Who, Ok(Answer::Who(user)), now);
+    };
+
+    // The phone ended the app while the browser was open.
+    let mut phone = Phone::new();
+    assert!(phone.act("returned", &[answer.into()]).is_empty());
+    assert!(phone.view()["notice"].is_null(), "somebody may be here");
+    who(&mut phone, Value::Null);
+    phone.door(true);
+    assert_eq!(phone.view()["notice"]["bad"], true);
+
+    // Somebody was signed in all along, and signs out later.
+    let mut phone = Phone::new();
+    phone.act("returned", &[answer.into()]);
+    who(&mut phone, user("owner", true));
+    assert!(phone.view()["notice"].is_null());
+    let now = phone.window.now;
+    phone.app.receive(&Ask::SignOut, Ok(Answer::SignedOut), now);
+    phone.door(true);
+    assert!(phone.view()["notice"].is_null(), "that was long ago");
+
+    // Any page can open the app with some address.
+    let mut phone = at_the_browser_door();
+    for odd in [
+        "wempos-forum-admin://app-signin",
+        "https://elsewhere.example/?code=1&state=2",
+    ] {
+        phone.act("returned", &[odd.into()]);
+        assert!(phone.view()["notice"].is_null(), "{odd}");
+    }
+
+    // The same answer twice, while the first is being traded.
+    let back = to_browser(&mut phone);
+    let back = format!("{back}&code=c1");
+    assert_eq!(phone.act("returned", &[back.clone().into()]).len(), 1);
+    assert!(phone.act("returned", &[back.into()]).is_empty());
+    assert!(phone.view()["notice"].is_null());
+}
+
+#[test]
 fn a_used_up_code_says_so_and_the_button_works_again() {
     let mut phone = at_the_browser_door();
     let back = to_browser(&mut phone);
@@ -405,6 +449,33 @@ fn a_used_up_code_says_so_and_the_button_works_again() {
     phone.app.receive(only(&steps), Err(gone), phone.window.now);
     assert_eq!(phone.view()["form"]["trouble"], "that code is used up.");
     to_browser(&mut phone);
+}
+
+/// What the button to make a member an admin does, on that member's page.
+fn promote_button(owner: Value) -> Value {
+    let mut phone = Phone::new();
+    let now = phone.window.now;
+    let steps = phone.app.receive(&Ask::Who, Ok(Answer::Who(owner)), now);
+    phone.fill(&steps, &json!({}));
+    let member = json!({ "at": "member", "id": 7, "name": "loud lemur" });
+    let steps = phone.press(json!({ "do": "go", "place": member }));
+    phone.fill(&steps, &json!({ "member": { "role": "member" } }));
+    let view = phone.view();
+    let buttons = view["desk"]["body"]["groups"][0]["cards"][0]["buttons"].as_array();
+    let mut buttons = buttons.expect("the member's card").iter();
+    let found = buttons.find(|button| button["text"] == "promote to admin");
+    found.expect("an owner sees it")["press"].clone()
+}
+
+#[test]
+fn a_session_from_the_browser_makes_admins_on_the_website() {
+    let mut owner = user("owner", true);
+    assert_eq!(promote_button(owner.clone())["do"], "form");
+    owner["app"] = json!({ "id": "a1", "desk": true });
+    assert_eq!(
+        promote_button(owner),
+        json!({ "do": "web", "path": "/users/loud%20lemur" })
+    );
 }
 
 #[test]

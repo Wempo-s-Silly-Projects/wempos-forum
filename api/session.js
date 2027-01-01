@@ -55,6 +55,7 @@ import { sendWelcomeMessage } from "./welcome.js";
 import { consentRegionReply, readSignupConsent, storeSignupConsent } from "./core/signup-consent.js";
 import { assertOldEnough, KID_CONSENT_MESSAGE, kidConsentEligible } from "./core/age-check.js";
 import { kidAccountsActive } from "./core/kid-switch.js";
+import { hasToAnswer } from "./fediverse/objects.js";
 import { readFactsStatus, readSignupFacts, storeMemberFacts } from "./core/member-facts.js";
 
 const SETUP_DONE = "First-time setup has already been completed.";
@@ -181,6 +182,7 @@ async function readSessionRoute(request, env) {
         accountsV2: accountsV2Status(await readAccountVersion(env, user.id)),
         autoTranslate: await readAutoTranslate(env, user.id),
         facts: { missing: facts.missing, held: facts.held },
+        askFediverse: facts.missing.length === 0 && await hasToAnswer(env, user.id),
       },
       csrfToken: existing.csrfToken,
       ...(existing.app ? { app: existing.app } : {}),
