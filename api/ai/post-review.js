@@ -36,6 +36,7 @@ import { ROLE_MEMBER_DB } from "../core/roles.js";
 import { publicChainSql } from "../core/visibility.js";
 import { BOT_NAMES_SQL, MAX_EXCERPT_CHARS, today } from "./bots.js";
 import { askChat, hasAi, quoted, safeName } from "./model.js";
+import { AUTOMOD_MODULE } from "../lookout/lookout.js";
 import { aiRestsUntil, isAiResting } from "./quota.js";
 
 const LOOKS_PER_DAY = 200;
@@ -100,7 +101,9 @@ async function look(env, id, { body, authorId, username }) {
   return wroteRow(await automodReport(db(env), { type: "post", targetId: id, authorId, reason, now: nowSeconds() }).run());
 }
 
-const reviewsAreOn = async (env, request) => env.AUTOMOD_ENABLED === "true" && hasAi(env) && isModuleOn(env, "wemposclaude", request);
+// As the automod, WemposClaude reads with Lookout, which catches far more.
+const reviewsAreOn = async (env, request) => env.AUTOMOD_ENABLED === "true" && hasAi(env) &&
+  await isModuleOn(env, "wemposclaude", request) && !(await isModuleOn(env, AUTOMOD_MODULE, request));
 
 /** Looks at something once. True when that made a report. Throws AiRestingError when the AI rests. */
 async function review(env, id) {
