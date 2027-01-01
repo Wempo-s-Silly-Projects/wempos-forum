@@ -1184,12 +1184,17 @@ fn member(pen: &Pen, id: i64, name: &str, recent: &Value, notes: &Value) -> Body
             about(|id, name| Kind::Demote { id, name }),
         ));
     } else if pen.me.is_owner() && own_role != "owner" {
-        card = card.button(Button::form(
-            "svgkit/shield-user",
-            pen.say("desk.reports.promoteButton"),
-            "quiet",
-            about(|id, name| Kind::Promote { id, name }),
-        ));
+        let label = pen.say("desk.reports.promoteButton");
+        card = card.button(if pen.me.from_browser {
+            Button::web(label, format!("/users/{}", escaped(name)))
+        } else {
+            Button::form(
+                "svgkit/shield-user",
+                label,
+                "quiet",
+                about(|id, name| Kind::Promote { id, name }),
+            )
+        });
     }
     card = card
         .button(Button::quiet(

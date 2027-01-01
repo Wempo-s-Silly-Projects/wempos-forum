@@ -202,6 +202,8 @@ export const SETTINGS = Object.freeze([
   // What other servers send waits for an admin (fediverse module).
   setting("fediverse_review_replies", "spam", BOOL, true, "fediverseReviewReplies"),
   setting("fediverse_review_threads", "spam", BOOL, true, "fediverseReviewThreads"),
+  // May members of 13 to 17 send posts to other servers? They still say yes themselves.
+  setting("fediverse_teens", "users", BOOL, false, "fediverseTeens"),
   // Auto-translate with Gemma instead of m2m100 (the translate module must be on too).
   setting("translation_use_gemma", "localization", BOOL, false, "translationUseGemma"),
   // Readers' browsers translate by themselves (api/translate-models.js).

@@ -54,7 +54,9 @@ class DeskActivity : ComponentActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
-    if (savedInstanceState == null) intent.dataString?.let(model::returned)
+    // Picked from the recent apps, it gets the same old address once more.
+    val isOld = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+    if (savedInstanceState == null && !isOld) intent.dataString?.let(model::returned)
     setContent {
       val phoneDark = isSystemInDarkTheme()
       LaunchedEffect(phoneDark) { model.phoneIsDark(phoneDark) }

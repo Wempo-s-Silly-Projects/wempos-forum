@@ -211,7 +211,7 @@ const SIGNING_IN = [
         id: whole, username: text, role: text, bio: text, avatarStatus: maybe(text), avatarUrl: maybe(text), totpEnabled: yesNo, joinedAt: maybe(date),
         invitedBy: maybe(text),
         accountsV2: shape({ version: whole, deadline: whole, deadlinePassed: yesNo, limited: yesNo }),
-        autoTranslate: yesNo, facts: shape({ missing: list(text), held: yesNo }),
+        autoTranslate: yesNo, facts: shape({ missing: list(text), held: yesNo }), askFediverse: yesNo,
         "onboarding?": shape({ postCount: whole, profileDefault: yesNo, startHereId: maybe(whole), "needsRecoveryEmail?": yesNo }),
       })),
       csrfToken: text,
