@@ -185,6 +185,9 @@ test("staff see why somebody is banned and others don't, and nobody gets the CSS
         const told = await reads(other, `/api/users/${username}`);
         assert.equal(told.banned, true);
         assert.ok(!JSON.stringify(told).includes(reason), "somebody else is told why");
+        // A banned member's wall is hidden from everyone but staff and the member
+        // (owner decision 2026-12-31), so a non-staff viewer's wall fetch 403s.
+        other.allow({ method: "GET", path: /\/wall$/, status: 403, maybe: true });
         await other.goto(`/users/${username}`);
         await other.page.locator(".profile-banned-banner", { hasText: say("profile.banned") }).waitFor();
         assert.equal(await other.page.getByText(reason).count(), 0);
