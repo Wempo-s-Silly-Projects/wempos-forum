@@ -26,6 +26,7 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { closeBrowser, Person } from "./browser.js";
 import { canBeReached, sidewaysRoom } from "./deep-page1-kit.js";
+import { asks } from "./deep-read-kit.js";
 import { eventually } from "./kit.js";
 
 after(closeBrowser);
@@ -54,7 +55,7 @@ const boxOf = async (locator) => {
 
 /** What's too small to hit with a finger, as "class widthxheight". Boxes to tick have their label. */
 const tooSmall = (page) => page.evaluate((finger) => [...document.querySelectorAll("button, a.button, a.feed-tab, a.feed-view, summary, select, input:not([type=checkbox], [type=radio], [type=color])")]
-  .filter((node) => node.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !node.closest(".clr-field"))
+  .filter((node) => node.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !node.matches(".clr-field button"))
   .map((node) => ({ name: node.className || node.tagName, ...node.getBoundingClientRect().toJSON() }))
   .filter(({ width, height }) => width > 2 && (width < finger || height < finger))
   .map(({ name, width, height }) => `${name} ${Math.round(width)}x${Math.round(height)}`), FINGER);
@@ -102,6 +103,11 @@ test("everything on the main pages is big enough for a finger, and the keyboard 
     await person.goto("/");
     await page.locator(".post-card .post-time, .post-card time").first().waitFor();
     assert.equal(await page.locator(".composer-shortcut, .post-keys-hint").filter({ visible: true }).count(), 0);
+    const post = await page.locator("article.post-card").first().getAttribute("data-post-id");
+    await asks(person, "POST", `/api/posts/${post}/replies`, { body: "typed with a finger" }, 201);
+    await person.goto(`/posts/${post}`);
+    await page.locator("main .post-keys-hint").waitFor({ state: "attached" });
+    assert.equal(await page.locator("main :is(.post-keys-hint, .shortcut-sheet)").filter({ visible: true }).count(), 0, "keyboard tips above the replies");
   });
 });
 
@@ -125,7 +131,7 @@ test("the rail shows a dot when something new came in, and says how many", async
     await alerts.waitFor();
     await page.evaluate(async () => (await import("/js/core/nav.js")).setUnread(3));
     assert.equal(await alerts.locator("[data-notification-count]").isVisible(), true);
-    assert.match(await alerts.getAttribute("aria-label"), /3/);
+    assert.match(await alerts.getAttribute("aria-label"), /\b3\b/);
     await page.evaluate(async () => (await import("/js/core/nav.js")).setUnread(0));
     assert.equal(await alerts.locator("[data-notification-count]").isVisible(), false);
   });

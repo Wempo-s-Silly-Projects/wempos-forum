@@ -478,6 +478,7 @@ table,
   .app-banner, .link-warning { inset-inline-start: calc(var(--rail) + 0.6rem); }
 
   .composer-tool,
+  .accent-color-input,
   .accent-swatch { min-width: 2.75rem; min-height: 2.75rem; }
   summary,
   .desk-nav-link { min-height: 2.75rem; align-content: center; }
@@ -495,8 +496,8 @@ table,
   .main-content:has(> .feed-tabs) > * { grid-column: 2; min-width: 0; }
   .main-content:has(> .feed-tabs) > .feed-tabs {
     grid-column: 1;
-    /* One long row beside all the others, however many a page has. */
-    grid-row: 1 / span 40;
+    /* Beside all the other rows: each "load older posts" adds one. */
+    grid-row: 1 / span 1000;
     position: sticky;
     top: 1rem;
     align-self: start;
