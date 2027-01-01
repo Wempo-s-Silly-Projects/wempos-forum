@@ -2783,5 +2783,7 @@
   "appSignIn.withDesk": "Alat admin",
   "modules.label.appSignIn": "Log masuk ke aplikasi",
   "modules.desc.appSignIn": "Aplikasi forum sendiri (baris perintah, desktop, telefon, admin) log masuk melalui laman web, jadi ia tidak pernah melihat kata laluan. Matikan ini dan semua aplikasi dilog keluar sehingga ia dihidupkan semula.",
-  "appSignIn.addressCareful": "Kalau halaman selepas ini tidak mahu dibuka, jangan hantar alamatnya kepada sesiapa. Alamat itu boleh membawa mereka masuk ke akaun anda."
+  "appSignIn.addressCareful": "Kalau halaman selepas ini tidak mahu dibuka, jangan hantar alamatnya kepada sesiapa. Alamat itu boleh membawa mereka masuk ke akaun anda.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "the forum is super busy right now, so signing in is taking a break. here's the public version of this page meanwhile, and your account is fine :3"
 }

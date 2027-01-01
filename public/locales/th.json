@@ -2783,5 +2783,7 @@
   "appSignIn.withDesk": "เครื่องมือแอดมิน",
   "modules.label.appSignIn": "การลงชื่อเข้าใช้แอป",
   "modules.desc.appSignIn": "แอปของฟอรัมเอง (บรรทัดคำสั่ง เดสก์ท็อป โทรศัพท์ แอดมิน) ลงชื่อเข้าใช้ผ่านเว็บไซต์ จึงไม่เคยเห็นรหัสผ่าน ถ้าปิด ทุกแอปจะออกจากระบบจนกว่าจะเปิดอีกครั้ง",
-  "appSignIn.addressCareful": "ถ้าหน้าถัดจากนี้เปิดไม่ได้ อย่าส่งที่อยู่ของหน้านั้นให้ใคร เพราะอาจทำให้เขาเข้าบัญชีของคุณได้"
+  "appSignIn.addressCareful": "ถ้าหน้าถัดจากนี้เปิดไม่ได้ อย่าส่งที่อยู่ของหน้านั้นให้ใคร เพราะอาจทำให้เขาเข้าบัญชีของคุณได้",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "the forum is super busy right now, so signing in is taking a break. here's the public version of this page meanwhile, and your account is fine :3"
 }

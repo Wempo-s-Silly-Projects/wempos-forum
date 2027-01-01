@@ -2783,5 +2783,7 @@
   "appSignIn.withDesk": "Администратор ҡоралдары",
   "modules.label.appSignIn": "Ҡушымталарға инеү",
   "modules.desc.appSignIn": "Форумдың үҙ ҡушымталары (команда юлы, компьютер, телефон, администратор) сайт аша инә, шуға улар серһүҙҙе бер ҡасан да күрмәй. Быны һүндерһәгеҙ, яңынан ҡабыҙылғанға тиклем бөтә ҡушымталар ҙа сығарылған була.",
-  "appSignIn.addressCareful": "Бынан һуңғы бит асылмаһа, уның адресын бер кемгә лә ебәрмәгеҙ. Ул башҡаларҙы аккаунтығыҙға индерә ала."
+  "appSignIn.addressCareful": "Бынан һуңғы бит асылмаһа, уның адресын бер кемгә лә ебәрмәгеҙ. Ул башҡаларҙы аккаунтығыҙға индерә ала.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "the forum is super busy right now, so signing in is taking a break. here's the public version of this page meanwhile, and your account is fine :3"
 }

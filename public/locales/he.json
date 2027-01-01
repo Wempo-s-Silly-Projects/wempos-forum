@@ -2783,5 +2783,7 @@
   "appSignIn.withDesk": "כלי ניהול",
   "modules.label.appSignIn": "התחברות לאפליקציות",
   "modules.desc.appSignIn": "האפליקציות של הפורום עצמו (שורת פקודה, מחשב, טלפון, ניהול) מתחברות דרך האתר, כך שהן אף פעם לא רואות סיסמה. אם תכבו את זה, כל האפליקציות ינותקו עד שזה יופעל שוב.",
-  "appSignIn.addressCareful": "אם העמוד שאחרי זה לא נפתח, אל תשלחו את הכתובת שלו לאף אחד. היא עלולה להכניס אותם לחשבון שלכם."
+  "appSignIn.addressCareful": "אם העמוד שאחרי זה לא נפתח, אל תשלחו את הכתובת שלו לאף אחד. היא עלולה להכניס אותם לחשבון שלכם.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "the forum is super busy right now, so signing in is taking a break. here's the public version of this page meanwhile, and your account is fine :3"
 }

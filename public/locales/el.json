@@ -2783,5 +2783,7 @@
   "appSignIn.withDesk": "Εργαλεία διαχειριστή",
   "modules.label.appSignIn": "Σύνδεση στις εφαρμογές",
   "modules.desc.appSignIn": "Οι εφαρμογές του ίδιου του φόρουμ (γραμμή εντολών, υπολογιστής, κινητό, διαχείριση) συνδέονται μέσω του ιστότοπου, οπότε δεν βλέπουν ποτέ κωδικό πρόσβασης. Αν το απενεργοποιήσεις, όλες οι εφαρμογές μένουν αποσυνδεδεμένες μέχρι να ενεργοποιηθεί ξανά.",
-  "appSignIn.addressCareful": "Αν η επόμενη σελίδα δεν ανοίγει, μη στείλεις τη διεύθυνσή της σε κανέναν. Μπορεί να τον βάλει στον λογαριασμό σου."
+  "appSignIn.addressCareful": "Αν η επόμενη σελίδα δεν ανοίγει, μη στείλεις τη διεύθυνσή της σε κανέναν. Μπορεί να τον βάλει στον λογαριασμό σου.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "the forum is super busy right now, so signing in is taking a break. here's the public version of this page meanwhile, and your account is fine :3"
 }

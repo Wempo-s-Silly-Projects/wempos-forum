@@ -2783,5 +2783,7 @@
   "appSignIn.withDesk": "ابزارهای مدیریت",
   "modules.label.appSignIn": "ورود به برنامه‌ها",
   "modules.desc.appSignIn": "برنامه‌های خود انجمن (خط فرمان، رایانه، گوشی، مدیریت) از راه وب‌سایت وارد می‌شوند، پس هرگز گذرواژه‌ای نمی‌بینند. اگر خاموشش کنی، همهٔ برنامه‌ها تا روشن شدن دوباره‌اش خارج می‌مانند.",
-  "appSignIn.addressCareful": "اگر صفحهٔ بعد از این باز نشد، نشانی‌اش را برای هیچ‌کس نفرست. ممکن است او را وارد حسابت کند."
+  "appSignIn.addressCareful": "اگر صفحهٔ بعد از این باز نشد، نشانی‌اش را برای هیچ‌کس نفرست. ممکن است او را وارد حسابت کند.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "the forum is super busy right now, so signing in is taking a break. here's the public version of this page meanwhile, and your account is fine :3"
 }

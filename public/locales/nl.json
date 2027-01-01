@@ -2783,5 +2783,7 @@
   "appSignIn.withDesk": "Admin-gereedschap",
   "modules.label.appSignIn": "Inloggen bij de apps",
   "modules.desc.appSignIn": "De eigen apps van het forum (opdrachtregel, computer, telefoon, admin) loggen in via de website, dus ze zien nooit een wachtwoord. Zet je dit uit, dan zijn alle apps uitgelogd tot het weer aanstaat.",
-  "appSignIn.addressCareful": "Als de pagina hierna niet wil openen, stuur het adres ervan dan naar niemand. Het kan ze in je account laten."
+  "appSignIn.addressCareful": "Als de pagina hierna niet wil openen, stuur het adres ervan dan naar niemand. Het kan ze in je account laten.",
+  "search.busy": "zoeken lukt nu even niet. probeer het over een paar minuten nog eens :3",
+  "ready.busy": "het is nu superdruk op het forum, dus inloggen neemt even pauze. hier is ondertussen de openbare versie van deze pagina, en met je account is alles goed :3"
 }

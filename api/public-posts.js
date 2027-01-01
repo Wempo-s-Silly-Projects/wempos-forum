@@ -46,6 +46,13 @@ export function latestRoots(env, board, limit) {
   ).bind(...wanted.binds, ...(board ? [board] : []), limit));
 }
 
+/** The ids of a guest's list, latest activity first. */
+export async function listedRootIds(env, limit) {
+  const wanted = listedPosts(null);
+  const found = await rows(db(env).prepare(`SELECT p.id AS id FROM posts p INDEXED BY idx_posts_root_activity WHERE ${wanted.sql} ORDER BY p.last_activity_at DESC, p.id DESC LIMIT ?`).bind(...wanted.binds, limit));
+  return found.map(({ id }) => Number(id));
+}
+
 /**
  * Newest first by id, on one board or with a word (in lower case) in them if
  * asked. A guest's list minus the viewer's blocks: staff see no unlisted posts.

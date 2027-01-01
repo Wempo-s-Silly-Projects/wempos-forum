@@ -2783,5 +2783,7 @@
   "appSignIn.withDesk": "Outils d'admin",
   "modules.label.appSignIn": "Connexion aux applis",
   "modules.desc.appSignIn": "Les applis du forum (ligne de commande, ordinateur, téléphone, admin) se connectent via le site, donc elles ne voient jamais de mot de passe. Si tu désactives ceci, toutes les applis restent déconnectées jusqu'à la réactivation.",
-  "appSignIn.addressCareful": "Si la page suivante ne s'ouvre pas, n'envoie son adresse à personne. Elle pourrait laisser quelqu'un entrer dans ton compte."
+  "appSignIn.addressCareful": "Si la page suivante ne s'ouvre pas, n'envoie son adresse à personne. Elle pourrait laisser quelqu'un entrer dans ton compte.",
+  "search.busy": "la recherche ne marche pas pour le moment. réessaie dans quelques minutes :3",
+  "ready.busy": "il y a un monde fou sur le forum en ce moment, donc la connexion fait une petite pause. voici la version publique de cette page en attendant, et ton compte va très bien :3"
 }

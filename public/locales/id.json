@@ -2783,5 +2783,7 @@
   "appSignIn.withDesk": "Alat admin",
   "modules.label.appSignIn": "Masuk ke aplikasi",
   "modules.desc.appSignIn": "Aplikasi milik forum sendiri (baris perintah, desktop, ponsel, admin) masuk lewat situs web, jadi tidak pernah melihat kata sandi. Kalau dimatikan, semua aplikasi keluar sampai ini dinyalakan lagi.",
-  "appSignIn.addressCareful": "Kalau halaman setelah ini tidak mau terbuka, jangan kirim alamatnya ke siapa pun. Alamat itu bisa membuat mereka masuk ke akunmu."
+  "appSignIn.addressCareful": "Kalau halaman setelah ini tidak mau terbuka, jangan kirim alamatnya ke siapa pun. Alamat itu bisa membuat mereka masuk ke akunmu.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "forumnya lagi rame banget, jadi fitur masuk istirahat dulu. sementara ini versi publik halaman ini, dan akunmu baik-baik saja :3"
 }

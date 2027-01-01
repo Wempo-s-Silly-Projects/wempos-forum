@@ -2783,5 +2783,7 @@
   "appSignIn.withDesk": "Admin-gereedskap",
   "modules.label.appSignIn": "Aanmelding by die apps",
   "modules.desc.appSignIn": "Die forum se eie apps (opdragreël, rekenaar, foon, admin) meld deur die webwerf aan, sodat hulle nooit 'n wagwoord sien nie. Skakel dit af en elke app is afgemeld totdat dit weer aan is.",
-  "appSignIn.addressCareful": "As die bladsy ná hierdie een nie wil oopmaak nie, moet die adres daarvan vir niemand stuur nie. Dit kan hulle in jou rekening laat inkom."
+  "appSignIn.addressCareful": "As die bladsy ná hierdie een nie wil oopmaak nie, moet die adres daarvan vir niemand stuur nie. Dit kan hulle in jou rekening laat inkom.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "the forum is super busy right now, so signing in is taking a break. here's the public version of this page meanwhile, and your account is fine :3"
 }

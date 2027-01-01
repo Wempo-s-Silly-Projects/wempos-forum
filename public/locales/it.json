@@ -2783,5 +2783,7 @@
   "appSignIn.withDesk": "Strumenti da admin",
   "modules.label.appSignIn": "Accesso alle app",
   "modules.desc.appSignIn": "Le app del forum (riga di comando, desktop, telefono, admin) accedono tramite il sito, quindi non vedono mai una password. Se lo disattivi, tutte le app restano disconnesse finché non lo riattivi.",
-  "appSignIn.addressCareful": "Se la pagina dopo questa non si apre, non mandare il suo indirizzo a nessuno. Potrebbe farlo entrare nel tuo account."
+  "appSignIn.addressCareful": "Se la pagina dopo questa non si apre, non mandare il suo indirizzo a nessuno. Potrebbe farlo entrare nel tuo account.",
+  "search.busy": "la ricerca non funziona in questo momento. riprova tra qualche minuto :3",
+  "ready.busy": "il forum è pienissimo in questo momento, quindi l'accesso si prende una pausa. intanto ecco la versione pubblica di questa pagina, e il tuo account sta bene :3"
 }

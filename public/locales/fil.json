@@ -2783,5 +2783,7 @@
   "appSignIn.withDesk": "Mga admin tool",
   "modules.label.appSignIn": "Pag-sign in sa mga app",
   "modules.desc.appSignIn": "Ang sariling mga app ng forum (command line, desktop, telepono, admin) ay nagsa-sign in sa pamamagitan ng website, kaya hindi sila kailanman nakakakita ng password. I-off ito at naka-sign out ang lahat ng app hanggang i-on ulit.",
-  "appSignIn.addressCareful": "Kung ayaw bumukas ng susunod na pahina, huwag ipadala ang address nito kahit kanino. Puwede silang mapapasok nito sa account mo."
+  "appSignIn.addressCareful": "Kung ayaw bumukas ng susunod na pahina, huwag ipadala ang address nito kahit kanino. Puwede silang mapapasok nito sa account mo.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "the forum is super busy right now, so signing in is taking a break. here's the public version of this page meanwhile, and your account is fine :3"
 }

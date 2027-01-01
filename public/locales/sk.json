@@ -2811,5 +2811,7 @@
   "appSignIn.withDesk": "Admin nástroje",
   "modules.label.appSignIn": "Prihlásenie do aplikácií",
   "modules.desc.appSignIn": "Vlastné aplikácie fóra (príkazový riadok, počítač, telefón, admin) sa prihlasujú cez web, takže nikdy neuvidia heslo. Keď to vypneš, všetky aplikácie budú odhlásené, kým sa to znova nezapne.",
-  "appSignIn.addressCareful": "Ak sa ďalšia stránka neotvorí, nikomu neposielaj jej adresu. Mohla by ho pustiť do tvojho účtu."
+  "appSignIn.addressCareful": "Ak sa ďalšia stránka neotvorí, nikomu neposielaj jej adresu. Mohla by ho pustiť do tvojho účtu.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "na fóre je teraz strašne plno, takže prihlasovanie si dáva pauzu. tu je zatiaľ verejná verzia tejto stránky a tvoj účet je v poriadku :3"
 }

@@ -26,7 +26,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { securityHeaders } from "../api/core/http.js";
+import { documentSecurityHeaders, securityHeaders } from "../api/core/http.js";
 
 const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
@@ -105,6 +105,12 @@ test("files served at the edge carry the Worker's security headers", () => {
   assert.equal(all.has("content-security-policy"), false, "the CSP is the Worker's own");
 });
 
+test("the service worker may only talk to the forum and the library host", () => {
+  const own = new Map(documentSecurityHeaders()).get("content-security-policy");
+  const [, sources] = /connect-src ([^;]+)/.exec(edgeRules().get("/sw.js").get("content-security-policy"));
+  for (const source of sources.split(" ")) assert.ok(own.includes(source), source);
+});
+
 test("only files that don't belong to one deploy may skip the check for a newer copy", () => {
   const rules = edgeRules();
   for (const path of ["/fonts/*", "/icons/*", "/img/*"]) assert.match(rules.get(path)?.get("cache-control") ?? "", /max-age=86400, stale-while-revalidate=/, path);
@@ -115,7 +121,7 @@ test("static bundles stay off the Worker, on the live site and on beta", () => {
   const lists = [...read("wrangler.toml").matchAll(/^run_worker_first = \[([^\]]+)\]/gm)].map(([, list]) => list);
   // The third one is the community copies': no fun.css or pictures of ours.
   for (const list of lists.slice(0, 2)) {
-    for (const path of ["/js/*", "/locales/*", "/icons/*", "/img/*", "/fonts/*", "/styles.css", "/fun.css", "/responsive.css"]) assert.ok(list.includes(`"!${path}"`), path);
+    for (const path of ["/js/*", "/locales/*", "/icons/*", "/img/*", "/fonts/*", "/styles.css", "/fun.css", "/responsive.css", "/sw.js"]) assert.ok(list.includes(`"!${path}"`), path);
   }
 });
 

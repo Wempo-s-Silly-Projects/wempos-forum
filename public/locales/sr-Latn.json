@@ -2811,5 +2811,7 @@
   "appSignIn.withDesk": "Admin alati",
   "modules.label.appSignIn": "Prijava u aplikacije",
   "modules.desc.appSignIn": "Sopstvene aplikacije foruma (komandna linija, računar, telefon, admin) prijavljuju se preko sajta, pa nikad ne vide lozinku. Isključi ovo i sve aplikacije su odjavljene dok se ponovo ne uključi.",
-  "appSignIn.addressCareful": "Ako se stranica posle ove ne otvori, nikome ne šalji njenu adresu. Mogla bi da ih pusti u tvoj nalog."
+  "appSignIn.addressCareful": "Ako se stranica posle ove ne otvori, nikome ne šalji njenu adresu. Mogla bi da ih pusti u tvoj nalog.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "the forum is super busy right now, so signing in is taking a break. here's the public version of this page meanwhile, and your account is fine :3"
 }

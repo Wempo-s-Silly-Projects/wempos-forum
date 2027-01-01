@@ -2783,5 +2783,7 @@
   "appSignIn.withDesk": "Admin-tresnak",
   "modules.label.appSignIn": "Aplikazioetan saioa hastea",
   "modules.desc.appSignIn": "Foroaren beraren aplikazioek (komando-lerroa, ordenagailua, telefonoa, admin) webgunearen bidez hasten dute saioa, beraz, ez dute inoiz pasahitzik ikusten. Desaktibatzen baduzu, aplikazio guztien saioa amaituta egongo da berriro aktibatu arte.",
-  "appSignIn.addressCareful": "Honen ondorengo orria irekitzen ez bada, ez bidali haren helbidea inori. Zure kontuan sartzen utz diezaioke."
+  "appSignIn.addressCareful": "Honen ondorengo orria irekitzen ez bada, ez bidali haren helbidea inori. Zure kontuan sartzen utz diezaioke.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "the forum is super busy right now, so signing in is taking a break. here's the public version of this page meanwhile, and your account is fine :3"
 }

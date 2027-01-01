@@ -2783,5 +2783,7 @@
   "appSignIn.withDesk": "Админ инструменти",
   "modules.label.appSignIn": "Вход в приложенията",
   "modules.desc.appSignIn": "Собствените приложения на форума (команден ред, компютър, телефон, админ) влизат през сайта, така че никога не виждат парола. Изключи го и всички приложения ще са изведени, докато не се включи пак.",
-  "appSignIn.addressCareful": "Ако следващата страница не се отвори, не пращай адреса ѝ на никого. Той може да ги пусне в акаунта ти."
+  "appSignIn.addressCareful": "Ако следващата страница не се отвори, не пращай адреса ѝ на никого. Той може да ги пусне в акаунта ти.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "the forum is super busy right now, so signing in is taking a break. here's the public version of this page meanwhile, and your account is fine :3"
 }

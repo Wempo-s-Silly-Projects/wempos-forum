@@ -36,6 +36,7 @@ import { isModuleOn } from "./core/modules.js";
 import { routesFrom } from "./core/routes.js";
 import { configuredOrigin } from "./core/site.js";
 import { addCount } from "./core/write-behind.js";
+import { isMarkedReady } from "./ready/mark.js";
 
 const REFERRERS_PER_DAY = 200;
 const TOP_LIMIT = 20;
@@ -77,7 +78,7 @@ function addView(page, referrer) {
 
 /** Counts one opened page, after the reply. `response` is the page as it goes out. */
 export function countPageView(request, env, url, response, ctx) {
-  if (!ctx?.waitUntil || !isEnabled(env) || !boundDb(env) || request.method !== "GET" || !wantsCounting(request)) return;
+  if (isMarkedReady(request) || !ctx?.waitUntil || !isEnabled(env) || !boundDb(env) || request.method !== "GET" || !wantsCounting(request)) return;
   if (response.status !== 200 || !(response.headers.get("Content-Type") ?? "").includes("text/html")) return;
   const { name } = pageAt(url.pathname, url.search);
   if (name === "not-found") return;

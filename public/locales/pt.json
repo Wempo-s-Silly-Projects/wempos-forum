@@ -2783,5 +2783,7 @@
   "appSignIn.withDesk": "Ferramentas de admin",
   "modules.label.appSignIn": "Entrar nos apps",
   "modules.desc.appSignIn": "Os apps do próprio fórum (linha de comando, computador, celular, admin) entram pelo site, então nunca veem uma senha. Se você desativar isso, todos os apps ficam desconectados até ativar de novo.",
-  "appSignIn.addressCareful": "Se a página depois desta não abrir, não envie o endereço dela a ninguém. Ele pode deixar a pessoa entrar na sua conta."
+  "appSignIn.addressCareful": "Se a página depois desta não abrir, não envie o endereço dela a ninguém. Ele pode deixar a pessoa entrar na sua conta.",
+  "search.busy": "a pesquisa não está a funcionar agora. tenta outra vez daqui a uns minutos :3",
+  "ready.busy": "o fórum está super cheio agora, então o login está fazendo uma pausa. enquanto isso, aqui está a versão pública desta página, e sua conta está bem :3"
 }

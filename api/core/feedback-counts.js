@@ -25,6 +25,7 @@
 //
 // This runs last, after the guest page cache, so cached answers are the same
 // for every country.
+import { isMarkedReady } from "../ready/mark.js";
 import { visitorCountry } from "./signup-consent.js";
 
 // With Christmas Island, the Cocos Islands, Norfolk Island, Heard and McDonald.
@@ -36,7 +37,7 @@ const COUNT_KEYS = new Set([
 ]);
 const JSON_TYPE = /^application\/(?:[\w.+-]+\+)?json\b/i;
 
-export const hidesFeedbackCounts = (request) => FEEDBACK_HIDDEN_COUNTRIES.includes(visitorCountry(request));
+export const hidesFeedbackCounts = (request) => isMarkedReady(request) || FEEDBACK_HIDDEN_COUNTRIES.includes(visitorCountry(request));
 
 const isNumber = (value) => typeof value === "number";
 

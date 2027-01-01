@@ -2783,5 +2783,7 @@
   "appSignIn.withDesk": "Eines d'admin",
   "modules.label.appSignIn": "Inici de sessió a les aplicacions",
   "modules.desc.appSignIn": "Les aplicacions pròpies del fòrum (línia d'ordres, ordinador, telèfon, admin) inicien la sessió a través del web, així que no veuen mai cap contrasenya. Si ho desactives, totes les aplicacions queden fora fins que es torni a activar.",
-  "appSignIn.addressCareful": "Si la pàgina que ve després d'aquesta no s'obre, no n'enviïs l'adreça a ningú. Podria deixar-los entrar al teu compte."
+  "appSignIn.addressCareful": "Si la pàgina que ve després d'aquesta no s'obre, no n'enviïs l'adreça a ningú. Podria deixar-los entrar al teu compte.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "the forum is super busy right now, so signing in is taking a break. here's the public version of this page meanwhile, and your account is fine :3"
 }

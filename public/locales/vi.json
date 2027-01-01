@@ -2783,5 +2783,7 @@
   "appSignIn.withDesk": "Công cụ quản trị",
   "modules.label.appSignIn": "Đăng nhập vào các ứng dụng",
   "modules.desc.appSignIn": "Các ứng dụng của chính diễn đàn (dòng lệnh, máy tính, điện thoại, quản trị) đăng nhập qua trang web, nên không bao giờ thấy mật khẩu. Nếu tắt, mọi ứng dụng đều bị đăng xuất cho đến khi bật lại.",
-  "appSignIn.addressCareful": "Nếu trang tiếp theo không mở được, đừng gửi địa chỉ của nó cho bất kỳ ai. Địa chỉ đó có thể cho họ vào tài khoản của bạn."
+  "appSignIn.addressCareful": "Nếu trang tiếp theo không mở được, đừng gửi địa chỉ của nó cho bất kỳ ai. Địa chỉ đó có thể cho họ vào tài khoản của bạn.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "diễn đàn đang rất đông, nên việc đăng nhập tạm nghỉ một chút. trong lúc đó đây là bản công khai của trang này, và tài khoản của bạn vẫn ổn :3"
 }

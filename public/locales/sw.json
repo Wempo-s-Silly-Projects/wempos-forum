@@ -2783,5 +2783,7 @@
   "appSignIn.withDesk": "Zana za msimamizi",
   "modules.label.appSignIn": "Kuingia kwenye programu",
   "modules.desc.appSignIn": "Programu za jukwaa lenyewe (mstari wa amri, kompyuta, simu, msimamizi) huingia kupitia tovuti, kwa hiyo hazioni nenosiri kamwe. Ukiizima, kila programu inakuwa imetolewa hadi iwashwe tena.",
-  "appSignIn.addressCareful": "Ikiwa ukurasa unaofuata huu haufunguki, usimtumie mtu yeyote anwani yake. Inaweza kumwingiza kwenye akaunti yako."
+  "appSignIn.addressCareful": "Ikiwa ukurasa unaofuata huu haufunguki, usimtumie mtu yeyote anwani yake. Inaweza kumwingiza kwenye akaunti yako.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "the forum is super busy right now, so signing in is taking a break. here's the public version of this page meanwhile, and your account is fine :3"
 }

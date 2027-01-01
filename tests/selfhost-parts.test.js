@@ -176,7 +176,7 @@ test("the same paths skip the forum as on Cloudflare", () => {
   const skipped = [...list.matchAll(/"!([^"]+)"/g)].map(([, pattern]) => pattern);
   assert.ok(skipped.length > 5);
   for (const pattern of skipped) assert.ok(servedDirectly(pattern.replaceAll("*", "x")), pattern);
-  for (const path of ["/", "/api/version", "/admin", "/about", "/sw.js", "/x/js/app.js"]) assert.ok(!servedDirectly(path), path);
+  for (const path of ["/", "/api/version", "/admin", "/about", "/x/sw.js", "/x/js/app.js"]) assert.ok(!servedDirectly(path), path);
 });
 
 // ---- the cache -----------------------------------------------------------------

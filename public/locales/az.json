@@ -2783,5 +2783,7 @@
   "appSignIn.withDesk": "Admin alətləri",
   "modules.label.appSignIn": "Tətbiqlərə giriş",
   "modules.desc.appSignIn": "Forumun öz tətbiqləri (əmr sətri, masaüstü, telefon, admin) sayt vasitəsilə daxil olur, ona görə parolu heç vaxt görmür. Bunu söndürsən, yenidən açılana qədər bütün tətbiqlər çıxmış olur.",
-  "appSignIn.addressCareful": "Bundan sonrakı səhifə açılmasa, ünvanını heç kimə göndərmə. O, başqasını hesabına buraxa bilər."
+  "appSignIn.addressCareful": "Bundan sonrakı səhifə açılmasa, ünvanını heç kimə göndərmə. O, başqasını hesabına buraxa bilər.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "the forum is super busy right now, so signing in is taking a break. here's the public version of this page meanwhile, and your account is fine :3"
 }

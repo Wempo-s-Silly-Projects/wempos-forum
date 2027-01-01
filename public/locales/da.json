@@ -2783,5 +2783,7 @@
   "appSignIn.withDesk": "Adminværktøjer",
   "modules.label.appSignIn": "Login i appsene",
   "modules.desc.appSignIn": "Forummets egne apps (kommandolinje, computer, telefon, admin) logger ind via hjemmesiden, så de aldrig ser en adgangskode. Slår du det fra, er alle apps logget ud, indtil det er slået til igen.",
-  "appSignIn.addressCareful": "Hvis siden efter denne ikke vil åbne, så send ikke dens adresse til nogen. Den kan lukke dem ind på din konto."
+  "appSignIn.addressCareful": "Hvis siden efter denne ikke vil åbne, så send ikke dens adresse til nogen. Den kan lukke dem ind på din konto.",
+  "search.busy": "søgningen virker ikke lige nu. prøv igen om et par minutter :3",
+  "ready.busy": "der er vildt travlt på forummet lige nu, så login holder en pause. her er den offentlige version af siden imens, og din konto har det fint :3"
 }

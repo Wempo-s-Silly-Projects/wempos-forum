@@ -12,6 +12,11 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Added
 
+- Public pages can be ready-made files now, so a crowd or a crawler can't knock
+  the forum over. Hide or delete something and every file with it goes first.
+  Off until it's set up ([how](docs/ready-pages.md)).
+- With those files, search runs in your own browser. It finds things with typos
+  and without every word, and it doesn't cost the server anything.
 - Signing up has its own page now, at `/register`, with a green button that
   takes you there. The rules are under the boxes, "José Peña" turns into a
   name that fits while you type, and when something's wrong it says so in your

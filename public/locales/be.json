@@ -2839,5 +2839,7 @@
   "appSignIn.withDesk": "Прылады адміна",
   "modules.label.appSignIn": "Уваход у праграмы",
   "modules.desc.appSignIn": "Уласныя праграмы форуму (камандны радок, камп'ютар, тэлефон, адмінка) уваходзяць праз сайт, таму ніколі не бачаць пароль. Калі гэта выключыць, усе праграмы будуць выведзены, пакуль не ўключыш зноў.",
-  "appSignIn.addressCareful": "Калі наступная старонка не адкрыецца, нікому не дасылай яе адрас. Ён можа пусціць іх у твой акаўнт."
+  "appSignIn.addressCareful": "Калі наступная старонка не адкрыецца, нікому не дасылай яе адрас. Ён можа пусціць іх у твой акаўнт.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "the forum is super busy right now, so signing in is taking a break. here's the public version of this page meanwhile, and your account is fine :3"
 }

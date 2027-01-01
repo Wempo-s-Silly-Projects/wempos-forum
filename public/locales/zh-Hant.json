@@ -2783,5 +2783,7 @@
   "appSignIn.withDesk": "管理員工具",
   "modules.label.appSignIn": "登入應用程式",
   "modules.desc.appSignIn": "論壇自己的應用程式（命令列、桌面、手機、管理）透過網站登入，所以永遠看不到密碼。關掉後，所有應用程式都會登出，直到重新開啟。",
-  "appSignIn.addressCareful": "如果下一個頁面打不開，不要把它的網址傳給任何人。那個網址可能會讓對方進入你的帳號。"
+  "appSignIn.addressCareful": "如果下一個頁面打不開，不要把它的網址傳給任何人。那個網址可能會讓對方進入你的帳號。",
+  "search.busy": "搜尋現在不能用。過幾分鐘再試試吧 :3",
+  "ready.busy": "論壇現在特別忙，所以登入先休息一下。這是本頁的公開版本，你的帳號沒事 :3"
 }

@@ -2783,5 +2783,7 @@
   "appSignIn.withDesk": "Admin-Werkzeuge",
   "modules.label.appSignIn": "Anmeldung bei den Apps",
   "modules.desc.appSignIn": "Die eigenen Apps des Forums (Kommandozeile, Desktop, Handy, Admin) melden sich über die Website an und sehen so nie ein Passwort. Schaltest du das aus, sind alle Apps abgemeldet, bis es wieder an ist.",
-  "appSignIn.addressCareful": "Wenn die nächste Seite nicht aufgeht, schick ihre Adresse an niemanden. Sie kann andere in dein Konto lassen."
+  "appSignIn.addressCareful": "Wenn die nächste Seite nicht aufgeht, schick ihre Adresse an niemanden. Sie kann andere in dein Konto lassen.",
+  "search.busy": "die suche klappt gerade nicht. probier's in ein paar minuten nochmal :3",
+  "ready.busy": "im forum ist gerade die hölle los, darum macht das anmelden kurz pause. hier ist solange die öffentliche version dieser seite, und deinem konto geht's gut :3"
 }

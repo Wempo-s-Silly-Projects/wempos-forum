@@ -2783,5 +2783,7 @@
   "appSignIn.withDesk": "管理员工具",
   "modules.label.appSignIn": "登录应用",
   "modules.desc.appSignIn": "论坛自己的应用（命令行、桌面、手机、管理）通过网站登录，所以永远看不到密码。关掉后，所有应用都会退出登录，直到重新打开。",
-  "appSignIn.addressCareful": "如果下一个页面打不开，不要把它的地址发给任何人。那个地址可能会让对方进入你的账号。"
+  "appSignIn.addressCareful": "如果下一个页面打不开，不要把它的地址发给任何人。那个地址可能会让对方进入你的账号。",
+  "search.busy": "搜索现在用不了。过几分钟再试试吧 :3",
+  "ready.busy": "论坛现在特别忙，所以登录先休息一下。这是本页的公开版本，你的账号没事 :3"
 }

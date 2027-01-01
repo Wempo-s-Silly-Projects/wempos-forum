@@ -21,15 +21,18 @@
 // How both search pages look, made from the API's answer. Shared with the
 // server, which paints them before the app is up (api/first-screen.js): nothing
 // here may ask for something or wait.
+import { boardLabel } from "../core/boards.js";
 import { el, heading, panel } from "../core/dom.js";
 import { inputField } from "../core/forms.js";
 import { currentLocale, currentZone, t } from "../core/i18n.js";
 import { profileHref } from "../core/people.js";
+import { readyPagesOn } from "../core/site.js";
 import { maskSpoilers } from "../shared/markdown-core.js";
 import { SEARCH_SINCE, SEARCH_SORTS } from "../shared/routes.js";
 import { apiQuery, fullSearchAddress, highlightParts, highlightTerms, searchAddress, searchFilters } from "./search-address.js";
 
 const marked = (parts) => parts.map(({ text, hit }) => (hit ? el("mark", { class: "search-hit", text }) : text));
+const when = (time) => new Date(time).toLocaleString(currentLocale(), { timeZone: currentZone() });
 const empty = (text) => el("p", { class: "empty-state", text });
 
 const SINCE = { any: "search.sinceAny", week: "search.sinceWeek", month: "search.sinceMonth", year: "search.sinceYear" };
@@ -70,7 +73,7 @@ export const fullSearchPath = ({ query, sort }, cursor = null) => `/api/search/f
 
 export const foundPost = ({ threadId, excerpt, author, createdAt }, terms) => el("li", { class: "full-search-result" },
   el("a", { class: "full-search-excerpt", href: `/posts/${threadId}` }, marked(highlightTerms(excerpt, terms))),
-  el("p", { class: "muted", text: `${author} \u00b7 ${new Date(createdAt).toLocaleString(currentLocale(), { timeZone: currentZone() })}` }));
+  el("p", { class: "muted", text: `${author} \u00b7 ${when(createdAt)}` }));
 
 /** onSearch gets the typed words. */
 function fullSearchForm({ query }, onSearch) {
@@ -85,6 +88,19 @@ export const fullSearchTop = (route, onSearch) => [heading({ icon: "magnifier", 
 /** What's between the box and the results, or the hint when nothing was asked yet. */
 export const fullSearchChoices = ({ query, sort = SEARCH_SORTS[0] }) => (query
   ? [choices(t("search.sortLabel"), SORT, sort, (value) => fullSearchAddress(query, value)), el("p", {}, el("a", { href: searchAddress(query), text: t("search.fullClassic") }))]
-  : [el("p", { class: "muted", text: t("search.fullHint") })]);
+  // The ready-made search is happy with some of the words.
+  : [!readyPagesOn() && el("p", { class: "muted", text: t("search.fullHint") })].filter(Boolean));
 export const fullSearchList = ({ posts, terms }) => (posts.length
   ? el("ol", { class: "full-search-results" }, posts.map((post) => foundPost(post, terms))) : empty(t("search.fullEmpty")));
+
+// ---- The ready-made search (static-search.js)
+
+/** mark(text): the text cut up by the found words. */
+const foundHit = ({ thread, post, title, excerpt, board, author, at }, mark) => el("li", { class: "full-search-result" },
+  el("a", { class: "full-search-title", href: `/posts/${thread}${post === thread ? "" : `#reply-${post}`}` }, marked(mark(title))),
+  el("p", { class: "full-search-excerpt" }, marked(mark(excerpt))),
+  el("p", { class: "muted" }, el("a", { href: `/c/${board}`, text: boardLabel(board) }), " \u00b7 ", el("a", { href: profileHref(author), text: author }), ` \u00b7 ${when(at * 1000)}`));
+export const foundHits = (hits, mark) => hits.map((hit) => foundHit(hit, mark));
+export const hitList = (items) => (items.length ? el("ol", { class: "full-search-results" }, items) : empty(t("siteSettings.empty")));
+/** Nothing could be searched. */
+export const searchFailed = (error) => el("p", { class: "empty-state", role: "alert", text: error.code ? error.message : t("search.busy") });

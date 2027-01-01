@@ -2783,5 +2783,7 @@
   "appSignIn.withDesk": "Admini tööriistad",
   "modules.label.appSignIn": "Rakendustesse sisselogimine",
   "modules.desc.appSignIn": "Foorumi enda rakendused (käsurida, arvuti, telefon, admin) logivad sisse veebisaidi kaudu, nii et nad ei näe kunagi parooli. Kui selle välja lülitad, on kõik rakendused välja logitud, kuni see uuesti sisse lülitatakse.",
-  "appSignIn.addressCareful": "Kui järgmine leht ei avane, ära saada selle aadressi kellelegi. See võib nad sinu kontole lasta."
+  "appSignIn.addressCareful": "Kui järgmine leht ei avane, ära saada selle aadressi kellelegi. See võib nad sinu kontole lasta.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "the forum is super busy right now, so signing in is taking a break. here's the public version of this page meanwhile, and your account is fine :3"
 }

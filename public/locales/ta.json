@@ -2783,5 +2783,7 @@
   "appSignIn.withDesk": "நிர்வாகி கருவிகள்",
   "modules.label.appSignIn": "செயலிகளில் உள்நுழைவு",
   "modules.desc.appSignIn": "மன்றத்தின் சொந்தச் செயலிகள் (கட்டளை வரி, கணினி, தொலைபேசி, நிர்வாகம்) இணையதளம் வழியாக உள்நுழைகின்றன, எனவே அவை கடவுச்சொல்லை ஒருபோதும் பார்ப்பதில்லை. இதை அணைத்தால், மீண்டும் இயக்கும் வரை எல்லாச் செயலிகளும் வெளியேற்றப்பட்டிருக்கும்.",
-  "appSignIn.addressCareful": "இதற்கு அடுத்த பக்கம் திறக்கவில்லை என்றால், அதன் முகவரியை யாருக்கும் அனுப்பாதீர்கள். அது அவர்களை உங்கள் கணக்கில் நுழைய விடக்கூடும்."
+  "appSignIn.addressCareful": "இதற்கு அடுத்த பக்கம் திறக்கவில்லை என்றால், அதன் முகவரியை யாருக்கும் அனுப்பாதீர்கள். அது அவர்களை உங்கள் கணக்கில் நுழைய விடக்கூடும்.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "the forum is super busy right now, so signing in is taking a break. here's the public version of this page meanwhile, and your account is fine :3"
 }

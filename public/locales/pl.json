@@ -2839,5 +2839,7 @@
   "appSignIn.withDesk": "Narzędzia admina",
   "modules.label.appSignIn": "Logowanie do aplikacji",
   "modules.desc.appSignIn": "Własne aplikacje forum (wiersz poleceń, komputer, telefon, admin) logują się przez stronę, więc nigdy nie widzą hasła. Po wyłączeniu wszystkie aplikacje są wylogowane, dopóki tego znowu nie włączysz.",
-  "appSignIn.addressCareful": "Jeśli następna strona się nie otworzy, nie wysyłaj nikomu jej adresu. Może wpuścić kogoś na twoje konto."
+  "appSignIn.addressCareful": "Jeśli następna strona się nie otworzy, nie wysyłaj nikomu jej adresu. Może wpuścić kogoś na twoje konto.",
+  "search.busy": "wyszukiwanie teraz nie działa. spróbuj ponownie za kilka minut :3",
+  "ready.busy": "na forum jest teraz straszny tłok, więc logowanie robi sobie przerwę. tymczasem oto publiczna wersja tej strony, a z twoim kontem wszystko w porządku :3"
 }

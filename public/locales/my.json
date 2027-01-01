@@ -2783,5 +2783,7 @@
   "appSignIn.withDesk": "အက်ဒမင် ကိရိယာများ",
   "modules.label.appSignIn": "အက်ပ်များထဲ ဝင်ခြင်း",
   "modules.desc.appSignIn": "ဖိုရမ်ရဲ့ ကိုယ်ပိုင်အက်ပ်တွေ (ကွန်မန်းလိုင်း၊ ကွန်ပျူတာ၊ ဖုန်း၊ အက်ဒမင်) က ဝဘ်ဆိုက်ကတစ်ဆင့် ဝင်တာမို့ စကားဝှက်ကို ဘယ်တော့မှ မမြင်ရပါဘူး။ ဒါကို ပိတ်လိုက်ရင် ပြန်မဖွင့်မချင်း အက်ပ်အားလုံး ထွက်နေပါမယ်။",
-  "appSignIn.addressCareful": "ဒီနောက်က စာမျက်နှာ မပွင့်ရင် သူ့လိပ်စာကို ဘယ်သူ့ကိုမှ မပို့ပါနဲ့။ အဲဒါက သူတို့ကို သင့်အကောင့်ထဲ ဝင်ခွင့်ပေးသွားနိုင်ပါတယ်။"
+  "appSignIn.addressCareful": "ဒီနောက်က စာမျက်နှာ မပွင့်ရင် သူ့လိပ်စာကို ဘယ်သူ့ကိုမှ မပို့ပါနဲ့။ အဲဒါက သူတို့ကို သင့်အကောင့်ထဲ ဝင်ခွင့်ပေးသွားနိုင်ပါတယ်။",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "the forum is super busy right now, so signing in is taking a break. here's the public version of this page meanwhile, and your account is fine :3"
 }

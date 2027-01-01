@@ -2783,5 +2783,7 @@
   "appSignIn.withDesk": "एडमिन टूल",
   "modules.label.appSignIn": "ऐप में साइन इन",
   "modules.desc.appSignIn": "फ़ोरम के अपने ऐप (कमांड लाइन, डेस्कटॉप, फ़ोन, एडमिन) वेबसाइट के ज़रिए साइन इन करते हैं, इसलिए वे कभी पासवर्ड नहीं देखते। इसे बंद करने पर हर ऐप साइन आउट रहेगा, जब तक यह फिर चालू न हो।",
-  "appSignIn.addressCareful": "अगर इसके बाद वाला पेज न खुले, तो उसका पता किसी को न भेजें। वह उन्हें आपके अकाउंट में घुसा सकता है।"
+  "appSignIn.addressCareful": "अगर इसके बाद वाला पेज न खुले, तो उसका पता किसी को न भेजें। वह उन्हें आपके अकाउंट में घुसा सकता है।",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "the forum is super busy right now, so signing in is taking a break. here's the public version of this page meanwhile, and your account is fine :3"
 }

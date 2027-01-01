@@ -2783,5 +2783,7 @@
   "appSignIn.withDesk": "Admin eszközök",
   "modules.label.appSignIn": "Bejelentkezés az alkalmazásokba",
   "modules.desc.appSignIn": "A fórum saját alkalmazásai (parancssor, asztali gép, telefon, admin) a weboldalon keresztül jelentkeznek be, így soha nem látnak jelszót. Ha kikapcsolod, minden alkalmazás kijelentkezve marad, amíg újra be nem kapcsolod.",
-  "appSignIn.addressCareful": "Ha az ez utáni oldal nem nyílik meg, ne küldd el a címét senkinek. Beengedheti őket a fiókodba."
+  "appSignIn.addressCareful": "Ha az ez utáni oldal nem nyílik meg, ne küldd el a címét senkinek. Beengedheti őket a fiókodba.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "most nagyon sokan vannak a fórumon, ezért a bejelentkezés szünetet tart. addig itt az oldal nyilvános változata, a fiókoddal minden rendben :3"
 }

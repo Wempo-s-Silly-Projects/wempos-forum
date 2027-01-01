@@ -2783,5 +2783,7 @@
   "appSignIn.withDesk": "Admin araçları",
   "modules.label.appSignIn": "Uygulamalara giriş",
   "modules.desc.appSignIn": "Forumun kendi uygulamaları (komut satırı, masaüstü, telefon, admin) site üzerinden giriş yapar, bu yüzden asla şifre görmez. Bunu kapatırsan, yeniden açılana kadar bütün uygulamaların çıkışı yapılmış olur.",
-  "appSignIn.addressCareful": "Bundan sonraki sayfa açılmazsa adresini kimseye gönderme. Onları hesabına sokabilir."
+  "appSignIn.addressCareful": "Bundan sonraki sayfa açılmazsa adresini kimseye gönderme. Onları hesabına sokabilir.",
+  "search.busy": "arama şu anda çalışmıyor. birkaç dakika sonra tekrar dene :3",
+  "ready.busy": "forum şu an çok kalabalık, bu yüzden giriş yapma kısa bir mola veriyor. bu arada bu sayfanın herkese açık hali burada, hesabında da bir sorun yok :3"
 }

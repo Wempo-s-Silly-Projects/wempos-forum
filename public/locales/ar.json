@@ -2895,5 +2895,7 @@
   "appSignIn.withDesk": "أدوات الإشراف",
   "modules.label.appSignIn": "تسجيل الدخول إلى التطبيقات",
   "modules.desc.appSignIn": "تطبيقات المنتدى نفسه (سطر الأوامر، سطح المكتب، الهاتف، الإشراف) تسجّل الدخول عبر الموقع، فلا ترى كلمة مرور أبدًا. إن أوقفت هذا، يُسجَّل خروج كل التطبيقات إلى أن يُشغَّل من جديد.",
-  "appSignIn.addressCareful": "إذا لم تُفتح الصفحة التالية، فلا ترسل عنوانها إلى أي أحد. فقد يُدخله ذلك إلى حسابك."
+  "appSignIn.addressCareful": "إذا لم تُفتح الصفحة التالية، فلا ترسل عنوانها إلى أي أحد. فقد يُدخله ذلك إلى حسابك.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "the forum is super busy right now, so signing in is taking a break. here's the public version of this page meanwhile, and your account is fine :3"
 }

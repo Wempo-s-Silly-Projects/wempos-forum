@@ -2810,5 +2810,7 @@
   "appSignIn.withDesk": "Unelte de admin",
   "modules.label.appSignIn": "Conectarea la aplicații",
   "modules.desc.appSignIn": "Aplicațiile proprii ale forumului (linie de comandă, calculator, telefon, admin) se conectează prin site, așa că nu văd niciodată o parolă. Dacă o oprești, toate aplicațiile rămân deconectate până e pornită din nou.",
-  "appSignIn.addressCareful": "Dacă pagina de după asta nu se deschide, nu trimite nimănui adresa ei. L-ar putea lăsa să intre în contul tău."
+  "appSignIn.addressCareful": "Dacă pagina de după asta nu se deschide, nu trimite nimănui adresa ei. L-ar putea lăsa să intre în contul tău.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "forumul e foarte aglomerat acum, așa că autentificarea ia o pauză. între timp, iată versiunea publică a acestei pagini, iar contul tău e în regulă :3"
 }

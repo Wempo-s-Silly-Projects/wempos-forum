@@ -2783,5 +2783,7 @@
   "appSignIn.withDesk": "Herramientas de admin",
   "modules.label.appSignIn": "Inicio de sesión en las apps",
   "modules.desc.appSignIn": "Las apps propias del foro (línea de comandos, escritorio, teléfono, admin) inician sesión a través del sitio web, así que nunca ven una contraseña. Si lo desactivas, todas las apps quedan fuera hasta que se vuelva a activar.",
-  "appSignIn.addressCareful": "Si la página que sigue a esta no se abre, no le mandes su dirección a nadie. Podría dejarle entrar en tu cuenta."
+  "appSignIn.addressCareful": "Si la página que sigue a esta no se abre, no le mandes su dirección a nadie. Podría dejarle entrar en tu cuenta.",
+  "search.busy": "la búsqueda no funciona ahora mismo. prueba otra vez en unos minutos :3",
+  "ready.busy": "el foro está a tope ahora mismo, así que iniciar sesión se toma un descanso. mientras tanto, aquí tienes la versión pública de esta página, y tu cuenta está bien :3"
 }

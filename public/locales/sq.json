@@ -2783,5 +2783,7 @@
   "appSignIn.withDesk": "Mjetet e adminit",
   "modules.label.appSignIn": "Hyrja në aplikacione",
   "modules.desc.appSignIn": "Aplikacionet e vetë forumit (rreshti i komandave, kompjuteri, telefoni, admini) hyjnë përmes faqes, kështu që nuk shohin kurrë fjalëkalim. Nëse e fik këtë, të gjitha aplikacionet mbeten jashtë derisa të ndizet përsëri.",
-  "appSignIn.addressCareful": "Nëse faqja pas kësaj nuk hapet, mos ia dërgo askujt adresën e saj. Ajo mund ta fusë në llogarinë tënde."
+  "appSignIn.addressCareful": "Nëse faqja pas kësaj nuk hapet, mos ia dërgo askujt adresën e saj. Ajo mund ta fusë në llogarinë tënde.",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "the forum is super busy right now, so signing in is taking a break. here's the public version of this page meanwhile, and your account is fine :3"
 }

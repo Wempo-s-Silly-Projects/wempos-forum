@@ -2783,5 +2783,7 @@
   "appSignIn.withDesk": "Ադմինի գործիքներ",
   "modules.label.appSignIn": "Մուտք հավելվածներ",
   "modules.desc.appSignIn": "Ֆորումի սեփական հավելվածները (հրամանի տող, համակարգիչ, հեռախոս, ադմին) մուտք են գործում կայքի միջոցով, ուստի երբեք գաղտնաբառ չեն տեսնում։ Անջատիր սա, և բոլոր հավելվածները դուրս հանված կլինեն, մինչև նորից միացվի։",
-  "appSignIn.addressCareful": "Եթե սրանից հետո եկող էջը չբացվի, նրա հասցեն ոչ մեկին մի՛ ուղարկիր։ Այն կարող է նրանց ներս թողնել քո հաշիվ։"
+  "appSignIn.addressCareful": "Եթե սրանից հետո եկող էջը չբացվի, նրա հասցեն ոչ մեկին մի՛ ուղարկիր։ Այն կարող է նրանց ներս թողնել քո հաշիվ։",
+  "search.busy": "search isn't working right now. give it a few minutes and try again :3",
+  "ready.busy": "the forum is super busy right now, so signing in is taking a break. here's the public version of this page meanwhile, and your account is fine :3"
 }
