@@ -224,7 +224,7 @@ test("old members back: found by name, and a link that shows even when copying d
 const quote = (value) => (typeof value === "number" ? String(value) : `'${String(value).replaceAll("'", "''")}'`);
 const table = (name, columns, rows) => `CREATE TABLE \`${name}\` (\n${columns.map((column) => `  \`${column}\` text`).join(",\n")}\n);\n${rows
   .map((row) => `INSERT INTO \`${name}\` (${columns.map((column) => `\`${column}\``).join(", ")}) VALUES (${row.map(quote).join(", ")});\n`).join("")}`;
-const POST = ["post_id", "topic_id", "forum_id", "poster_id", "post_time", "post_username", "post_text", "bbcode_uid", "post_visibility"];
+const POST = ["post_id", "topic_id", "forum_id", "poster_id", "post_time", "post_username", "post_text", "bbcode_uid", "post_visibility", "post_edit_time"];
 const TOPIC = ["topic_id", "forum_id", "topic_title", "topic_first_post_id", "topic_type", "topic_status", "topic_visibility"];
 function phpbb({ addons = true } = {}) {
   const day = 86_400;
@@ -245,7 +245,7 @@ function phpbb({ addons = true } = {}) {
       [100, 10, 1, 2, first, "", "<t>oldest words</t>", "", 1], [101, 11, 1, 2, first + day, "", "<t>middle [odd]code nobody knows[/odd] words</t>", "", 1], [102, 12, 1, 3, first + 2 * day, "", "<t>newest words</t>", "", 1],
       [103, 13, 2, 2, first + 3 * day, "", "<t>secret words</t>", "", 1], [104, 10, 1, 3, first + 4 * day, "", "<t>first answer</t>", "", 1], [105, 10, 1, 2, first + 5 * day, "", "<t>second answer</t>", "", 1],
       [106, 12, 1, 2, first + 6 * day, "", "<t>not approved</t>", "", 0],
-    ]),
+    ].map((row) => [...row, row[0] === 100 ? first + 60 : 0])),
   ].join("\n");
 }
 
@@ -349,6 +349,13 @@ test("a phpBB backup in a .zip: one question about an add-on nobody knows, then 
     assert.deepEqual([summary.posts, summary.members, summary.places.map(({ name, posts }) => [name, posts]), pieces], [5, 2, [["Open board", 5]], { records: 1, images: 0 }]);
     const up = JSON.stringify(linesOf(asked));
     assert.match(up, /oldest words/);
+    // A post stands in its thread's line, or in one of its own.
+    const written = (value) => (value && typeof value === "object" ? [...(typeof value.body === "string" ? [value] : []), ...Object.values(value).flatMap(written)] : []);
+    const wordsOf = (words) => written(linesOf(asked)).find(({ body }) => body.includes(words));
+    const oldest = wordsOf("oldest words");
+    assert.deepEqual([oldest.createdAt, oldest.editedAt], [1_600_000_000, 1_600_000_060], "written and changed when it was");
+    assert.ok(oldest.oldPaths.includes("/viewtopic.php?p=100"), `${oldest.oldPaths}`);
+    assert.equal(wordsOf("first answer").editedAt, undefined, "never changed");
     assert.doesNotMatch(up, /secret words|not approved/);
   });
 });

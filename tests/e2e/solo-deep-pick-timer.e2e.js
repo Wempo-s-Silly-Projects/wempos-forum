@@ -78,7 +78,14 @@ test("Lookout tells staff what kind of details a post has, with the details them
     const reasons = [bank, card].map((post) => actions.find(({ type, targetId }) => type === "post" && targetId === post)?.reason ?? "");
     assert.match(reasons[0], /personal info 90% via rule iban .*iban \(DE\*\*\*3000\); ipv4 \(203\.0\.x\.x\)/);
     assert.match(reasons[1], /payment-card \(\*{4}1111\)/);
+    // A card isn't a phone number too, and a bank number with a wrong check isn't one.
+    const more = await putPosts([
+      { by: member.id, body: `${unique("call")} call 3782 822463 10005 maybe` },
+      { by: member.id, body: `${unique("typo")} DE88 3704 0044 0532 0130 00` },
+    ]);
     await tick();
+    const kinds = await look("SELECT rules FROM lookout_verdicts WHERE post_id IN (?, ?) ORDER BY post_id", ...more);
+    assert.deepEqual(kinds.map(({ rules }) => JSON.parse(rules).map(({ r }) => r)), [["payment-card"], []]);
     assert.deepEqual(await look("SELECT COUNT(*) AS times FROM automod_actions WHERE target_type = 'post' AND target_id = ?", bank), [{ times: 1 }], "told once");
   }));
 });
