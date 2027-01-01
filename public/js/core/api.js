@@ -23,6 +23,7 @@
 // HTTP status sit on it.
 import { takeEarly } from "../early-fetch.js";
 import { t } from "./i18n.js";
+import { isFile, isQuiet, isWorthACheck, noteWho, noteWrite, readyReply } from "./ready.js";
 import { tab } from "./storage.js";
 
 const READS = ["GET", "HEAD", "OPTIONS"];
@@ -35,6 +36,7 @@ const SHARED = ["/api/session", "/api/setup/status", "/api/version"];
 // Loading the page again lets it check them; once a minute, so never in a loop.
 const ANUBIS_ERROR = "captcha required";
 const ANUBIS_KEY = "wempo:anubis-reload-at";
+const ANUBIS_CHECK = "/.within.website/?redir="; // api/core/anubis.js
 const ANUBIS_WAIT_MS = 60_000;
 
 let csrfToken = "";
@@ -73,10 +75,10 @@ async function send(path, { method, body, idempotencyKey, signal }) {
 
 // One request for everybody who asks at once. A write in between (signing in,
 // say) makes the running answer old news, so the next asker gets their own.
-async function sendShared(path, options) {
+async function sendShared(path, options, asked) {
   const running = inFlight.get(path);
-  if (running?.writes === writes) return (await running.reply).clone();
-  const entry = { writes, reply: send(path, options) };
+  if (running?.asked === asked) return (await running.reply).clone();
+  const entry = { asked, reply: send(path, options) };
   inFlight.set(path, entry);
   try {
     return (await entry.reply).clone();
@@ -87,7 +89,8 @@ async function sendShared(path, options) {
 
 // Reads, and writes that are safe to send twice, get two more tries when the
 // network or the server trips. Anything else is sent exactly once.
-async function sendWithRetries(path, options) {
+// asked: how many writes had gone out when somebody wanted to know.
+async function sendWithRetries(path, options, asked = writes) {
   const safeTwice = READS.includes(options.method) || options.idempotent || options.idempotencyKey;
   const waits = safeTwice && options.retry !== false ? RETRY_WAITS_MS : [];
   const once = options.method === "GET" && !options.signal && SHARED.includes(path) ? sendShared : send;
@@ -95,7 +98,7 @@ async function sendWithRetries(path, options) {
     const last = tries >= waits.length;
     if (!READS.includes(options.method)) writes += 1;
     try {
-      const response = await once(path, options);
+      const response = await once(path, options, asked);
       if (last || response.status < 500) return response;
     } catch (error) {
       if (last || options.signal?.aborted) throw error;
@@ -118,13 +121,16 @@ export function errorMessage(answer, status) {
   return typeof answer?.error === "string" && answer.error ? answer.error : t("api.requestFailed", { status });
 }
 
-function reloadForAnubis(answer, status) {
-  if (status !== 401 || answer?.error !== ANUBIS_ERROR) return;
+function reloadForAnubis(path, answer, status) {
+  if (status !== 401 || answer?.error !== ANUBIS_ERROR || (isFile() && !isWorthACheck(path))) return;
   const last = tab.get(ANUBIS_KEY);
   if (last !== null && Date.now() - Number(last) < ANUBIS_WAIT_MS) return;
   tab.set(ANUBIS_KEY, String(Date.now()));
   // A browser that can't remember this would load the page again forever.
-  if (tab.get(ANUBIS_KEY) !== null) location.reload();
+  if (tab.get(ANUBIS_KEY) === null) return;
+  // A ready page is a file, open to everybody: loading it again checks nobody.
+  if (isFile()) location.assign(ANUBIS_CHECK + encodeURIComponent(location.href));
+  else location.reload();
 }
 
 // The rest of the answer (a code, a wait, a case id) comes along on the error.
@@ -133,6 +139,22 @@ const OWN_FIELDS = new Set(["error", "message", "status"]);
 function failure(answer, status) {
   const details = Object.fromEntries(Object.entries(answer && typeof answer === "object" ? answer : {}).filter(([name]) => !OWN_FIELDS.has(name)));
   return Object.assign(new Error(errorMessage(answer, status)), details, { status });
+}
+
+// A guest on a ready page has no session yet; the first thing they send needs one.
+async function openSession() {
+  const reply = await sendWithRetries("/api/session", { method: "GET" });
+  if (!reply.ok) return;
+  const { user, csrfToken: token } = await reply.json();
+  setCsrfToken(token);
+  noteWho(Boolean(user));
+}
+
+/** What a ready page brought along, or null. An extra it doesn't have fails right here. */
+async function fromReadyPage(path) {
+  const reply = await readyReply(path);
+  if (reply === false) throw Object.assign(new Error(t("api.requestFailed", { status: 0 })), { code: "not_ready" });
+  return reply;
 }
 
 /**
@@ -145,7 +167,10 @@ function failure(answer, status) {
  *   as: "blob"      the file itself
  */
 export async function api(path, { method = "GET", as, ...options } = {}) {
-  const response = await sendWithRetries(path, { ...options, method });
+  const isWrite = !READS.includes(method);
+  const asked = writes; // now, not after a look at the ready page
+  if (isWrite && isQuiet() && !csrfToken) await openSession();
+  const response = (method === "GET" && await fromReadyPage(path)) || await sendWithRetries(path, { ...options, method }, asked);
   options.signal?.throwIfAborted();
   if (as === "blob" && response.ok) return response.blob();
   if (response.status === 204) return null;
@@ -155,11 +180,12 @@ export async function api(path, { method = "GET", as, ...options } = {}) {
   } catch {
     options.signal?.throwIfAborted();
     const { status } = response;
-    throw Object.assign(new Error(t(response.ok ? "api.invalidResponse" : "api.requestFailed", { status })), { status });
+    throw Object.assign(new Error(t(response.ok ? "api.invalidResponse" : "api.requestFailed", { status })), { status, isUnreadable: true });
   }
   options.signal?.throwIfAborted();
+  if (response.ok && isWrite) noteWrite(path, answer);
   if (response.ok) return answer;
-  reloadForAnubis(answer, response.status);
+  reloadForAnubis(path, answer, response.status);
   throw failure(answer, response.status);
 }
 

@@ -304,7 +304,7 @@ async function lockedAnswer(request, env, url, lock) {
 // /site-lock on an open site (or for someone who is in): the owner's form.
 async function manage(request, env, url, lock) {
   const session = await readSession(request, env);
-  if (session?.user?.role !== "owner") return goTo(url.origin + "/");
+  if (session?.user?.role !== "owner" || session.app) return goTo(url.origin + "/");
   if (request.method !== "POST") return ownerPage(env, request, session.csrfToken, { locked: lock !== null });
   const userId = Number(session.user.id);
   try {

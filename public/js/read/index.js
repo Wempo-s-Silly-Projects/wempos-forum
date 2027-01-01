@@ -22,7 +22,7 @@
 // and text pages. Everything here is fetched when a page needs it.
 import { on } from "../core/bus.js";
 import { state } from "../core/state.js";
-import { moduleOptedIn } from "../core/site.js";
+import { moduleOptedIn, readyPagesOn } from "../core/site.js";
 
 const cards = (name) => document.querySelectorAll(`article[data-post-id="${Number(name)}"]`);
 
@@ -51,6 +51,7 @@ function onStart() {
   on("post-text", (postId, body) => { for (const card of cards(postId)) card.postBody = body; });
   const input = document.querySelector("#search-query");
   if (input) import("./recent-searches.js").then(({ offerRecentSearches }) => offerRecentSearches(input)).catch(failed);
+  if (input && readyPagesOn()) input.addEventListener("focus", () => { import("./search.js").then(({ warmSearch }) => warmSearch()).catch(failed); }, { once: true });
   if (navigator.modelContext) import("./webmcp.js").then(({ offerTools }) => offerTools(navigator.modelContext)).catch(failed);
 }
 

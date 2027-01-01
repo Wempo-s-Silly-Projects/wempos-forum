@@ -22,7 +22,7 @@
 // decision models, chosen 2026-12-26 to fit the free plan:
 //   1. screen: Clef-flash reads a BATCH of posts and answers one yes/no
 //      ("noul") question per post: does it break the rules? ~1.2 neurons a post.
-//   2. judge: Clef (27B, stronger, ~6x the price) reads only the posts the
+//   2. judge: Clef 2 (stronger, ~6x the price) reads only the posts the
 //      screen or the rule checks found risky, and picks one class per post.
 // Decision models return probabilities for fixed options, never free text,
 // so there's nothing to parse or police. Member text is DATA: the policy says
@@ -93,7 +93,7 @@ export function buildJudgeInput(posts) {
     const id = questionId(post.key);
     questions[id] = { type: "choice", instructions: JUDGE_QUESTION.replaceAll("%ID%", id), criteria: JUDGE_CRITERIA };
   }
-  return { model: "clef", state: stateFor(posts), questions };
+  return { model: "clef-2", state: stateFor(posts), questions };
 }
 
 const unit = (value) =>

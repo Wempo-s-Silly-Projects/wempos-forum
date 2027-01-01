@@ -25,7 +25,7 @@ import { t } from "../core/i18n.js";
 import { navigate } from "../core/router.js";
 import { state } from "../core/state.js";
 import { device } from "../core/storage.js";
-import { searchAddress } from "./search-address.js";
+import { searchPageAddress } from "./search-address.js";
 
 const PREFIX = "forum-recent-searches:";
 const MOST = 8;
@@ -70,7 +70,7 @@ export function offerRecentSearches(input) {
     input.value = query;
     rememberSearch(query);
     hide();
-    navigate(searchAddress(query));
+    navigate(searchPageAddress(query));
   };
   const show = () => {
     const recent = input.value ? [] : recentSearches();

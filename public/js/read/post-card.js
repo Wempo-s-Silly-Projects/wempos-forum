@@ -126,16 +126,11 @@ function attachments(post) {
 }
 
 // Why a picture of an old forum isn't here. "waiting" ones still come.
-const WHY_MISSING = {
-  image_too_big: "render.oldPictureTooBig", image_fetch_failed: "render.oldPictureUnavailable", file_not_image: "render.oldPictureNoPicture",
-  over_size_budget: "render.oldPictureNoRoom", removed: "render.oldPictureRemoved",
-};
-
 /** One line for each reason, with how many pictures it's about. */
 function missingPictureLines(missing) {
   const counts = new Map();
   for (const { reason } of missing) {
-    const line = reason === "waiting" ? t("render.oldPictureWaiting") : t("render.oldPictureMissing", { why: t(WHY_MISSING[reason] ?? "render.oldPictureOther") });
+    const line = reason === "waiting" ? t("render.oldPictureWaiting") : t("render.oldPictureMissing", { why: t(reason === "removed" ? "render.oldPictureRemoved" : "render.oldPictureOther") });
     counts.set(line, (counts.get(line) ?? 0) + 1);
   }
   return [...counts].map(([line, count]) => (count > 1 ? `${line} (\u00d7${count})` : line));

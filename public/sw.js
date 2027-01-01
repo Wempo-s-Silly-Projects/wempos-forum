@@ -30,7 +30,10 @@
 // - A file the build doesn't have comes from the network. When another build
 //   is live by then, a script is refused and the page loads again.
 // - Pages come from the network; offline, from the kept offline page.
-// - /api/ is never touched and pages are never kept: they can be personal.
+// - /api/ is never touched and pages are never kept: they can be personal, and
+//   a post that went away must not come back from here.
+// - A tab with a ready page (js/core/ready.js) asks the Worker nothing, so there
+//   the start archive's ETag says whether its build is still live.
 // - Libraries from jsDelivr are kept apart, by exact version and hash.
 "use strict";
 
@@ -38,6 +41,7 @@ const BUILD = new URL(self.location.href).searchParams.get("build") || "unversio
 const CACHE_PREFIX = "forum-static-";
 const LIBRARY_CACHE = "forum-cdn-v1";
 const TAB_CACHE = "forum-sw-clients";
+const READY_MARK = "X-Ready";
 const TAB_PREFIX = "/__forum-sw/client/";
 const COMPLETE = "/__forum-sw/complete";
 const START_PACK = "/js/app-pack-start.bin";
@@ -82,7 +86,7 @@ function buildIn(html) {
 }
 
 /** Reads a copy of a page until its build shows up; the browser gets the original. */
-async function readBuild(page) {
+async function readHead(page) {
   const reader = page.body.pipeThrough(new TextDecoderStream()).getReader();
   let text = "";
   try {
@@ -91,7 +95,7 @@ async function readBuild(page) {
       if (done) break;
       text += value;
     }
-    return buildIn(text);
+    return { build: buildIn(text), isReady: text.includes('<meta name="ready" ') };
   } finally {
     reader.cancel().catch(() => {});
   }
@@ -99,12 +103,15 @@ async function readBuild(page) {
 
 // The browser stops this worker whenever it likes, so what a tab runs is also written down.
 const tabs = new Map();
+const readyTabs = new Set();
 
-async function tieTab(id, build) {
+async function tieTab(id, build, isReady = false) {
   if (!id) return;
   tabs.set(id, build);
   const name = await build;
-  if (name) await (await caches.open(TAB_CACHE)).put(TAB_PREFIX + encodeURIComponent(id), new Response(name));
+  if (await isReady) readyTabs.add(id);
+  const headers = readyTabs.has(id) ? { [READY_MARK]: "1" } : {};
+  if (name) await (await caches.open(TAB_CACHE)).put(TAB_PREFIX + encodeURIComponent(id), new Response(name, { headers }));
 }
 
 async function buildOfTab(id) {
@@ -113,6 +120,7 @@ async function buildOfTab(id) {
     const note = await (await caches.open(TAB_CACHE)).match(TAB_PREFIX + encodeURIComponent(id));
     if (!note) return null;
     tabs.set(id, note.text());
+    if (note.headers.has(READY_MARK)) readyTabs.add(id);
   }
   return tabs.get(id);
 }
@@ -261,6 +269,7 @@ async function dropOldBuilds() {
     const id = decodeURIComponent(new URL(note.url).pathname.slice(TAB_PREFIX.length));
     if (open.has(id)) continue;
     tabs.delete(id);
+    readyTabs.delete(id);
     await notes.delete(note);
   }
   for (const name of kept.filter((one) => !keep.has(one))) {
@@ -334,15 +343,33 @@ async function isStillLive(build) {
   return !live || live === build;
 }
 
+const tagOf = (reply) => reply?.headers.get("ETag")?.replace(/^W\//, "");
+let looking = null;
+
+/** The same question for a ready page: whether the start archive is still the one this build came with. Null when that can't be told. */
+async function hasSameArchive(build) {
+  const kept = tagOf(await (await openBuild(build))?.cache.match(START_PACK));
+  if (!kept) return null;
+  looking ??= allTogether().then(() => {
+    looking = null;
+    return fetch(here(START_PACK), { method: "HEAD", cache: "no-store", credentials: "same-origin" });
+  });
+  const live = tagOf(await looking.catch(() => null));
+  return live ? live === kept : null;
+}
+
 async function buildFile({ request, clientId, resultingClientId }) {
-  const build = await buildOfTab(clientId || resultingClientId);
+  const id = clientId || resultingClientId;
+  const build = await buildOfTab(id);
   const own = build && await fileOf(build, request.url).catch(() => null);
   if (own) return own;
   // Only modules ("cors"): js/boot-loader.js is a plain script and does the reloading.
   const isModule = request.mode === "cors" && request.url.endsWith(".js");
   coming += Number(isModule);
   const reply = await fetch(new Request(request, { cache: "no-cache" })).finally(() => { coming -= Number(isModule); });
-  return build && reply.ok && isModule && !await isStillLive(build) ? Response.error() : reply;
+  if (!build || !reply.ok || !isModule) return reply;
+  const isLive = (readyTabs.has(id) ? await hasSameArchive(build) : null) ?? await isStillLive(build);
+  return isLive ? reply : Response.error();
 }
 
 // Only a plain answer the server lets us keep, never a page.
@@ -371,7 +398,8 @@ async function page(event) {
   try {
     const reply = await fetch(event.request);
     if (event.resultingClientId && reply.body && (reply.headers.get("Content-Type") ?? "").includes("text/html")) {
-      event.waitUntil(tieTab(event.resultingClientId, readBuild(reply.clone()).catch(() => null)));
+      const head = readHead(reply.clone()).catch(() => ({ build: null, isReady: false }));
+      event.waitUntil(tieTab(event.resultingClientId, head.then(({ build }) => build), head.then(({ isReady }) => isReady)));
     }
     return reply;
   } catch (error) {
@@ -518,20 +546,20 @@ self.addEventListener("pushsubscriptionchange", (event) => event.waitUntil(renew
 // ---- Messages from pages
 
 // Yes means: this tab is ours and its files come from this build.
-async function answerReady({ ports, source }, build) {
-  const isReady = Boolean(await openBuild(build).catch(() => null));
-  if (isReady) {
+async function answerReady({ ports, source }, build, hasReadyPage) {
+  const isHeld = Boolean(await openBuild(build).catch(() => null));
+  if (isHeld) {
     tabs.set(source.id, build);
     await self.clients.claim();
   }
-  ports[0].postMessage(isReady);
-  if (isReady) await tieTab(source.id, build);
+  ports[0].postMessage(isHeld);
+  if (isHeld) await tieTab(source.id, build, hasReadyPage);
 }
 
 self.addEventListener("message", (event) => {
   if (event.origin !== self.location.origin) return;
-  const { type, build, language, strings, owner } = event.data ?? {};
-  if (type === "build-ready" && typeof build === "string" && event.ports[0] && event.source) event.waitUntil(answerReady(event, build));
+  const { type, build, isReady, language, strings, owner } = event.data ?? {};
+  if (type === "build-ready" && typeof build === "string" && event.ports[0] && event.source) event.waitUntil(answerReady(event, build, isReady === true));
   if (type === "finish-build") event.waitUntil(finishOnce(language));
   if (type === "forum-push-strings") event.waitUntil(keepWords(strings, owner));
 });

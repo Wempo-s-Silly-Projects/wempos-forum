@@ -42,6 +42,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { checkAfterDeploy } from "./after-deploy.js";
+import { filesWorkerTools, putUpFilesWorker, wantedFilesWorker } from "./files-worker.js";
 import { askLiveCommit, createGate, identityList, isGreen } from "./gate.js";
 import { createGit, resolveCommit } from "./gate/git.js";
 import { NO_FREE_SLOT, readWorkerConfig, UNKNOWN_MIGRATION } from "./cloudflare/config.js";
@@ -217,6 +218,8 @@ async function release(site, root, cloudflare) {
 async function dryRun(site, root, why) {
   const hasToken = Boolean(process.env["CLOUDFLARE_API_TOKEN"] && process.env["CLOUDFLARE_ACCOUNT_ID"]);
   const env = site.beta ? "beta" : undefined;
+  const files = await wantedFilesWorker(root, env);
+  if (files) print(`after a real release ${files} goes up too, if it's missing or changed`);
   return await practise({ options: trainOptions(site, root), why }, {
     platform: hasToken ? cloudflarePlatform({ ...cloudflareOptions(site, root), fetch: readOnly(fetch) }) : null,
     askLive: () => askLiveCommit(site.app, createGit(root), fetch, { origin: site.origin, hint: `set ${LIVE_COMMIT_VAR} to the live commit` }),
@@ -288,6 +291,24 @@ async function releaseDirect(site, root, cloudflare, why) {
   return healthy ? EXIT.shipped : EXIT.stuck;
 }
 
+// Ready-made pages are a bonus: without their Worker the forum still answers
+// everything. So this comes last and never undoes a release.
+async function withFilesWorker(site, root, ship) {
+  const env = site.beta ? "beta" : undefined;
+  const name = await wantedFilesWorker(root, env);
+  if (!name) return await ship();
+  const cloudflare = cloudflareOptions(site, root);
+  const platform = cloudflarePlatform(cloudflare);
+  const live = (await platform.live()).find(({ percentage }) => percentage > 0);
+  const since = live ? (await platform.version(live.versionId)).vars["COMMIT_SHA"] : "";
+  const code = await ship();
+  if (code !== EXIT.shipped) return code;
+  const problem = await putUpFilesWorker({ name, env, since }, filesWorkerTools(cloudflare));
+  if (!problem) return code;
+  print(`SHIPPED, BUT the ready-made pages have no place to go: ${problem}. Run this build again.`);
+  return EXIT.stopped;
+}
+
 export function parseRequest(args) {
   const { values } = parseArgs({
     // `pnpm run deploy -- --env beta` hands the `--` on. Read as "no more
@@ -330,10 +351,13 @@ async function main(args) {
   if (!accounts) buildAnubis(root);
   const why = directReason(git(root, "log", "-1", "--format=%B"));
   if (practice) return await dryRun(site, root, why);
-  if (why) return await releaseDirect(site, root, cloudflareOptions(site, root), why);
-  const report = await release(site, root, cloudflareOptions(site, root));
-  print(summary(report));
-  return report.triggersBehind ? EXIT.stopped : EXIT[report.outcome];
+  const ship = async () => {
+    if (why) return await releaseDirect(site, root, cloudflareOptions(site, root), why);
+    const report = await release(site, root, cloudflareOptions(site, root));
+    print(summary(report));
+    return report.triggersBehind ? EXIT.stopped : EXIT[report.outcome];
+  };
+  return accounts ? await ship() : await withFilesWorker(site, root, ship);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -30,6 +30,7 @@
 // request and never cached: nobody gets another member's answers.
 import { shareSessionLookup } from "./core/auth.js";
 import { robotUserAgent } from "./core/crawler-budget.js";
+import { passMark } from "./ready/mark.js";
 
 // The answers go right before this tag, so they're there when it runs. Pages
 // without it (offline, maintenance) get none.
@@ -49,7 +50,7 @@ function readRequest(request, path) {
   for (const [name, value] of [["Accept", "application/json"], ["Sec-Fetch-Site", "same-origin"], ["Sec-Fetch-Mode", "cors"], ["Sec-Fetch-Dest", "empty"]]) {
     headers.set(name, value);
   }
-  const read = new Request(new URL(path, request.url), { headers, ...(request.cf ? { cf: request.cf } : {}) });
+  const read = passMark(request, new Request(new URL(path, request.url), { headers, ...(request.cf ? { cf: request.cf } : {}) }));
   shareSessionLookup(request, read);
   return read;
 }

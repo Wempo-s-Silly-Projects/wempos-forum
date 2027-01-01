@@ -37,7 +37,8 @@ import { dayOf, groupReplies, safePreview } from "../public/js/members/notificat
 import { ACCENTS } from "../public/js/members/profile-editor.js";
 import { badgeFor, isCakeday } from "../public/js/members/profile-top.js";
 import { anchorFor, nextTab } from "../public/js/members/settings.js";
-import { consentMode, setupLock } from "../public/js/members/sign-in.js";
+import { setupLock } from "../public/js/members/sign-in.js";
+import { consentMode } from "../public/js/members/sign-up.js";
 import { SOCIALS, cleanHandle, inputPattern, socialLinks } from "../public/js/members/socials.js";
 import { withMention } from "../public/js/members/wall.js";
 import { KINDS } from "../public/js/members/notify-settings.js";

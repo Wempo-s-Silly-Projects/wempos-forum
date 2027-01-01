@@ -35,13 +35,15 @@ const FILTER = "/api/admin/filter";
 const hashes = (count) => "#".repeat(count);
 
 // Ordinary words that the built-in list would hit by accident, one of them stretched.
-const ORDINARY = "a shirt, the annals and some rapping";
+const ORDINARY = "a shirt, the annals and some rapping (count+=2)";
 // What somebody writes -> what everybody reads, with the list below.
-const LIST = ["zorvex", "plimar", "grumb*", "zub\\,tal", "shirt", "\\b(qy+)+z"].join("\n");
+const LIST = ["zorvex", "plimar", "grumb*", "zub\\,tal", "shirt", "vurmo", "vuurmo", "gloopa", "\\b(qy+)+z", "\\bVyrn[ao]x", `\\bj${"abcdefghijklmnopq".split("").join("+")}+z`].join("\n");
 const SAMPLES = [
   ["zorvex ZorVex", `${hashes(6)} ${hashes(6)}`],
   ["my_zorvex_thing", `my_${hashes(6)}_thing`],
   ["prezorvexing prezorvex zorvexing", "prezorvexing prezorvex zorvexing"],
+  ["zorvex00 11zorvex", "zorvex00 11zorvex"],
+  ["vyrnox and VYRNAX", `${hashes(6)} and ${hashes(6)}`],
   ["z0rvex", hashes(6)],
   ["plim\u0430r", hashes(6)],
   ["pl\u00EDmar", hashes(6)],
@@ -55,8 +57,14 @@ const SAMPLES = [
   ["zub,tal but not tal", `${hashes(7)} but not tal`],
   ["a horse in a shirt", `a horse in a ${hashes(5)}`],
   ["look \u{1F595}\u{1F3FD} up", "look # up"],
-  // The last entry could take ages on a long text, so it's never used.
+  // Two entries that differ only in how often a letter comes.
+  ["vurm0 vuurm0", `${hashes(5)} ${hashes(6)}`],
+  ["gl0pa gl0opa", `gl0pa ${hashes(6)}`],
+  // "To do" is no swear.
+  ["\u5E79\u4EC0\u9EBC", "\u5E79\u4EC0\u9EBC"],
+  // These two entries could take ages on a long text, so they're never used.
   ["qyqyz", "qyqyz"],
+  ["jabcdefghijklmnopqz", "jabcdefghijklmnopqz"],
 ];
 
 test("the filter sees through disguises, leaves ordinary words alone, and reaches polls, names and branding", async () => {
@@ -67,6 +75,7 @@ test("the filter sees through disguises, leaves ordinary words alone, and reache
       assert.equal(JSON.stringify(before.words).includes("zorvex"), false);
       const plain = await postAs(me.person, ORDINARY);
       assert.equal((await asks(reader.person, "GET", `/api/posts/${plain}`)).body, ORDINARY, "an ordinary word is masked");
+      for (const pronouns of ["shirt", "annals", "rapping"]) await asks(me.person, "PUT", "/api/me/pronouns", { pronouns });
       await asks(owner, "PUT", FILTER, { words: LIST });
 
       const id = await postAs(me.person, SAMPLES.map(([written]) => written).join("\n\nthen\n\n"));
@@ -77,6 +86,7 @@ test("the filter sees through disguises, leaves ordinary words alone, and reache
       const { poll } = await asks(reader.person, "GET", `/api/posts/${id}`);
       assert.deepEqual([poll.question, poll.options.map(({ label }) => label)], [`${hashes(6)} or not?`, [hashes(6), "tea"]]);
       await isTold(me.person, 400, "can't be used here", "PUT", "/api/me/pronouns", { pronouns: "prezorvexing" });
+      await asks(me.person, "PUT", "/api/me/pronouns", { pronouns: "preglopaing" });
       // A name can't be masked, so it's refused, also in the middle of a word.
       const tag = (slug, label) => isTold(owner, 400, "that tag is not allowed.", "POST", "/api/admin/tags", { slug, label });
       await tag("prezorvexing", "fine");

@@ -40,6 +40,11 @@ test("a page of an opt-in feature is there only once the owner switched it on", 
   assert.deepEqual(["search", "about", "top-lists", "user-directory"].map(pageModuleOn), [false, true, true, false]);
 });
 
+test("the search page is there on a forum with ready pages, whatever the module says", () => {
+  page({ "site-modules-off": "search,about", "ready-pages": "1" });
+  assert.deepEqual(["search", "about"].map(pageModuleOn), [true, false]);
+});
+
 test("the list of opt-in pages says what the server's list says", () => {
   const optIn = Object.values(MODULE_PAGES).filter((id) => MODULES.find((module) => module.id === id).optIn);
   assert.deepEqual([...OPT_IN_PAGE_MODULES].sort(), optIn.sort());

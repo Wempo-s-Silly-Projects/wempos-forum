@@ -30,6 +30,7 @@
 // Picture take-downs and staff notices don't bump it: a guest's list can name
 // those for up to a minute more, but the picture itself is a 404 at once.
 
+import { isMarkedReady } from "../ready/mark.js";
 import { db } from "./db.js";
 
 export const EDGE_TEXT_TTL_SECONDS = 300;
@@ -42,7 +43,7 @@ const KEY_PREFIX = "/__edge-text";
  */
 export async function edgeCachedText(request, key, build, ttlSeconds = EDGE_TEXT_TTL_SECONDS) {
   const cache = typeof caches === "undefined" ? undefined : caches.default;
-  if (!cache) return build();
+  if (!cache || isMarkedReady(request)) return build();
   const cacheKey = new Request(new URL(KEY_PREFIX + key, request.url).toString());
   try {
     const hit = await cache.match(cacheKey);
@@ -74,17 +75,27 @@ export async function guestCacheGeneration(database) {
   }
 }
 
-/** The drop as a statement, for a change that must not be saved without it. */
-export const dropGuestCopiesStatement = (database) => database.prepare("UPDATE guest_cache_gen SET gen = gen + 1 WHERE id = 1");
+const BUMP = "UPDATE guest_cache_gen SET gen = gen + 1 WHERE id = 1";
 
 /**
- * Makes every guest copy old at once, for a change no trigger watches (a site
- * setting, a hidden profile). The change itself is already saved, so a failure
- * here is only logged: the copies still run out by themselves.
+ * The drop as a statement, for a change that must not be saved without it. Its
+ * batch writes the page_changes row itself (packed/changes.js, `bumps`).
  */
-export async function dropGuestCopies(database) {
+export const dropGuestCopiesStatement = (database) => database.prepare(BUMP);
+
+/**
+ * Makes every guest copy old at once, for a change no trigger watches. `why`
+ * goes into the change log for the ready-made pages (migration 0310): "all"
+ * takes every one away, "presence" none, because they never say who's online.
+ * The change itself is already saved, so a failure here is only logged: the
+ * copies still run out by themselves.
+ */
+export async function dropGuestCopies(database, why = "all") {
   try {
-    await dropGuestCopiesStatement(database).run();
+    await database.batch([
+      database.prepare(BUMP),
+      database.prepare("INSERT INTO page_changes (kind, bumps, at) VALUES (?, 1, unixepoch())").bind(why),
+    ]).catch(() => database.prepare(BUMP).run()); // a database without 0310
   } catch (error) {
     console.error("dropping the guest copies failed:", error instanceof Error ? error.message : "unknown");
   }

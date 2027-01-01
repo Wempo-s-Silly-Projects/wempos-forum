@@ -75,4 +75,45 @@
   };
   paint();
   wantsMore.addEventListener("change", paint);
+
+  // A ready page (js/core/ready.js) is made for a guest. Who's looking has to be
+  // clear before its posts show: a member may have blocked somebody in them.
+  // Everything in <head> is there once <body> is, and nothing is painted yet.
+  const MARK = "wf.member";
+  const NO_MEANING = /^(?:utm_\w+|fbclid|gclid|msclkid|igshid|mc_[ce]id)$/;
+  const whoIsLooking = () => {
+    try {
+      const mark = localStorage.getItem(MARK);
+      if (mark === "1") return "member";
+      if (mark !== "0" && (localStorage.length > 0 || navigator.serviceWorker?.controller)) return "ask";
+      localStorage.setItem(MARK, "0");
+      return "guest";
+    } catch {
+      return "ask"; // storage is blocked
+    }
+  };
+  const readable = (path) => {
+    try {
+      return decodeURI(path);
+    } catch {
+      return path;
+    }
+  };
+  const lookAtPage = () => {
+    const meta = (name) => document.querySelector(`meta[name="${name}"]`)?.content;
+    if (!meta("ready")) return;
+    const isOurs = readable(meta("ready-path") ?? "") === readable(location.pathname)
+      && (location.pathname === "/search" // it reads the words by itself
+        || [...new URLSearchParams(location.search).keys()].every((name) => NO_MEANING.test(name)));
+    // Going back can bring a copy from the browser's own store without a question.
+    const isBack = performance.getEntriesByType?.("navigation")[0]?.type === "back_forward";
+    root.dataset.ready = whoIsLooking();
+    root.dataset.readyUse = !isOurs ? "no" : isBack ? "again" : "own";
+  };
+  const watcher = new MutationObserver(() => {
+    if (!document.body) return;
+    watcher.disconnect();
+    lookAtPage();
+  });
+  watcher.observe(root, { childList: true });
 }

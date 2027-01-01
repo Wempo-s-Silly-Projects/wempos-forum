@@ -22,8 +22,8 @@ jobs:
       fail-fast: false
       matrix:
         browser: [firefox, webkit]
-        # Firefox needs more than eight minutes for all of them on one machine.
-        part: ["1/2", "2/2"]
+        # Firefox needs more than fourteen minutes for all of them on one machine.
+        part: ["1/3", "2/3", "3/3"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5

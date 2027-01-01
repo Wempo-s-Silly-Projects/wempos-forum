@@ -24,7 +24,7 @@
 // extras-posts-staff.e2e.js.
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import { DAY, asks, bells, inOrder, isTold, newMember, openAdmin, openOwner, unique, withPeople } from "./deep-staff-kit.js";
+import { DAY, asks, bells, inOrder, isTold, newMember, now, openAdmin, openOwner, unique, withPeople } from "./deep-staff-kit.js";
 import { Person, closeBrowser } from "./browser.js";
 import { eventually, postAs, replyAs } from "./kit.js";
 import { callAs } from "./people.js";
@@ -45,6 +45,8 @@ test("watched words: whole words in any case, the longest first, never in code, 
     { action: "block", word: blocked }, { action: "flag", word: flagged }, { action: "replace", word: swapped, replacement: "short" },
     { action: "replace", word: `${swapped} pair`, replacement: "both" }, { action: "link", word: linked, replacement: "https://example.com/there" },
   ];
+  const shop = `${word("co")}-op's`;
+  list.push({ action: "block", word: shop });
   await withPeople("watched-words", [admin, member.person], async () => {
     for (const replacement of ["http://example.com/", "https://me:you@example.com/", "ftp://example.com/x", ""]) {
       await isTold(admin, 400, "plain https:// address", "PUT", WORDS, { action: "link", word: linked, replacement });
@@ -56,6 +58,8 @@ test("watched words: whole words in any case, the longest first, never in code, 
       for (const entry of list) await asks(admin, "PUT", WORDS, entry);
       const post = async (person, body) => asks(person, "GET", `/api/posts/${await postAs(person, body)}`);
       await isTold(member.person, 422, blocked, "POST", "/api/posts", { body: `well ${blocked.toUpperCase()}!`, board: "general" });
+      await isTold(member.person, 422, shop, "POST", "/api/posts", { body: `the ${shop} door`, board: "general" });
+      await isTold(member.person, 422, blocked, "POST", "/api/posts", { body: `well ${blocked.slice(0, 3)}\u200B${blocked.slice(3)}`, board: "general" });
       await post(member.person, `${blocked}s and un${blocked} are other words`);
       await post(admin, `staff may say ${blocked} ${unique("x")}`);
       assert.equal((await post(member.person, `A ${swapped.toUpperCase()} pair, a ${swapped}. \`${swapped}\``)).body, `A both, a short. \`${swapped}\``);
@@ -127,6 +131,7 @@ test("a report about the law comes first, needs a promise, and tells the right p
     assert.equal(await bells(reporter.id, "dsa:%"), 4, "an ordinary report brings no such letters");
     const audit = (await asks(admin, "GET", "/api/admin/dsa-reports")).reports.filter((row) => row.reporter === reporter.username);
     assert.deepEqual(Object.fromEntries(audit.map(({ postId, decision }) => [postId, decision])), { [fine]: "no_action", [bad]: "action_taken" });
+    assert.deepEqual(Object.fromEntries(audit.map(({ postId, status }) => [postId, status])), { [fine]: "dismissed", [bad]: "actioned" }, "decided, not still open");
     await asks(author.person, "GET", "/api/admin/dsa-reports", {}, 403);
   });
 });
@@ -169,6 +174,11 @@ test("a policy: members see how many accepted and only themselves, and a new ver
     assert.deepEqual(await read(two.person), { version: 1, acceptedCount: 1, accepted: false }, "for a member who hasn't yet");
     assert.deepEqual(await read(one.person), { version: 1, acceptedCount: 1, accepted: true });
     assert.deepEqual((await read(admin)).members.map(({ username }) => username), [one.username]);
+    // A banned member's yes leaves the count members see, not the one for staff.
+    await changeRows(["INSERT INTO bans (user_id, reason, created_at, created_by, expires_at) VALUES (?, 'for a test', ?, ?, ?)", one.id, now(), two.id, now() + DAY]);
+    assert.equal((await read(two.person)).acceptedCount, 0, "a banned member still counts");
+    assert.equal((await read(admin)).acceptedCount, 1);
+    await changeRows(["UPDATE bans SET revoked_at = ? WHERE user_id = ?", now(), one.id]);
     await asks(one.person, "POST", "/api/policy/bump", { post }, 403);
     await asks(admin, "POST", "/api/policy/bump", { post });
     assert.deepEqual(await read(one.person), { version: 2, acceptedCount: 0, accepted: false }, "a new version asks again");

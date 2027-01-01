@@ -103,7 +103,7 @@ async function makeLink(request, env) {
 }
 
 async function assertGoodPassword(env, request, typed) {
-  if (!isValidPassword(typed)) throw new HttpError(400, "password must be 12–128 characters long.");
+  if (!isValidPassword(typed)) fail(400, "password_length");
   await assertPasswordPolicy(env, request, typed);
 }
 

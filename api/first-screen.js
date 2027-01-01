@@ -29,12 +29,14 @@ import { boardBlurb, boardLabel } from "../public/js/core/boards.js";
 import { el, heading, panel } from "../public/js/core/dom.js";
 import { form, inputField } from "../public/js/core/forms.js";
 import { createTranslator, directionOf, matchLocale, pickLocale, t } from "../public/js/core/i18n.js";
+import { guestDoor, newHere } from "../public/js/core/join-panel.js";
 import { brand, moduleOptedIn, setting } from "../public/js/core/site.js";
 import { isStaff } from "../public/js/core/state.js";
-import { boardTabs, feedPath, introduction, ownMenu, viewChips, viewOf } from "../public/js/read/feed-top.js";
+import { boardTabs, feedPath, introduction, isFresh, ownMenu, viewChips, viewOf } from "../public/js/read/feed-top.js";
+import { signUpFields } from "../public/js/members/sign-up-fields.js";
 import { onPaper } from "./core/paper.js";
 import { PAGE_READS, PAGE_SCREENS } from "./first-screen-pages.js";
-import { CARD, OPENING, card, postList, signInLink, signInPrompt } from "./first-screen-posts.js";
+import { CARD, OPENING, card, postList, signInPrompt } from "./first-screen-posts.js";
 
 const MOST_REPLIES = 5;
 const MOST_LANGUAGES = 8;
@@ -48,7 +50,8 @@ const SCREENS = Object.freeze({
   ...PAGE_SCREENS,
   home(route, feed, user) {
     const menu = ownMenu(user, true);
-    return [introduction(), user ? boardTabs("all") : panel(t("auth.doorTitle"), t("auth.signInBody"), signInLink("primary"), passkeyButton()),
+    const top = isFresh(user) ? panel({ icon: "hand-heart", text: t("newcomer.welcomeTitle", { name: user.username }) }, t("newcomer.sayHi")) : introduction();
+    return [top, !user && guestDoor(passkeyButton()), boardTabs("all"),
       heading(t("feed.recentActivity"), 2), viewChips("/", viewOf(route, menu), menu), postList(feed, user)];
   },
   category(route, feed, user) {
@@ -64,10 +67,11 @@ const SCREENS = Object.freeze({
     post.replies?.length ? el("div", { class: "post-list replies-list" }, post.replies.slice(0, MOST_REPLIES).map((reply) => card(reply, user, CARD)))
       : el("p", { class: "empty-state", text: t("post.noReplies") })],
   // Somebody can start typing: the app takes over what's in the fields.
-  signin: (_, __, user) => !user && [panel(t("common.signIn"), t("auth.signInBody"), form("signin", [
+  signin: (_, __, user) => !user && [newHere(), panel(t("common.signIn"), t("auth.signInBody"), form("signin", [
     inputField({ id: "signin-username", name: "username", label: t("auth.username"), autocomplete: "username", required: true, minlength: 3, maxlength: 24 }),
     inputField({ id: "signin-password", name: "password", label: t("auth.password"), type: "password", autocomplete: "current-password", required: true, maxlength: 128 }),
   ], t("common.signIn")), passkeyButton())],
+  register: (_, __, user) => !user && [panel({ icon: "user-plus", text: t("auth.signUpTitle") }, "", ...signUpFields())],
 });
 
 const FIRST_READS = Object.freeze({
@@ -116,7 +120,7 @@ export function readerLanguage(request, metas) {
 async function translatorFor(code, env, metas, own) {
   const [english, texts] = await Promise.all(["en", code].map((language) => textsOf(env.ASSETS, language)));
   // Copying all the texts takes a while, so only for an owner who changed some.
-  const withOwn = (shipped, changed) => (changed ? { ...shipped, ...changed } : shipped);
+  const withOwn = (shipped, changed = {}) => (Object.keys(changed).length ? { ...shipped, ...changed } : shipped);
   return createTranslator(code, withOwn(texts, own?.texts), withOwn(english, own?.fallback), onPaper({ metas }, brand));
 }
 

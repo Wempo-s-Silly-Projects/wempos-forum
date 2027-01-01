@@ -23,30 +23,53 @@
 // THE federation gate is federatableSql: a post federates only if it, its
 // parent and its root are each public, not staged, not held for approval,
 // not in an unlisted thread, and written by a member who is not actively
-// banned, not a kid account, not held for their age, not hiding their profile,
+// banned, old enough (memberOldEnoughSql), not hiding their profile,
 // not waiting for account approval, and who said yes to it before writing it. Every object, actor and activity the forum
 // serves or sends is loaded through it, so nothing private can be rendered
 // for the fediverse by mistake. Whispers live in their own table and are
 // never read here.
 import { boardNamed, isStaffOnlyBoard } from "../core/boards.js";
 import { db } from "../core/db.js";
+import { isModuleOn } from "../core/modules.js";
+import { LOGIN_REQUIRED_SETTING } from "../core/login-required.js";
 import { hiddenProfileSql } from "../core/post-flags.js";
+import { getSetting, storedKey } from "../core/settings.js";
 import { maskSpoilers } from "../core/spoilers.js";
 import { ACTIVE_BAN_SQL } from "../core/visibility.js";
-import { AP_CONTEXT, PUBLIC_AUDIENCE, RECALLING_SQL, SECURITY_CONTEXT, sha256Base64, siteKey } from "./core.js";
+import { AP_CONTEXT, FEDIVERSE_MODULE, PUBLIC_AUDIENCE, RECALLING_SQL, SECURITY_CONTEXT, sha256Base64, siteKey } from "./core.js";
 
 export const isFederatedBoard = (board) => boardNamed(board) !== null;
 
 // Everybody starts as out and has to say yes (fedi_member_prefs.opt_out = 0).
-// Don't make adults start as in: whose posts are missing out there would then
-// tell anyone who is under 18, and age groups are never shown (member-facts.js).
+// They're asked, with nothing picked for them. Don't make anybody start as in:
+// whose posts are missing out there would then tell who is under age, and age
+// groups are never shown (member-facts.js).
 const saidYesSql = (col, before = "") =>
   "EXISTS (SELECT 1 FROM fedi_member_prefs fp WHERE fp.user_id = " + col + " AND fp.opt_out = 0" + before + ")";
 
-/** Not a kid account and not held for their age. */
+const TEENS_SETTING = "fediverse_teens";
+const TEENS_SQL = `EXISTS (SELECT 1 FROM site_settings fts WHERE fts.key = '${storedKey(TEENS_SETTING)}' AND fts.value = 'true')`;
+
+/** May this member decide? 18 or older, or 13 and up where the owner says so. Not without an age on file. */
 export const memberOldEnoughSql = (col) =>
   "(NOT EXISTS (SELECT 1 FROM kid_accounts fk WHERE fk.user_id = " + col + ")" +
-  " AND NOT EXISTS (SELECT 1 FROM member_facts fm WHERE fm.user_id = " + col + " AND fm.age_bracket IN ('under', '9-12')))";
+  " AND EXISTS (SELECT 1 FROM member_facts fm WHERE fm.user_id = " + col +
+  " AND (fm.age_bracket = '18+' OR (fm.age_bracket IN ('13-15', '16-17') AND " + TEENS_SQL + "))))";
+
+/** Has this member still to be asked? */
+export async function hasToAnswer(env, userId) {
+  // The copies kept in memory will do: this only decides who sees a box.
+  if (!(await isModuleOn(env, FEDIVERSE_MODULE)) || await getSetting(env, LOGIN_REQUIRED_SETTING)) return false;
+  const { yes } = await db(env).prepare(
+    "SELECT (NOT EXISTS (SELECT 1 FROM fedi_member_prefs WHERE user_id = ?1) AND NOT " + RECALLING_SQL + " AND " + memberOldEnoughSql("?1") + ") AS yes",
+  ).bind(userId).first();
+  return Boolean(yes);
+}
+
+/** After the owner changed a setting: the teens' posts out there, and what hangs under them, are looked at again at once. */
+export async function recheckAfterSetting(env, key) {
+  if (key === TEENS_SETTING) await db(env).prepare("UPDATE fedi_ledger SET checked_at = 0 WHERE state = 'live'").run();
+}
 
 // Bind-free: is the member whose id is `col` allowed to federate?
 export function memberFederatesSql(col) {
@@ -62,7 +85,7 @@ const levelSql = (alias) =>
   " AND NOT EXISTS (SELECT 1 FROM post_approvals fpa WHERE fpa.post_id = " + alias + ".id AND fpa.status <> 'approved')" +
   " AND NOT EXISTS (SELECT 1 FROM site_settings fus WHERE fus.key = 'unlisted.' || " + alias + ".id)" +
   // Only what they wrote after saying yes.
-  " AND " + saidYesSql(alias + ".author_id", " AND fp.updated_at <= " + alias + ".created_at") +
+  " AND " + saidYesSql(alias + ".author_id", " AND fp.updated_at < " + alias + ".created_at") +
   " AND " + memberFederatesSql(alias + ".author_id") + ")";
 
 // Bind-free predicate on a posts alias: the post and its whole chain federate.
