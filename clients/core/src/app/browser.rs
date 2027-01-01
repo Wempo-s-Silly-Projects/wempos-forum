@@ -72,12 +72,6 @@ impl Browser {
     }
 }
 
-/// Whether it looks like what the forum's page sends a browser back with.
-fn is_answer(address: &Url) -> bool {
-    let has = |wanted: &str| address.query_pairs().any(|(name, _)| name == wanted);
-    address.host_str() == Some("app-signin") && has("state") && (has("code") || has("error"))
-}
-
 pub(super) fn is_captcha(error: &ForumError) -> bool {
     matches!(error, ForumError::Http(401, why) if why == CAPTCHA)
 }
@@ -274,7 +268,7 @@ impl App {
             return self.returned(answer);
         }
         // The phone ended the app in the meantime, and the try with it.
-        self.browser.late = self.door.is_none() && is_answer(&address);
+        self.browser.late = self.door.is_none() && BrowserTry::is_answer(&address);
         if self.unsure {
             return vec![];
         }

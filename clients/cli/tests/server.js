@@ -73,17 +73,18 @@ export async function startForum({ env = {} } = {}) {
 
 const NODE_VERSION = [process.execPath, "--no-warnings", fileURLToPath(new URL("../bin/wempos-forum.js", import.meta.url))];
 
-/** One computer with the program on it: run(["feed"], { input }) gives { code, out, trouble }. */
+/** One computer with the program on it: run(["feed"], { input }) gives { code, out, trouble }. With `input: null`, onOut(part, child) types. */
 export function computer(site, program = NODE_VERSION) {
   const home = mkdtempSync(join(tmpdir(), "wempos-forum-home-"));
-  const run = (typed, { input = "", env = {} } = {}) => new Promise((resolve) => {
+  const run = (typed, { input = "", env = {}, onOut = () => {} } = {}) => new Promise((resolve) => {
     const [file, ...first] = program;
     const child = execFile(file, [...first, ...typed], {
       cwd: home, env: { PATH: process.env.PATH, HOME: home, XDG_CONFIG_HOME: home, WEMPOS_FORUM_SITE: site, ...env },
     }, (error, out, trouble) => resolve({ code: error ? error.code : 0, out, trouble }));
+    child.stdout.on("data", (part) => onOut(part, child));
     // It may stop before it reads anything, like for a post that isn't there.
     child.stdin.on("error", (error) => { if (error.code !== "EPIPE") throw error; });
-    child.stdin.end(input);
+    if (input !== null) child.stdin.end(input);
   });
   return { home, run, remove: () => rmSync(home, { recursive: true, force: true }) };
 }

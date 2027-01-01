@@ -113,6 +113,8 @@ pub struct App {
     browser: Option<bool>,
     /// The sign-in that's open in the browser.
     trying: Option<BrowserTry>,
+    /// An answer came to a try that's gone, before it was known who's here.
+    late: bool,
     kept: Kept,
     /// The phone's languages, the favorite first.
     languages: Vec<String>,
@@ -140,6 +142,7 @@ impl App {
             device: String::new(),
             browser: None,
             trying: None,
+            late: false,
             kept,
             languages,
             words,
@@ -348,6 +351,7 @@ impl App {
     fn redo_door(&mut self, now: Timestamp) {
         if self.who == Who::Guest {
             self.open_form(self.door_kind(), now);
+            self.say_late();
         } else {
             self.form = None;
         }
@@ -639,6 +643,7 @@ impl App {
         self.me = Me::read(user);
         self.who = Who::Member(self.me.clone());
         self.form = None;
+        self.late = false;
         self.pages.clear();
         let mut steps = vec![Step::Keep];
         if self.me.is_staff() && self.me.two_step {
@@ -702,17 +707,18 @@ impl App {
     }
 
     fn returned(&mut self, address: &str) -> Vec<Step> {
-        let answer = match (&self.trying, Url::parse(address)) {
-            (Some(tried), Ok(address)) => tried.read(&address),
-            _ => Returned::NotOurs,
+        let Ok(address) = Url::parse(address) else {
+            return vec![];
         };
-        match answer {
-            Returned::NotOurs => {
-                // The phone closed the app in the meantime, and the try with it.
-                if self.trying.is_none() && !matches!(self.who, Who::Member(_)) {
-                    self.say(self.words.fill("door.startOver", &[]), true);
-                }
-            }
+        let Some(tried) = &self.trying else {
+            // The phone closed the app in the meantime, and the try with it.
+            let here = matches!(self.who, Who::Member(_));
+            self.late = !here && !self.busy && BrowserTry::is_answer(&address);
+            self.say_late();
+            return vec![];
+        };
+        match tried.read(&address) {
+            Returned::NotOurs => {}
             Returned::Denied => self.trying = None,
             Returned::Code(code) => {
                 if let (Some(tried), false) = (self.trying.take(), self.busy) {
@@ -723,6 +729,14 @@ impl App {
             }
         }
         vec![]
+    }
+
+    /// Says so, once it's sure that nobody is signed in.
+    fn say_late(&mut self) {
+        if self.late && self.who == Who::Guest {
+            self.late = false;
+            self.say(self.words.fill("door.startOver", &[]), true);
+        }
     }
 
     /// Everything for the screen.

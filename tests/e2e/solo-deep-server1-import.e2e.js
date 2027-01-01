@@ -28,7 +28,10 @@ import { gzipSync } from "node:zlib";
 import { BASE_URL, PASSWORD, closeBrowser } from "./browser.js";
 import { asks, isTold, look, openOwner, unique, withPeople } from "./deep-staff-kit.js";
 import { firstAnswer } from "./deep-server1-kit.js";
+import { uniquePicture } from "./kit.js";
 import { sha256Hex } from "../../api/core/crypto.js";
+import { inspectImageUpload } from "../../api/core/images.js";
+import { encodeImageFrame, imageSeq } from "../../public/js/import-readers/upload-format.js";
 import { changeRows } from "./rows.js";
 
 after(closeBrowser);
@@ -43,6 +46,13 @@ const sendsPiece = (owner, seq, records) => owner.page.evaluate(async ([number, 
   const answer = await fetch(`/api/admin/import/upload/chunk?kind=records&seq=${number}`, { method: "PUT", headers: { "x-csrf-token": csrfToken }, body: new Uint8Array(bytes) });
   return [answer.status, await answer.json()];
 }, [seq, [...gzipSync(records.map(([t, v]) => JSON.stringify({ t, v })).join("\n"))]]);
+
+/** One gzipped piece as it is. */
+const sendsBytes = (owner, kind, seq, piece) => owner.page.evaluate(async ([what, number, bytes]) => {
+  const { csrfToken } = await (await fetch("/api/session")).json();
+  const answer = await fetch(`/api/admin/import/upload/chunk?kind=${what}&seq=${number}`, { method: "PUT", headers: { "x-csrf-token": csrfToken }, body: new Uint8Array(bytes) });
+  return [answer.status, await answer.json()];
+}, [kind, seq, [...piece]]);
 
 const summaryOf = (posts, places, more = {}) => ({ posts, images: 0, imageBytes: 0, members: 3, places, missing: {}, ...more });
 const status = async (owner) => (await asks(owner, "GET", "/api/admin/import/status")).job;
@@ -142,6 +152,45 @@ test("what comes in: names in plain letters, closed and pinned topics, dates, qu
   assert.deepEqual(await asks(owner, "POST", "/api/auth/claim", { token, password: PASSWORD }), { username: `Grosse${tag}` });
 
   await changeRows(["UPDATE posts SET visibility = 'hidden', pinned_at = NULL WHERE id IN (SELECT post_id FROM import_posts WHERE job_id = ?)", jobId]);
+  const { tags } = await asks(owner, "GET", "/api/tags");
+  for (const { id } of tags.filter(({ label }) => label.includes(tag))) await asks(owner, "DELETE", `/api/admin/tags/${id}`);
+}));
+
+test("what else comes in: an old address with a name, a post that's only pictures, more than fit on one post, and nothing hidden or taken down", () => withImport("deep-server1-import-odd", async (owner) => {
+  const tag = unique("o").replace(/[^A-Za-z0-9]/g, "").slice(-8);
+  const pictures = Array.from({ length: 5 }, () => uniquePicture().buffer);
+  const down = await sha256Hex((await inspectImageUpload(new Uint8Array(pictures[0]))).bytes);
+  await changeRows(["INSERT INTO ncii_hashes (hash, created_at) VALUES (?, 1)", down]);
+  await asks(owner, "POST", `${UPLOAD}/start`, { source: "mybb", communityName: `odd ${tag}`, oldSiteUrl: "https://old.example/", consent }, 201);
+  const post = (sourceId, more) => ["post", { sourceId, placeId: "talk", authorId: "1", createdAt: 1_700_000_000, body: `${sourceId} ${tag}`, topicId: "start", ...more }];
+  assert.deepEqual(await sendsPiece(owner, 1, [
+    ["member", { sourceId: "1", displayName: `Ana${tag}`, joinedAt: 1_700_000_000 }], ["place", { sourceId: "talk", name: `Talk ${tag}`, kind: "forum" }],
+    post("start", { topicId: null, sourceTopicId: "42", sourceTopicAliases: [`path:Thread-${tag}`], locked: true, images: pictures.map((_, index) => ({ sourceId: `p${index + 1}`, url: `stage-image:${index + 1}`, filename: `${index + 1}.png` })) }),
+    post("other", { topicId: null, body: `the end is ||a surprise|| ${tag}` }),
+    post("quotes", { replyToId: "other" }), post("only", { body: "", images: [{ sourceId: "p2", url: "stage-image:2", filename: "2.png" }] }), post("zero", { body: `\0${tag}` }),
+  ]), [201, { ok: true }]);
+  for (const [index, bytes] of pictures.entries()) {
+    const piece = gzipSync(encodeImageFrame({ n: index + 1, type: "image/png" }, new Uint8Array(bytes)));
+    assert.deepEqual(await sendsBytes(owner, "image", imageSeq(index + 1), piece), [201, { ok: true }]);
+  }
+  await asks(owner, "POST", `${UPLOAD}/done`, { summary: summaryOf(5, [{ sourceId: "talk", name: "Talk", posts: 5, images: 6, imageBytes: 600 }], { images: 6, imageBytes: 600 }), pieces: { records: 1, images: 5 } });
+  await asks(owner, "POST", "/api/admin/import/go", {});
+  const { id: jobId } = await untilDone(owner);
+  const rows = await look("SELECT ip.source_id, p.id, p.body FROM import_posts ip JOIN posts p ON p.id = ip.post_id WHERE ip.job_id = ?", jobId);
+  const { start, quotes, only, zero } = Object.fromEntries(rows.map((row) => [row.source_id, row]));
+  assert.equal(quotes.body, `> @Ana${tag}: the end is \u2592\u2592\u2592 ${tag}\nquotes ${tag}`, "a quote gives nothing away");
+  assert.deepEqual([only.body, zero.body], ["*(picture)*", tag]);
+  const under = await look("SELECT p.id, p.parent_id, p.body, COUNT(a.id) AS pictures FROM posts p LEFT JOIN attachments a ON a.post_id = p.id WHERE p.id = ? OR p.parent_id = ? OR p.body = '*(more pictures)*' GROUP BY p.id ORDER BY p.id", start.id, start.id);
+  assert.equal(Number(under.find(({ id }) => id === start.id).pictures), 3, "three on the post itself");
+  const more = under.filter(({ body }) => body === "*(more pictures)*");
+  assert.deepEqual(more.map(({ parent_id: parent, pictures: count }) => [parent, Number(count)]), [[start.id, 1]], "the rest right under it, without the one that was taken down");
+  assert.deepEqual(await look("SELECT reason FROM thread_locks WHERE post_id = ?", start.id), [{ reason: "closed on the old forum" }]);
+  const { text: list } = await firstAnswer(`${BASE_URL}/api/admin/import/missing.csv`, { person: owner });
+  assert.match(list, /p1.*removed under a takedown/);
+  await owner.goto(`/Thread-${tag}`);
+  assert.equal(new URL(owner.page.url()).pathname, `/posts/${start.id}`, "an old address without a number finds its topic");
+
+  await changeRows(["UPDATE posts SET visibility = 'hidden' WHERE body = '*(more pictures)*' OR id IN (SELECT post_id FROM import_posts WHERE job_id = ?)", jobId]);
   const { tags } = await asks(owner, "GET", "/api/tags");
   for (const { id } of tags.filter(({ label }) => label.includes(tag))) await asks(owner, "DELETE", `/api/admin/tags/${id}`);
 }));

@@ -45,10 +45,10 @@ before(async () => {
   await signUp(author, "e2epaint");
   post = await author.expectStatus(201, "POST", "/api/posts", { body: `# ${TITLE}\n\nhello **there** ||the ending||`, board: "general" });
   await author.expectStatus(201, "POST", `/api/posts/${post.id}/replies`, { body: "first painted reply" });
-  // Guests may get a copy of a list that is a minute old, and the spec before
-  // this one can have looked at the empty front page. A removed post ends the copies.
-  const extra = await author.expectStatus(201, "POST", "/api/posts", { body: "gone again in a moment", board: "general" });
-  await author.expectStatus(200, "DELETE", `/api/posts/${extra.id}`);
+  // Guests share a copy of the front page for a minute. A spec before this one
+  // may have left an empty one there, and a deleted post ends it.
+  const throwaway = await author.expectStatus(201, "POST", "/api/posts", { body: "gone in a moment", board: "general" });
+  await author.expectStatus(200, "DELETE", `/api/posts/${throwaway.id}`);
 });
 after(closeBrowser);
 

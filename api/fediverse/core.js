@@ -191,7 +191,7 @@ export async function signedHeaders(
   const date = new Date().toUTCString();
   const headers = new Headers({ Host: target.host, Date: date });
   const names = ["(request-target)", "host", "date"];
-  const lines = [method.toLowerCase() + " " + target.pathname + target.search, "host: " + target.host, "date: " + date];
+  const lines = ["(request-target): " + method.toLowerCase() + " " + target.pathname + target.search, "host: " + target.host, "date: " + date];
   if (body !== null) {
     const digest = "SHA-256=" + await sha256Base64(body);
     headers.set("Digest", digest);
