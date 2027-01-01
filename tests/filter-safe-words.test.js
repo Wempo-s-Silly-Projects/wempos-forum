@@ -57,6 +57,20 @@ test("disguised swears still mask", () => {
   ]) masked(text);
 });
 
+test("the slur listed only as its stem masks in full, spelled out and with q or @ too", () => {
+  const forms = splitFilterEntries(BUILTIN_FILTER_WORDS).filter((entry) => entry.includes("gg+a+[hsz]*"));
+  assert.equal(forms.length, 1);
+  const word = forms[0].match(/[a-z+]+gg\+a(?=\+)/)[0].replaceAll("+", "") + "s";
+  for (const text of [word, [...word].join(" "), word.replace("gg", "@@"), word.replace("gg", "qq"), word.replace("gg", " gg ")]) masked(text);
+});
+
+test("short everyday words, addresses and @names aren't stitched into swears", () => {
+  for (const text of [
+    "as so it is, if it is on me", "is it as I do", "no se si tu te vas", "je ne te le do", "mail me at bob@gmail.com", "ask @gg or @qq",
+    "meet @ gym q and a", "read the faq, faqs too", "a q q g game", "x y z a b c", "i am on my PC so gg", "5 x 6 = 30 as is",
+  ]) unchanged(text);
+});
+
 test("scripts and code blocks keep their safe words, tight code too", () => {
   for (const text of [
     [

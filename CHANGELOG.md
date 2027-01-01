@@ -46,6 +46,9 @@ The live version is shown at <https://wempos-forum.com/api/version>.
 
 ### Fixed
 
+- The word filter is harder to dodge: words spelled out in little pieces, or
+  with `q` or `@` where a `g` goes, get masked now. Normal words, email
+  addresses and @names still come through fine.
 - The box for a new password says how long it has to be on this forum, on every
   page that has one.
 - With the forum closed from the admin panel, a signed-out owner couldn't get to
