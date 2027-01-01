@@ -28,7 +28,7 @@ import { join } from "node:path";
 import { totpNow } from "./totp.js";
 import { readCatalogue } from "../src/commands.js";
 import { siteOrigin } from "../src/forum.js";
-import { PASSWORD, computer, startForum } from "./server.js";
+import { PASSWORD, STAFF_KEY, computer, startForum } from "./server.js";
 
 // WEMPOS_FORUM_PROGRAM runs the same tests on another version, like the Rust one.
 const program = process.env.WEMPOS_FORUM_PROGRAM ? [process.env.WEMPOS_FORUM_PROGRAM] : undefined;
@@ -218,6 +218,156 @@ test("with the browser captcha on, guests get the reading page and an honest no"
   assert.equal(code, 1);
   assert.match(trouble, /browser captcha/);
   assert.ok(!seen.some(({ path }) => path === "/api/auth/login"), "the password was never sent");
+});
+
+/** A forum with signing in through the website on, behind the browser captcha like the live one. */
+async function websiteSignIn(t) {
+  const all = await setup(t, { env: { CAPTCHA: "anubis", ANUBIS } });
+  all.forum.switchOn("app-sign-in");
+  all.forum.switchOn("user-api-keys");
+  /** Somebody says yes on the website. */
+  const approve = async (asker, asked, proof) => {
+    const { status, body } = await asker("app-signin/approve", "POST", { ...Object.fromEntries(asked), ...proof });
+    assert.equal(status, 200, JSON.stringify(body));
+    return body;
+  };
+  return { ...all, approve };
+}
+
+const pageIn = (out) => /http:\/\/\S+\/app-signin\?\S+/.exec(out)?.[0];
+const answerIn = ({ to }) => Object.fromEntries(new URL(to).searchParams);
+const REDEEM = "/api/app-signin/redeem";
+
+/** Starts signing in over ssh; `answer(page)` gives what somebody types then. */
+function typing(run, answer) {
+  let out = "";
+  let isAsked = false;
+  return run(["signin"], {
+    env: { DISPLAY: ":9", SSH_CONNECTION: "1 2 3 4" }, input: null,
+    onOut: async (part, { stdin }) => {
+      out += part;
+      if (isAsked || !pageIn(out) || !out.endsWith("\n")) return;
+      isAsked = true;
+      stdin.end(await answer(new URL(pageIn(out)).searchParams));
+    },
+  });
+}
+
+/** Starts signing in with a browser here; `answer(page, back)` plays the browser. */
+async function inBrowser(run, typed, answer) {
+  let out = "";
+  let page;
+  let playing;
+  const ended = await run(typed, {
+    env: { DISPLAY: ":9" },
+    onOut: (part, child) => {
+      out += part;
+      if (page || !pageIn(out) || !out.endsWith("\n")) return;
+      page = new URL(pageIn(out));
+      playing = answer(page.searchParams, (query, path = "/", options = {}) => fetch(`http://127.0.0.1:${page.searchParams.get("port")}${path}?${new URLSearchParams(query)}`, options));
+      // Or it would wait for a browser that broke.
+      playing.catch(() => child.kill());
+    },
+  });
+  await playing;
+  return { ...ended, page };
+}
+
+test("signing in through the website, with the browser coming back", async (t) => {
+  const { forum, ok, run, approve, seen } = await websiteSignIn(t);
+  const { code, out, trouble, page } = await inBrowser(run, ["signin"], async (asked, back) => {
+    const { code: good, state } = answerIn(await approve(forum.ann, asked));
+    assert.equal((await back({ code: good, state: "x".repeat(32) })).status, 404, "somebody else's answer doesn't count");
+    assert.equal((await back({ code: good })).status, 404);
+    assert.equal((await back({ state })).status, 404);
+    assert.equal((await back({ code: good, state }, "/other")).status, 404);
+    const last = await back({ code: good, state });
+    assert.equal(last.status, 200);
+    assert.ok(!(await last.text()).includes(good));
+  });
+  assert.equal(code, 0, trouble);
+  assert.match(out, /hi Ann/);
+  assert.equal(page.searchParams.get("desk"), null, "a plain member, unless they ask");
+  assert.equal(seen.filter(({ path }) => path === REDEEM).length, 1);
+
+  // Behind the captcha, everything works.
+  await ok("post", "new", "from my own terminal", "--board", "general");
+  assert.match(await ok("post", "4"), /from my own terminal/);
+  assert.match(await ok("apps"), /cli/);
+  assert.match((await run(["signin"])).trouble, /already signed in as Ann/);
+  assert.match((await run(["keys", "new", "mine", "--scope", "read"])).trouble, /website/);
+
+  // Ended on the website: the way back in is the same.
+  forum.run("DELETE FROM sessions WHERE token_hash IN (SELECT token_hash FROM app_sessions)");
+  assert.match((await run(["me"])).trouble, /try just: signin/);
+  const again = await inBrowser(run, ["signin"], async (asked, back) => back(answerIn(await approve(forum.bob, asked))));
+  assert.match(again.out, /hi Bob/, again.trouble);
+  await ok("signout");
+  assert.equal(forum.run("SELECT COUNT(*) AS n FROM app_sessions")[0].n, 0);
+});
+
+test("signing in through the website, next to others and after a key", async (t) => {
+  const { forum, site, run, approve, home, ok } = await websiteSignIn(t);
+  // Another command in between can keep a cookie of its own.
+  const file = join(home, "wempos-forum", "sessions.json");
+  const mixed = await typing(run, async (asked) => {
+    const { code } = await approve(forum.ann, asked);
+    await run(["feed"]);
+    return `NOPE\n${code}\n`;
+  });
+  assert.match(mixed.out, /hi Ann/, mixed.trouble);
+  assert.match(await ok("me"), /Ann/);
+  await ok("signout");
+
+  // Two at once: the first one stays, and the second one hears about it.
+  const second = await inBrowser(run, ["signin"], async (asked, back) => {
+    const first = await inBrowser(run, ["signin"], async (other, home) => home(answerIn(await approve(forum.ann, other))));
+    assert.match(first.out, /hi Ann/, first.trouble);
+    // A browser can bring other programs' cookies along, a lot of them.
+    return back(answerIn(await approve(forum.bob, asked)), "/", { headers: { Cookie: `x=\u00e9${"y".repeat(20_000)}` } });
+  });
+  assert.equal(second.code, 1);
+  assert.match(second.trouble, /at the same time/);
+  assert.match(await ok("me"), /Ann/);
+  await ok("signout");
+
+  // A key that was deleted doesn't stand in the way.
+  writeFileSync(file, JSON.stringify({ [site]: { key: `wk_${"a".repeat(43)}`, me: "1" } }));
+  const after = await inBrowser(run, ["signin"], async (asked, back) => back(answerIn(await approve(forum.bob, asked))));
+  assert.match(after.out, /hi Bob/, after.trouble);
+  assert.ok(!readFileSync(file, "utf8").includes("wk_"));
+});
+
+test("the desk is asked for, and no is no", async (t) => {
+  const { forum, ok, run, approve, seen } = await websiteSignIn(t);
+  const no = await inBrowser(run, ["signin"], (asked, back) => back({ error: "denied", state: asked.get("state") }));
+  assert.equal(no.code, 1);
+  assert.match(no.trouble, /you said no/);
+  assert.ok(!seen.some(({ path }) => path === REDEEM));
+  assert.match((await run(["signin", "--desk"], { env: { DISPLAY: ":9", SSH_CONNECTION: "1 2 3 4" } })).trouble, /same computer/);
+  assert.match((await run(["signin", "Olu", "--desk"])).trouble, /leave your name out/);
+
+  const proof = { currentPassword: PASSWORD, code: totpNow(STAFF_KEY) };
+  const yes = await inBrowser(run, ["signin", "--desk"], async (asked, back) => back(answerIn(await approve(forum.owner, asked, proof))));
+  assert.match(yes.out, /hi Olu/, yes.trouble);
+  await ok("desk", "log");
+});
+
+test("over ssh, or without a screen, you type the website's code", async (t) => {
+  const { forum, run, approve } = await websiteSignIn(t);
+  const child = await typing(run, async (asked) => {
+    assert.equal(asked.get("port"), null);
+    const { code } = await approve(forum.ann, asked);
+    return `NOPE\n${code.toLowerCase().replace("-", " ")}\n`;
+  });
+  assert.equal(child.code, 0, child.trouble);
+  assert.match(child.out, /hi Ann/);
+  assert.match(child.trouble, /isn't right/);
+
+  await run(["signout"]);
+  const gone = await typing(run, async () => "NOPE\nNOPE\n");
+  assert.equal(gone.code, 1);
+  assert.match(gone.trouble, /ran out/);
 });
 
 const FILLED = { name: "Ann", member: "3", case: "0123456789" };

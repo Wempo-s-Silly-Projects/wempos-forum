@@ -117,6 +117,13 @@ impl BrowserTry {
         Ok(page)
     }
 
+    /// Whether it looks like what the forum's page sends a browser back with,
+    /// for a try that's gone.
+    pub fn is_answer(address: &Url) -> bool {
+        let has = |wanted: &str| address.query_pairs().any(|(name, _)| name == wanted);
+        address.host_str() == Some("app-signin") && has("state") && (has("code") || has("error"))
+    }
+
     /// Reads the address the browser came back with. Anybody can open one of
     /// those, so without this try's own state it says nothing.
     pub fn read(&self, address: &Url) -> Returned {

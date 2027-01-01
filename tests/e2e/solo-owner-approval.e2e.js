@@ -24,9 +24,11 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { closeBrowser, Person } from "./browser.js";
-import { card, freshMember, unique } from "./kit.js";
+import { sendsFile } from "./deep-server1-kit.js";
+import { card, freshMember, unique, uniquePicture } from "./kit.js";
 import { cleanUp, deskPage, ownerAtDesk, pressAndSee, saveSetting } from "./owner-kit.js";
 import { callAs } from "./people.js";
+import { changeRows } from "./rows.js";
 
 after(closeBrowser);
 
@@ -63,8 +65,29 @@ test("a held post is only up once the owner approves it, and a rejected one stay
       const [yes, no] = [unique("let me in"), unique("not this one")];
       const yesId = await send(yes);
       const noId = await send(no);
+      const pictured = await sendsFile(author, "/api/posts", "images", uniquePicture(), "POST", { body: `look, ${word}`, board: "general" });
+      assert.deepEqual([pictured.status, pictured.data.held], [202, true], "one with a picture waits like any other");
+      await hidden(pictured.data.id);
 
       const waiting = (text) => page.locator(".post-approvals-pending .post-approvals-row", { hasText: text });
+      // Approving asks for the text that was read; a post somebody holds, or that still waits, isn't shown another way.
+      const told = async (path, body, words) => {
+        owner.allow({ method: "POST", path: new RegExp(`^${path}$`), status: 409 });
+        const answer = await callAs(owner, "POST", path, body);
+        assert.equal(answer.status, 409, `${path}: ${JSON.stringify(answer)}`);
+        assert.ok(String(answer.data.error).includes(words), answer.data.error);
+      };
+      const approve = `/api/admin/post-approvals/${yesId}/approve`;
+      const version = async () => (await callAs(owner, "GET", "/api/admin/post-approvals")).data.pending.find(({ id }) => id === yesId).version;
+      const old = await version();
+      await changeRows(["UPDATE posts SET body = body || ' really' WHERE id = ?", yesId]);
+      await told(approve, { version: old }, "edited after you opened the list");
+      await told("/api/admin/posts/unhide", { ids: [yesId] }, "nothing there is waiting");
+      await hidden(yesId);
+      await changeRows(["INSERT INTO mod_holds (target_kind, target_id, holder_kind, holder_id, created_at) VALUES ('post', ?, 'automod', 1, 1)", yesId]);
+      await told(approve, { version: await version() }, "still holds that content");
+      await hidden(yesId);
+      await changeRows(["UPDATE mod_holds SET released_at = 2 WHERE target_kind = 'post' AND target_id = ?", yesId]);
       const status = page.locator(".post-approvals-status");
       await deskPage(owner, "held-posts", "held posts");
       await pressAndSee(owner, "POST", new RegExp(`^/api/admin/post-approvals/${yesId}/approve$`), waiting(yes).getByRole("button", { name: "approve" }),

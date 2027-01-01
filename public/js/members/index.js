@@ -116,11 +116,13 @@ async function onSession(user) {
     // Only an account still on the old system has anything to see there.
     user.accountsV2?.version === 1 && import("./account.js").then(({ showUpgradeBanner }) => showUpgradeBanner(user.accountsV2)),
     user.facts && import("./about-you.js").then(({ showFactsBar }) => showFactsBar(user.facts)),
+    user.askFediverse && import("./privacy.js").then(({ showFediverseAsk }) => showFediverseAsk()),
   ]);
 }
 
 async function onSignOut() {
   greeted = false;
+  document.querySelector(".fediverse-ask")?.remove();
   cards?.closeCard({ focus: false });
   cards?.forgetCards();
   (await import("./newcomer.js")).forgetNewcomer();
