@@ -352,7 +352,7 @@ function applySkeletonPasses(masked, text, entries, patterns) {
 // "q" and "@" standing in for "g", in one token or spelled out. One alone
 // stays what it is: "faq", "niqab", "me@home".
 const FAKE_G = /(?<=[\p{L}\p{N}])[gq@]{2,}|(?<=[\p{L}\p{N}]\s)(?:[gq@]{2}|[gq@](?:\s[gq@])+)(?=\s|$)/giu;
-const ADDRESS = /[^\s@]+@[^\s@]+\.[^\s@.]{2,}/g;
+const ADDRESS = /(?<![^\s@])[^\s@]+@[^\s@]+\.[^\s@.]{2,}/g;
 
 /** The text with those read as "g", as long as it was, or the same text. */
 function withRealG(text) {

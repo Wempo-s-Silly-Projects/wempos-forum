@@ -60,13 +60,18 @@ test("q and @ standing in for g are read as g", () => {
   assert.equal(containsFilteredWord("xbiqqerx", list), true);
 });
 
-test("a long spelled-out text stays cheap", () => {
-  const text = "b a d g e ".repeat(5000);
-  applyWordFilter(text, BUILTIN_FILTER_WORDS);
-  const started = performance.now();
-  applyWordFilter(text, BUILTIN_FILTER_WORDS);
-  applyWordFilter("a@@ q q ".repeat(5000), BUILTIN_FILTER_WORDS);
-  assert.ok(performance.now() - started < 1500, String(performance.now() - started));
+test("long texts stay cheap", () => {
+  const size = 40_000;
+  const long = (piece) => piece.repeat(Math.ceil(size / piece.length)).slice(0, size);
+  applyWordFilter("warm up q@g b a d", BUILTIN_FILTER_WORDS);
+  for (const piece of ["b a d g e ", "a@@ q q ", "a1", "a@", "a.", "a@b.", "q", "@", "g q ", "n i "]) {
+    for (const text of ["q " + long(piece), "q a@" + long(piece)]) {
+      const started = performance.now();
+      applyWordFilter(text, BUILTIN_FILTER_WORDS);
+      const took = performance.now() - started;
+      assert.ok(took < 400, `${piece}: ${Math.round(took)} ms`);
+    }
+  }
 });
 
 test("regex and glob entries mask; slow patterns are dropped", () => {
