@@ -138,7 +138,7 @@ export async function buildWorld() {
 // Features that ship switched off. The ones left out change what everybody
 // may do (approval queues, limits for new members) or call Workers AI, which
 // the check has no line to; solo specs turn those on for themselves.
-const KEEP_OFF = new Set(["wemposclaude", "wempogpt", "clef-sorter", "must-approve-users", "approve-post-count", "newuser-limits"]);
+const KEEP_OFF = new Set(["wemposclaude", "wemposclaude-automod", "wempogpt", "clef-sorter", "must-approve-users", "approve-post-count", "newuser-limits"]);
 
 // The owner's switches for every optional feature, between the two phases.
 export async function switchExtras(enabled) {
